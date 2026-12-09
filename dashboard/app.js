@@ -4,6 +4,8 @@
 const tokenMeta = document.querySelector('meta[name="fp-token"]');
 const TOKEN = tokenMeta && !tokenMeta.content.startsWith('__') ? tokenMeta.content : '';
 const LIVE = !!TOKEN;
+const DESKTOP = !!window.fuckpilotDesktop;
+const desktop = window.fuckpilotDesktop || null;
 
 const FALLBACK_SLOGANS = [
   { en: 'Automate everything. Even your rage.', zh: '自动化一切，包括你的愤怒。' },
@@ -41,6 +43,21 @@ const I18N = {
     footer: '只骂 AI，不骂人。', censorOn: '🫣 打码中', censorOff: '🫣 打码', lang: 'EN',
     snapshot: '只读快照 · 导出于 {t}。这是真实记录，不连接守护进程。', offlineBanner: '连不上 FuckPilot 守护进程。智能体下次干活时它会自己爬起来，到时刷新就好。',
     toast: '🔥 刚刚替你骂了 {a}', ago: { s: '刚刚', m: '{n} 分钟前', h: '{n} 小时前', d: '{n} 天前' },
+    dtOnboardTitle: '桌面版首次引导', dtOnboardSub: '三步确认即可在后台静默运行，随时从系统托盘打开。',
+    dtStepAgents: '1. 已自动接管的智能体', dtNoAgents: '暂未检测到 CLI 智能体', dtRescan: '重新检测',
+    dtStepKey: '2. DeepSeek API Key 状态', dtKeyReady: '✅ 已上膛', dtKeyNeed: '⚠️ 还未设置 Key', dtGoKey: '去填 Key',
+    dtStepAuth: '3. 必要平台授权', dtCodexAck: '我已在 Codex 中信任 FuckPilot hook（CLI 执行 /hooks 或桌面版 设置 › Hooks）',
+    dtExtBtn: '加载浏览器扩展（可选）', dtStartBg: '开始后台运行（隐藏到托盘）',
+    dtAppTitle: '桌面应用与更新', dtAutostart: '开机自启', dtVersion: '当前版本',
+    dtCheckUpdate: '检查更新', dtChecking: '检查中…', dtUpToDate: '已是最新版本',
+    dtUpdateAvail: '发现新版本 v{v}', dtUpdateErr: '检查更新失败：{e}',
+    dtDownloadUpdate: '立即下载并更新', dtDownloading: '正在下载更新…',
+    dtOpenData: '打开数据目录', dtOpenLogs: '打开日志目录',
+    dtUninstallKeep: '卸载应用与钩子（保留配置）', dtUninstallPurge: '彻底卸载（删除全部配置和记录）',
+    dtConfirmKeep: '确认仅卸载 FuckPilot 桌面应用和各智能体钩子？你的 ~/.fuckpilot 配置和记录将会保留。',
+    dtConfirmPurge: '确认彻底卸载 FuckPilot？这会移除所有钩子、桌面应用，并永久删除 ~/.fuckpilot 下的配置、API Key 和历史记录！',
+    dtConfirmBtn: '确认卸载', dtCancelBtn: '取消', dtUninstalling: '正在卸载…',
+    dtManualApt: '钩子与本地数据已清理。请运行以下命令移除系统软件包：',
   },
   en: {
     listening: 'Listening', paused: 'Paused', noAmmo: 'No ammo', snapshotPill: 'Snapshot',
@@ -70,6 +87,21 @@ const I18N = {
     footer: 'Only roasts AIs. Never humans.', censorOn: '🫣 Censored', censorOff: '🫣 Censor', lang: '中文',
     snapshot: 'Read-only snapshot · exported {t}. Real records, not connected to the daemon.', offlineBanner: 'Cannot reach the FuckPilot daemon. It gets back up on the next agent turn; reload then.',
     toast: '🔥 Just roasted {a}', ago: { s: 'just now', m: '{n} min ago', h: '{n} h ago', d: '{n} d ago' },
+    dtOnboardTitle: 'Desktop Setup', dtOnboardSub: 'Three quick checks, then let FuckPilot run silently from the system tray.',
+    dtStepAgents: '1. Wired Agents', dtNoAgents: 'No CLI agents detected yet', dtRescan: 'Re-scan',
+    dtStepKey: '2. DeepSeek API Key', dtKeyReady: '✅ Loaded', dtKeyNeed: '⚠️ Key not set yet', dtGoKey: 'Enter Key',
+    dtStepAuth: '3. Platform Approvals', dtCodexAck: 'I approved the FuckPilot hook in Codex (/hooks in CLI or Settings › Hooks in app)',
+    dtExtBtn: 'Browser Extension (optional)', dtStartBg: 'Run in Background (Hide to Tray)',
+    dtAppTitle: 'Desktop App & Updates', dtAutostart: 'Launch at Login', dtVersion: 'Version',
+    dtCheckUpdate: 'Check for Updates', dtChecking: 'Checking…', dtUpToDate: 'You are up to date',
+    dtUpdateAvail: 'Update available: v{v}', dtUpdateErr: 'Update check failed: {e}',
+    dtDownloadUpdate: 'Download & Install', dtDownloading: 'Downloading update…',
+    dtOpenData: 'Data Folder', dtOpenLogs: 'Logs',
+    dtUninstallKeep: 'Uninstall App & Hooks (Keep Config)', dtUninstallPurge: 'Complete Uninstall (Delete All Data)',
+    dtConfirmKeep: 'Uninstall FuckPilot desktop app and remove agent hooks? Your ~/.fuckpilot config and history will be kept.',
+    dtConfirmPurge: 'Completely uninstall FuckPilot? This removes all hooks, the desktop app, and permanently deletes ~/.fuckpilot (config, API key, history)!',
+    dtConfirmBtn: 'Confirm Uninstall', dtCancelBtn: 'Cancel', dtUninstalling: 'Uninstalling…',
+    dtManualApt: 'Hooks and local data removed. Run this command to finish removing the package:',
   },
 };
 
@@ -83,6 +115,14 @@ let sentText = null; // the last DeepSeek request, shown on demand
 let extOpened = false; // the daemon opened the extensions page and the folder
 let censor = localStorage.getItem('fp-censor') === '1';
 let sloganIdx = 0;
+let desktopInfo = null;
+let updateStatus = null;
+let updateChecking = false;
+let updateDownloading = false;
+let updateProgress = null;
+let uninstallConfirm = null; // null | 'keep' | 'purge'
+let uninstalling = false;
+let uninstallResult = null;
 
 const $ = (s) => document.querySelector(s);
 const t = (k, vars) => {
@@ -129,6 +169,12 @@ async function load() {
   } catch {
     state = null;
   }
+  if (DESKTOP) {
+    try {
+      desktopInfo = await desktop.getInfo();
+      if (!updateStatus && desktopInfo?.updateState) updateStatus = desktopInfo.updateState;
+    } catch {}
+  }
   const ui = state?.config?.uiLanguage;
   if (!langPinned && ui && ui !== 'auto') lang = ui;
   render();
@@ -148,13 +194,182 @@ function render(opts = {}) {
   }
   banner.hidden = LIVE;
   if (!LIVE) banner.textContent = t('snapshot', { t: new Date(state.snapshot?.generatedAt || state.now).toLocaleString() });
+  renderDesktopOnboarding();
   renderMain(opts.flash);
   renderBoard();
   renderLog();
   renderAgents();
   renderAmmo();
+  renderDesktopApp();
   $('#version').textContent = `v${state.version || ''}`;
   requestAnimationFrame(() => document.body.classList.add('ready'));
+}
+
+// ---------- desktop onboarding & app card ----------
+function renderDesktopOnboarding() {
+  const el = $('#desktop-onboarding');
+  if (!el) return;
+  const show = DESKTOP && LIVE && state && (!state.config.onboardingDone || !state.key.present);
+  el.hidden = !show;
+  if (!show) return;
+
+  const wired = (state.adapters || []).filter((a) => a.kind !== 'browser' && a.installed);
+  const wiredText = wired.length ? wired.map((a) => a.name).join(' · ') : t('dtNoAgents');
+  const codexWired = (state.adapters || []).some((a) => a.id === 'codex' && a.installed);
+
+  el.innerHTML = `
+    <div class="card-head">
+      <h2 id="onboarding-title">${esc(t('dtOnboardTitle'))}</h2>
+    </div>
+    <p class="sub">${esc(t('dtOnboardSub'))}</p>
+    <ol class="desktop-steps">
+      <li>
+        <div class="desktop-step-head"><span>${esc(t('dtStepAgents'))}</span><button id="dt-rescan" class="btn small ghost" type="button">${esc(t('dtRescan'))}</button></div>
+        <div class="desktop-step-body"><span>${esc(wiredText)}</span></div>
+      </li>
+      <li>
+        <div class="desktop-step-head"><span>${esc(t('dtStepKey'))}</span><span>${esc(state.key.present ? t('dtKeyReady') : t('dtKeyNeed'))}</span></div>
+        ${state.key.present ? '' : `<div class="desktop-step-body"><button id="dt-go-key" class="btn small" type="button">${esc(t('dtGoKey'))}</button></div>`}
+      </li>
+      <li>
+        <div class="desktop-step-head"><span>${esc(t('dtStepAuth'))}</span></div>
+        ${codexWired ? `<label class="desktop-check-label"><input id="dt-codex-ack" type="checkbox" ${state.config.codexTrustAcknowledged ? 'checked' : ''}><span>${esc(t('dtCodexAck'))}</span></label>` : ''}
+        <div class="desktop-step-body"><button id="dt-ext-open" class="btn small ghost" type="button">${esc(t('dtExtBtn'))}</button></div>
+      </li>
+    </ol>
+    <button id="dt-start-bg" class="btn" type="button">${esc(t('dtStartBg'))}</button>`;
+
+  $('#dt-rescan').onclick = async () => {
+    const b = $('#dt-rescan');
+    b.disabled = true;
+    try { await desktop.rescanAgents(); } finally { await load(); }
+  };
+  const goKey = $('#dt-go-key');
+  if (goKey) goKey.onclick = () => {
+    const input = $('#key');
+    if (input) { input.scrollIntoView({ behavior: 'smooth', block: 'center' }); input.focus(); }
+  };
+  const codexAck = $('#dt-codex-ack');
+  if (codexAck) codexAck.onchange = async () => {
+    await save({ codexTrustAcknowledged: codexAck.checked });
+  };
+  $('#dt-ext-open').onclick = async () => {
+    const b = $('#dt-ext-open');
+    b.disabled = true;
+    try { const r = await api('/api/extension/open', {}); extOpened = !!r.ok; } catch {} finally { b.disabled = false; renderAgents(); }
+  };
+  $('#dt-start-bg').onclick = async () => {
+    await desktop.ackOnboarding();
+    await load();
+    await desktop.hideToTray();
+  };
+}
+
+function renderDesktopApp() {
+  const el = $('#desktop-app');
+  if (!el) return;
+  const show = DESKTOP && state;
+  el.hidden = !show;
+  if (!show) return;
+
+  const ver = desktopInfo?.version || desktop?.version || state.version || '';
+  const autostart = Boolean(desktopInfo?.autostart);
+
+  let updateLine = '';
+  if (updateChecking) updateLine = t('dtChecking');
+  else if (updateStatus?.status === 'up_to_date') updateLine = t('dtUpToDate');
+  else if (updateStatus?.status === 'available') updateLine = t('dtUpdateAvail', { v: updateStatus.latestVersion });
+  else if (updateStatus?.status === 'error') updateLine = t('dtUpdateErr', { e: updateStatus.error || '' });
+
+  const pct = updateProgress?.percent ?? 0;
+
+  el.innerHTML = `
+    <div class="card-head">
+      <h2 id="desktop-app-title">${esc(t('dtAppTitle'))}</h2>
+      <span class="mono">v${esc(ver)}</span>
+    </div>
+    <div class="row">
+      <span class="row-title">${esc(t('dtAutostart'))}</span>
+      <button id="dt-autostart" class="check" type="button" role="switch" aria-checked="${autostart}" aria-label="${esc(t('dtAutostart'))}"></button>
+    </div>
+    <div class="desktop-update-box">
+      <div class="desktop-step-head">
+        <span>${esc(t('dtVersion'))}: v${esc(ver)}</span>
+        <button id="dt-check-update" class="btn small ghost" type="button" ${updateChecking || updateDownloading ? 'disabled' : ''}>${esc(updateChecking ? t('dtChecking') : t('dtCheckUpdate'))}</button>
+      </div>
+      ${updateLine ? `<div>${esc(updateLine)}</div>` : ''}
+      ${updateStatus?.status === 'available' && updateStatus.notes ? `<div class="sub" style="margin:0">${esc(String(updateStatus.notes).slice(0, 300))}</div>` : ''}
+      ${updateDownloading ? `<div class="sub" style="margin:0">${esc(t('dtDownloading'))} ${pct ? `${pct}%` : ''}</div><div class="gauge"><i style="width:${pct}%"></i></div>` : ''}
+      ${updateStatus?.status === 'available' ? `<div><button id="dt-download-update" class="btn small" type="button" ${updateDownloading ? 'disabled' : ''}>${esc(t('dtDownloadUpdate'))}</button></div>` : ''}
+    </div>
+    <div class="desktop-actions">
+      <button id="dt-open-data" class="btn small ghost" type="button">${esc(t('dtOpenData'))}</button>
+      <button id="dt-open-logs" class="btn small ghost" type="button">${esc(t('dtOpenLogs'))}</button>
+    </div>
+    <hr>
+    <div class="desktop-actions">
+      <button id="dt-uninstall-keep" class="btn small ghost" type="button" ${uninstalling ? 'disabled' : ''}>${esc(t('dtUninstallKeep'))}</button>
+      <button id="dt-uninstall-purge" class="btn small danger" type="button" ${uninstalling ? 'disabled' : ''}>${esc(t('dtUninstallPurge'))}</button>
+    </div>
+    ${uninstallConfirm ? `
+      <div id="dt-confirm" class="desktop-confirm" role="alertdialog">
+        <p class="${uninstallConfirm === 'purge' ? 'err' : ''}" style="margin:0">${esc(uninstallConfirm === 'purge' ? t('dtConfirmPurge') : t('dtConfirmKeep'))}</p>
+        <div class="desktop-actions" style="margin:0">
+          <button id="dt-confirm-yes" class="btn small ${uninstallConfirm === 'purge' ? 'danger' : ''}" type="button" ${uninstalling ? 'disabled' : ''}>${esc(uninstalling ? t('dtUninstalling') : t('dtConfirmBtn'))}</button>
+          <button id="dt-confirm-no" class="btn small ghost" type="button" ${uninstalling ? 'disabled' : ''}>${esc(t('dtCancelBtn'))}</button>
+        </div>
+      </div>` : ''}
+    ${uninstallResult?.manualPackageCommand ? `
+      <div class="desktop-update-box">
+        <div>${esc(t('dtManualApt'))}</div>
+        <code class="desktop-cmd">${esc(uninstallResult.manualPackageCommand)}</code>
+      </div>` : ''}`;
+
+  $('#dt-autostart').onclick = async () => {
+    const r = await desktop.setAutostart(!autostart);
+    if (desktopInfo) desktopInfo.autostart = Boolean(r?.enabled);
+    renderDesktopApp();
+  };
+  $('#dt-check-update').onclick = async () => {
+    updateChecking = true;
+    renderDesktopApp();
+    try { updateStatus = await desktop.checkUpdate(); } finally { updateChecking = false; renderDesktopApp(); }
+  };
+  const dlBtn = $('#dt-download-update');
+  if (dlBtn) dlBtn.onclick = async () => {
+    updateDownloading = true;
+    updateProgress = { percent: 0 };
+    renderDesktopApp();
+    try {
+      const r = await desktop.downloadUpdate();
+      if (!r?.ok && r?.error) updateStatus = { ...updateStatus, status: 'error', error: r.error };
+    } catch (err) {
+      updateStatus = { ...updateStatus, status: 'error', error: err.message };
+    } finally {
+      updateDownloading = false;
+      renderDesktopApp();
+    }
+  };
+  $('#dt-open-data').onclick = () => desktop.openPath('data');
+  $('#dt-open-logs').onclick = () => desktop.openPath('logs');
+  $('#dt-uninstall-keep').onclick = () => { uninstallConfirm = 'keep'; renderDesktopApp(); };
+  $('#dt-uninstall-purge').onclick = () => { uninstallConfirm = 'purge'; renderDesktopApp(); };
+
+  const cNo = $('#dt-confirm-no');
+  if (cNo) cNo.onclick = () => { uninstallConfirm = null; renderDesktopApp(); };
+  const cYes = $('#dt-confirm-yes');
+  if (cYes) cYes.onclick = async () => {
+    const purge = uninstallConfirm === 'purge';
+    uninstalling = true;
+    renderDesktopApp();
+    try {
+      uninstallResult = await desktop.uninstall({ purge });
+      uninstallConfirm = null;
+    } finally {
+      uninstalling = false;
+      await load();
+    }
+  };
 }
 
 // ---------- main card ----------
@@ -536,6 +751,13 @@ document.addEventListener('click', (e) => {
   const b = e.target.closest('.bleep');
   if (b && censor) { b.classList.toggle('shown'); e.preventDefault(); }
 });
+
+if (DESKTOP && desktop.onUpdateProgress) {
+  desktop.onUpdateProgress((p) => {
+    updateProgress = p;
+    if (updateDownloading) renderDesktopApp();
+  });
+}
 
 load().then(() => {
   $('#slogan').textContent = slogans()[0].en;

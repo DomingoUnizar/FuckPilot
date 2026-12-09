@@ -1,0 +1,68 @@
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+const DESKTOP_DIR = path.resolve(__dirname, '..');
+const REPO_ROOT = path.resolve(DESKTOP_DIR, '..');
+const STAGE_CORE = path.join(DESKTOP_DIR, 'stage', 'core');
+
+const CORE_ENTRIES = [
+  'bin',
+  'src',
+  'prompts',
+  'dashboard',
+  'extension',
+  'package.json',
+  'README.md',
+  'README.zh-CN.md',
+  'LICENSE',
+];
+
+function parseVersionArg(argv) {
+  for (let i = 0; i < argv.length; i++) {
+    const a = argv[i];
+    if (a === '--version' && argv[i + 1]) return argv[i + 1];
+    if (a.startsWith('--version=')) return a.slice('--version='.length);
+  }
+  return null;
+}
+
+export function stageCore({ versionOverride = null } = {}) {
+  const rootPkg = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, 'package.json'), 'utf8'));
+  const desktopPkg = JSON.parse(fs.readFileSync(path.join(DESKTOP_DIR, 'package.json'), 'utf8'));
+
+  if (!versionOverride && rootPkg.version !== desktopPkg.version) {
+    throw new Error(`Version mismatch: root package.json (${rootPkg.version}) !== desktop/package.json (${desktopPkg.version})`);
+  }
+
+  fs.rmSync(STAGE_CORE, { recursive: true, force: true });
+  fs.mkdirSync(STAGE_CORE, { recursive: true });
+
+  for (const entry of CORE_ENTRIES) {
+    const src = path.join(REPO_ROOT, entry);
+    if (!fs.existsSync(src)) {
+      throw new Error(`Missing core entry: ${src}`);
+    }
+    fs.cpSync(src, path.join(STAGE_CORE, entry), { recursive: true });
+  }
+
+  if (versionOverride) {
+    const stagedPkgPath = path.join(STAGE_CORE, 'package.json');
+    const stagedPkg = JSON.parse(fs.readFileSync(stagedPkgPath, 'utf8'));
+    stagedPkg.version = versionOverride;
+    fs.writeFileSync(stagedPkgPath, JSON.stringify(stagedPkg, null, 2) + '\n');
+  }
+
+  console.log(`Staged core (${versionOverride || rootPkg.version}) -> ${STAGE_CORE}`);
+  return { stageDir: STAGE_CORE, version: versionOverride || rootPkg.version };
+}
+
+if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  try {
+    stageCore({ versionOverride: parseVersionArg(process.argv.slice(2)) });
+  } catch (err) {
+    console.error(err);
+    process.exit(1);
+  }
+}

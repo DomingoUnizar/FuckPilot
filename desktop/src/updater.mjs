@@ -1,0 +1,353 @@
+import crypto from 'node:crypto';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { spawn } from 'node:child_process';
+import { pipeline } from 'node:stream/promises';
+import { Readable } from 'node:stream';
+
+const DEFAULT_FEED_URL = 'https://api.github.com/repos/DomingoUnizar/FuckPilot/releases/latest';
+const TRUSTED_ASSET_HOSTS = new Set([
+  'objects.githubusercontent.com',
+  'release-assets.githubusercontent.com',
+  'github-releases.githubusercontent.com',
+]);
+
+function parseSemver(raw) {
+  const clean = String(raw || '').trim().replace(/^v/i, '');
+  const m = /^(\d+)\.(\d+)\.(\d+)(?:-([0-9A-Za-z.-]+))?(?:\+.*)?$/.exec(clean);
+  if (!m) throw new Error(`Invalid version: ${raw}`);
+  return {
+    major: Number(m[1]),
+    minor: Number(m[2]),
+    patch: Number(m[3]),
+    pre: m[4] ? m[4].split('.') : [],
+  };
+}
+
+export function compareVersions(a, b) {
+  const pa = parseSemver(a);
+  const pb = parseSemver(b);
+  for (const key of ['major', 'minor', 'patch']) {
+    if (pa[key] !== pb[key]) return pa[key] > pb[key] ? 1 : -1;
+  }
+  if (pa.pre.length === 0 && pb.pre.length === 0) return 0;
+  if (pa.pre.length === 0) return 1;
+  if (pb.pre.length === 0) return -1;
+  const len = Math.max(pa.pre.length, pb.pre.length);
+  for (let i = 0; i < len; i++) {
+    const ia = pa.pre[i];
+    const ib = pb.pre[i];
+    if (ia === undefined) return -1;
+    if (ib === undefined) return 1;
+    const na = /^\d+$/.test(ia) ? Number(ia) : null;
+    const nb = /^\d+$/.test(ib) ? Number(ib) : null;
+    if (na !== null && nb !== null) {
+      if (na !== nb) return na > nb ? 1 : -1;
+    } else if (na !== null) {
+      return -1;
+    } else if (nb !== null) {
+      return 1;
+    } else if (ia !== ib) {
+      return ia > ib ? 1 : -1;
+    }
+  }
+  return 0;
+}
+
+export function parseSha256Sums(text) {
+  const map = new Map();
+  for (const rawLine of String(text || '').split(/\r?\n/)) {
+    const line = rawLine.trim();
+    if (!line || line.startsWith('#')) continue;
+    const m = /^([a-fA-F0-9]{64})\s+[* ]?(.+)$/.exec(line);
+    if (!m) continue;
+    const hex = m[1].toLowerCase();
+    const file = path.basename(m[2].trim().replace(/^\.\//, ''));
+    map.set(file, hex);
+  }
+  return map;
+}
+
+export function validateDownloadUrl(url, { allowLocalhost = false } = {}) {
+  let u;
+  try {
+    u = new URL(url);
+  } catch {
+    throw new Error(`Invalid URL: ${url}`);
+  }
+  if (allowLocalhost && u.protocol === 'http:' && u.hostname === '127.0.0.1') {
+    return u.toString();
+  }
+  if (u.protocol !== 'https:') {
+    throw new Error(`Untrusted URL protocol: ${u.protocol}`);
+  }
+  if (u.hostname === 'github.com' && u.pathname.startsWith('/DomingoUnizar/FuckPilot/')) {
+    return u.toString();
+  }
+  if (u.hostname === 'api.github.com' && u.pathname.startsWith('/repos/DomingoUnizar/FuckPilot/')) {
+    return u.toString();
+  }
+  if (TRUSTED_ASSET_HOSTS.has(u.hostname)) {
+    return u.toString();
+  }
+  throw new Error(`Untrusted update host: ${u.hostname}`);
+}
+
+const ASSET_PATTERNS = {
+  'win32-x64': /^FuckPilot-Setup-.*-x64\.exe$/i,
+  'darwin-arm64': /^FuckPilot-.*-arm64\.dmg$/i,
+  'darwin-x64': /^FuckPilot-.*-x64\.dmg$/i,
+  'linux-x64-appimage': /^FuckPilot-.*-x64\.AppImage$/i,
+  'linux-x64-deb': /^FuckPilot-.*-amd64\.deb$/i,
+};
+
+export function selectReleaseAsset(
+  assets = [],
+  { platform = process.platform, arch = process.arch, isAppImage = !!process.env.APPIMAGE } = {}
+) {
+  let key = `${platform}-${arch}`;
+  if (platform === 'linux' && arch === 'x64') {
+    key = isAppImage ? 'linux-x64-appimage' : 'linux-x64-deb';
+  }
+  const pattern = ASSET_PATTERNS[key];
+  const asset = pattern ? assets.find((a) => pattern.test(a?.name || '')) || null : null;
+  const shaAsset = assets.find((a) => /^SHA256SUMS\.txt$/i.test(a?.name || '')) || null;
+  return { asset, shaAsset };
+}
+
+async function fetchWithValidatedRedirects(url, { allowLocalhost = false, headers = {} } = {}) {
+  let current = validateDownloadUrl(url, { allowLocalhost });
+  for (let hop = 0; hop < 6; hop++) {
+    const res = await fetch(current, { headers, redirect: 'manual' });
+    if (res.status >= 300 && res.status < 400) {
+      const loc = res.headers.get('location');
+      if (!loc) throw new Error(`Redirect missing Location header from ${current}`);
+      current = validateDownloadUrl(new URL(loc, current).toString(), { allowLocalhost });
+      continue;
+    }
+    return res;
+  }
+  throw new Error('Too many redirects while fetching update');
+}
+
+export async function checkForUpdates({
+  currentVersion,
+  feedUrl = process.env.FUCKPILOT_UPDATE_FEED_URL || DEFAULT_FEED_URL,
+  platform = process.platform,
+  arch = process.arch,
+  isAppImage = !!process.env.APPIMAGE,
+} = {}) {
+  const allowLocalhost = Boolean(process.env.FUCKPILOT_UPDATE_FEED_URL);
+  try {
+    const res = await fetchWithValidatedRedirects(feedUrl, {
+      allowLocalhost,
+      headers: {
+        Accept: 'application/vnd.github+json',
+        'User-Agent': 'FuckPilot-Desktop',
+      },
+    });
+    if (!res.ok) {
+      throw new Error(`HTTP ${res.status} checking updates`);
+    }
+    const release = await res.json();
+    const latestVersion = String(release.tag_name || '').trim().replace(/^v/i, '');
+    if (!latestVersion) throw new Error('Release metadata missing tag_name');
+
+    const { asset, shaAsset } = selectReleaseAsset(release.assets || [], { platform, arch, isAppImage });
+    const isNewer = compareVersions(latestVersion, currentVersion) > 0;
+    if (!isNewer) {
+      return {
+        status: 'up_to_date',
+        currentVersion,
+        latestVersion,
+        releaseUrl: release.html_url || '',
+        notes: release.body || '',
+        asset,
+        sha256: null,
+        error: null,
+      };
+    }
+
+    let sha256 = null;
+    if (shaAsset?.browser_download_url && asset) {
+      const shaRes = await fetchWithValidatedRedirects(shaAsset.browser_download_url, {
+        allowLocalhost,
+        headers: { 'User-Agent': 'FuckPilot-Desktop' },
+      });
+      if (!shaRes.ok) {
+        throw new Error(`HTTP ${shaRes.status} fetching SHA256SUMS.txt`);
+      }
+      const sums = parseSha256Sums(await shaRes.text());
+      sha256 = sums.get(asset.name) || null;
+    }
+
+    return {
+      status: asset ? 'available' : 'up_to_date',
+      currentVersion,
+      latestVersion,
+      releaseUrl: release.html_url || '',
+      notes: release.body || '',
+      asset,
+      sha256,
+      hasShaSums: Boolean(shaAsset),
+      error: null,
+    };
+  } catch (err) {
+    return {
+      status: 'error',
+      currentVersion,
+      latestVersion: null,
+      releaseUrl: '',
+      notes: '',
+      asset: null,
+      sha256: null,
+      error: err.message,
+    };
+  }
+}
+
+function isWritableFile(filePath) {
+  try {
+    fs.accessSync(filePath, fs.constants.W_OK);
+    fs.accessSync(path.dirname(filePath), fs.constants.W_OK);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+function defaultDownloadsDir(app) {
+  try {
+    if (app?.getPath) return app.getPath('downloads');
+  } catch {}
+  return path.join(os.homedir(), 'Downloads');
+}
+
+export async function downloadAndApplyUpdate({
+  updateInfo,
+  onProgress,
+  onBeforeQuit,
+  installDir,
+  app,
+  platform = process.platform,
+  spawnFn = spawn,
+  shellOpenFn,
+  requireSha256 = true,
+} = {}) {
+  const asset = updateInfo?.asset;
+  if (!asset?.browser_download_url || !asset?.name) {
+    throw new Error('No update asset available to download');
+  }
+
+  const allowLocalhost = Boolean(process.env.FUCKPILOT_UPDATE_FEED_URL);
+  const url = validateDownloadUrl(asset.browser_download_url, { allowLocalhost });
+
+  const expectedSha = updateInfo.sha256 ? String(updateInfo.sha256).trim().toLowerCase() : '';
+  if (requireSha256 !== false && !expectedSha) {
+    throw new Error('Missing expected SHA-256 checksum for update');
+  }
+
+  const appImagePath = platform === 'linux' ? process.env.APPIMAGE : '';
+  const writableAppImage = Boolean(appImagePath && isWritableFile(appImagePath));
+
+  let dest;
+  if (platform === 'win32') {
+    dest = path.join(os.tmpdir(), path.basename(asset.name));
+  } else if (writableAppImage) {
+    dest = `${appImagePath}.new`;
+  } else {
+    const dlDir = defaultDownloadsDir(app);
+    fs.mkdirSync(dlDir, { recursive: true });
+    dest = path.join(dlDir, path.basename(asset.name));
+  }
+
+  const partPath = `${dest}.part`;
+  fs.rmSync(partPath, { force: true });
+
+  const res = await fetchWithValidatedRedirects(url, {
+    allowLocalhost,
+    headers: { 'User-Agent': 'FuckPilot-Desktop' },
+  });
+  if (!res.ok || !res.body) {
+    throw new Error(`Download failed: HTTP ${res.status}`);
+  }
+
+  const total = Number(res.headers.get('content-length')) || asset.size || 0;
+  let received = 0;
+  const hash = crypto.createHash('sha256');
+  const reader = res.body.getReader();
+  const outStream = fs.createWriteStream(partPath);
+
+  try {
+    const stream = new Readable({
+      async read() {
+        try {
+          const { done, value } = await reader.read();
+          if (done) {
+            this.push(null);
+            return;
+          }
+          const buf = Buffer.from(value);
+          received += buf.length;
+          hash.update(buf);
+          onProgress?.({
+            received,
+            total,
+            percent: total > 0 ? Math.min(100, Math.round((received / total) * 100)) : null,
+          });
+          this.push(buf);
+        } catch (err) {
+          this.destroy(err);
+        }
+      },
+    });
+    await pipeline(stream, outStream);
+  } catch (err) {
+    fs.rmSync(partPath, { force: true });
+    throw err;
+  }
+
+  const actualSha = hash.digest('hex').toLowerCase();
+  if (expectedSha && actualSha !== expectedSha) {
+    fs.rmSync(partPath, { force: true });
+    throw new Error(`SHA-256 mismatch: expected ${expectedSha}, got ${actualSha}`);
+  }
+
+  fs.rmSync(dest, { force: true });
+  fs.renameSync(partPath, dest);
+
+  const openPath = shellOpenFn || (async (p) => {
+    const electron = await import('electron');
+    return electron.shell.openPath(p);
+  });
+
+  if (platform === 'win32') {
+    const args = ['/S', '/RELAUNCH', ...(installDir ? [`/D=${installDir}`] : [])];
+    const child = spawnFn(dest, args, { detached: true, stdio: 'ignore', windowsHide: false });
+    child.unref?.();
+    await onBeforeQuit?.();
+    return { applied: 'installer_launched', path: dest };
+  }
+
+  if (platform === 'darwin') {
+    await openPath(dest);
+    return { applied: 'opened_dmg', path: dest };
+  }
+
+  if (writableAppImage) {
+    fs.chmodSync(dest, 0o755);
+    fs.renameSync(dest, appImagePath);
+    const child = spawnFn(appImagePath, ['--updated'], { detached: true, stdio: 'ignore' });
+    child.unref?.();
+    await onBeforeQuit?.();
+    return { applied: 'appimage_replaced', path: appImagePath };
+  }
+
+  await openPath(dest);
+  return {
+    applied: 'opened_deb',
+    path: dest,
+    command: `sudo apt install "${dest}"`,
+  };
+}

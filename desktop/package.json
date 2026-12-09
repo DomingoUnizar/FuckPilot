@@ -1,0 +1,27 @@
+{
+  "name": "fuckpilot-desktop",
+  "version": "0.1.0-alpha",
+  "private": true,
+  "description": "Desktop installer and system tray shell for FuckPilot",
+  "homepage": "https://github.com/DomingoUnizar/FuckPilot",
+  "author": "FuckPilot Dev <dev@fuckpilot.local>",
+  "license": "MIT",
+  "type": "module",
+  "main": "src/main.mjs",
+  "scripts": {
+    "build:assets": "node scripts/build-assets.mjs",
+    "fetch:runtime": "node scripts/fetch-runtime.mjs",
+    "stage:core": "node scripts/stage-core.mjs",
+    "pack:dir": "electron-builder --dir",
+    "build:win": "electron-builder --win nsis --x64",
+    "build:mac:arm64": "electron-builder --mac dmg --arm64",
+    "build:mac:x64": "electron-builder --mac dmg --x64",
+    "build:linux": "electron-builder --linux AppImage deb --x64",
+    "smoke": "node test/ci-smoke.mjs"
+  },
+  "devDependencies": {
+    "electron": "45.7.0",
+    "electron-builder": "26.18.0",
+    "rcedit": "^4.0.1"
+  }
+}

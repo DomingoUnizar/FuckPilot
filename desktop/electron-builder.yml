@@ -1,0 +1,74 @@
+appId: dev.fuckpilot.desktop
+productName: FuckPilot
+directories:
+  output: dist
+  buildResources: build
+files:
+  - src/**/*
+  - assets/**/*
+  - package.json
+extraResources:
+  - from: stage/core
+    to: core
+  - from: stage/runtime
+    to: runtime
+afterPack: build/after-pack.mjs
+win:
+  target:
+    - target: nsis
+      arch:
+        - x64
+  artifactName: FuckPilot-Setup-${version}-${arch}.${ext}
+  signAndEditExecutable: false
+  icon: build/icon.ico
+nsis:
+  oneClick: false
+  perMachine: false
+  allowToChangeInstallationDirectory: true
+  createDesktopShortcut: true
+  createStartMenuShortcut: true
+  shortcutName: FuckPilot
+  runAfterFinish: true
+  deleteAppDataOnUninstall: false
+  installerLanguages:
+    - zh_CN
+    - en_US
+  language: "2052"
+  include: build/installer.nsh
+mac:
+  target:
+    - target: dmg
+      arch:
+        - arm64
+        - x64
+  artifactName: FuckPilot-${version}-${arch}.${ext}
+  icon: build/icon.icns
+  category: public.app-category.developer-tools
+  hardenedRuntime: false
+dmg:
+  contents:
+    - x: 130
+      y: 220
+    - x: 410
+      y: 220
+      type: link
+      path: /Applications
+linux:
+  target:
+    - target: AppImage
+      arch:
+        - x64
+    - target: deb
+      arch:
+        - x64
+  icon: build/icons
+  category: Development
+appImage:
+  artifactName: FuckPilot-${version}-${arch}.${ext}
+deb:
+  packageName: fuckpilot
+  artifactName: FuckPilot-${version}-amd64.deb
+  afterRemove: build/deb-postrm.sh
+  fpm:
+    - --before-remove
+    - build/deb-prerm.sh

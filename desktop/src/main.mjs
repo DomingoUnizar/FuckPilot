@@ -1,0 +1,452 @@
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+import { app, BrowserWindow, globalShortcut, ipcMain, Notification, shell } from 'electron';
+import {
+  bootstrapDesktop,
+  getAutostartState,
+  resolveBundledNode,
+  resolveCoreDir,
+  resolveDesktopExecutable,
+  setAutostart,
+} from './bootstrap.mjs';
+import { createTray } from './tray.mjs';
+import { checkForUpdates, downloadAndApplyUpdate } from './updater.mjs';
+import { performDesktopUninstall } from './uninstall.mjs';
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+const DESKTOP_DIR = path.resolve(__dirname, '..');
+const DESKTOP_PKG = JSON.parse(fs.readFileSync(path.join(DESKTOP_DIR, 'package.json'), 'utf8'));
+const DESKTOP_VERSION = DESKTOP_PKG.version;
+
+const args = process.argv.slice(1);
+const isUninstallCleanup = args.includes('--uninstall-cleanup');
+const isPurge = args.includes('--purge');
+const isBackground = args.includes('--background');
+const isSmokeTest = args.includes('--smoke-test');
+
+const coreDir = resolveCoreDir(app);
+
+async function importCore(relPath) {
+  return import(pathToFileURL(path.join(coreDir, relPath)).href);
+}
+
+if (isUninstallCleanup) {
+  try {
+    const installer = await importCore('src/installer.mjs');
+    await installer.uninstall({ purge: isPurge, desktop: true });
+  } catch (err) {
+    console.error(err);
+    app.exit(1);
+  }
+  app.exit(0);
+}
+
+const allowMulti = process.env.FUCKPILOT_ALLOW_MULTI_INSTANCE === '1';
+if (!allowMulti && !app.requestSingleInstanceLock()) {
+  app.quit();
+  process.exit(0);
+}
+
+let mainWindow = null;
+let trayCtrl = null;
+let srv = null;
+let isQuitting = false;
+let trayCreated = false;
+let updateState = null;
+
+function showDashboard() {
+  if (!mainWindow || mainWindow.isDestroyed()) return;
+  if (mainWindow.isMinimized()) mainWindow.restore();
+  mainWindow.show();
+  mainWindow.focus();
+}
+
+app.on('second-instance', () => {
+  showDashboard();
+});
+
+app.on('window-all-closed', (e) => {
+  if (!isQuitting) e.preventDefault?.();
+});
+
+app.on('before-quit', () => {
+  isQuitting = true;
+  try {
+    globalShortcut.unregisterAll();
+  } catch {}
+});
+
+app.on('will-quit', async () => {
+  try {
+    trayCtrl?.destroy();
+  } catch {}
+  try {
+    await srv?.close?.();
+  } catch {}
+});
+
+function resolveWindowIcon() {
+  if (app.isPackaged) {
+    return process.platform === 'win32'
+      ? path.join(DESKTOP_DIR, 'assets', 'tray-active.ico')
+      : path.join(DESKTOP_DIR, 'assets', 'tray-active.png');
+  }
+  return process.platform === 'win32'
+    ? path.join(DESKTOP_DIR, 'build', 'icon.ico')
+    : path.join(DESKTOP_DIR, 'build', 'icons', '256x256.png');
+}
+
+async function main() {
+  await app.whenReady();
+
+  const bundledNode = resolveBundledNode(app);
+  const desktopExecutable = resolveDesktopExecutable();
+
+  await bootstrapDesktop({ app, coreDir, bundledNode, desktopExecutable });
+
+  const [
+    { startServer, roastNow },
+    { loadConfig, saveConfig, getApiKey },
+    { fpPaths },
+    { readState },
+    { HOOK_ADAPTERS, adapterStatus },
+    { isValidNodeCommand, defaultScriptPath },
+    { localDate },
+  ] = await Promise.all([
+    importCore('src/daemon/server.mjs'),
+    importCore('src/config.mjs'),
+    importCore('src/paths.mjs'),
+    importCore('src/store.mjs'),
+    importCore('src/adapters/index.mjs'),
+    importCore('src/adapters/common.mjs'),
+    importCore('src/util.mjs'),
+  ]);
+
+  srv = await startServer({
+    quiet: true,
+    enableHotkey: false,
+    manageSignals: false,
+    onShutdown: () => {
+      isQuitting = true;
+      app.quit();
+    },
+    onStateChange: () => {
+      trayCtrl?.refresh();
+    },
+  });
+
+  const dashboardOrigin = `http://127.0.0.1:${srv.port}`;
+
+  const getTrayState = () => {
+    const st = readState();
+    const today = st.daily[localDate()] || { roasts: 0 };
+    return {
+      hasKey: Boolean(getApiKey().key),
+      todayRoasts: today.roasts || 0,
+    };
+  };
+
+  const runRoastNow = async () => {
+    try {
+      const res = await roastNow();
+      if (res?.ok && Notification.isSupported()) {
+        new Notification({
+          title: 'FuckPilot',
+          body: res.message || `Roast ${res.delivery || 'sent'} -> ${res.target || ''}`,
+        }).show();
+      }
+      trayCtrl?.refresh();
+      return res;
+    } catch {
+      return { ok: false, reason: 'error' };
+    }
+  };
+
+  const rescanAdapters = async () => {
+    const cfg = loadConfig();
+    const script = cfg.installedScript || defaultScriptPath();
+    const opts = {
+      script,
+      nodeOnPath: null,
+      nodePath: cfg.installedRuntime || bundledNode,
+    };
+    for (const a of Object.values(HOOK_ADAPTERS)) {
+      try {
+        if (a.detect().present && !a.isInstalled()) {
+          const perAdapter = a.id === 'codex'
+            ? { ...opts, preserveValid: (h) => isValidNodeCommand(h?.command, script) }
+            : opts;
+          a.install(perAdapter);
+        }
+      } catch {}
+    }
+    trayCtrl?.refresh();
+    return adapterStatus();
+  };
+
+  const runUpdateCheck = async () => {
+    updateState = await checkForUpdates({
+      currentVersion: DESKTOP_VERSION,
+      platform: process.platform,
+      arch: process.arch,
+      isAppImage: Boolean(process.env.APPIMAGE),
+    });
+    trayCtrl?.refresh();
+    return updateState;
+  };
+
+  try {
+    trayCtrl = await createTray({
+      app,
+      coreDir,
+      getState: getTrayState,
+      getConfig: loadConfig,
+      getAutostart: () => getAutostartState({ app, desktopExecutable }),
+      getUpdateState: () => updateState,
+      onOpenDashboard: showDashboard,
+      onToggleEnabled: (enabled) => {
+        saveConfig({ enabled });
+        trayCtrl?.refresh();
+      },
+      onRoastNow: runRoastNow,
+      onSetFire: (fireLevel) => {
+        saveConfig({ fireLevel });
+        trayCtrl?.refresh();
+      },
+      onToggleAutostart: async (enabled) => {
+        await setAutostart(enabled, { app, desktopExecutable, coreDir });
+        trayCtrl?.refresh();
+      },
+      onCheckUpdate: async () => {
+        await runUpdateCheck();
+        showDashboard();
+      },
+      onRescan: rescanAdapters,
+      onQuit: () => {
+        isQuitting = true;
+        app.quit();
+      },
+    });
+    trayCreated = true;
+  } catch {
+    trayCreated = false;
+  }
+
+  try {
+    globalShortcut.register('CommandOrControl+Alt+Shift+F', () => {
+      runRoastNow();
+    });
+  } catch {}
+
+  mainWindow = new BrowserWindow({
+    width: 720,
+    height: 860,
+    minWidth: 420,
+    minHeight: 600,
+    show: !isBackground && !isSmokeTest,
+    title: 'FuckPilot',
+    icon: resolveWindowIcon(),
+    webPreferences: {
+      contextIsolation: true,
+      nodeIntegration: false,
+      sandbox: true,
+      preload: path.join(__dirname, 'preload.cjs'),
+      additionalArguments: [
+        `--fp-version=${DESKTOP_VERSION}`,
+        `--fp-appimage=${process.env.APPIMAGE ? '1' : '0'}`,
+      ],
+    },
+  });
+
+  mainWindow.setMenuBarVisibility?.(false);
+
+  mainWindow.webContents.on('will-navigate', (event, targetUrl) => {
+    try {
+      const u = new URL(targetUrl);
+      if (u.origin !== dashboardOrigin) {
+        event.preventDefault();
+      }
+    } catch {
+      event.preventDefault();
+    }
+  });
+
+  mainWindow.webContents.setWindowOpenHandler(({ url }) => {
+    try {
+      const u = new URL(url);
+      if (u.protocol === 'https:') shell.openExternal(url);
+    } catch {}
+    return { action: 'deny' };
+  });
+
+  mainWindow.on('close', (event) => {
+    if (!isQuitting) {
+      event.preventDefault();
+      mainWindow.hide();
+    }
+  });
+
+  ipcMain.handle('fp:get-info', () => ({
+    version: DESKTOP_VERSION,
+    platform: process.platform,
+    arch: process.arch,
+    isAppImage: Boolean(process.env.APPIMAGE),
+    isPackaged: Boolean(app.isPackaged),
+    port: srv.port,
+    autostart: getAutostartState({ app, desktopExecutable }),
+    updateState,
+    coreDir,
+    dataDir: fpPaths().home,
+  }));
+
+  ipcMain.handle('fp:set-autostart', async (_event, enabled) => {
+    const actual = await setAutostart(Boolean(enabled), { app, desktopExecutable, coreDir });
+    trayCtrl?.refresh();
+    return { ok: true, enabled: actual };
+  });
+
+  ipcMain.handle('fp:check-update', async () => runUpdateCheck());
+
+  ipcMain.handle('fp:download-update', async () => {
+    if (!updateState || updateState.status !== 'available') {
+      await runUpdateCheck();
+    }
+    if (!updateState || updateState.status !== 'available') {
+      return { ok: false, error: updateState?.error || 'No update available' };
+    }
+    const result = await downloadAndApplyUpdate({
+      updateInfo: updateState,
+      app,
+      installDir: app.isPackaged && process.platform === 'win32' ? path.dirname(process.execPath) : undefined,
+      onProgress: (progress) => {
+        if (mainWindow && !mainWindow.isDestroyed()) {
+          mainWindow.webContents.send('fp:update-progress', progress);
+        }
+      },
+      onBeforeQuit: async () => {
+        isQuitting = true;
+        try {
+          await srv?.close?.();
+        } catch {}
+        app.quit();
+      },
+    });
+    return { ok: true, ...result };
+  });
+
+  ipcMain.handle('fp:rescan-agents', async () => ({
+    ok: true,
+    adapters: await rescanAdapters(),
+  }));
+
+  ipcMain.handle('fp:hide-to-tray', () => {
+    mainWindow?.hide();
+    return { ok: true };
+  });
+
+  ipcMain.handle('fp:open-path', async (_event, kind) => {
+    const paths = fpPaths();
+    const map = {
+      data: paths.home,
+      logs: paths.logs,
+      extension: path.join(coreDir, 'extension'),
+    };
+    const target = map[kind];
+    if (!target) return { ok: false, error: 'Unknown path kind' };
+    fs.mkdirSync(target, { recursive: true });
+    const errMsg = await shell.openPath(target);
+    return errMsg ? { ok: false, error: errMsg } : { ok: true, path: target };
+  });
+
+  ipcMain.handle('fp:open-external', async (_event, targetUrl) => {
+    const u = new URL(String(targetUrl || ''));
+    if (u.protocol !== 'https:') {
+      throw new Error('Only https URLs are allowed');
+    }
+    await shell.openExternal(u.toString());
+    return { ok: true };
+  });
+
+  ipcMain.handle('fp:uninstall', async (_event, opts = {}) =>
+    performDesktopUninstall({
+      purge: Boolean(opts?.purge),
+      app,
+      coreDir,
+      desktopExecutable,
+      onBeforeQuit: async () => {
+        isQuitting = true;
+        try {
+          await srv?.close?.();
+        } catch {}
+      },
+    })
+  );
+
+  ipcMain.handle('fp:ack-onboarding', () => {
+    saveConfig({ onboardingDone: true });
+    return { ok: true };
+  });
+
+  ipcMain.handle('fp:ack-codex-trust', () => {
+    saveConfig({ codexTrustAcknowledged: true });
+    return { ok: true };
+  });
+
+  const loaded = new Promise((resolve) => {
+    mainWindow.webContents.once('did-finish-load', resolve);
+  });
+  await mainWindow.loadURL(`${dashboardOrigin}/`);
+  await loaded;
+
+  if (isSmokeTest) {
+    const preloadOk = await mainWindow.webContents.executeJavaScript(
+      'Boolean(window.fuckpilotDesktop && typeof window.fuckpilotDesktop.getInfo === "function")'
+    );
+    let pingOk = false;
+    try {
+      const pingRes = await fetch(`${dashboardOrigin}/api/ping`);
+      pingOk = pingRes.ok;
+    } catch {}
+
+    const report = {
+      ok: Boolean(preloadOk && pingOk),
+      preloadOk: Boolean(preloadOk),
+      pingOk,
+      trayCreated,
+      autostartRegistered: getAutostartState({ app, desktopExecutable }),
+      port: srv.port,
+      version: DESKTOP_VERSION,
+      platform: process.platform,
+      arch: process.arch,
+    };
+    if (process.env.FUCKPILOT_SMOKE_REPORT) {
+      fs.mkdirSync(path.dirname(process.env.FUCKPILOT_SMOKE_REPORT), { recursive: true });
+      fs.writeFileSync(process.env.FUCKPILOT_SMOKE_REPORT, JSON.stringify(report, null, 2));
+    }
+
+    isQuitting = true;
+    try {
+      globalShortcut.unregisterAll();
+    } catch {}
+    try {
+      trayCtrl?.destroy();
+    } catch {}
+    try {
+      await srv?.close?.();
+    } catch {}
+    app.exit(report.ok ? 0 : 1);
+    return;
+  }
+
+  if (loadConfig().autoCheckUpdates !== false) {
+    setTimeout(() => {
+      runUpdateCheck().catch(() => {});
+    }, 30000).unref();
+  }
+}
+
+main().catch((err) => {
+  console.error(err);
+  process.exit(1);
+});
