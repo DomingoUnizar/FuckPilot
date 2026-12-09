@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>FuckPilot · 真实运行回放</title>
+  <link rel="icon" href="../../dashboard/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="demo.css">
+</head>
+<body>
+  <div class="stage">
+    <section class="chat" aria-label="agent conversation">
+      <header class="chat-head">
+        <span class="dot r"></span><span class="dot y"></span><span class="dot g"></span>
+        <span id="agent-title" class="chat-title">Agent</span>
+      </header>
+      <ol id="feed" class="feed"></ol>
+    </section>
+    <aside class="fp">
+      <div class="card">
+        <div class="brand-row">
+          <img class="flame" src="../../dashboard/logo.svg" alt="">
+          <div><h1>FuckPilot</h1><p id="slogan" class="slogan">Automate everything. Even your rage.</p></div>
+          <span id="pill" class="pill on">监听中</span>
+        </div>
+        <hr>
+        <div class="stats">
+          <div><span>今日代骂</span><b id="s1" class="hot">0</b></div>
+          <div><span>节省打字</span><b id="s2">0</b></div>
+          <div><span>愤怒指数</span><b id="s3">—</b></div>
+        </div>
+        <hr>
+        <div id="verdict" class="verdict idle"><span class="label">等着它犯蠢…</span></div>
+      </div>
+      <p id="caption" class="caption"></p>
+    </aside>
+  </div>
+  <div id="outro" class="outro" hidden>
+    <img src="../../dashboard/logo.svg" alt="">
+    <h2>Automate everything. Even your rage.</h2>
+    <p>用户负责提需求，智能体负责干活，FuckPilot 负责骂智能体。</p>
+    <code>irm https://raw.githubusercontent.com/DomingoUnizar/fuckpilot/main/scripts/install.ps1 | iex</code>
+  </div>
+  <button id="replay" class="replay" type="button">↻ 重播</button>
+  <script src="demo.js"></script>
+</body>
+</html>

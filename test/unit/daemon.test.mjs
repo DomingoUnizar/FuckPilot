@@ -1,0 +1,133 @@
+// The daemon's HTTP surface: auth, host checks, state, config, extension bridge, export.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import { isolate, fakeDeepSeek, ROAST } from './helpers.mjs';
+
+const env = isolate('daemon');
+process.env.FUCKPILOT_NO_HOTKEY = '1';
+const ds = await fakeDeepSeek();
+const { saveConfig, saveApiKey } = await import('../../src/config.mjs');
+saveConfig({ baseUrl: ds.baseUrl, sessionCooldownSec: 0, port: 23990 });
+const { startServer, exportSnapshot } = await import('../../src/daemon/server.mjs');
+const srv = await startServer({ quiet: true });
+const base = `http://127.0.0.1:${srv.port}`;
+const H = { 'x-fuckpilot-token': srv.token, 'Content-Type': 'application/json' };
+const EXT = { Origin: 'chrome-extension://abcdefghijklmnop', 'Content-Type': 'application/json' };
+
+test('dashboard is served with the token injected and a strict CSP', async () => {
+  const r = await fetch(base + '/');
+  assert.equal(r.status, 200);
+  const html = await r.text();
+  assert.match(html, new RegExp(`content="${srv.token}"`));
+  assert.match(r.headers.get('content-security-policy'), /script-src 'self'/);
+  assert.equal((await fetch(base + '/app.js')).status, 200);
+  assert.equal((await fetch(base + '/../package.json')).status, 404);
+});
+
+test('API refuses callers without the token or an extension origin', async () => {
+  assert.equal((await fetch(base + '/api/state')).status, 403);
+  assert.equal((await fetch(base + '/api/state', { headers: { Origin: 'https://evil.example' } })).status, 403);
+  const ext = await fetch(base + '/api/state', { headers: EXT });
+  assert.equal(ext.status, 403); // extensions only get the web bridge
+  assert.equal((await fetch(base + '/api/state', { headers: H })).status, 200);
+});
+
+test('DNS-rebinding guard: wrong Host header is rejected', async () => {
+  const http = await import('node:http');
+  const status = await new Promise((resolve) => {
+    http.get({ host: '127.0.0.1', port: srv.port, path: '/api/ping', headers: { Host: 'evil.example:' + srv.port } }, (res) => resolve(res.statusCode));
+  });
+  assert.equal(status, 421);
+});
+
+test('config updates are whitelisted and sanitized', async () => {
+  const r = await (await fetch(base + '/api/config', { method: 'POST', headers: H, body: JSON.stringify({ fireLevel: 9, persona: 'yin_yang', baseUrl: 'https://evil.example' }) })).json();
+  assert.equal(r.config.fireLevel, 5);
+  assert.equal(r.config.persona, 'yin_yang');
+  assert.equal(r.config.baseUrl, ds.baseUrl);
+});
+
+test('key endpoint rejects malformed keys without calling out', async () => {
+  const before = ds.requests.length;
+  const r = await (await fetch(base + '/api/key', { method: 'POST', headers: H, body: JSON.stringify({ apiKey: 'hello' }) })).json();
+  assert.deepEqual(r, { ok: false, reason: 'format' });
+  assert.equal(ds.requests.length, before);
+});
+
+test('key endpoint verifies the key against the API before saving it', async () => {
+  ds.pushRaw('{"ok":true}');
+  const r = await (await fetch(base + '/api/key', { method: 'POST', headers: H, body: JSON.stringify({ apiKey: 'sk-abcdefghijklmnopqrstuvwx' }) })).json();
+  assert.equal(r.ok, true);
+  const st = await (await fetch(base + '/api/state', { headers: H })).json();
+  assert.equal(st.key.present, true);
+  assert.equal(st.key.masked, 'sk-ab••••uvwx');
+  assert.ok(!JSON.stringify(st).includes('sk-abcdefghijklmnopqrstuvwx'));
+});
+
+test('a DeepSeek key already in the environment is offered, and adopted only on request', async () => {
+  const { saveApiKey: save } = await import('../../src/config.mjs');
+  save('');
+  process.env.CODEX_DEEPSEEK_OFFICIAL_API_KEY = 'sk-detecteddetecteddetected';
+  let st = await (await fetch(base + '/api/state', { headers: H })).json();
+  assert.equal(st.key.present, false, 'never used silently');
+  assert.deepEqual(st.key.detected, [{ source: 'CODEX_DEEPSEEK_OFFICIAL_API_KEY', masked: 'sk-de••••cted' }]);
+  assert.equal((await (await fetch(base + '/api/key/use-detected', { method: 'POST', headers: H, body: JSON.stringify({ source: 'PATH' }) })).json()).ok, false);
+  ds.pushRaw('{"ok":true}');
+  const r = await (await fetch(base + '/api/key/use-detected', { method: 'POST', headers: H, body: JSON.stringify({ source: 'CODEX_DEEPSEEK_OFFICIAL_API_KEY' }) })).json();
+  assert.equal(r.ok, true);
+  assert.equal(ds.requests.at(-1).headers.authorization, 'Bearer sk-detecteddetecteddetected');
+  st = await (await fetch(base + '/api/state', { headers: H })).json();
+  assert.equal(st.key.present, true);
+  delete process.env.CODEX_DEEPSEEK_OFFICIAL_API_KEY;
+});
+
+test('browser bridge: a web turn is judged and the roast comes back for the extension to send', async () => {
+  saveConfig({ fireLevel: 3, persona: 'grumpy_senior' });
+  saveApiKey('sk-testkeytestkeytestkey');
+  const hello = await (await fetch(base + '/api/web/hello', { method: 'POST', headers: EXT, body: JSON.stringify({ platform: 'chatgpt' }) })).json();
+  assert.equal(hello.ok, true);
+  assert.equal(hello.hasKey, true);
+  ds.push({ ...ROAST, crimes: ['perfunctory'], roast: '让你写代码，你给我写散文？' });
+  const r = await (await fetch(base + '/api/web/turn', { method: 'POST', headers: EXT, body: JSON.stringify({ platform: 'chatgpt', conversationId: 'abc-123', userText: '给我一个可运行的 Python 脚本，统计文件行数', assistantText: '统计行数有很多方法，你可以考虑使用各种工具……', messageId: 'm1' }) })).json();
+  assert.equal(r.action, 'roast');
+  assert.match(r.message, /写散文/);
+  const del = await fetch(base + '/api/web/delivered', { method: 'POST', headers: EXT, body: JSON.stringify({ recordId: r.recordId, ok: true }) });
+  assert.equal(del.status, 200);
+  const st = await (await fetch(base + '/api/state', { headers: H })).json();
+  const rec = st.recent.find((x) => x.id === r.recordId);
+  assert.equal(rec.delivered, true);
+  assert.equal(rec.deliveredVia, 'extension');
+  assert.equal(rec.agentName, 'ChatGPT');
+  assert.ok(st.adapters.find((a) => a.id === 'chatgpt-web').lastSeen > 0);
+});
+
+test('roast-now on the latest web session queues it for the extension to pick up', async () => {
+  ds.push({ ...ROAST, roast: '用户按了快捷键，说明你真的很欠。' });
+  const r = await (await fetch(base + '/api/roast-now', { method: 'POST', headers: H, body: '{}' })).json();
+  assert.equal(r.ok, true);
+  assert.equal(r.delivery, 'queued');
+  const p = await (await fetch(base + '/api/web/pending?platform=chatgpt&conversationId=abc-123', { headers: EXT })).json();
+  assert.equal(p.items.length, 1);
+  assert.match(p.items[0].text, /快捷键/);
+  const again = await (await fetch(base + '/api/web/pending?platform=chatgpt&conversationId=abc-123', { headers: EXT })).json();
+  assert.equal(again.items.length, 0);
+});
+
+test('export writes a read-only snapshot; redaction strips prompts and paths', async () => {
+  const out = path.join(env.root, 'snap');
+  exportSnapshot(out, { redact: true });
+  const st = JSON.parse(fs.readFileSync(path.join(out, 'state.json'), 'utf8'));
+  assert.ok(fs.existsSync(path.join(out, 'index.html')));
+  assert.equal(st.snapshot.redacted, true);
+  assert.ok(st.recent.length > 0);
+  assert.ok(st.recent.every((r) => r.request === '' && r.cwd === ''));
+  assert.equal(st.key.masked, '');
+});
+
+test.after(async () => {
+  await srv.close();
+  await ds.close();
+  env.cleanup();
+});

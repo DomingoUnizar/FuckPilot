@@ -1,0 +1,52 @@
+{
+  "name": "fuckpilot",
+  "version": "0.1.0",
+  "description": "You prompt. The agent screws up. FuckPilot cusses it out for you. Automatic, context-aware roasting of AI coding agents (Claude Code, Codex, ChatGPT Work, Antigravity, ChatGPT, Claude).",
+  "type": "module",
+  "bin": {
+    "fuckpilot": "bin/fuckpilot.mjs"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "test": "node --test --test-concurrency=1 \"test/unit/*.test.mjs\"",
+    "test:browser": "node test/browser/extension.test.mjs",
+    "release-scan": "node scripts/release-scan.mjs",
+    "e2e:claude": "node test/e2e/claude-code.e2e.mjs",
+    "e2e:codex": "node test/e2e/codex.e2e.mjs"
+  },
+  "keywords": [
+    "ai",
+    "agent",
+    "claude-code",
+    "codex",
+    "antigravity",
+    "chatgpt",
+    "roast",
+    "hooks",
+    "deepseek"
+  ],
+  "license": "MIT",
+  "files": [
+    "bin/",
+    "src/",
+    "prompts/",
+    "dashboard/",
+    "extension/",
+    "scripts/",
+    "README.md",
+    "README.zh-CN.md",
+    "LICENSE"
+  ],
+  "devDependencies": {
+    "playwright": "^1.65.1",
+    "prosemirror-commands": "^1.7.2",
+    "prosemirror-history": "^1.5.3",
+    "prosemirror-keymap": "^1.2.3",
+    "prosemirror-model": "^1.25.13",
+    "prosemirror-schema-basic": "^1.2.5",
+    "prosemirror-state": "^1.4.4",
+    "prosemirror-view": "^1.44.2"
+  }
+}

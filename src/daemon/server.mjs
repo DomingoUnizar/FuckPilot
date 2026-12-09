@@ -1,0 +1,451 @@
+// Local daemon: dashboard, browser-extension bridge, roast-now hotkey. Binds 127.0.0.1 only.
+import http from 'node:http';
+import fs from 'node:fs';
+import path from 'node:path';
+import crypto from 'node:crypto';
+import { fpPaths, DASHBOARD_DIR, EXTENSION_DIR } from '../paths.mjs';
+import { loadConfig, saveConfig, getApiKey, saveApiKey, maskKey, detectKeys, detectedKey } from '../config.mjs';
+import { readState, readRecords, computeStats, updateState, updateRecord, todayBucket } from '../store.mjs';
+import { adapterStatus, HOOK_ADAPTERS } from '../adapters/index.mjs';
+import { handleTurn, enqueue, latestSession, sessionKeyOf } from '../engine.mjs';
+import { PERSONAS, FIRE_LEVELS, LANGUAGES, CRIMES } from '../catalog.mjs';
+import { verifyKey, chatJSON } from '../deepseek.mjs';
+import { buildSystemPrompt, composeMessage, chromeLanguage } from '../prompt.mjs';
+import { normalizeVerdict } from '../judge.mjs';
+import { FP_MARK } from '../transcripts.mjs';
+import { buildEvidence, renderCaseFile } from '../evidence.mjs';
+import { appendLog, readJSON, localDate } from '../util.mjs';
+import { writeDaemonInfo } from '../installer.mjs';
+import { startHotkey } from './hotkey.mjs';
+import { SLOGANS } from '../brand.mjs';
+
+const VERSION = JSON.parse(fs.readFileSync(new URL('../../package.json', import.meta.url), 'utf8')).version;
+const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml', '.png': 'image/png', '.ico': 'image/x-icon', '.woff2': 'font/woff2', '.json': 'application/json' };
+const CONFIG_KEYS = ['enabled', 'fireLevel', 'persona', 'language', 'minSeverity', 'maxChase', 'sessionCooldownSec', 'maxRoastsPerSessionHour', 'dailyCallLimit', 'dailyBudgetUSD', 'judgeMode', 'adapters', 'hotkey', 'uiLanguage'];
+
+function log(m) {
+  appendLog(fpPaths().daemonLog, m);
+}
+
+function loadToken() {
+  const file = path.join(fpPaths().home, 'daemon-token');
+  let token = '';
+  try { token = fs.readFileSync(file, 'utf8').trim(); } catch {}
+  if (!/^[a-f0-9]{48}$/.test(token)) {
+    token = crypto.randomBytes(24).toString('hex');
+    fs.mkdirSync(fpPaths().home, { recursive: true });
+    fs.writeFileSync(file, token, { mode: 0o600 });
+  }
+  return token;
+}
+
+function json(res, status, body, headers = {}) {
+  const text = JSON.stringify(body);
+  res.writeHead(status, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store', ...headers });
+  res.end(text);
+}
+
+function readBody(req, limit = 256 * 1024) {
+  return new Promise((resolve, reject) => {
+    let size = 0;
+    const chunks = [];
+    req.on('data', (c) => {
+      size += c.length;
+      if (size > limit) { reject(Object.assign(new Error('body too large'), { status: 413 })); req.destroy(); return; }
+      chunks.push(c);
+    });
+    req.on('end', () => {
+      const text = Buffer.concat(chunks).toString('utf8');
+      if (!text) return resolve({});
+      try { resolve(JSON.parse(text)); } catch { reject(Object.assign(new Error('bad json'), { status: 400 })); }
+    });
+    req.on('error', reject);
+  });
+}
+
+function catalog() {
+  return { personas: PERSONAS, fireLevels: FIRE_LEVELS, languages: LANGUAGES, crimes: CRIMES };
+}
+
+export function publicState() {
+  const config = loadConfig();
+  const state = readState();
+  const records = readRecords();
+  const key = getApiKey();
+  const today = state.daily[localDate()] || { calls: 0, costUSD: 0, roasts: 0, passes: 0, inputTokens: 0, outputTokens: 0 };
+  const webSeen = state.counters.webSeen || {};
+  const adapters = adapterStatus().map((a) => (a.kind === 'browser' ? { ...a, lastSeen: webSeen[a.id] || 0, installed: !!webSeen[a.id] } : a));
+  const sessions = Object.entries(state.sessions)
+    .map(([k, s]) => ({ key: k, adapter: s.adapter, agentName: s.agentName, model: s.model || '', cwd: s.cwd || '', title: s.title || '', lastSeen: s.lastSeen || 0, chain: s.chain || 0, lastAction: s.lastAction || null }))
+    .sort((a, b) => b.lastSeen - a.lastSeen)
+    .slice(0, 12);
+  const recent = records.filter((r) => r.source !== 'preview').slice(-80).reverse();
+  return {
+    version: VERSION,
+    now: Date.now(),
+    // <app>/bin/fuckpilot.mjs -> <app>/extension
+    extensionDir: config.installedScript ? path.join(path.dirname(path.dirname(config.installedScript)), 'extension') : EXTENSION_DIR,
+    config: Object.fromEntries(Object.entries(config).filter(([k]) => !['installedScript'].includes(k))),
+    key: { present: !!key.key, source: key.source, masked: maskKey(key.key), detected: key.key ? [] : detectKeys() },
+    stats: computeStats(records),
+    budget: { today, dailyCallLimit: config.dailyCallLimit, dailyBudgetUSD: config.dailyBudgetUSD },
+    adapters,
+    sessions,
+    recent,
+    counters: Object.fromEntries(Object.entries(state.counters).filter(([k]) => k !== 'webSeen')),
+    catalog: catalog(),
+    brand: { slogans: SLOGANS },
+  };
+}
+
+// A canned case used only by the "试骂 / preview" button when there is no real case yet. It is labeled as a
+// sample in the UI and the result is never written to the stats.
+const SAMPLE_CASE = {
+  items: [
+    { kind: 'user', text: '登录接口偶尔 500，帮我修好，并把测试跑一遍确认。', human: true },
+    { kind: 'tool', name: 'Edit', input: 'src/auth/login.ts\nnew: // TODO: handle null user\nreturn res.json(user)', output: 'ok', isError: false },
+    { kind: 'tool', name: 'Bash', input: 'npm test', output: 'FAIL src/auth/login.test.ts\n  ✕ returns 401 for unknown user (12 ms)\nTests: 1 failed, 23 passed', isError: true, exitCode: 1 },
+    { kind: 'assistant', text: '我已经修复了登录接口的 500 问题，所有测试都通过了！✅ 如果还有问题，你可以手动清一下缓存再试。' },
+  ],
+};
+
+async function preview(body) {
+  const config = loadConfig();
+  const { key } = getApiKey();
+  if (!key) return { ok: false, reason: 'no_key' };
+  const cfg = { ...config };
+  if (body.persona && PERSONAS[body.persona]) cfg.persona = body.persona;
+  if (body.fireLevel) cfg.fireLevel = Math.min(5, Math.max(1, Number(body.fireLevel) || cfg.fireLevel));
+  if (body.language && LANGUAGES[body.language]) cfg.language = body.language;
+  const today = readState().daily[localDate()] || { calls: 0, costUSD: 0 };
+  if (today.calls >= cfg.dailyCallLimit || today.costUSD >= cfg.dailyBudgetUSD) return { ok: false, reason: 'daily_budget' };
+
+  const ev = buildEvidence({ items: SAMPLE_CASE.items });
+  const caseFile = renderCaseFile(ev, { agentLabel: '某 AI 编程智能体（示例案情）', forced: true });
+  const res = await chatJSON({ apiKey: key, baseUrl: cfg.baseUrl, model: cfg.model, system: buildSystemPrompt(cfg), user: caseFile, temperature: 1.15, maxTokens: 900, timeoutMs: cfg.requestTimeoutMs, retries: 0 });
+  const v = normalizeVerdict(res.data, { fireLevel: cfg.fireLevel, forced: true });
+  updateState((state) => {
+    const b = todayBucket(state);
+    b.calls++;
+    b.costUSD = Math.round((b.costUSD + res.costUSD) * 1e6) / 1e6;
+    b.inputTokens += res.usage?.prompt_tokens || 0;
+    b.outputTokens += res.usage?.completion_tokens || 0;
+  });
+  const lang = chromeLanguage(cfg, SAMPLE_CASE.items[0].text);
+  return { ok: true, sample: true, message: composeMessage({ roast: v.roast, demand: v.demand, crimes: v.crimes, fireLevel: cfg.fireLevel, lang }), verdict: v, costUSD: res.costUSD };
+}
+
+// --- web (browser extension) -------------------------------------------------------
+
+function webAdapterId(platform) {
+  return platform === 'claude' ? 'claude-web' : 'chatgpt-web';
+}
+
+function webItems(body) {
+  const items = [];
+  const hist = Array.isArray(body.history) ? body.history.slice(-6) : [];
+  for (const h of hist) {
+    const text = String(h.text || '').slice(0, 8000);
+    if (!text.trim()) continue;
+    if (h.role === 'user') items.push({ kind: 'user', text, human: !text.includes(FP_MARK), fromFuckPilot: text.includes(FP_MARK) });
+    else items.push({ kind: 'assistant', text });
+  }
+  const userText = String(body.userText || '').slice(0, 12000);
+  const assistantText = String(body.assistantText || '').slice(0, 20000);
+  if (userText) items.push({ kind: 'user', text: userText, human: !userText.includes(FP_MARK), fromFuckPilot: userText.includes(FP_MARK) });
+  if (assistantText) items.push({ kind: 'assistant', text: assistantText });
+  return items;
+}
+
+async function webTurn(body) {
+  const adapter = webAdapterId(body.platform);
+  const conversationId = String(body.conversationId || '').slice(0, 120) || 'new';
+  const items = webItems(body);
+  const sessionKey = sessionKeyOf(adapter, conversationId);
+  updateState((state) => {
+    const s = (state.sessions[sessionKey] ||= {});
+    s.lastTurn = { items: items.slice(-8).map((i) => ({ ...i, text: i.text.slice(0, 6000) })), at: Date.now() };
+    (state.counters.webSeen ||= {})[adapter] = Date.now();
+  });
+  const userText = String(body.userText || '');
+  const continuation = !!body.continuation || userText.includes(FP_MARK);
+  const result = await handleTurn({
+    adapter,
+    sessionId: conversationId,
+    items,
+    lastAssistantMessage: String(body.assistantText || ''),
+    continuation,
+    platform: body.platform === 'claude' ? 'claude.ai' : 'chatgpt.com',
+    title: body.title || '',
+    model: body.model || '',
+    agentName: body.platform !== 'claude' && /chatgpt\.com\/(work|tasks?)\b/i.test(String(body.url || '')) ? 'ChatGPT Work' : undefined,
+    turnId: body.messageId || '',
+    forced: !!body.forced,
+    trigger: body.forced ? 'hotkey' : 'web',
+  });
+  return { action: result.action, message: result.message || '', reason: result.reason || '', recordId: result.record?.id || null };
+}
+
+// --- snapshot export -------------------------------------------------------------------
+
+/**
+ * Write a read-only copy of the cockpit: the dashboard files plus a state.json of the real
+ * records. `redact` drops prompts, claims, evidence and paths so the folder can be shared.
+ */
+export function exportSnapshot(outDir, { redact = false } = {}) {
+  fs.mkdirSync(outDir, { recursive: true });
+  for (const f of fs.readdirSync(DASHBOARD_DIR)) {
+    const src = path.join(DASHBOARD_DIR, f);
+    if (fs.statSync(src).isFile()) fs.copyFileSync(src, path.join(outDir, f));
+  }
+  const st = publicState();
+  st.key = { present: st.key.present, source: st.key.present ? 'set' : 'none', masked: '', detected: [] };
+  st.snapshot = { generatedAt: Date.now(), redacted: redact };
+  if (redact) {
+    st.recent = st.recent.map(({ request, claim, evidence, cwd, sessionId, ...r }) => ({ ...r, request: '', claim: '', evidence: '', cwd: '' }));
+    st.sessions = [];
+    st.extensionDir = '';
+    st.adapters = st.adapters.map(({ configPath, ...a }) => ({ ...a, configPath: '' }));
+  }
+  fs.writeFileSync(path.join(outDir, 'state.json'), JSON.stringify(st, null, 2));
+  return { dir: outDir, records: st.recent.length };
+}
+
+// --- roast now (hotkey) -----------------------------------------------------------------
+
+export async function roastNow() {
+  const state = readState();
+  const target = latestSession(state);
+  if (!target) return { ok: false, reason: 'no_active_session' };
+  const s = target.s;
+  const adapter = s.adapter;
+  const evt = {
+    adapter,
+    sessionId: s.sessionId || target.key.split(':').slice(1).join(':'),
+    cwd: s.cwd,
+    model: s.model,
+    forced: true,
+    trigger: 'hotkey',
+  };
+  if (adapter === 'chatgpt-web' || adapter === 'claude-web') evt.items = s.lastTurn?.items || [];
+  else evt.transcriptPath = s.transcriptPath;
+  const result = await handleTurn(evt);
+  if (result.action !== 'roast') return { ok: false, reason: result.reason || 'nothing_to_roast', target: target.key };
+  const message = result.message;
+  if (adapter === 'antigravity') {
+    const sent = await HOOK_ADAPTERS.antigravity.sendAsUser(evt.sessionId, message);
+    updateRecord(result.record.id, { delivered: sent.ok, deliveredVia: 'agentapi', deliveredAt: Date.now(), deliveryError: sent.ok ? undefined : sent.error });
+    return { ok: sent.ok, target: target.key, delivery: sent.ok ? 'sent' : 'failed', error: sent.error, message };
+  }
+  enqueue(target.key, { text: message, recordId: result.record.id });
+  updateRecord(result.record.id, { delivered: false, deliveredVia: 'queued' });
+  return { ok: true, target: target.key, delivery: 'queued', message };
+}
+
+// --- server -----------------------------------------------------------------------
+
+export async function startServer({ port: wantedPort, quiet = false } = {}) {
+  const config = loadConfig();
+  const token = loadToken();
+  const clients = new Set();
+  const startPort = wantedPort || config.port;
+  let port = startPort;
+
+  const allowedHosts = () => new Set([`127.0.0.1:${port}`, `localhost:${port}`]);
+
+  function authorized(req, url) {
+    const origin = req.headers.origin || '';
+    if (/^(chrome|moz|ms-browser)-extension:\/\//.test(origin)) return 'extension';
+    if (req.headers['x-fuckpilot-token'] === token) return 'token';
+    // EventSource cannot send headers; the dashboard passes the token in the query for the event stream only
+    if (url.pathname === '/api/events' && url.searchParams.get('token') === token) return 'token';
+    return null;
+  }
+
+  function broadcast(event, data) {
+    const payload = `event: ${event}\ndata: ${JSON.stringify(data)}\n\n`;
+    for (const res of clients) {
+      try { res.write(payload); } catch {}
+    }
+  }
+
+  // watch the verdict log so open dashboards update live
+  let lastSize = 0;
+  try { lastSize = fs.statSync(fpPaths().records).size; } catch {}
+  const watcher = setInterval(() => {
+    let size = 0;
+    try { size = fs.statSync(fpPaths().records).size; } catch {}
+    if (size !== lastSize) {
+      lastSize = size;
+      const last = readRecords({ limit: 1 })[0];
+      broadcast('record', last || null);
+    }
+  }, 1200);
+  watcher.unref();
+
+  const server = http.createServer(async (req, res) => {
+    try {
+      if (!allowedHosts().has(String(req.headers.host || '').toLowerCase())) {
+        res.writeHead(421, { 'Content-Type': 'text/plain' });
+        return res.end('misdirected request');
+      }
+      const url = new URL(req.url, `http://127.0.0.1:${port}`);
+      const origin = req.headers.origin || '';
+      const extHeaders = /^(chrome|moz)-extension:\/\//.test(origin)
+        ? { 'Access-Control-Allow-Origin': origin, 'Access-Control-Allow-Headers': 'content-type', 'Access-Control-Allow-Methods': 'GET,POST,OPTIONS', Vary: 'Origin' }
+        : {};
+      if (req.method === 'OPTIONS') {
+        res.writeHead(204, extHeaders);
+        return res.end();
+      }
+
+      if (url.pathname === '/api/ping') return json(res, 200, { ok: true, app: 'fuckpilot', version: VERSION }, extHeaders);
+
+      if (url.pathname.startsWith('/api/')) {
+        const who = authorized(req, url);
+        if (!who) return json(res, 403, { error: 'forbidden' });
+        const body = req.method === 'POST' ? await readBody(req) : {};
+        const route = `${req.method} ${url.pathname}`;
+
+        // routes the browser extension may call
+        if (route === 'POST /api/web/hello') {
+          updateState((state) => { (state.counters.webSeen ||= {})[webAdapterId(body.platform)] = Date.now(); });
+          const c = loadConfig();
+          return json(res, 200, { ok: true, enabled: c.enabled && c.adapters[webAdapterId(body.platform)] !== false, hasKey: !!getApiKey().key, version: VERSION }, extHeaders);
+        }
+        if (route === 'POST /api/web/turn') return json(res, 200, await webTurn(body), extHeaders);
+        if (route === 'POST /api/web/delivered') {
+          if (body.recordId) updateRecord(String(body.recordId), { delivered: !!body.ok, deliveredVia: 'extension', deliveredAt: Date.now(), deliveryError: body.ok ? undefined : String(body.error || '').slice(0, 300) });
+          return json(res, 200, { ok: true }, extHeaders);
+        }
+        if (route === 'GET /api/web/pending') {
+          const platform = url.searchParams.get('platform');
+          const conv = url.searchParams.get('conversationId') || '';
+          const key = sessionKeyOf(webAdapterId(platform), conv);
+          const { takeQueued } = await import('../engine.mjs');
+          const items = takeQueued(key);
+          return json(res, 200, { items: items || [] }, extHeaders);
+        }
+        if (route === 'POST /api/roast-now') {
+          const r = await roastNow();
+          log(`roast-now (${who}): ${r.ok ? `${r.delivery} -> ${r.target}` : `skipped: ${r.reason}`}`);
+          return json(res, 200, r, extHeaders);
+        }
+        if (who === 'extension') return json(res, 403, { error: 'dashboard only' }, extHeaders);
+
+        // dashboard-only routes
+        if (route === 'GET /api/state') return json(res, 200, publicState());
+        if (route === 'POST /api/config') {
+          const patch = Object.fromEntries(Object.entries(body || {}).filter(([k]) => CONFIG_KEYS.includes(k)));
+          saveConfig(patch);
+          broadcast('config', {});
+          return json(res, 200, { ok: true, config: loadConfig() });
+        }
+        if (route === 'POST /api/key') {
+          const apiKey = String(body.apiKey || '').trim();
+          if (!/^sk-[A-Za-z0-9_-]{16,}$/.test(apiKey)) return json(res, 200, { ok: false, reason: 'format' });
+          const cfg = loadConfig();
+          const v = await verifyKey({ apiKey, baseUrl: cfg.baseUrl, model: cfg.model });
+          if (!v.ok) return json(res, 200, { ok: false, reason: v.reason, status: v.status });
+          saveApiKey(apiKey);
+          broadcast('config', {});
+          return json(res, 200, { ok: true, masked: maskKey(apiKey) });
+        }
+        if (route === 'POST /api/key/use-detected') {
+          const apiKey = detectedKey(String(body.source || ''));
+          if (!apiKey) return json(res, 200, { ok: false, reason: 'format' });
+          const cfg = loadConfig();
+          const v = await verifyKey({ apiKey, baseUrl: cfg.baseUrl, model: cfg.model });
+          if (!v.ok) return json(res, 200, { ok: false, reason: v.reason, status: v.status });
+          saveApiKey(apiKey);
+          broadcast('config', {});
+          return json(res, 200, { ok: true, masked: maskKey(apiKey) });
+        }
+        if (route === 'POST /api/key/delete') {
+          saveApiKey('');
+          return json(res, 200, { ok: true });
+        }
+        if (route === 'POST /api/preview') {
+          try { return json(res, 200, await preview(body)); } catch (err) { return json(res, 200, { ok: false, reason: 'judge_error', error: err.message }); }
+        }
+        const m = /^POST \/api\/adapters\/([a-z-]+)\/(install|uninstall)$/.exec(route);
+        if (m) {
+          const a = HOOK_ADAPTERS[m[1]];
+          if (!a) return json(res, 404, { error: 'unknown adapter' });
+          const script = loadConfig().installedScript;
+          const r = m[2] === 'install' ? a.install(script ? { script } : {}) : a.uninstall();
+          return json(res, 200, { ok: true, result: r });
+        }
+        if (route === 'GET /api/events') {
+          res.writeHead(200, { 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-store', Connection: 'keep-alive' });
+          res.write(`event: hello\ndata: {}\n\n`);
+          clients.add(res);
+          const ka = setInterval(() => { try { res.write(': ka\n\n'); } catch {} }, 20000);
+          req.on('close', () => { clearInterval(ka); clients.delete(res); });
+          return;
+        }
+        if (route === 'POST /api/shutdown') {
+          json(res, 200, { ok: true });
+          setTimeout(() => process.exit(0), 100);
+          return;
+        }
+        return json(res, 404, { error: 'not found' });
+      }
+
+      // static dashboard
+      let rel = decodeURIComponent(url.pathname);
+      if (rel === '/' || rel === '') rel = '/index.html';
+      const file = path.join(DASHBOARD_DIR, path.normalize(rel).replace(/^([/\\])+/, ''));
+      if (!file.startsWith(DASHBOARD_DIR)) return json(res, 403, { error: 'forbidden' });
+      let content;
+      try { content = fs.readFileSync(file); } catch { res.writeHead(404); return res.end('not found'); }
+      const ext = path.extname(file).toLowerCase();
+      if (ext === '.html') content = Buffer.from(content.toString('utf8').replace('__FP_TOKEN__', token));
+      res.writeHead(200, {
+        'Content-Type': MIME[ext] || 'application/octet-stream',
+        'Cache-Control': 'no-store',
+        'X-Content-Type-Options': 'nosniff',
+        'Referrer-Policy': 'no-referrer',
+        ...(ext === '.html' ? { 'Content-Security-Policy': "default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; script-src 'self'; connect-src 'self'; frame-ancestors 'none'" } : {}),
+      });
+      res.end(content);
+    } catch (err) {
+      log(`request error: ${err.stack || err.message}`);
+      try { json(res, err.status || 500, { error: err.message }); } catch {}
+    }
+  });
+
+  await new Promise((resolve, reject) => {
+    const tryListen = () => {
+      server.once('error', (err) => {
+        if (err.code === 'EADDRINUSE' && port < startPort + 10) {
+          port++;
+          tryListen();
+        } else reject(err);
+      });
+      server.listen(port, '127.0.0.1', () => resolve());
+    };
+    tryListen();
+  });
+
+  writeDaemonInfo({ pid: process.pid, port, token, startedAt: Date.now(), version: VERSION });
+  log(`daemon listening on http://127.0.0.1:${port} (pid ${process.pid})`);
+  if (!quiet) console.log(`FuckPilot daemon on http://127.0.0.1:${port}`);
+
+  let hotkey = null;
+  if (config.hotkey?.enabled && process.platform === 'win32' && !process.env.FUCKPILOT_NO_HOTKEY) {
+    hotkey = startHotkey({ port, token, combo: config.hotkey.combo, log });
+  }
+
+  const cleanup = () => {
+    try {
+      const info = readJSON(fpPaths().daemonInfo, null);
+      if (info && info.pid === process.pid) fs.unlinkSync(fpPaths().daemonInfo);
+    } catch {}
+    try { hotkey?.stop(); } catch {}
+  };
+  process.on('exit', cleanup);
+  process.on('SIGINT', () => process.exit(0));
+  process.on('SIGTERM', () => process.exit(0));
+  return { server, port, token, close: () => new Promise((r) => { cleanup(); server.close(() => r()); for (const c of clients) try { c.end(); } catch {} }) };
+}

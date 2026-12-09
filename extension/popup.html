@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <title>FuckPilot</title>
+  <style>
+    :root { --text: #111113; --muted: #8a8a90; --line: #ececee; --soft: #f3f3f5; --red: #e5484d; --green: #1e8e3e; --green-soft: #e6f4ea; --red-soft: #fdecec; color-scheme: light; }
+    body { margin: 0; width: 320px; background: #fff; color: var(--text); font: 14px/1.5 -apple-system, "Segoe UI", "PingFang SC", "Microsoft YaHei UI", sans-serif; }
+    header { display: grid; grid-template-columns: auto 1fr auto; gap: 10px; align-items: center; padding: 16px 18px 12px; }
+    header img { width: 34px; height: 34px; }
+    h1 { margin: 0; font-size: 22px; font-weight: 800; letter-spacing: -.02em; }
+    .slogan { margin: 0; color: var(--muted); font-size: 12px; }
+    .pill { border-radius: 999px; padding: 4px 10px; font-size: 12px; font-weight: 700; background: var(--soft); color: var(--muted); white-space: nowrap; }
+    .pill.on { background: var(--green-soft); color: var(--green); }
+    .pill.warn { background: var(--red-soft); color: var(--red); }
+    main { padding: 0 18px 16px; }
+    hr { border: 0; border-top: 1.5px solid var(--line); margin: 0 0 12px; }
+    .stats { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 12px; }
+    .stats span { display: block; color: var(--muted); font-size: 12px; }
+    .stats b { font-size: 28px; line-height: 1.1; font-weight: 800; }
+    .stats .hot { color: var(--red); }
+    .last { background: var(--soft); border-radius: 14px; padding: 10px 12px; white-space: pre-wrap; overflow-wrap: anywhere; max-height: 150px; overflow: auto; margin-bottom: 12px; }
+    .last small { display: block; color: var(--muted); font-size: 11px; margin-bottom: 4px; }
+    a.btn { display: block; text-align: center; background: var(--text); color: #fff; text-decoration: none; font-weight: 700; border-radius: 12px; padding: 9px; }
+    .fine { color: var(--muted); font-size: 11px; margin-top: 10px; }
+  </style>
+</head>
+<body>
+  <header>
+    <img src="icons/128.png" alt="">
+    <div><h1>FuckPilot</h1><p class="slogan">Let AI insult AI.</p></div>
+    <span id="pill" class="pill">…</span>
+  </header>
+  <main>
+    <hr>
+    <div class="stats">
+      <div><span>本浏览器代骂</span><b id="count" class="hot">0</b></div>
+      <div><span>守护进程</span><b id="daemon" style="font-size:15px">…</b></div>
+    </div>
+    <div id="last" class="last" hidden></div>
+    <a id="open" class="btn" href="#" target="_blank" rel="noopener">打开 FuckPilot</a>
+    <div class="fine">Alt+Shift+F：立刻代骂当前标签页里的 AI。只骂 AI，不骂人。</div>
+  </main>
+  <script src="popup.js"></script>
+</body>
+</html>

@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="fp-token" content="__FP_TOKEN__">
+  <meta name="color-scheme" content="light dark">
+  <title>FuckPilot</title>
+  <link rel="icon" href="favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <div id="banner" class="banner" role="status" hidden></div>
+  <main id="main" class="stack">
+    <!-- main card: mirrors the product reference -->
+    <section class="card main-card" aria-labelledby="brand-title">
+      <header class="brand-row">
+        <img class="flame" src="logo.svg" alt="">
+        <div class="brand-text">
+          <h1 id="brand-title">FuckPilot</h1>
+          <p id="slogan" class="slogan">Automate everything. Even your rage.</p>
+        </div>
+        <span id="status" class="pill">…</span>
+      </header>
+      <hr>
+      <div class="stats">
+        <div class="stat"><span class="label" data-i18n="statToday">今日代骂</span><span id="s-today" class="value hot">0</span></div>
+        <div class="stat"><span class="label" data-i18n="statTyped">节省打字</span><span id="s-typed" class="value">0</span></div>
+        <div class="stat"><span class="label" data-i18n="statAnger">愤怒指数</span><span id="s-anger" class="value">—</span></div>
+      </div>
+      <hr>
+      <div class="row">
+        <span class="row-title" data-i18n="auto">自动开喷</span>
+        <button id="master" class="check" type="button" role="switch" aria-checked="false" aria-label="自动开喷"></button>
+      </div>
+      <div class="row">
+        <span class="row-title" data-i18n="fire">火力等级</span>
+        <span id="fire-value" class="row-value">3/5</span>
+      </div>
+      <input id="fire" class="slider" type="range" min="1" max="5" step="1" value="3" aria-label="火力等级">
+      <div class="slider-ends"><span id="fire-min">阴阳怪气</span><span id="fire-max">祖安全开</span></div>
+      <div id="personas" class="pills" role="radiogroup" aria-label="人格"></div>
+      <div id="preview" class="preview" aria-live="polite"></div>
+      <form id="setup" class="setup" hidden>
+        <p class="caption" data-i18n="setupCaption">先装弹药</p>
+        <p class="setup-text" data-i18n="setupText"></p>
+        <div class="setup-row">
+          <input id="key" type="password" autocomplete="off" spellcheck="false" placeholder="sk-…" aria-label="DeepSeek API Key">
+          <button id="key-save" class="btn" type="submit" data-i18n="load">上膛</button>
+        </div>
+        <p id="key-err" class="err" role="alert"></p>
+        <div id="detected" class="detected"></div>
+        <p class="fine"><a href="https://platform.deepseek.com/api_keys" target="_blank" rel="noopener noreferrer" data-i18n="getKey">去拿 Key</a> · <span data-i18n="keyFine"></span></p>
+      </form>
+    </section>
+
+    <section class="card" aria-labelledby="board-title">
+      <div class="card-head">
+        <h2 id="board-title" data-i18n="board">最欠骂排行榜</h2>
+        <button id="share" class="link-btn" type="button" data-i18n="share">晒战绩</button>
+      </div>
+      <p id="totals" class="sub"></p>
+      <ol id="board" class="board"></ol>
+    </section>
+
+    <section class="card" aria-labelledby="log-title">
+      <div class="card-head"><h2 id="log-title" data-i18n="log">骂人记录</h2></div>
+      <div id="filters" class="pills small"></div>
+      <ul id="log" class="log"></ul>
+      <button id="more" class="link-btn more" type="button" hidden></button>
+    </section>
+
+    <section class="card" aria-labelledby="agents-title">
+      <div class="card-head"><h2 id="agents-title" data-i18n="agents">接管状态</h2></div>
+      <p class="sub" data-i18n="agentsHint"></p>
+      <ul id="agents" class="agents"></ul>
+      <div id="ext" class="ext"></div>
+    </section>
+
+    <section class="card" aria-labelledby="ammo-title">
+      <div class="card-head"><h2 id="ammo-title" data-i18n="ammo">弹药与阀门</h2></div>
+      <div id="ammo"></div>
+      <details class="adv">
+        <summary data-i18n="advanced">防失控阀门</summary>
+        <p class="sub" data-i18n="advHint"></p>
+        <div id="adv" class="adv-grid"></div>
+        <button id="adv-save" class="btn ghost" type="button" data-i18n="save">保存</button>
+      </details>
+    </section>
+
+    <footer class="foot">
+      <span data-i18n="footer">只骂 AI，不骂人。</span>
+      <span class="foot-actions">
+        <button id="sfw" class="link-btn" type="button"></button>
+        <button id="lang" class="link-btn" type="button">EN</button>
+        <span id="version"></span>
+      </span>
+    </footer>
+  </main>
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+  <script type="module" src="app.js"></script>
+</body>
+</html>

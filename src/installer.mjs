@@ -1,0 +1,241 @@
+// Install / uninstall FuckPilot: copy the app to ~/.fuckpilot/app, deploy the 破甲提示词,
+// wire every agent found on this machine, register autostart, start the daemon.
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { spawn } from 'node:child_process';
+import { fpPaths, PACKAGE_ROOT, BUNDLED_PROMPT } from './paths.mjs';
+import { ensureDir, readJSON, writeJSONAtomic, isPidAlive, appendLog } from './util.mjs';
+import { HOOK_ADAPTERS } from './adapters/index.mjs';
+import { saveConfig, saveApiKey, loadConfig } from './config.mjs';
+
+const APP_ENTRIES = ['bin', 'src', 'prompts', 'dashboard', 'extension', 'package.json', 'README.md', 'README.zh-CN.md', 'LICENSE'];
+
+export function appScript() {
+  return path.join(fpPaths().app, 'bin', 'fuckpilot.mjs');
+}
+
+function samePath(a, b) {
+  return path.resolve(a).toLowerCase() === path.resolve(b).toLowerCase();
+}
+
+export function copyApp() {
+  const p = fpPaths();
+  if (samePath(PACKAGE_ROOT, p.app)) return { copied: false, app: p.app };
+  const staging = `${p.app}.new`;
+  fs.rmSync(staging, { recursive: true, force: true });
+  ensureDir(staging);
+  for (const entry of APP_ENTRIES) {
+    const src = path.join(PACKAGE_ROOT, entry);
+    if (fs.existsSync(src)) fs.cpSync(src, path.join(staging, entry), { recursive: true });
+  }
+  const old = `${p.app}.old`;
+  fs.rmSync(old, { recursive: true, force: true });
+  if (fs.existsSync(p.app)) fs.renameSync(p.app, old);
+  fs.renameSync(staging, p.app);
+  fs.rmSync(old, { recursive: true, force: true });
+  return { copied: true, app: p.app };
+}
+
+export function deployPrompt() {
+  const p = fpPaths();
+  ensureDir(p.prompts);
+  const bundled = fs.readFileSync(BUNDLED_PROMPT, 'utf8');
+  let backup = null;
+  if (fs.existsSync(p.promptFile)) {
+    const current = fs.readFileSync(p.promptFile, 'utf8');
+    if (current === bundled) return { file: p.promptFile, backup: null, changed: false };
+    backup = path.join(p.prompts, `破甲提示词.${new Date().toISOString().replace(/[:.]/g, '-')}.bak.md`);
+    fs.copyFileSync(p.promptFile, backup);
+  }
+  fs.writeFileSync(p.promptFile, bundled);
+  return { file: p.promptFile, backup, changed: true };
+}
+
+/** `fuckpilot` command in ~/.fuckpilot/bin (the install scripts put that folder on PATH). */
+export function writeShim(script = appScript()) {
+  const dir = ensureDir(fpPaths().bin);
+  if (process.platform === 'win32') {
+    const file = path.join(dir, 'fuckpilot.cmd');
+    fs.writeFileSync(file, `@echo off\r\n"${process.execPath}" "${script}" %*\r\n`);
+    return { file, dir };
+  }
+  const file = path.join(dir, 'fuckpilot');
+  fs.writeFileSync(file, `#!/bin/sh\nexec "${process.execPath}" "${script}" "$@"\n`, { mode: 0o755 });
+  return { file, dir };
+}
+
+// --- autostart ---------------------------------------------------------------
+
+function startupVbsPath() {
+  return path.join(process.env.APPDATA || path.join(os.homedir(), 'AppData', 'Roaming'), 'Microsoft', 'Windows', 'Start Menu', 'Programs', 'Startup', 'FuckPilot.vbs');
+}
+
+function launchAgentPath() {
+  return path.join(os.homedir(), 'Library', 'LaunchAgents', 'dev.fuckpilot.daemon.plist');
+}
+
+function xdgAutostartPath() {
+  return path.join(process.env.XDG_CONFIG_HOME || path.join(os.homedir(), '.config'), 'autostart', 'fuckpilot.desktop');
+}
+
+export function registerAutostart(script = appScript()) {
+  const node = process.execPath;
+  if (process.platform === 'win32') {
+    const file = startupVbsPath();
+    ensureDir(path.dirname(file));
+    // window style 0 = hidden; no console flashes at login
+    const vbs = `' FuckPilot daemon, started hidden at login\r\nSet sh = CreateObject("WScript.Shell")\r\nsh.Run """${node}"" ""${script}"" daemon", 0, False\r\n`;
+    fs.writeFileSync(file, vbs);
+    return { file };
+  }
+  if (process.platform === 'darwin') {
+    const file = launchAgentPath();
+    ensureDir(path.dirname(file));
+    const esc = (s) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;');
+    fs.writeFileSync(
+      file,
+      `<?xml version="1.0" encoding="UTF-8"?>\n<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">\n<plist version="1.0"><dict>\n<key>Label</key><string>dev.fuckpilot.daemon</string>\n<key>ProgramArguments</key><array><string>${esc(node)}</string><string>${esc(script)}</string><string>daemon</string></array>\n<key>RunAtLoad</key><true/>\n<key>StandardErrorPath</key><string>${esc(fpPaths().daemonLog)}</string>\n</dict></plist>\n`
+    );
+    return { file };
+  }
+  const file = xdgAutostartPath();
+  ensureDir(path.dirname(file));
+  fs.writeFileSync(file, `[Desktop Entry]\nType=Application\nName=FuckPilot\nExec="${node}" "${script}" daemon\nX-GNOME-Autostart-enabled=true\nNoDisplay=true\n`);
+  return { file };
+}
+
+export function unregisterAutostart() {
+  for (const f of [startupVbsPath(), launchAgentPath(), xdgAutostartPath()]) {
+    try { fs.unlinkSync(f); } catch {}
+  }
+}
+
+// --- daemon process -----------------------------------------------------------
+
+export function daemonInfo() {
+  const info = readJSON(fpPaths().daemonInfo, null);
+  if (info && isPidAlive(info.pid)) return info;
+  return null;
+}
+
+export async function startDaemon(script = appScript(), { waitMs = 6000 } = {}) {
+  const running = daemonInfo();
+  if (running && (await ping(running.port))) return { started: false, ...running };
+  ensureDir(fpPaths().logs);
+  const child = spawn(process.execPath, [script, 'daemon'], {
+    detached: true,
+    stdio: 'ignore',
+    windowsHide: true,
+    env: { ...process.env },
+  });
+  child.unref();
+  const deadline = Date.now() + waitMs;
+  while (Date.now() < deadline) {
+    await new Promise((r) => setTimeout(r, 200));
+    const info = daemonInfo();
+    if (info && (await ping(info.port))) return { started: true, ...info };
+  }
+  return { started: false, error: 'daemon did not come up; see ' + fpPaths().daemonLog };
+}
+
+export async function stopDaemon() {
+  const info = readJSON(fpPaths().daemonInfo, null);
+  if (!info) return { stopped: false };
+  try {
+    await fetch(`http://127.0.0.1:${info.port}/api/shutdown`, { method: 'POST', headers: { 'x-fuckpilot-token': info.token }, signal: AbortSignal.timeout(2000) });
+  } catch {}
+  await new Promise((r) => setTimeout(r, 400));
+  if (isPidAlive(info.pid)) {
+    try { process.kill(info.pid); } catch {}
+  }
+  try { fs.unlinkSync(fpPaths().daemonInfo); } catch {}
+  return { stopped: true };
+}
+
+export async function ping(port) {
+  try {
+    const r = await fetch(`http://127.0.0.1:${port}/api/ping`, { signal: AbortSignal.timeout(1500) });
+    return r.ok;
+  } catch {
+    return false;
+  }
+}
+
+// --- install / uninstall -----------------------------------------------------------
+
+export async function install({ adapters = null, autostart = true, start = true, dev = false, apiKey = '', log = () => {} } = {}) {
+  const p = fpPaths();
+  ensureDir(p.home);
+  ensureDir(p.data);
+  ensureDir(p.logs);
+  const summary = { app: null, prompt: null, adapters: [], autostart: null, daemon: null, notes: [] };
+
+  const app = dev ? { copied: false, app: PACKAGE_ROOT } : copyApp();
+  summary.app = app.app;
+  const script = dev ? path.join(PACKAGE_ROOT, 'bin', 'fuckpilot.mjs') : appScript();
+  log(`app: ${app.app}`);
+
+  summary.prompt = deployPrompt();
+  log(`破甲提示词: ${summary.prompt.file}${summary.prompt.backup ? ` (old copy saved to ${summary.prompt.backup})` : ''}`);
+
+  if (!fs.existsSync(p.config)) saveConfig({});
+  if (apiKey) saveApiKey(apiKey);
+
+  for (const a of Object.values(HOOK_ADAPTERS)) {
+    const wanted = adapters ? adapters.includes(a.id) : a.detect().present;
+    if (!wanted) {
+      summary.adapters.push({ id: a.id, name: a.name, installed: false, skipped: 'not found on this machine' });
+      continue;
+    }
+    try {
+      const r = a.install({ script });
+      summary.adapters.push({ id: a.id, name: a.name, installed: true, file: r.file, backup: r.backup, note: r.note });
+      if (r.note) summary.notes.push(r.note);
+      log(`${a.name}: hooks written to ${r.file}`);
+    } catch (err) {
+      summary.adapters.push({ id: a.id, name: a.name, installed: false, error: err.message });
+      log(`${a.name}: FAILED ${err.message}`);
+    }
+  }
+
+  try {
+    summary.shim = writeShim(script);
+  } catch (err) {
+    summary.shim = { error: err.message };
+  }
+
+  if (autostart) {
+    try {
+      summary.autostart = registerAutostart(script);
+    } catch (err) {
+      summary.autostart = { error: err.message };
+    }
+  }
+  if (start) {
+    // a running daemon still has the old code loaded; restart it on upgrade
+    if (app.copied && daemonInfo()) await stopDaemon();
+    summary.daemon = await startDaemon(script);
+  }
+  saveConfig({ installedAt: loadConfig().installedAt || Date.now(), installedScript: script });
+  appendLog(p.daemonLog, `installed (dev=${dev}) script=${script}`);
+  return summary;
+}
+
+export async function uninstall({ purge = false } = {}) {
+  const out = { adapters: [], daemon: null, purged: false };
+  out.daemon = await stopDaemon();
+  for (const a of Object.values(HOOK_ADAPTERS)) {
+    try { out.adapters.push({ id: a.id, ...a.uninstall() }); } catch (err) { out.adapters.push({ id: a.id, error: err.message }); }
+  }
+  unregisterAutostart();
+  if (purge) {
+    fs.rmSync(fpPaths().home, { recursive: true, force: true });
+    out.purged = true;
+  }
+  return out;
+}
+
+export function writeDaemonInfo(info) {
+  writeJSONAtomic(fpPaths().daemonInfo, info, 0o600);
+}

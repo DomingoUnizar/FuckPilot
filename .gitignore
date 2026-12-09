@@ -1,0 +1,6 @@
+node_modules/
+test-results/
+*.log
+.DS_Store
+fuckpilot-snapshot/
+docs/demo/_capture/

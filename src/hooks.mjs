@@ -1,0 +1,212 @@
+// Entry point for agent hooks: `fuckpilot hook <adapter>` with the hook payload on stdin.
+// Contract with every agent: always exit 0, never print anything but the agent's hook JSON,
+// and on any internal failure stay silent so the agent carries on as if we were not there.
+import fs from 'node:fs';
+import path from 'node:path';
+import { getHookAdapter, HOOK_ADAPTERS } from './adapters/index.mjs';
+import { readStdin } from './adapters/common.mjs';
+import { updateState, updateRecord } from './store.mjs';
+import { fpPaths } from './paths.mjs';
+import { appendLog, sha1 } from './util.mjs';
+import { actionKey } from './heuristics.mjs';
+import { CRIMES } from './catalog.mjs';
+
+const WATCHDOG_MS = 110000;
+const FAILURE_RE = /(\bFAIL(ED)?\b|\d+ failed|Error:|Traceback \(most recent call last\)|SyntaxError|TypeError|ReferenceError|Cannot find module|ModuleNotFoundError|command not found|is not recognized as|[Ee]xit code:? [1-9]|npm ERR!|error TS\d+|panicked at|BUILD FAILED)/;
+
+function neutral(adapterId, hookEvent) {
+  if (adapterId === 'codex' && hookEvent === 'Stop') return '{}';
+  if (adapterId === 'antigravity') return '{}';
+  return '';
+}
+
+function crimeLabel(crimes = []) {
+  return crimes.map((c) => CRIMES[c]?.zh || c).join(' + ') || '欠骂';
+}
+
+export async function runHook(adapterId) {
+  const log = (m) => appendLog(fpPaths().hookLog, `[${adapterId}] ${m}`);
+  let adapter;
+  try {
+    adapter = getHookAdapter(adapterId);
+  } catch (err) {
+    log(err.message);
+    return finish('');
+  }
+  let hookEvent = 'Stop';
+  const watchdog = setTimeout(() => {
+    log(`watchdog fired during ${hookEvent}`);
+    finish(neutral(adapterId, hookEvent));
+  }, WATCHDOG_MS);
+  watchdog.unref();
+
+  try {
+    const raw = await readStdin();
+    if (process.env.FUCKPILOT_DEBUG_DIR) dumpPayload(adapterId, raw);
+    if (!raw.trim()) return finish(neutral(adapterId, hookEvent));
+    const input = JSON.parse(raw);
+    const evt = adapter.parseHookInput(input);
+    hookEvent = evt.hookEvent;
+    const out = await dispatch(adapter, evt, log);
+    return finish(out ?? neutral(adapterId, hookEvent));
+  } catch (err) {
+    log(`error: ${err.stack || err.message}`);
+    return finish(neutral(adapterId, hookEvent));
+  }
+}
+
+// Test aid only: FUCKPILOT_DEBUG_DIR=<dir> keeps a copy of every hook payload.
+function dumpPayload(adapterId, raw) {
+  try {
+    const dir = process.env.FUCKPILOT_DEBUG_DIR;
+    fs.mkdirSync(dir, { recursive: true });
+    fs.writeFileSync(path.join(dir, `${Date.now()}-${process.pid}-${adapterId}.json`), raw);
+  } catch {}
+}
+
+/** JSON with every non-ASCII character escaped, so no shell code page on the way back can garble it. */
+export function asciiJSON(text) {
+  return String(text).replace(/[\u007f-\uffff]/g, (c) => `\\u${c.charCodeAt(0).toString(16).padStart(4, '0')}`);
+}
+
+let finished = false;
+function finish(text) {
+  if (finished) return;
+  finished = true;
+  if (text) process.stdout.write(asciiJSON(text));
+  // let stdout flush, then leave
+  process.stdout.write('', () => process.exit(0));
+}
+
+async function dispatch(adapter, evt, log) {
+  const { sessionKeyOf } = await import('./engine.mjs');
+  const sessionKey = sessionKeyOf(adapter.id, evt.sessionId);
+
+  if (evt.hookEvent === 'Stop') {
+    if (adapter.shouldJudgeStop && !adapter.shouldJudgeStop(evt)) return adapter.stopOutput({ action: 'pass' });
+    const queued = await takeQueuedFor(sessionKey);
+    if (queued) {
+      log(`deliver queued roast at Stop (${sessionKey})`);
+      return adapter.stopOutput({ action: 'roast', message: queued.text, crimeLabel: queued.crimeLabel });
+    }
+    const { handleTurn } = await import('./engine.mjs');
+    const result = await handleTurn({ ...evt, trigger: 'stop' });
+    log(`stop ${sessionKey}: ${result.action}${result.reason ? ` (${result.reason})` : ''}`);
+    if (result.action === 'roast') {
+      markDelivered(result.record.id, 'hook');
+      return adapter.stopOutput({ ...result, crimeLabel: crimeLabel(result.record.crimes) });
+    }
+    return adapter.stopOutput(result);
+  }
+
+  if (evt.hookEvent === 'UserPromptSubmit') {
+    // a new human turn: start counting repeated actions from zero
+    touch(sessionKey, evt, { lastPromptAt: Date.now(), turnActions: {} });
+    const queued = await takeQueuedFor(sessionKey);
+    if (queued && adapter.midTurnOutput) {
+      log(`deliver queued roast with the next prompt (${sessionKey})`);
+      return adapter.midTurnOutput(`用户的嘴替 FuckPilot 抢先发言（用户按了代骂快捷键）：\n${queued.text}`, 'UserPromptSubmit');
+    }
+    return neutral(adapter.id, 'UserPromptSubmit');
+  }
+
+  if (evt.hookEvent === 'PostToolUse') {
+    const queued = adapter.deliversQueuedAfterTools === false ? null : await takeQueuedFor(sessionKey);
+    if (queued && adapter.midTurnOutput) {
+      log(`deliver queued roast after a tool call (${sessionKey})`);
+      touch(sessionKey, evt);
+      return adapter.midTurnOutput(queued.text, 'PostToolUse');
+    }
+    const loop = trackTool(sessionKey, evt);
+    if (loop && adapter.midTurnOutput) {
+      const { handleTurn } = await import('./engine.mjs');
+      const what = loop.kind === 'circles'
+        ? `这一轮里同一个动作已经做了 ${loop.count} 遍：${loop.command}`
+        : `同一条命令已经连续失败 ${loop.count} 次：${loop.command}`;
+      const result = await handleTurn({ ...evt, trigger: 'loop', lastAssistantMessage: `（还没干完，正在原地打转：${what}）` });
+      log(`loop ${sessionKey}: ${result.action}${result.reason ? ` (${result.reason})` : ''}`);
+      if (result.action === 'roast') {
+        markDelivered(result.record.id, 'hook');
+        return adapter.midTurnOutput(result.message, 'PostToolUse');
+      }
+    }
+    return neutral(adapter.id, 'PostToolUse');
+  }
+
+  return neutral(adapter.id, evt.hookEvent);
+}
+
+function touch(sessionKey, evt, extra = {}) {
+  try {
+    updateState((state) => {
+      const s = (state.sessions[sessionKey] ||= {});
+      s.lastSeen = Date.now();
+      s.adapter = evt.adapter;
+      if (evt.transcriptPath) s.transcriptPath = evt.transcriptPath;
+      if (evt.cwd) s.cwd = evt.cwd;
+      if (evt.sessionId) s.sessionId = evt.sessionId;
+      if (evt.model) s.model = evt.model;
+      Object.assign(s, extra);
+    });
+  } catch {}
+}
+
+async function takeQueuedFor(sessionKey) {
+  const { takeQueued } = await import('./engine.mjs');
+  const items = takeQueued(sessionKey);
+  if (!items || !items.length) return null;
+  for (const it of items) if (it.recordId) markDelivered(it.recordId, 'hook');
+  return { text: items.map((i) => i.text).join('\n\n'), crimeLabel: '快捷键代骂' };
+}
+
+function markDelivered(recordId, via) {
+  try { updateRecord(recordId, { delivered: true, deliveredVia: via, deliveredAt: Date.now() }); } catch {}
+}
+
+/** Remember the last few tool results of a session and spot a "same failing command 3x" loop. */
+function trackTool(sessionKey, evt) {
+  if (!evt.tool) return null;
+  const input = evt.tool.input;
+  const cmd = typeof input === 'string' ? input : input?.command ?? input?.CommandLine ?? JSON.stringify(input ?? '');
+  const resp = typeof evt.tool.response === 'string' ? evt.tool.response : JSON.stringify(evt.tool.response ?? '');
+  const failed = /"is_?error"\s*:\s*true/i.test(resp) || FAILURE_RE.test(resp.slice(0, 20000));
+  const key = sha1(`${evt.tool.name}|${String(cmd).replace(/\s+/g, ' ').trim()}`).slice(0, 16);
+  const filePath = typeof input === 'object' ? input?.file_path ?? input?.path ?? input?.Path : null;
+  const circleKey = actionKey(evt.tool.name, filePath || String(cmd));
+  return updateState((state) => {
+    const s = (state.sessions[sessionKey] ||= {});
+    s.lastSeen = Date.now();
+    s.adapter = evt.adapter;
+    if (evt.transcriptPath) s.transcriptPath = evt.transcriptPath;
+    if (evt.cwd) s.cwd = evt.cwd;
+    s.loopRoasted ||= {};
+    const fresh = (k) => Date.now() - (s.loopRoasted[k] || 0) >= 15 * 60e3;
+
+    // 1. the same command failing three times in a row
+    const recent = [...(s.recentTools || []), { k: key, f: failed }].slice(-5);
+    s.recentTools = recent;
+    const tail = recent.slice(-3);
+    if (tail.length === 3 && tail.every((t) => t.k === key && t.f) && fresh(key)) {
+      s.loopRoasted[key] = Date.now();
+      s.recentTools = [];
+      return { kind: 'failing', command: String(cmd).replace(/\s+/g, ' ').trim().slice(0, 160), count: 3 };
+    }
+
+    // 2. going in circles: the same action (e.g. rereading one file) again and again within one human turn
+    const turn = (s.turnActions ||= {});
+    turn[circleKey] = (turn[circleKey] || 0) + 1;
+    const keys = Object.keys(turn);
+    if (keys.length > 200) delete turn[keys[0]];
+    const ck = `c:${circleKey}`;
+    // only rereads count: editing one file many times or rerunning tests while fixing is normal work
+    if (circleKey.startsWith('读取 ') && turn[circleKey] >= CIRCLE_LIMIT && fresh(ck)) {
+      s.loopRoasted[ck] = Date.now();
+      return { kind: 'circles', command: circleKey.slice(0, 160), count: turn[circleKey] };
+    }
+    return null;
+  });
+}
+
+const CIRCLE_LIMIT = 6;
+
+export { HOOK_ADAPTERS };

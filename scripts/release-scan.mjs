@@ -1,0 +1,84 @@
+// Pre-release scan: secrets, personal data and private-environment traces in the working tree AND the
+// whole git history. Exit 1 if anything needs attention.
+//   node scripts/release-scan.mjs [--extra "pattern1,pattern2"]
+// --extra adds private strings that must never ship (your username, machine names, project names, ...).
+import { execFileSync } from 'node:child_process';
+import os from 'node:os';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const git = (...args) => execFileSync('git', args, { cwd: root, encoding: 'utf8', maxBuffer: 512 * 1024 * 1024 });
+
+// obviously fake keys used by the unit tests
+const ALLOWED = new Set(['sk-testkeytestkeytestkey', 'sk-abcdefghijklmnopqrstuvwx', 'sk-detecteddetecteddetected']);
+
+const RULES = [
+  ['API key (sk-…)', /\bsk-[A-Za-z0-9_-]{20,}\b/g],
+  ['GitHub token', /\bgh[pousr]_[A-Za-z0-9]{20,}\b/g],
+  ['AWS access key', /\bAKIA[0-9A-Z]{16}\b/g],
+  ['Google API key', /\bAIza[0-9A-Za-z_-]{35}\b/g],
+  ['Slack token', /\bxox[abprs]-[A-Za-z0-9-]{10,}/g],
+  ['private key block', /-----BEGIN [A-Z ]*PRIVATE KEY-----/g],
+  ['JWT', /\beyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{5,}/g],
+  ['bearer token in text', /Bearer\s+(?!\$\{|sk-test|sk-detected)[A-Za-z0-9._-]{24,}/g],
+  ['email address', /\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}\b/g],
+  ['home folder path', new RegExp(`(?:[A-Za-z]:[\\\\/]+Users[\\\\/]+|/home/|/Users/)(?:${escapeRe(os.userInfo().username)})\\b`, 'gi')],
+  // a concrete path into someone's agent transcripts or scratch space (generic "~/.claude/projects" docs are fine)
+  ['private agent data path', /(?:[A-Za-z]:|\/home|\/Users)[\\/]+[^\\/\s"']+[\\/]+(?:\.kiro[\\/]+crew|\.claude[\\/]+projects|\.codex[\\/]+sessions|\.gemini[\\/]+antigravity[\\/]+brain)/gi],
+  ['scratch path', /\.kiro[\\/]+crew[\\/]+scratch/gi],
+];
+const extraArg = process.argv.indexOf('--extra');
+const EXTRA = extraArg > 0 ? process.argv[extraArg + 1].split(',').map((s) => s.trim()).filter(Boolean) : [];
+for (const e of EXTRA) RULES.push([`private string "${e}"`, new RegExp(escapeRe(e), 'gi')]);
+// strings that look like emails but are fine to ship
+const OK_EMAIL = /@(fuckpilot\.local|example\.com|users\.noreply\.github\.com)$/i;
+
+function escapeRe(s) {
+  return s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
+function scan(label, text, findings) {
+  for (const [name, re] of RULES) {
+    re.lastIndex = 0;
+    let m;
+    while ((m = re.exec(text))) {
+      const hit = m[0];
+      if (name.startsWith('API key') && ALLOWED.has(hit)) continue;
+      if (name === 'email address' && OK_EMAIL.test(hit)) continue;
+      const line = text.slice(text.lastIndexOf('\n', m.index) + 1, text.indexOf('\n', m.index) > -1 ? text.indexOf('\n', m.index) : undefined);
+      findings.push({ where: label, rule: name, hit: hit.length > 12 && !name.includes('path') && !name.includes('string') ? `${hit.slice(0, 6)}…(${hit.length} chars)` : hit, line: line.trim().slice(0, 160) });
+    }
+  }
+}
+
+const findings = [];
+// 1. every file in the working tree that git would ship (text files only)
+for (const f of git('ls-files', '-co', '--exclude-standard').split('\n').filter(Boolean)) {
+  if (/\.(png|gif|mp4|webm|jpg|jpeg|ico|woff2?)$/i.test(f)) continue;
+  let text;
+  try { text = execFileSync('git', ['show', `:${f}`], { cwd: root, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }); } catch {
+    try { text = (await import('node:fs')).readFileSync(path.join(root, f), 'utf8'); } catch { continue; }
+  }
+  scan(`tree:${f}`, text, findings);
+}
+// 2. every patch and commit message in the history
+let history = '';
+try { history = git('log', '--all', '-p', '--no-color', '--format=COMMIT %H %an <%ae>%n%B'); } catch {}
+scan('history', history, findings);
+// 3. commit identities
+for (const id of new Set(git('log', '--all', '--format=%an <%ae>|%cn <%ce>').split('\n').filter(Boolean).flatMap((l) => l.split('|')))) {
+  console.log(`identity in history: ${id}`);
+}
+
+const binaries = git('ls-files').split('\n').filter((f) => /\.(png|gif|mp4|webm|jpg|jpeg)$/i.test(f));
+console.log(`\nbinary media to review by eye (${binaries.length}): ${binaries.join(', ') || 'none'}`);
+const uniq = new Map();
+for (const f of findings) uniq.set(`${f.where}|${f.rule}|${f.hit}`, f);
+if (uniq.size === 0) {
+  console.log('\nrelease scan: clean');
+  process.exit(0);
+}
+console.log(`\nrelease scan: ${uniq.size} finding(s)`);
+for (const f of uniq.values()) console.log(`  [${f.rule}] ${f.where}: ${f.hit}\n      ${f.line}`);
+process.exit(1);
