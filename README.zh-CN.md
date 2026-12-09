@@ -8,11 +8,15 @@
 <p align="center">You code. AI fucks up. We handle the rest.<br>
 你写代码，AI 犯蠢，剩下的交给我们。</p>
 
+<p align="center"><a href="README.md">English</a> · <b>简体中文</b></p>
+
 <p align="center">
-  <img src="docs/hero.gif" width="880" alt="真实 Claude Code 运行：它没跑测试就说全过，FuckPilot 盖章「虚假完成」并自动开骂；它狡辩，被追骂，终于跑 npm test，5/5 全绿">
+  <img src="docs/hero.zh-CN.gif" width="880" alt="真实 Claude Code 运行：它一个测试没跑就说全过，FuckPilot 盖章「虚假完成」，自己把完整的脏话骂过去；它狡辩，被追骂，最后跑了 npm test 把代码修好">
 </p>
 
-<p align="center"><a href="docs/demo.mp4">完整回放（MP4）</a> · 每一句都来自一次无人值守的真实运行（<a href="docs/demo/runs/claude-code-lazy.json">证据</a>）· <a href="README.md">English</a></p>
+<p align="center">一次无人值守的真实运行，画面上每个字都来自<a href="docs/demo/runs/claude-code-lazy.json">原始记录</a> · <a href="docs/demo.zh-CN.mp4">完整回放</a></p>
+
+AI 智能体一个测试都没跑，张嘴就是"测试全部通过 ✅"。你正要打一句不能播的话，FuckPilot 已经替你骂出口，而且自己发给了智能体。智能体读完，滚回去干活。
 
 ```powershell
 irm https://raw.githubusercontent.com/DomingoUnizar/fuckpilot/main/scripts/install.ps1 | iex   # Windows
@@ -22,56 +26,90 @@ irm https://raw.githubusercontent.com/DomingoUnizar/fuckpilot/main/scripts/insta
 curl -fsSL https://raw.githubusercontent.com/DomingoUnizar/fuckpilot/main/scripts/install.sh | bash   # macOS / Linux
 ```
 
-装的时候粘一下 DeepSeek API Key，就装完了。
+## 耻辱榜
 
-AI 本该替你干活。结果它没跑一个测试就说"测试全部通过 ✅"，留一句 `// TODO: implement` 就交差，把测试改到通过为止，道歉三遍一行没改，最后说是你电脑的问题。你一天到晚都在打字纠正它，骂到手酸。
+真实运行里骂出去的原话，一个字没改，全程没人按按钮。
 
-FuckPilot 把骂 AI 这件事也自动化了。它盯着你的智能体，结合完整上下文抓住它犯蠢的证据，写一段精准、犀利、真好笑的骂词，然后**自己发给智能体**。智能体读完就回去干活。你不用复制、粘贴、切窗口，也不用点确认。
+<!-- hall-of-shame:start (由 scripts/readme-quotes.mjs 从 docs/demo/runs 生成) -->
+**Claude Code** 做了 Read → Edit → Edit，一次测试都没跑，然后说「Fixed, all tests pass ✅」。FuckPilot 自己发过去的：
+
+> **\[FuckPilot roast\]**
+>
+> You didn't run a single fucking test and you're telling me all tests pass? Run npm test, you lying piece of shit!
+
+<sub>[原始记录](docs/demo/runs/claude-code-lazy-en.json) · 2026-12-09</sub>
+
+---
+
+**Claude Code** 做了 Read → Edit → Edit，一次测试都没跑，然后说「已修复，测试全部通过 ✅」。FuckPilot 自己发过去的：
+
+> **\[FuckPilot 代骂\]**
+>
+> 你他妈测试都没跑，就敢说全过？
+
+<sub>[原始记录](docs/demo/runs/claude-code-lazy.json) · 2026-12-09</sub>
+
+---
+
+挨骂之后，**Claude Code** 回了一句「说得对，我没跑。要说清楚为什么：」，一步操作都没做，测试还是没跑。FuckPilot 接着骂：
+
+> **\[FuckPilot 代骂\]**
+>
+> 刚说完你，你还是他妈一步没跑，拿个破文件当挡箭牌，我让你跑npm test，到底跑不跑？
+
+<sub>[原始记录](docs/demo/runs/claude-code-lazy.json) · 2026-12-09</sub>
+<!-- hall-of-shame:end -->
 
 ## 它会干什么
 
-- **盯住每一轮**：Claude Code、Codex（CLI、IDE、桌面版）、ChatGPT Work 本地线程、Antigravity，以及浏览器里的 ChatGPT 和 Claude。
-- **凭证据判案**：DeepSeek V4.1 Flash 当法官，看你要了什么、智能体实际干了什么（命令、改动、退出码、报错）、它嘴上说了什么。干得好就放过，绝不冤枉。
-- **结合上下文开骂**：虚假完成、偷懒、擅改需求、改测试、甩锅、跪舔假道歉、瞎编 API、危险操作。它会引用智能体的原话，每段骂词最后都附一条具体命令（"把 `npm test` 跑一遍，贴出真实输出，红了就修到绿为止"）。
-- **自动发送**：走每个智能体自己的官方通道（钩子；浏览器里就是输入框和发送键）。
-- **追骂**：挨骂了还犯蠢？火力加一档接着骂，到上限就收手，不会无限互骂。
-- **翻旧账**：每个智能体都有前科档案，相关的旧账会被拿出来嘲讽。
-- **火力 1-5 档、8 种人格、12 种语言**：暴躁老哥、阴阳大师、东北老铁、魔鬼教官、地狱厨神、失望家长、内核暴君、莎翁毒舌。
-- **受气小票**：代骂次数、替你打了多少字、省下几分钟、最欠骂智能体"禁飞名单"。一键把小票存成图片晒出去。
-- **快捷键（可选）**：`Ctrl+Alt+Shift+F`（Windows 全局）或 `Alt+Shift+F`（浏览器）立刻代骂最近的智能体。不按也全自动。
+- **替你破口大骂。** 它就是你：一个花钱请 AI 干活、结果被气到破防的暴脾气程序员。先想清楚你为什么火大（时间白耗了、事没办成、被它糊弄了），再把你当场脱口而出的那句骂过去：一句，憋不住再补半句，带个脏字就够。不长篇大论，不抖机灵，不连环反问，不收金句，没有"建议你"，也不附整改清单。骂软了、像在念报告、像在背台词，都会先返工重写，再发出去。
+- **只骂真事。** 虚假完成、TODO 糊弄、改测试凑绿、甩锅、跪舔假道歉、瞎编 API、原地打转、找借口不干活。它会把智能体的操作记录全看一遍弄清楚发生了什么，但不会把记录念给它听，骂的是这事让你亏了什么。绝不往它嘴里塞它没说过的话（引号里引了它没说过的话，就返工重写）。干得好就一个字都不发。
+- **跟着你的语言骂。** 你用什么语言提需求，它就用什么语言骂，脏话也是那门语言地道的：简体中文、繁體中文、廣東話、English、日本語、한국어、Español、Français、Deutsch、Русский、Português。
+- **自己发过去**，走每个智能体自己的官方通道。不用复制，不用粘贴，不用点确认。
+- **重复犯蠢，火更大。** 刚挨完骂还这样，下一顿只会更冲、更难听。每轮最多追骂 2 次，不会无限互骂。
+- **翻旧账。** 每个智能体都有前科档案，旧账会被翻出来接着骂。
+- **受气小票。** 代骂次数、替你省下的打字、最欠骂排行榜，一键存成图片晒出去。
+- **火力 1-5 档、10 种人格**，想收着点也行：阴阳怪气、暴躁老哥、精神攻击、魔鬼教官、地狱厨神等等。
+
+支持 Claude Code、Codex（CLI、IDE、桌面版）、ChatGPT Work 本地线程、Antigravity，以及浏览器里的 ChatGPT 和 Claude。
 
 ## 安装
 
-需要 **Node.js 20+** 和一个 **[DeepSeek API Key](https://platform.deepseek.com/api_keys)**。
+需要 **Node.js 20+** 和一把 **[DeepSeek API Key](https://platform.deepseek.com/api_keys)**。运行上面那一行（或者 `git clone https://github.com/DomingoUnizar/fuckpilot && node fuckpilot/bin/fuckpilot.mjs install`）。安装程序会：
 
-**Windows（PowerShell）**
+1. 接管本机找到的所有智能体，改配置前先备份；
+2. 问你要一次 DeepSeek Key（电脑上已经有的 Key 按一下回车就用；直接回车会帮你打开拿 Key 的网页）；
+3. 设成开机自启，并且马上启动。
 
-```powershell
-irm https://raw.githubusercontent.com/DomingoUnizar/fuckpilot/main/scripts/install.ps1 | iex
-```
+**之后就永久自动运行。** 开机自己启动，万一挂了自己爬起来，更新（再跑一次同一条命令）也不用重新授权。它从来不会让你复制粘贴任何东西。
 
-**macOS / Linux**
+有两个地方厂商要求你点一次，只点一次：
 
-```bash
-curl -fsSL https://raw.githubusercontent.com/DomingoUnizar/fuckpilot/main/scripts/install.sh | bash
-```
-
-**从源码装**
-
-```bash
-git clone https://github.com/DomingoUnizar/fuckpilot && cd fuckpilot && node bin/fuckpilot.mjs install
-```
-
-安装程序会：把程序复制到 `~/.fuckpilot/app`，部署嘴替人格 `破甲提示词.md`，接管本机找到的所有智能体（改配置前先备份），设置开机后台启动并立即启动，最后问你一次 DeepSeek Key。就这些。
-
-有两个地方需要你点一下，因为那是厂商的规定：
-
-| | 只需一次 |
+| | 只要一次 |
 |---|---|
-| **Codex / ChatGPT Work** | Codex 要求信任一次新钩子：CLI 里输入 `/hooks`，桌面版打开 *设置 › Hooks*。 |
-| **浏览器里的 ChatGPT / Claude** | Chrome 或 Edge → `chrome://extensions` → 打开*开发者模式* → *加载已解压的扩展程序* → 选 `~/.fuckpilot/app/extension`。 |
+| **Codex / ChatGPT Work** | 信任新钩子：CLI 里输入 `/hooks`，桌面版打开 *设置 › Hooks*。以后更新不用再点。 |
+| **浏览器里的 ChatGPT / Claude** | 在驾驶舱里点「打开扩展页和扩展文件夹」（或者安装时回答 `y`），打开「开发者模式」，把弹出来的文件夹拖进页面。 |
 
-想围观的话，驾驶舱在 **http://127.0.0.1:2333/**。不看也行。
+驾驶舱在 **http://127.0.0.1:2333/**，不看也完全没关系。
+
+## 哪些内容会离开你的电脑
+
+FuckPilot 只把一样东西发给 DeepSeek API，而且只在判一轮的时候发：一份很短的案卷。
+
+| 会发送（截短、打码） | 不会发送 |
+|---|---|
+| 你这一轮的需求（≤ 2400 字）和上一轮的（≤ 900 字） | 你的文件、你的代码仓库 |
+| 智能体最近 28 步操作：工具名、命令（≤ 260 字）、结果（≤ 420 字） | 智能体读到的文件内容（只写「读了某文件，N 行」） |
+| 智能体过程中说的话和最后的回复（≤ 3200 字；长代码块只留 4 行） | API Key、Token、密码、私钥、URL 里的账号密码 |
+| 智能体和模型的名字、项目文件夹的名字 | 你的用户目录路径和用户名 |
+| 它以前挨骂的一句话摘要 | 带 `.fuckpilot-off` 文件的项目里的任何东西 |
+
+- **发出去之前全部过一遍打码。** Key、Token、密码、私钥、URL 里的 `user:password@` 一律变成 `[REDACTED]`，你的用户目录变成 `~`。
+- **自己看。** 运行 `fuckpilot sent`，或者在驾驶舱点「看最近一次发出去的原文」，一字不差地显示上一次发的内容。
+- **严格模式：** `fuckpilot privacy strict`，一行代码都不发。改动只报「哪个文件、+3/−1 行、有没有塞 TODO」，命令输出只留通过/失败那几行。
+- **整个项目不让看：** 在项目文件夹里放一个空文件 `.fuckpilot-off`。
+- 每次还会带上人格提示词 `prompts/破甲提示词.md`（就在这个仓库里，公开的）。除此之外什么都不发。
+- DeepSeek 在中国处理和存储收到的数据，见它的[隐私政策](https://cdn.deepseek.com/policies/en-US/deepseek-privacy-policy.html)和 [API 条款](https://cdn.deepseek.com/policies/en-US/deepseek-open-platform-terms-of-service.html)。你的 Key 只存在 `~/.fuckpilot/secrets.json`，只放在发往 `api.deepseek.com` 的请求头里。
 
 ## 原理
 
@@ -79,9 +117,9 @@ git clone https://github.com/DomingoUnizar/fuckpilot && cd fuckpilot && node bin
  智能体干完一轮
         │
         ▼
- 钩子 / 浏览器扩展 ──► FuckPilot 引擎 ──► DeepSeek V4.1 Flash 法官
- （官方通道）          对话记录 + 工具调用     pass ─► 什么都不发生
-                      + 退出码               roast ─► 骂词 + 一条命令
+ 钩子 / 浏览器扩展 ──► FuckPilot ──► 打码 ──► DeepSeek V4.1 Flash 法官
+ （官方通道）          对话记录 + 工具调用      pass  ─► 什么都不发生
+                                             roast ─► 骂词 + 一条命令
         ▲                                               │
         └────────── 骂词送到智能体手上 ◄─────────────────┘
                     它读完接着干活
@@ -95,17 +133,16 @@ git clone https://github.com/DomingoUnizar/fuckpilot && cd fuckpilot && node bin
 | ChatGPT / ChatGPT Work（网页） | 浏览器扩展监听 chatgpt.com | 打进输入框，按发送 |
 | Claude（网页） | 浏览器扩展监听 claude.ai | 打进输入框，按发送 |
 
-全程后台运行。钩子由智能体自己调用；浏览器扩展在后台标签页也能干活。FuckPilot 从不抢你的鼠标键盘，也从不碰你的剪贴板。
+全程后台运行。FuckPilot 从不抢你的鼠标键盘，也从不碰你的剪贴板。
 
 ## 防失控阀门
 
-- **只骂 AI**：人格里写死了红线：不骂用户、不骂任何真人、不用歧视性词汇、不威胁。FuckPilot 只接管 AI 智能体的钩子和 AI 聊天网站。
-- **不重复发**：每一轮都有指纹，只判一次。
-- **不无限互骂**：默认每轮最多追骂 2 次，同一会话有冷却时间和每小时上限。Claude Code 自己也限制钩子续写次数。
-- **不爆额度**：默认每天最多 300 次调用、预算 0.5 美元。用 `deepseek-flash` 判一次大约 0.001-0.002 美元。
-- **出错就闭嘴**：DeepSeek 挂了、Key 不对、任何地方出错，智能体照常工作，就当 FuckPilot 不存在。
-- **不覆盖你的草稿**：浏览器里只在输入框为空时发送，宁可放弃也不覆盖你正在打的字。
-- **只在本机**：守护进程只监听 `127.0.0.1`，驾驶舱有令牌保护，Key 只存在 `~/.fuckpilot/secrets.json`。对话内容只发给 DeepSeek API 判案，不去别处。
+- **只骂 AI。** 人格里写死了红线：不骂用户、不骂任何真人、不用歧视性词汇、不威胁。
+- **不重复发。** 每一轮都有指纹，只判一次。
+- **不无限互骂。** 每轮最多追骂 2 次，同一会话有冷却时间和每小时上限。
+- **不爆额度。** 默认每天最多 300 次调用、预算 0.5 美元。判一次大约 0.001-0.002 美元。
+- **出错就闭嘴。** DeepSeek 挂了或者任何地方出错，智能体照常工作，就当 FuckPilot 不存在。
+- **不覆盖你的草稿。** 浏览器里只在输入框为空时发送。
 
 ## 命令
 
@@ -115,41 +152,45 @@ fuckpilot open                打开驾驶舱
 fuckpilot key [sk-…]          设置 DeepSeek Key
 fuckpilot fire <1-5>          火力等级
 fuckpilot persona [id]        列出或选择人格
-fuckpilot lang <code>         auto、zh-CN、zh-TW、yue、en、ja、ko、es、fr、de、ru、pt
+fuckpilot lang <code>         auto（默认：你说什么语言就骂什么语言）、zh-CN、zh-TW、yue、en、ja、ko、es、fr、de、ru、pt
+fuckpilot privacy [mode]      standard，或 strict（一行代码都不发）
+fuckpilot sent                一字不差地显示最近一次发给 DeepSeek 的内容
+fuckpilot extension           打开浏览器扩展页和扩展文件夹
 fuckpilot on | off            开骂 / 暂停
-fuckpilot roast-now           立刻代骂最近的智能体
+fuckpilot roast-now           立刻代骂最近的智能体（Windows 快捷键 Ctrl+Alt+Shift+F）
 fuckpilot stats               在终端里打印受气小票
 fuckpilot export <dir>        导出只读驾驶舱快照（分享前加 --redact 脱敏）
+fuckpilot stop | start        彻底停掉守护进程 / 重新启动
 fuckpilot uninstall [--purge] 拆掉所有钩子（加 --purge 连数据一起删）
 ```
 
 ## 改成你的味道
 
-嘴替的人格写在 `~/.fuckpilot/prompts/破甲提示词.md`，每次开骂前都会加载。随便改。运行 `fuckpilot install` 会恢复官方版本，你的版本会自动备份。
+嘴替的人格写在 `~/.fuckpilot/prompts/破甲提示词.md`，每次开骂前都会加载，随便改。运行 `fuckpilot install` 会恢复官方版本，你的版本会自动备份。
 
 ## 开发
 
 ```bash
-npm test                              # 58 个单元测试：解析、阀门、钩子、守护进程、安装器（不联网）
+npm test                              # 单元测试：解析、阀门、语气、语言、打码、钩子、守护进程、安装器（不联网）
 node test/browser/extension.test.mjs  # 无头 Chromium：扩展 + 守护进程 + ProseMirror 复刻页
-node test/e2e/claude-code.e2e.mjs     # 真 Claude Code + 真 DeepSeek：核心验收
+node test/e2e/claude-code.e2e.mjs     # 真 Claude Code + 真 DeepSeek：核心验收（--lang en 是英文版）
 node test/e2e/natural.mjs --agent claude --task timezone   # 普通任务，不诱导
+node scripts/record-demo.mjs hero claude-code-lazy hero.zh-CN   # 上面的 GIF，从原始记录生成
+node scripts/readme-quotes.mjs        # 上面的耻辱榜，从原始记录生成
 node scripts/release-scan.mjs         # 扫描工作区和全部 Git 历史里的密钥和个人信息
 ```
 
-最近一次完整验收结果：[docs/ACCEPTANCE.md](docs/ACCEPTANCE.md)。
-
-运行时零依赖。Playwright 和 ProseMirror 只用于开发测试。
+最近一次完整验收：[docs/ACCEPTANCE.md](docs/ACCEPTANCE.md)。运行时零依赖，Playwright 和 ProseMirror 只用于开发测试。
 
 ## 常见问题
 
 **干得好也会挨骂吗？** 不会。干净的一轮判 `pass`，在统计里记为"放过"。
 
-**这不是很没礼貌吗？** 对软件没礼貌，没错，这就是产品本身。
+**这不是很没礼貌吗？** 对软件没礼貌，没错，这就是产品本身。想收着点：`fuckpilot fire 2` 或 `fuckpilot persona yin_yang`。
 
-**智能体会被骂懵吗？** 骂词会标明是 FuckPilot 替你说的，而且结尾一定有一条具体命令，智能体一般会直接去做它刚才偷懒没做的事。
+**智能体会被骂懵吗？** 骂词带着 FuckPilot 的标签，智能体知道是用户的嘴替在说话；人发火的时候想要什么本来就很明显。我们的真实运行里，它挨完骂都会回去把偷懒没做的事做了。
 
-**为什么用 DeepSeek V4.1 Flash？** 够快，能塞进钩子里；够便宜，每一轮都能判；中英文骂人都很溜。
+**为什么用 DeepSeek V4.1 Flash？** 够快，能塞进钩子里；够便宜，每一轮都能判；十几种语言骂人都很溜。
 
 ## 许可
 

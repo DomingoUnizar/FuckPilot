@@ -1,5 +1,6 @@
 #!/usr/bin/env node
-// FuckPilot CLI. `fuckpilot install` once, paste your DeepSeek key, then forget it exists.
+// FuckPilot CLI. Install once, give it a DeepSeek key once, then forget it exists: it starts at login,
+// brings itself back if it dies, and never asks you to copy or paste anything again.
 import { fileURLToPath } from 'node:url';
 
 const [, , cmd = 'help', ...rest] = process.argv;
@@ -33,17 +34,24 @@ async function ask(question) {
   }
 }
 
+const yes = (a, dflt) => (a === '' ? dflt : /^(y|yes|是|好|要)$/i.test(a));
+
 async function main(cmd, args) {
   const installer = await import('../src/installer.mjs');
   const { loadConfig, saveConfig, getApiKey, saveApiKey, maskKey } = await import('../src/config.mjs');
   const { verifyKey } = await import('../src/deepseek.mjs');
   const { PERSONAS, LANGUAGES, FIRE_LEVELS } = await import('../src/catalog.mjs');
+  const { systemLanguage } = await import('../src/lang.mjs');
+  const zh = systemLanguage() === 'zh';
+  const say = (z, e) => (zh ? z : e);
+  const loc = (o) => (o ? (zh ? o.zh : o.en) || o.zh || o.en : '');
 
   switch (cmd) {
     case 'install': {
-      console.log('🔥 FuckPilot — Let AI insult AI. 让 AI 去骂 AI。\n   安装中 / installing…\n');
+      console.log(say('🔥 FuckPilot — 让 AI 去骂 AI。\n   安装中…\n', '🔥 FuckPilot — Let AI insult AI.\n   Installing…\n'));
       const keyArg = opt(args, 'key') || '';
       const adapters = opt(args, 'adapters');
+      const firstInstall = !loadConfig().installedAt;
       const summary = await installer.install({
         dev: flag(args, 'dev'),
         autostart: !flag(args, 'no-autostart'),
@@ -54,72 +62,63 @@ async function main(cmd, args) {
       });
       console.log('');
       for (const a of summary.adapters) {
-        console.log(`  ${a.installed ? '✅' : a.error ? '❌' : '➖'} ${a.name.padEnd(12)} ${a.installed ? '已接管 wired' : a.error ? a.error : '未安装 not found'}`);
+        const state = a.installed ? say('已接管', 'wired') : a.error ? a.error : say('没装', 'not found');
+        console.log(`  ${a.installed ? '✅' : a.error ? '❌' : '➖'} ${a.name.padEnd(12)} ${state}`);
       }
-      const path = await import('node:path');
-      console.log('  🧩 ChatGPT / Claude 网页版：在 chrome://extensions 打开开发者模式，加载这个目录 / load unpacked:');
-      console.log(`     ${path.join(summary.app, 'extension')}`);
-      if (summary.daemon?.port) console.log(`\n  🛩️  驾驶舱 dashboard: http://127.0.0.1:${summary.daemon.port}/`);
+      const url = summary.daemon?.port ? `http://127.0.0.1:${summary.daemon.port}/` : '';
+      if (url) console.log(`\n  🛩️  ${say('驾驶舱', 'Dashboard')}: ${url}`);
       for (const n of summary.notes) console.log(`\n  ⚠️  ${n}`);
 
-      let key = keyArg || getApiKey().key;
       const interactive = process.stdin.isTTY && !flag(args, 'no-key-prompt');
+      let key = keyArg || getApiKey().key;
       if (!key && interactive) {
         // a DeepSeek key may already be on this machine (e.g. set up for Codex); offer it, never take it silently
         const { detectKeys, detectedKey } = await import('../src/config.mjs');
         for (const d of detectKeys()) {
-          const yes = (await ask(`\n检测到已有的 DeepSeek Key：${d.source}（${d.masked}）。直接用它？Use it? [Y/n] `)).toLowerCase();
-          if (yes === '' || yes === 'y' || yes === 'yes') { key = detectedKey(d.source); break; }
+          if (yes((await ask(say(`\n这台电脑上已经有一把 DeepSeek Key：${d.source}（${d.masked}）。就用它？[Y/n] `, `\nFound a DeepSeek key on this machine: ${d.source} (${d.masked}). Use it? [Y/n] `))).toLowerCase(), true)) {
+            key = detectedKey(d.source);
+            break;
+          }
         }
         if (!key) {
-          console.log('\n只差一步：DeepSeek API Key（https://platform.deepseek.com/api_keys）');
-          key = await ask('粘贴你的 DeepSeek API Key，回车跳过 / paste your DeepSeek API key (Enter to skip): ');
+          console.log(say('\n只差一步：一把 DeepSeek API Key。', '\nOne last thing: a DeepSeek API key.'));
+          key = await ask(say('粘贴 Key 回车；直接回车，我帮你打开 DeepSeek 拿 Key 的网页：', 'Paste it and press Enter, or just press Enter and I will open the page where you get one: '));
+          if (!key) {
+            await openUrl('https://platform.deepseek.com/api_keys');
+            key = await ask(say('拿到了就粘贴到这里（回车跳过，之后在驾驶舱里填也行）：', 'Paste the key here (Enter to skip; you can also do it in the dashboard): '));
+          }
         }
       }
       if (key) await setKey(key);
-      if (!getApiKey().key) {
-        const url = summary.daemon?.port ? `http://127.0.0.1:${summary.daemon.port}/` : '';
-        console.log(`\n  🔑 还没有 API Key。在控制台粘贴一下就能开骂：${url || '`fuckpilot open`'}  ·  or run \`fuckpilot key\``);
-        // first-run only: open the page where the key goes, so setup finishes in one place
-        if (url && interactive && !flag(args, 'no-open')) openUrl(url);
+
+      if (interactive && !flag(args, 'no-extension-prompt')) {
+        const want = yes((await ask(say('\n也在浏览器里骂 ChatGPT / Claude 网页版吗？[y/N] ', '\nRoast ChatGPT / Claude in the browser too? [y/N] '))).toLowerCase(), false);
+        if (want) extensionHelp(installer.openExtensionSetup());
       }
-      console.log('\n🔥 搞定。去干活吧，骂人的事交给我。Done. Go build; the cussing is on me.');
-      console.log('   浏览器里的 ChatGPT / Claude：运行 `fuckpilot extension` 加载扩展。');
+
+      if (!getApiKey().key) {
+        console.log(say(`\n  🔑 还没有 API Key。在驾驶舱里粘贴一下就能开骂：${url || 'fuckpilot open'}`, `\n  🔑 No API key yet. Paste one in the dashboard and the roasting starts: ${url || 'fuckpilot open'}`));
+        if (url && interactive && !flag(args, 'no-open')) await openUrl(url);
+      } else if (firstInstall && url && interactive && !flag(args, 'no-open')) {
+        await openUrl(url);
+      }
+      console.log(say(
+        '\n🔥 搞定。从现在起全自动：开机自己启动，挂了自己爬起来，更新也不用重新授权。\n   去干活吧，骂人的事交给我。',
+        '\n🔥 Done. From now on it runs by itself: starts at login, gets back up if it dies, updates keep every approval.\n   Go build; the cussing is on me.'
+      ));
       break;
     }
     case 'extension': {
       // the browser extension cannot be installed silently; open everything needed for the two clicks
-      const path = await import('node:path');
-      const fs = await import('node:fs');
-      const dir = path.join(path.dirname(path.dirname(currentScript())), 'extension');
-      console.log(`扩展目录 / extension folder:\n  ${dir}\n\n1. 在打开的扩展页打开「开发者模式」 / turn on Developer mode\n2. 点「加载已解压的扩展程序」，选上面的目录 / Load unpacked -> pick the folder above`);
-      if (!fs.existsSync(path.join(dir, 'manifest.json'))) { console.log('❌ manifest.json not found; run `fuckpilot install` first'); break; }
-      if (!flag(args, 'print')) {
-        const { spawn } = await import('node:child_process');
-        const quiet = { detached: true, stdio: 'ignore', windowsHide: true };
-        if (process.platform === 'win32') {
-          spawn('explorer.exe', [dir], quiet).unref();
-          // chrome:// pages can only be opened by the browser itself
-          const browsers = [
-            path.join(process.env.ProgramFiles || 'C:\\Program Files', 'Google', 'Chrome', 'Application', 'chrome.exe'),
-            path.join(process.env.LOCALAPPDATA || '', 'Google', 'Chrome', 'Application', 'chrome.exe'),
-            path.join(process.env['ProgramFiles(x86)'] || 'C:\\Program Files (x86)', 'Microsoft', 'Edge', 'Application', 'msedge.exe'),
-          ];
-          const exe = browsers.find((b) => fs.existsSync(b));
-          if (exe) spawn(exe, [/msedge/i.test(exe) ? 'edge://extensions' : 'chrome://extensions'], quiet).unref();
-        } else if (process.platform === 'darwin') {
-          spawn('open', [dir], quiet).unref();
-          spawn('open', ['-a', 'Google Chrome', 'chrome://extensions'], quiet).unref();
-        } else {
-          spawn('xdg-open', [dir], quiet).unref();
-        }
-      }
+      const r = flag(args, 'print') ? installer.openExtensionSetup({ dryRun: true }) : installer.openExtensionSetup();
+      if (!r.ok) { console.log(say('❌ 没找到扩展文件，先运行 fuckpilot install', '❌ Extension files not found; run fuckpilot install first')); process.exitCode = 1; break; }
+      extensionHelp(r);
       break;
     }
     case 'uninstall': {
       const r = await installer.uninstall({ purge: flag(args, 'purge') });
       for (const a of r.adapters) console.log(`  ${a.changed ? '🧹' : '➖'} ${a.id}${a.file ? `  ${a.file}` : ''}${a.error ? `  ${a.error}` : ''}`);
-      console.log(r.purged ? '已彻底删除 ~/.fuckpilot。' : '钩子已拆除，数据保留在 ~/.fuckpilot（加 --purge 一起删）。');
+      console.log(r.purged ? say('已彻底删除 ~/.fuckpilot。', 'Removed ~/.fuckpilot completely.') : say('钩子已拆除，数据保留在 ~/.fuckpilot（加 --purge 一起删）。', 'Hooks removed. Your data stays in ~/.fuckpilot (add --purge to delete it).'));
       break;
     }
     case 'key':
@@ -131,8 +130,8 @@ async function main(cmd, args) {
         const found = detectKeys();
         const source = opt(args, 'detected') || found[0]?.source;
         key = source ? detectedKey(source) : '';
-        if (!key) { console.log('没找到可用的 DeepSeek Key 环境变量 / no DeepSeek key found in the environment'); process.exitCode = 1; break; }
-        console.log(`  使用 ${source}`);
+        if (!key) { console.log(say('没找到可用的 DeepSeek Key 环境变量', 'No DeepSeek key found in the environment')); process.exitCode = 1; break; }
+        console.log(`  ${say('使用', 'using')} ${source}`);
       }
       if (!key) key = await ask('DeepSeek API Key: ');
       await setKey(key);
@@ -144,8 +143,8 @@ async function main(cmd, args) {
       break;
     }
     case 'stop': {
-      const r = await installer.stopDaemon();
-      console.log(r.stopped ? '已停止 stopped' : '没在运行 not running');
+      const r = await installer.stopDaemon({ forGood: true });
+      console.log(r.stopped ? say('已停止。运行 fuckpilot start 再开。', 'Stopped. Run fuckpilot start to bring it back.') : say('没在运行', 'Not running'));
       break;
     }
     case 'restart': {
@@ -173,12 +172,12 @@ async function main(cmd, args) {
       const c = loadConfig();
       const k = getApiKey();
       const info = installer.daemonInfo();
-      console.log(`FuckPilot ${c.enabled ? '🟢 开骂中 ON' : '⚪ 已暂停 OFF'}  火力 ${c.fireLevel}/5  人格 ${PERSONAS[c.persona].name.zh}  语言 ${c.language}`);
-      console.log(`API Key: ${k.key ? `${maskKey(k.key)} (${k.source})` : '❌ 未设置 missing'}`);
+      console.log(`FuckPilot ${c.enabled ? say('🟢 开骂中', '🟢 roasting') : say('⚪ 已暂停', '⚪ paused')}  ${say('火力', 'fire')} ${c.fireLevel}/5  ${say('人格', 'persona')} ${loc(PERSONAS[c.persona].name)}  ${say('语言', 'language')} ${c.language}  ${say('隐私', 'privacy')} ${c.privacy}`);
+      console.log(`API Key: ${k.key ? `${maskKey(k.key)} (${k.source})` : say('❌ 未设置', '❌ missing')}`);
       console.log(`Daemon : ${info ? `http://127.0.0.1:${info.port}/ (pid ${info.pid})` : '⚪ not running'}`);
       for (const a of adapterStatus()) {
         if (a.kind === 'browser') continue;
-        console.log(`  ${a.installed ? '✅' : a.present ? '⚠️ ' : '➖'} ${a.name.padEnd(12)} ${a.installed ? '已接管' : a.present ? '检测到但未接管 (fuckpilot install)' : '未安装'}  ${a.configPath}`);
+        console.log(`  ${a.installed ? '✅' : a.present ? '⚠️ ' : '➖'} ${a.name.padEnd(12)} ${a.installed ? say('已接管', 'wired') : a.present ? say('检测到但未接管 (fuckpilot install)', 'found, not wired (fuckpilot install)') : say('未安装', 'not installed')}  ${a.configPath}`);
       }
       if (cmd === 'doctor' && k.key) {
         const v = await verifyKey({ apiKey: k.key, baseUrl: c.baseUrl, model: c.model });
@@ -189,36 +188,52 @@ async function main(cmd, args) {
     case 'stats': {
       const { readRecords, computeStats } = await import('../src/store.mjs');
       const s = computeStats(readRecords());
-      console.log(`代骂 ${s.totals.delivered} 次 · 审查 ${s.totals.judged} 轮 · 替你打了 ${s.totals.charsSaved} 字（约 ${s.totals.minutesSaved} 分钟）`);
-      s.leaderboard.slice(0, 5).forEach((b, i) => console.log(`  #${i + 1} ${b.agent}  挨骂 ${b.roasts} 次  欠骂率 ${Math.round(b.dumbRate * 100)}%`));
-      if (s.best) console.log(`\n本期最佳骂句：\n${s.best.roast}`);
+      console.log(say(`代骂 ${s.totals.delivered} 次 · 判了 ${s.totals.judged} 轮 · 替你打了 ${s.totals.charsSaved} 字（约 ${s.totals.minutesSaved} 分钟）`, `${s.totals.delivered} roasts sent · ${s.totals.judged} turns judged · ${s.totals.charsSaved} characters typed for you (~${s.totals.minutesSaved} min)`));
+      s.leaderboard.slice(0, 5).forEach((b, i) => console.log(`  #${i + 1} ${b.agent}  ${say('挨骂', 'roasted')} ${b.roasts}  ${say('欠骂率', 'dumb rate')} ${Math.round(b.dumbRate * 100)}%`));
+      if (s.best) console.log(`\n${say('本期最佳骂句', 'Best roast so far')}:\n${s.best.roast}`);
       break;
     }
     case 'on':
     case 'off':
       saveConfig({ enabled: cmd === 'on' });
-      console.log(cmd === 'on' ? '🟢 开骂' : '⚪ 暂停');
+      console.log(cmd === 'on' ? say('🟢 开骂', '🟢 roasting') : say('⚪ 暂停', '⚪ paused'));
       break;
     case 'fire': {
       const n = Number(args[0]);
       if (!FIRE_LEVELS[n]) { console.log('fuckpilot fire <1-5>'); break; }
       saveConfig({ fireLevel: n });
-      console.log(`🔥 火力 ${n}/5 ${FIRE_LEVELS[n].name.zh}`);
+      console.log(`🔥 ${say('火力', 'fire')} ${n}/5 ${loc(FIRE_LEVELS[n].name)}`);
       break;
     }
     case 'persona': {
       if (!PERSONAS[args[0]]) {
-        for (const [id, p] of Object.entries(PERSONAS)) console.log(`  ${id.padEnd(20)} ${p.name.zh} — ${p.tagline.zh}`);
+        for (const [id, p] of Object.entries(PERSONAS)) console.log(`  ${id.padEnd(20)} ${loc(p.name)} — ${loc(p.tagline)}`);
         break;
       }
       saveConfig({ persona: args[0] });
-      console.log(`🎭 ${PERSONAS[args[0]].name.zh}`);
+      console.log(`🎭 ${loc(PERSONAS[args[0]].name)}`);
       break;
     }
     case 'lang': {
       if (!LANGUAGES[args[0]]) { console.log(Object.keys(LANGUAGES).join(' ')); break; }
       saveConfig({ language: args[0] });
-      console.log(`🌐 ${LANGUAGES[args[0]].name.zh}`);
+      console.log(`🌐 ${loc(LANGUAGES[args[0]].name)}`);
+      break;
+    }
+    case 'privacy': {
+      if (args[0] === 'standard' || args[0] === 'strict') saveConfig({ privacy: args[0] });
+      const mode = loadConfig().privacy;
+      console.log(`🔒 ${mode}`);
+      console.log(mode === 'strict'
+        ? say('严格模式：不发送任何代码。改动只报「改了哪个文件、几行、有没有 TODO」，命令输出只留测试结果那几行。', 'Strict: no code leaves this machine. Edits are reported as "file, lines changed, adds a TODO?", command output only as its test-result lines.')
+        : say('标准模式：发送截短的命令和输出片段（已打码）。读到的文件内容、密钥、你的用户路径不发送。fuckpilot privacy strict 换成严格模式。', 'Standard: short, redacted snippets of commands and output. File contents, keys and your home path are never sent. fuckpilot privacy strict sends no code at all.'));
+      break;
+    }
+    case 'sent': {
+      // exactly what the last DeepSeek request contained
+      const fs = await import('node:fs');
+      const { fpPaths } = await import('../src/paths.mjs');
+      try { process.stdout.write(fs.readFileSync(fpPaths().lastSent, 'utf8')); } catch { console.log(say('还没发过任何东西。', 'Nothing has been sent yet.')); }
       break;
     }
     case 'export': {
@@ -226,13 +241,13 @@ async function main(cmd, args) {
       const { exportSnapshot } = await import('../src/daemon/server.mjs');
       const out = path.resolve(args.find((a) => !a.startsWith('--')) || 'fuckpilot-snapshot');
       const r = exportSnapshot(out, { redact: flag(args, 'redact') });
-      console.log(`📦 ${r.records} 条记录 → ${r.dir}${flag(args, 'redact') ? '（已脱敏 redacted）' : ''}`);
+      console.log(`📦 ${r.records} ${say('条记录', 'records')} → ${r.dir}${flag(args, 'redact') ? say('（已脱敏）', ' (redacted)') : ''}`);
       break;
     }
     case 'roast-now': {
       const { roastNow } = await import('../src/daemon/server.mjs');
       const r = await roastNow();
-      console.log(r.ok ? `🔥 ${r.delivery === 'sent' ? '已送达' : '已装填，下一次智能体动作时送达'} → ${r.target}\n\n${r.message}` : `➖ ${r.reason}`);
+      console.log(r.ok ? `🔥 ${r.delivery === 'sent' ? say('已送达', 'delivered') : say('已装填，下一次智能体动作时送达', 'loaded, fires on the agent\'s next move')} → ${r.target}\n\n${r.message}` : `➖ ${r.reason}`);
       break;
     }
     case 'version':
@@ -243,26 +258,53 @@ async function main(cmd, args) {
       break;
     }
     default:
-      console.log(`FuckPilot — Automate everything. Even your rage. 自动化一切，包括你的愤怒。
-用户负责提需求，智能体负责干活，FuckPilot 负责骂智能体。
+      console.log(say(`FuckPilot — 自动化一切，包括你的愤怒。
+你负责提需求，智能体负责干活，FuckPilot 负责骂智能体。
 
-  fuckpilot install            接管本机所有 AI 智能体并启动 / wire every agent, start
+  fuckpilot install            接管本机所有 AI 智能体并启动
   fuckpilot key [sk-…]         设置 DeepSeek API Key
-  fuckpilot status | doctor    看状态 / health check
-  fuckpilot open               打开驾驶舱 / open the dashboard
+  fuckpilot status | doctor    看状态 / 体检
+  fuckpilot open               打开驾驶舱
   fuckpilot fire <1-5>         火力等级
   fuckpilot persona [id]       人格
-  fuckpilot lang <code>        骂人语言 (auto, zh-CN, en, ja, …)
+  fuckpilot lang <code>        骂人语言（默认 auto：跟着你说的语言走）
+  fuckpilot privacy [mode]     standard 或 strict（不发送任何代码）
+  fuckpilot sent               看最近一次发给 DeepSeek 的完整内容
+  fuckpilot extension          打开浏览器扩展页和扩展文件夹
   fuckpilot on | off           开骂 / 暂停
   fuckpilot roast-now          立刻代骂最近的智能体（快捷键 Ctrl+Alt+Shift+F 同款）
-  fuckpilot export <dir>       导出只读驾驶舱快照（--redact 脱敏后可分享）
   fuckpilot stats              受气统计
-  fuckpilot uninstall [--purge]`);
+  fuckpilot export <dir>       导出只读驾驶舱快照（--redact 脱敏后可分享）
+  fuckpilot uninstall [--purge]`, `FuckPilot — Automate everything. Even your rage.
+You make the requests. The agent does the work. FuckPilot does the yelling.
+
+  fuckpilot install            wire every AI agent on this machine and start
+  fuckpilot key [sk-…]         set the DeepSeek API key
+  fuckpilot status | doctor    state / health check
+  fuckpilot open               open the dashboard
+  fuckpilot fire <1-5>         fire level
+  fuckpilot persona [id]       persona
+  fuckpilot lang <code>        roast language (auto = whatever you speak)
+  fuckpilot privacy [mode]     standard, or strict (no code leaves the machine)
+  fuckpilot sent               the exact text of the last DeepSeek request
+  fuckpilot extension          open the browser's extensions page and the extension folder
+  fuckpilot on | off           roast / pause
+  fuckpilot roast-now          roast the most recent agent now (same as Ctrl+Alt+Shift+F)
+  fuckpilot stats              rage receipt
+  fuckpilot export <dir>       read-only dashboard snapshot (--redact before sharing)
+  fuckpilot uninstall [--purge]`));
+  }
+
+  function extensionHelp(r) {
+    console.log(say(
+      `\n  🧩 扩展页${r.opened?.length ? '和扩展文件夹已经打开了' : '：打开 Chrome 或 Edge 的扩展程序页面'}。\n     1. 打开页面右上角的「开发者模式」\n     2. 把扩展文件夹拖进页面（或点「加载已解压的扩展程序」选它）\n     扩展文件夹：${r.dir}`,
+      `\n  🧩 ${r.opened?.length ? 'The extensions page and the extension folder are open.' : 'Open the extensions page of Chrome or Edge.'}\n     1. Switch on "Developer mode" (top right)\n     2. Drag the extension folder into the page (or click "Load unpacked" and pick it)\n     Extension folder: ${r.dir}`
+    ));
   }
 
   async function setKey(key) {
     const c = loadConfig();
-    process.stdout.write('  验钥匙中 checking key… ');
+    process.stdout.write(say('  验钥匙中… ', '  checking the key… '));
     const v = await verifyKey({ apiKey: key, baseUrl: c.baseUrl, model: c.model });
     if (!v.ok) {
       console.log(`❌ ${v.reason}${v.status ? ` (HTTP ${v.status})` : ''}`);
@@ -270,7 +312,7 @@ async function main(cmd, args) {
       return;
     }
     saveApiKey(key);
-    console.log(`✅ ${maskKey(key)} — 弹药已上膛 loaded`);
+    console.log(`✅ ${maskKey(key)} — ${say('弹药已上膛', 'ammo loaded')}`);
   }
 
   function currentScript() {
@@ -278,10 +320,12 @@ async function main(cmd, args) {
   }
 
   async function openUrl(url) {
-    // only ever a loopback dashboard URL built by us; no shell interpretation on Windows
+    // only ever a loopback dashboard URL built by us or the DeepSeek key page; no shell interpretation
     const { spawn } = await import('node:child_process');
     const quiet = { detached: true, stdio: 'ignore', windowsHide: true };
-    if (process.platform === 'win32') spawn('rundll32.exe', ['url.dll,FileProtocolHandler', url], quiet).unref();
-    else spawn(process.platform === 'darwin' ? 'open' : 'xdg-open', [url], quiet).unref();
+    try {
+      if (process.platform === 'win32') spawn('rundll32.exe', ['url.dll,FileProtocolHandler', url], quiet).on('error', () => {}).unref();
+      else spawn(process.platform === 'darwin' ? 'open' : 'xdg-open', [url], quiet).on('error', () => {}).unref();
+    } catch {}
   }
 }

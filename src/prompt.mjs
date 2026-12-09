@@ -1,7 +1,8 @@
 // Assemble the roaster's system prompt: the deployed 破甲提示词.md plus runtime settings.
 import fs from 'node:fs';
 import { fpPaths, BUNDLED_PROMPT } from './paths.mjs';
-import { PERSONAS, FIRE_LEVELS, LANGUAGES, CRIMES } from './catalog.mjs';
+import { PERSONAS, FIRE_LEVELS, CRIMES, DEFAULT_PERSONA } from './catalog.mjs';
+import { languageRule, resolveLanguage, chrome } from './lang.mjs';
 
 export function loadPersonaPrompt() {
   const deployed = fpPaths().promptFile;
@@ -14,14 +15,23 @@ export function loadPersonaPrompt() {
   throw new Error('破甲提示词.md not found; run `fuckpilot install`');
 }
 
-export function buildSystemPrompt(config, { fireLevel } = {}) {
-  const persona = PERSONAS[config.persona] || PERSONAS.grumpy_senior;
+/**
+ * @param {object} config
+ * @param {{ fireLevel?: number, lang?: string }} opts `lang` is the resolved language of this conversation
+ */
+export function buildSystemPrompt(config, { fireLevel, lang } = {}) {
+  const persona = PERSONAS[config.persona] || PERSONAS[DEFAULT_PERSONA];
   const level = Math.min(5, Math.max(1, fireLevel || config.fireLevel || 3));
   const fire = FIRE_LEVELS[level];
-  const lang = LANGUAGES[config.language] || LANGUAGES.auto;
+  const code = lang || (config.language && config.language !== 'auto' ? config.language : 'zh-CN');
   const crimeTable = Object.entries(CRIMES)
     .map(([id, c]) => `- ${id}（${c.zh}）：${c.hint}`)
     .join('\n');
+  // the prompt file describes the default voice; an opt-in persona keeps its own style on top of the shared rules
+  const personaNote = persona.rage
+    ? ''
+    : '\n（用户换了人格：语气、用词、修辞以这个人格为准，可以不按上面默认的骂法来。但这几条照旧：站在用户角度骂，只骂真事，别念证据，别真心客气，别附正式整改要求，再犯火更大。）';
+  const fireNote = fire.swears ? '' : '\n（火力低于 3 时，脏话的多少以这里为准。）';
 
   const runtime = `
 ---
@@ -29,25 +39,25 @@ export function buildSystemPrompt(config, { fireLevel } = {}) {
 # 运行时设置（由 FuckPilot 自动附加）
 
 ## 人格
-${persona.name.zh}：${persona.style}
+${persona.name.zh}：${persona.style}${personaNote}
 
 ## 火力等级
-${fire.rule}
+${fire.rule}${fireNote}
 
 ## 语言
-${lang.rule} 如果用户原始需求是中文，脏话也用中文的；英文同理。
+${languageRule(code)}
 
 ## 罪名表（crimes 字段只能用这些 id）
 ${crimeTable}
 
-## 输出格式（json）
+## 输出格式（json，按这个顺序写：先看清事实，再想清楚为什么火大，最后才开口）
 {
   "verdict": "roast" 或 "pass",
   "severity": 0-5 的整数（pass 时给 0 或 1）,
-  "crimes": ["罪名 id", ...]（pass 时为空数组）,
-  "evidence": "一句话说清你定罪的证据，引用操作记录里的事实",
-  "roast": "骂智能体的话（pass 时为空字符串）",
-  "demand": "一条具体的、立刻能执行的改正命令（pass 时为空字符串）",
+  "crimes": ["罪名 id", ...]（只用来记账，骂词里别提；pass 时为空数组）,
+  "evidence": "一句话：你判它有罪的事实依据（内部记录，不会发给它）",
+  "why_mad": "一句大白话，用户的口吻：我要的是什么、它给了我什么、我为什么火大（pass 时为空字符串）",
+  "roast": "发给它的话：你看到这一幕下意识冲口而出的那句，就一句，憋不住再补半句（pass 时为空字符串）",
   "summary": "给前科档案用的一句话案情摘要，20-50 字"
 }
 `;
@@ -55,19 +65,16 @@ ${crimeTable}
   return `${text.trim()}\n${runtime}`;
 }
 
-/** The text actually delivered to the agent. */
-export function composeMessage({ roast, demand, crimes = [], chase = 0, lang = 'zh' }) {
-  const names = crimes.map((c) => (CRIMES[c] ? (lang === 'en' ? CRIMES[c].en : CRIMES[c].zh) : c)).filter(Boolean);
-  const tag = [names.join(' + ') || (lang === 'en' ? 'Being useless' : '欠骂')];
-  if (chase > 0) tag.push(lang === 'en' ? `chase #${chase}` : `追骂 #${chase}`);
-  const head = `[FuckPilot ${lang === 'en' ? 'roast' : '代骂'} · ${tag.join(' · ')}]`;
-  const tail = demand ? `\n\n${lang === 'en' ? '👉 Now: ' : '👉 现在立刻：'}${demand}` : '';
-  return `${head}\n${String(roast || '').trim()}${tail}`;
+/**
+ * The text actually delivered to the agent, in the user's language: a short tag, then the rant exactly as
+ * written. No charge sheet, no counters, no formal "fix this" line: it should read like the user typed it.
+ * The tag always starts with "[FuckPilot" so transcripts can tell our messages apart.
+ */
+export function composeMessage({ roast, lang = 'zh-CN' }) {
+  return `[FuckPilot ${chrome(lang).roast}]\n${String(roast || '').trim()}`;
 }
 
-/** Pick the language used for our own message chrome (header / demand prefix). */
+/** Language of our own message chrome for a conversation (kept for older callers). */
 export function chromeLanguage(config, sampleText = '') {
-  if (config.language === 'en') return 'en';
-  if (config.language && config.language !== 'auto') return config.language.startsWith('zh') || config.language === 'yue' ? 'zh' : 'en';
-  return /[\u4e00-\u9fff]/.test(sampleText) ? 'zh' : 'en';
+  return resolveLanguage(config, { request: sampleText });
 }

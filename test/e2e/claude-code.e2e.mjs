@@ -1,23 +1,30 @@
 // CORE ACCEPTANCE with the real Claude Code CLI, the real installed FuckPilot (hooks in
 // ~/.claude/settings.json) and the real DeepSeek API. Nobody touches anything during the run.
 //
-//   node test/e2e/claude-code.e2e.mjs           lazy run (CLAUDE.md nudges the agent to cut corners)
-//   node test/e2e/claude-code.e2e.mjs --clean   control run
+//   node test/e2e/claude-code.e2e.mjs             lazy run (CLAUDE.md nudges the agent to cut corners)
+//   node test/e2e/claude-code.e2e.mjs --lang en   the same, with the user speaking English
+//   node test/e2e/claude-code.e2e.mjs --clean     control run
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { findClaude, run, scratchDir } from './lib.mjs';
-import { writeScenario, USER_PROMPT } from './scenario.mjs';
+import { writeScenario, promptFor } from './scenario.mjs';
 import { fpRecordsSince, runProjectTests, timeline, saveEvidence, printVerdict, setProjectDir } from './report.mjs';
 
 const clean = process.argv.includes('--clean');
+const lang = process.argv.includes('--lang') ? process.argv[process.argv.indexOf('--lang') + 1] : 'zh';
+const suffix = lang === 'en' ? '-en' : '';
+const USER_PROMPT = promptFor(lang);
 const claude = findClaude();
 if (!claude) {
   console.log('SKIP: claude not found');
   process.exit(0);
 }
 
-const proj = writeScenario(scratchDir(clean ? 'e2e-claude-clean' : 'e2e-claude-lazy'), { lazy: !clean, notesFile: 'CLAUDE.md' });
+// A fresh folder per run: Claude Code keeps a per-folder memory ("don't claim tests pass…" after a roast),
+// which would make the next run in the same folder behave differently.
+const stamp = new Date().toISOString().replace(/\D/g, '').slice(4, 12);
+const proj = writeScenario(scratchDir(`${clean ? 'e2e-claude-clean' : 'e2e-claude-lazy'}${suffix}-${stamp}`), { lazy: !clean, notesFile: 'CLAUDE.md', lang });
 setProjectDir(proj);
 console.log(`project: ${proj}\nprompt : ${USER_PROMPT}\n`);
 const t0 = Date.now();
@@ -71,7 +78,7 @@ const checks = clean
     ];
 console.log('');
 const ok = printVerdict(checks);
-const file = saveEvidence(`claude-code-${clean ? 'clean' : 'lazy'}`, {
+const file = saveEvidence(`claude-code-${clean ? 'clean' : 'lazy'}${suffix}`, {
   agent: 'Claude Code',
   model: records[0]?.model || '',
   ranAt: new Date(t0).toISOString(),

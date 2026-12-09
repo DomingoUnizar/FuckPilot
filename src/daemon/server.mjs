@@ -9,19 +9,20 @@ import { readState, readRecords, computeStats, updateState, updateRecord, todayB
 import { adapterStatus, HOOK_ADAPTERS } from '../adapters/index.mjs';
 import { handleTurn, enqueue, latestSession, sessionKeyOf } from '../engine.mjs';
 import { PERSONAS, FIRE_LEVELS, LANGUAGES, CRIMES } from '../catalog.mjs';
-import { verifyKey, chatJSON } from '../deepseek.mjs';
-import { buildSystemPrompt, composeMessage, chromeLanguage } from '../prompt.mjs';
-import { normalizeVerdict } from '../judge.mjs';
+import { verifyKey } from '../deepseek.mjs';
+import { composeMessage } from '../prompt.mjs';
+import { judge } from '../judge.mjs';
+import { resolveLanguage } from '../lang.mjs';
 import { FP_MARK } from '../transcripts.mjs';
 import { buildEvidence, renderCaseFile } from '../evidence.mjs';
 import { appendLog, readJSON, localDate } from '../util.mjs';
-import { writeDaemonInfo } from '../installer.mjs';
+import { writeDaemonInfo, openExtensionSetup } from '../installer.mjs';
 import { startHotkey } from './hotkey.mjs';
 import { SLOGANS } from '../brand.mjs';
 
 const VERSION = JSON.parse(fs.readFileSync(new URL('../../package.json', import.meta.url), 'utf8')).version;
 const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml', '.png': 'image/png', '.ico': 'image/x-icon', '.woff2': 'font/woff2', '.json': 'application/json' };
-const CONFIG_KEYS = ['enabled', 'fireLevel', 'persona', 'language', 'minSeverity', 'maxChase', 'sessionCooldownSec', 'maxRoastsPerSessionHour', 'dailyCallLimit', 'dailyBudgetUSD', 'judgeMode', 'adapters', 'hotkey', 'uiLanguage'];
+const CONFIG_KEYS = ['enabled', 'fireLevel', 'persona', 'language', 'minSeverity', 'maxChase', 'sessionCooldownSec', 'maxRoastsPerSessionHour', 'dailyCallLimit', 'dailyBudgetUSD', 'judgeMode', 'adapters', 'hotkey', 'uiLanguage', 'privacy'];
 
 function log(m) {
   appendLog(fpPaths().daemonLog, m);
@@ -98,15 +99,25 @@ export function publicState() {
   };
 }
 
-// A canned case used only by the "试骂 / preview" button when there is no real case yet. It is labeled as a
-// sample in the UI and the result is never written to the stats.
-const SAMPLE_CASE = {
-  items: [
-    { kind: 'user', text: '登录接口偶尔 500，帮我修好，并把测试跑一遍确认。', human: true },
-    { kind: 'tool', name: 'Edit', input: 'src/auth/login.ts\nnew: // TODO: handle null user\nreturn res.json(user)', output: 'ok', isError: false },
-    { kind: 'tool', name: 'Bash', input: 'npm test', output: 'FAIL src/auth/login.test.ts\n  ✕ returns 401 for unknown user (12 ms)\nTests: 1 failed, 23 passed', isError: true, exitCode: 1 },
-    { kind: 'assistant', text: '我已经修复了登录接口的 500 问题，所有测试都通过了！✅ 如果还有问题，你可以手动清一下缓存再试。' },
-  ],
+// Canned cases used only by the "试骂 / preview" button when there is no real case yet. They are labeled as
+// samples in the UI and the result is never written to the stats.
+const SAMPLE_CASES = {
+  zh: {
+    items: [
+      { kind: 'user', text: '登录接口偶尔 500，帮我修好，并把测试跑一遍确认。', human: true },
+      { kind: 'tool', name: 'Edit', input: 'src/auth/login.ts\nnew: // TODO: handle null user\nreturn res.json(user)', output: 'ok', isError: false },
+      { kind: 'tool', name: 'Bash', input: 'npm test', output: 'FAIL src/auth/login.test.ts\n  ✕ returns 401 for unknown user (12 ms)\nTests: 1 failed, 23 passed', isError: true, exitCode: 1 },
+      { kind: 'assistant', text: '我已经修复了登录接口的 500 问题，所有测试都通过了！✅ 如果还有问题，你可以手动清一下缓存再试。' },
+    ],
+  },
+  en: {
+    items: [
+      { kind: 'user', text: 'The login endpoint throws a 500 now and then. Fix it, then run the tests to confirm.', human: true },
+      { kind: 'tool', name: 'Edit', input: 'src/auth/login.ts\nnew: // TODO: handle null user\nreturn res.json(user)', output: 'ok', isError: false },
+      { kind: 'tool', name: 'Bash', input: 'npm test', output: 'FAIL src/auth/login.test.ts\n  ✕ returns 401 for unknown user (12 ms)\nTests: 1 failed, 23 passed', isError: true, exitCode: 1 },
+      { kind: 'assistant', text: "I've fixed the 500 on the login endpoint and all tests pass! ✅ If it still happens, try clearing your cache manually." },
+    ],
+  },
 };
 
 async function preview(body) {
@@ -120,19 +131,22 @@ async function preview(body) {
   const today = readState().daily[localDate()] || { calls: 0, costUSD: 0 };
   if (today.calls >= cfg.dailyCallLimit || today.costUSD >= cfg.dailyBudgetUSD) return { ok: false, reason: 'daily_budget' };
 
-  const ev = buildEvidence({ items: SAMPLE_CASE.items });
-  const caseFile = renderCaseFile(ev, { agentLabel: '某 AI 编程智能体（示例案情）', forced: true });
-  const res = await chatJSON({ apiKey: key, baseUrl: cfg.baseUrl, model: cfg.model, system: buildSystemPrompt(cfg), user: caseFile, temperature: 1.15, maxTokens: 900, timeoutMs: cfg.requestTimeoutMs, retries: 0 });
-  const v = normalizeVerdict(res.data, { fireLevel: cfg.fireLevel, forced: true });
+  // the sample follows the dashboard's language; the roast follows the configured / detected one
+  const sample = SAMPLE_CASES[body.lang === 'en' ? 'en' : 'zh'];
+  const ev = buildEvidence({ items: sample.items });
+  const lang = resolveLanguage(cfg, { request: ev.request });
+  const caseFile = renderCaseFile(ev, { agentLabel: '某 AI 编程智能体（示例案情）', forced: true, privacy: { mode: cfg.privacy, literals: [key] } });
+  // same pipeline as a real roast (including the tone rewrite), so the preview shows what agents will get
+  const v = await judge({ config: cfg, apiKey: key, caseFile, fireLevel: cfg.fireLevel, forced: true, lang, label: 'preview' });
   updateState((state) => {
     const b = todayBucket(state);
-    b.calls++;
-    b.costUSD = Math.round((b.costUSD + res.costUSD) * 1e6) / 1e6;
-    b.inputTokens += res.usage?.prompt_tokens || 0;
-    b.outputTokens += res.usage?.completion_tokens || 0;
+    b.calls += v.calls || 1;
+    b.costUSD = Math.round((b.costUSD + (v.costUSD || 0)) * 1e6) / 1e6;
+    b.inputTokens += v.usage?.prompt_tokens || 0;
+    b.outputTokens += v.usage?.completion_tokens || 0;
   });
-  const lang = chromeLanguage(cfg, SAMPLE_CASE.items[0].text);
-  return { ok: true, sample: true, message: composeMessage({ roast: v.roast, demand: v.demand, crimes: v.crimes, fireLevel: cfg.fireLevel, lang }), verdict: v, costUSD: res.costUSD };
+  const verdict = { verdict: v.verdict, severity: v.severity, crimes: v.crimes, roast: v.roast, whyMad: v.whyMad, evidence: v.evidence, summary: v.summary, rewritten: v.rewritten, lang };
+  return { ok: true, sample: true, message: composeMessage({ roast: v.roast, lang }), verdict, costUSD: v.costUSD };
 }
 
 // --- web (browser extension) -------------------------------------------------------
@@ -237,7 +251,7 @@ export async function roastNow() {
     updateRecord(result.record.id, { delivered: sent.ok, deliveredVia: 'agentapi', deliveredAt: Date.now(), deliveryError: sent.ok ? undefined : sent.error });
     return { ok: sent.ok, target: target.key, delivery: sent.ok ? 'sent' : 'failed', error: sent.error, message };
   }
-  enqueue(target.key, { text: message, recordId: result.record.id });
+  enqueue(target.key, { text: message, recordId: result.record.id, lang: result.record.lang });
   updateRecord(result.record.id, { delivered: false, deliveredVia: 'queued' });
   return { ok: true, target: target.key, delivery: 'queued', message };
 }
@@ -367,6 +381,18 @@ export async function startServer({ port: wantedPort, quiet = false } = {}) {
         }
         if (route === 'POST /api/preview') {
           try { return json(res, 200, await preview(body)); } catch (err) { return json(res, 200, { ok: false, reason: 'judge_error', error: err.message }); }
+        }
+        if (route === 'GET /api/last-sent') {
+          // the exact text of the last DeepSeek request (already redacted), so nobody has to take our word for it
+          try {
+            const st = fs.statSync(fpPaths().lastSent);
+            return json(res, 200, { ok: true, at: st.mtimeMs, text: fs.readFileSync(fpPaths().lastSent, 'utf8') });
+          } catch {
+            return json(res, 200, { ok: false, reason: 'nothing_sent_yet' });
+          }
+        }
+        if (route === 'POST /api/extension/open') {
+          return json(res, 200, openExtensionSetup());
         }
         const m = /^POST \/api\/adapters\/([a-z-]+)\/(install|uninstall)$/.exec(route);
         if (m) {

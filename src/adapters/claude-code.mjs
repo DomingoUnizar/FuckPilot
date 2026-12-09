@@ -73,13 +73,13 @@ export function stopOutput(result) {
   return JSON.stringify({
     decision: 'block',
     reason: result.message,
-    systemMessage: `🔥 FuckPilot 替你骂了 ${name}：${result.crimeLabel || '欠骂'}`,
+    systemMessage: result.statusLine || `🔥 FuckPilot → ${name}`,
   });
 }
 
-export function midTurnOutput(message, event) {
+export function midTurnOutput(message, event, statusLine) {
   return JSON.stringify({
-    systemMessage: '🔥 FuckPilot 代骂已送达',
+    systemMessage: statusLine || '🔥 FuckPilot',
     hookSpecificOutput: { hookEventName: event, additionalContext: message },
   });
 }

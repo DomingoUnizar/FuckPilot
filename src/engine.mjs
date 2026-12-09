@@ -4,7 +4,9 @@ import { loadConfig, getApiKey } from './config.mjs';
 import { parseTranscript } from './transcripts.mjs';
 import { buildEvidence, renderCaseFile } from './evidence.mjs';
 import { judge } from './judge.mjs';
-import { composeMessage, chromeLanguage } from './prompt.mjs';
+import { composeMessage } from './prompt.mjs';
+import { resolveLanguage } from './lang.mjs';
+import { optedOut } from './privacy.mjs';
 import { checkGuards, reserveCall, settleCall } from './guard.mjs';
 import { updateState, appendRecord, readRecords, agentKey } from './store.mjs';
 import { ADAPTER_NAMES, CRIMES, codexAgentName } from './catalog.mjs';
@@ -15,20 +17,62 @@ export function sessionKeyOf(adapter, sessionId) {
   return `${adapter}:${sessionId || 'default'}`;
 }
 
-function rapSheetFor(agentName, model, adapter, sessionId) {
-  // past crimes only: this conversation's own roasts are already in the chase context
+const crimeNames = (r) => (r.crimes || []).map((c) => CRIMES[c]?.zh || c).join('+');
+const summaryOf = (r) => r.summary || r.evidence || oneLine(r.roast, 80);
+const hhmm = (ts) => {
+  const d = new Date(ts);
+  return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+};
+
+/**
+ * The agent's record, in two parts so the judge can never confuse them:
+ *  - sessionPrior: roasts already sent in THIS conversation, with clock times: earlier user turns, plus
+ *    earlier roasts of this same turn (mid-turn "going in circles" roasts) when this is not a Stop-hook
+ *    chase, whose own history is already in the chase context
+ *  - rapSheet: roasts from other conversations, with dates
+ */
+function recordFor({ agentName, model, adapter, sessionId, request, chase = 0 }, now = Date.now()) {
   const records = readRecords({
-    filter: (r) => r.verdict === 'roast' && r.source !== 'preview' && (r.adapter === adapter || r.agentName === agentName) && !(sessionId && r.sessionId === sessionId),
+    filter: (r) => r.verdict === 'roast' && r.source !== 'preview' && (r.adapter === adapter || r.agentName === agentName),
   });
+  const mine = (r) => sessionId && r.sessionId === sessionId;
+  const thisTurn = oneLine(request, 300);
+  const entry = (where) => (r) => {
+    const mins = Math.max(1, Math.round((now - r.ts) / 60000));
+    return {
+      time: hhmm(r.ts),
+      ago: mins < 90 ? `${mins} 分钟前` : `${Math.round(mins / 60)} 小时前`,
+      where,
+      crimes: crimeNames(r),
+      crimeIds: r.crimes || [],
+      summary: summaryOf(r),
+    };
+  };
+  const sessionPrior = [
+    ...records.filter((r) => mine(r) && r.request !== thisTurn).slice(-4).map(entry('前几轮')),
+    ...(chase > 0 ? [] : records.filter((r) => mine(r) && r.request === thisTurn).slice(-3).map(entry('本轮早些时候'))),
+  ];
+  const others = records.filter((r) => !mine(r));
   // prefer the same model, then the same agent
-  const sameModel = records.filter((r) => model && r.model === model);
-  const pool = sameModel.length >= 3 ? sameModel : records;
-  return pool.slice(-6).map((r) => ({
-    date: localDate(r.ts),
+  const sameModel = others.filter((r) => model && r.model === model);
+  const pool = sameModel.length >= 3 ? sameModel : others;
+  // "今天 14:02" reads as a callback; a bare date that happens to be today reads like last week
+  const when = (ts) => {
+    const day = localDate(ts);
+    if (day === localDate(now)) return `今天 ${hhmm(ts)}`;
+    if (day === localDate(now - 86400e3)) return `昨天 ${hhmm(ts)}`;
+    return day;
+  };
+  const rapSheet = pool.slice(-6).map((r) => ({
+    date: when(r.ts),
     project: r.cwd ? path.basename(r.cwd) : '',
-    crimes: (r.crimes || []).map((c) => CRIMES[c]?.zh || c).join('+'),
-    summary: r.summary || r.evidence || oneLine(r.roast, 80),
+    crimes: crimeNames(r),
+    crimeIds: r.crimes || [],
+    summary: summaryOf(r),
   }));
+  // only a repeat inside the same conversation doubles the output; older crimes are callbacks
+  const priorCrimes = [...new Set(sessionPrior.flatMap((r) => r.crimeIds))];
+  return { sessionPrior, rapSheet, priorCrimes };
 }
 
 /**
@@ -51,6 +95,8 @@ export async function handleTurn(evt, { fetchImpl, timeoutMs } = {}) {
   if (config.adapters[adapter] === false) return { action: 'pass', reason: 'adapter_disabled' };
   const { key: apiKey } = getApiKey();
   if (!apiKey) return { action: 'pass', reason: 'no_key' };
+  // a `.fuckpilot-off` file in the project (or above it): nothing from it is ever read or sent
+  if (evt.cwd && optedOut(evt.cwd)) return { action: 'pass', reason: 'opted_out' };
 
   const parsed = evt.items ? { items: evt.items, model: evt.model || null } : parseTranscript(adapter, evt.transcriptPath);
   const model = evt.model || parsed.model || '';
@@ -83,18 +129,24 @@ export async function handleTurn(evt, { fetchImpl, timeoutMs } = {}) {
   const chain = gate.chain;
   const fireLevel = Math.min(5, config.fireLevel + (chain > 0 ? chain : 0));
   const agentLabel = `${agentName}${model ? `（模型 ${model}）` : ''}`;
+  const history = recordFor({ agentName, model, adapter, sessionId: evt.sessionId, request: ev.request, chase: chain });
+  // the roast speaks the user's language (configured, or detected from what they wrote)
+  const lang = resolveLanguage(config, { request: ev.request, earlier: ev.earlier, final: ev.finalMessage });
   const caseFile = renderCaseFile(ev, {
     agentLabel,
-    cwd: evt.cwd,
-    rapSheet: rapSheetFor(agentName, model, adapter, evt.sessionId),
+    project: evt.cwd ? path.basename(String(evt.cwd).replace(/[\\/]+$/, '')) : '',
+    rapSheet: history.rapSheet,
+    sessionPrior: history.sessionPrior,
+    fireLevel,
     chase: chain,
     forced,
     platform: evt.platform || '',
+    privacy: { mode: config.privacy, literals: [apiKey] },
   });
 
   let verdict;
   try {
-    verdict = await judge({ config, apiKey, caseFile, fireLevel, forced, fetchImpl, timeoutMs });
+    verdict = await judge({ config, apiKey, caseFile, fireLevel, forced, chase: chain, priorCrimes: history.priorCrimes, lang, label: agentName, fetchImpl, timeoutMs });
   } catch (err) {
     appendLog(fpPaths().hookLog, `judge failed for ${sessionKey}: ${err.message}`);
     updateState((state) => {
@@ -105,10 +157,7 @@ export async function handleTurn(evt, { fetchImpl, timeoutMs } = {}) {
   }
 
   const roastIt = verdict.verdict === 'roast' && (forced || chain > 0 || verdict.severity >= config.minSeverity);
-  const lang = chromeLanguage(config, ev.request || ev.finalMessage);
-  const message = roastIt
-    ? composeMessage({ roast: verdict.roast, demand: verdict.demand, crimes: verdict.crimes, fireLevel, chase: chain, lang })
-    : '';
+  const message = roastIt ? composeMessage({ roast: verdict.roast, lang }) : '';
 
   const record = {
     id: newId('r'),
@@ -126,14 +175,21 @@ export async function handleTurn(evt, { fetchImpl, timeoutMs } = {}) {
     severity: verdict.severity,
     crimes: roastIt ? verdict.crimes : [],
     roast: roastIt ? verdict.roast : '',
-    demand: roastIt ? verdict.demand : '',
+    // the user's side of the story as the judge understood it; kept for the dashboard, never sent
+    whyMad: roastIt ? verdict.whyMad : '',
     message,
     evidence: verdict.evidence,
     summary: verdict.summary,
     chase: chain,
+    // 重复犯蠢加倍输出: strikes = chase count + 1 if a crime is already on the record
+    strikes: roastIt ? verdict.strikes : 0,
+    repeatCrimes: roastIt ? verdict.repeatCrimes : [],
+    rewritten: !!verdict.rewritten,
+    judgeCalls: verdict.calls || 1,
     fireLevel,
     persona: config.persona,
     language: config.language,
+    lang,
     request: oneLine(ev.request, 300),
     claim: oneLine(ev.finalMessage, 300),
     signals: ev.signals.map((s) => s.id),
@@ -145,7 +201,7 @@ export async function handleTurn(evt, { fetchImpl, timeoutMs } = {}) {
   };
 
   updateState((state) => {
-    settleCall(state, { sessionKey, verdict: record.verdict, chain, usage: verdict.usage, costUSD: verdict.costUSD });
+    settleCall(state, { sessionKey, verdict: record.verdict, chain, usage: verdict.usage, costUSD: verdict.costUSD, extraCalls: (verdict.calls || 1) - 1 });
   });
   appendRecord(record);
 
@@ -178,7 +234,7 @@ export function touchSession(sessionKey, evt, extra = {}) {
 export function enqueue(sessionKey, item) {
   return updateState((state) => {
     const q = (state.queue[sessionKey] ||= []);
-    q.push({ id: item.id || newId('q'), text: item.text, recordId: item.recordId || null, createdAt: Date.now() });
+    q.push({ id: item.id || newId('q'), text: item.text, recordId: item.recordId || null, lang: item.lang || 'zh-CN', createdAt: Date.now() });
     if (q.length > 3) q.splice(0, q.length - 3);
     return q.length;
   });

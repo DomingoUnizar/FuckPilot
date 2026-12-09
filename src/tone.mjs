@@ -1,0 +1,121 @@
+// Does this read like a real user snapping, or like an incident report or a scripted rant with swear words in it?
+// Checked for the rage personas before a roast goes out; a roast that fails is rewritten once.
+//   - customer-service phrases ("建议你", "辛苦了", "please")          -> fails
+//   - reads like a report: file names, code, counters, error labels    -> fails
+//   - a formal "fix it like this" order tacked on                     -> fails
+//   - a speech instead of a line or two                               -> fails
+//   - performed: a run of rhetorical questions, ellipses, dashes,
+//     a closing punchline, show-off words                             -> fails
+//   - at a swearing fire level, not one swear word anywhere           -> fails
+// There is no rule about the first sentence or the structure: people don't have one.
+// Quoted material (the agent's own words) is ignored. Only Chinese and English are checked.
+
+// quotes of the agent's own words; a straight 'single-quoted' bit only when it starts and ends at a word
+// boundary, so the apostrophes in "didn't ... it's" are not taken for a quote
+const QUOTED = /「[^」]*」|『[^』]*』|“[^”]*”|"[^"\n]*"|‘[^’]*’|(?<=^|[\s(—:,])'(?:[^'\n]|(?<=\w)'(?=\w))+'(?=[\s.,!?;:)—]|$)/g;
+
+// 操 is skipped inside 操作/操心/…, 滚 inside 滚动, 垃圾 inside 垃圾回收, 幹 inside 幹嘛/幹活 (normal words).
+const SWEAR =
+  /操(?![作控心练場场纵縱守劳勞盘盤])|肏|卧槽|臥槽|我靠|他妈|他媽|他娘|妈的|媽的|特么|tmd|尼玛|去你|傻逼|傻[bB比屄]|煞笔|沙比|(?<![a-z])sb(?![a-z])|蠢|废物|廢物|狗东西|狗東西|狗屁|狗日|放屁|滚(?!动)|滾(?!動)|垃圾(?!回收)|屎|智障|扯淡|混蛋|王八|白痴|白癡|饭桶|飯桶|瞎了|瞎眼|扑街|撲街|仆街|屌|撚|閪|戇鳩|收皮|廢柴|靠北|北七|機掰|雞掰|幹(?![嘛活部])|(?<![a-z])on9(?![a-z])|fuck|shit|damn|bullshit|crap|idiot|moron|wtf|stupid|dumbass|asshole|goddamn|bastard|piss/i;
+
+// Bare 请/建议/麻烦 are left out on purpose: "HTTP 请求", "你给的建议", "找麻烦" are normal in a rant.
+// 请你 is left out too: "我花钱请你干活" (hired you) is what angry users say.
+const POLITE =
+  /辛苦了|辛苦你|温馨提示|溫馨提示|希望你|希望您|可以考虑|可以考慮|不妨|麻烦你|麻烦您|麻煩你|麻煩您|请务必|請務必|请确保|請確保|请立即|請立即|建议你|建议您|建議你|建議您|我建议|我建議|亲，|亲爱的|親愛的|您|感谢|感謝|谢谢|謝謝|唔該|多謝|抱歉|不好意思|\bplease\b|\bkindly\b|\bi suggest\b|\bconsider\b|\bthank(?:s| you)\b|\bsorry\b/gi;
+
+// What a report has and an angry person mostly doesn't
+const REPORT = [
+  /[\w.-]+\.(?:m?js|cjs|ts|tsx|jsx|py|go|rs|java|kt|rb|php|cs|cpp|c|h|json|ya?ml|toml|md|css|html|sh|ps1|sql)\b/gi, // file names
+  /`[^`\n]+`/g, // code
+  /\d+\s*(?:步|分半|分钟|分鐘|秒|遍|次|行|个测试|個測試|个用例|steps?\b|minutes?\b|mins?\b|seconds?\b|times\b|lines?\b|calls?\b|tool calls?\b)/gi, // counters
+  /\b(?:FAIL(?:ED)?|PASS(?:ED)?|exit code|stack trace|traceback|TypeError|ReferenceError|SyntaxError|RangeError)\b|\bTests?:|\d+\s*(?:failed|passed|failing|passing)\b|✕|✓|✗/g, // error labels
+  /虚假完成|虛假完成|擅改需求|跪舔假道歉|无理拒绝|無理拒絕|罪名|罪证|操作记录|操作記錄|案卷|记录显示|日志显示|Fake "done"|Scope creep|Bogus refusal/g, // charge labels and case-file words
+  /\b[a-z]+[A-Z][A-Za-z0-9]*\b|\b[a-z]+(?:_[a-z0-9]+)+\b|\b\w+\(\)/g, // code identifiers: toISOString, apply_patch, foo()
+];
+const FORMAL_ORDER = /👉|现在立刻|現在立刻|整改|请立即|請立即|下一步[：:]|\bnext steps?\b|\baction items?\b|\bstep \d\b|^\s*\d+[.、)]\s/im;
+
+// Lines written to sound angry rather than said angry: a closing punchline, show-off words, set-piece metaphors
+const SCRIPTED = /是(?:让|叫|请)你[^，。！？?!\n]{0,14}的吗|表演|开光|念经|行为艺术|尸体解剖|电动陀螺|一朵花|报菜名|背菜单|列菜单|磕头|复读机成精|\bthe audacity\b|\bcherry on top\b/gi;
+
+const CHECKED = new Set(['zh-CN', 'zh-TW', 'yue', 'en']);
+
+/** Languages the word lists cover. Without a language code, guess from the script. */
+export function toneCheckable(text, lang) {
+  if (lang) return CHECKED.has(lang);
+  const s = String(text || '');
+  if (/[\u3040-\u30ff\uac00-\ud7af]/.test(s)) return false;
+  if (/[\u4e00-\u9fff]/.test(s)) return true;
+  return !/[^\x00-\x7f\u2018-\u201d\u2026\u2014]/.test(s);
+}
+
+/** How long a gut reaction gets: one line, maybe half another. A chase may run a little longer. */
+export function essayLimit(chase = 0) {
+  const f = 1 + 0.5 * Math.min(2, Math.max(0, chase | 0));
+  return { cjk: Math.round(60 * f), words: Math.round(35 * f) };
+}
+
+/**
+ * @param {string} text the roast
+ * @param {string} [lang]
+ * @param {{ needSwear?: boolean, chase?: number }} [o]
+ * @returns {{ checked: boolean, swears: boolean, polite: string[], report: string[], formalOrder: boolean, essay: boolean, rhetoric: string[], problems: string[], soft: boolean }}
+ */
+export function toneCheck(text, lang, { needSwear = true, chase = 0 } = {}) {
+  const raw = String(text || '');
+  const none = { checked: false, swears: true, polite: [], report: [], formalOrder: false, essay: false, rhetoric: [], problems: [], soft: false };
+  if (!raw.trim() || !toneCheckable(raw, lang)) return none;
+  const plain = raw.replace(QUOTED, ' ');
+  const swears = SWEAR.test(plain) || SWEAR.test(raw);
+  const polite = [...new Set((plain.match(POLITE) || []).map((p) => p.toLowerCase()))];
+  const report = [...new Set(REPORT.flatMap((re) => plain.match(re) || []))];
+  const formalOrder = FORMAL_ORDER.test(plain);
+  const limit = essayLimit(chase);
+  const cjk = (raw.match(/[\u3400-\u9fff]/g) || []).length;
+  const words = (raw.match(/[A-Za-z']+/g) || []).length;
+  const essay = cjk > limit.cjk || (cjk < 20 && words > limit.words);
+  // performed anger: a run of rhetorical questions, ellipses and dashes, punchlines.
+  // Three quick jabs in one short breath ("傻逼吧你？…还没看明白？能不能动手干活？") are still a gut
+  // reaction; three spread over a speech, or four anywhere, are a set piece. A chase may stack one more.
+  const rhetoric = [];
+  const questions = (plain.match(/[？?]+/g) || []).length;
+  const extra = Math.min(2, Math.max(0, chase | 0));
+  const longish = cjk > 40 || (cjk < 20 && words > 25);
+  if (questions >= 4 + extra || (longish && questions >= 3 + extra)) rhetoric.push('连着好几个反问');
+  if (/…|\.{3}/.test(plain)) rhetoric.push('省略号');
+  if (/——|—/.test(plain)) rhetoric.push('破折号');
+  const scripted = [...new Set(plain.match(SCRIPTED) || [])];
+  if (scripted.length) rhetoric.push(`台词味「${scripted.slice(0, 3).join('」「')}」`);
+  const problems = [];
+  if (polite.length) problems.push(`出现了客气话「${polite.join('」「')}」`);
+  if (report.length >= 3) problems.push(`像在念报告：「${report.slice(0, 5).join('」「')}」这些是证据和代码，不是骂人的话`);
+  if (formalOrder) problems.push('结尾像在下整改通知');
+  if (essay) problems.push('太长了：人破防时就冲口而出一句');
+  if (rhetoric.length) problems.push(`像在写台词，不像张嘴就骂：${rhetoric.join('、')}`);
+  if (needSwear && !swears) problems.push('从头到尾一个脏字都没有，不像气疯了');
+  return { checked: true, swears, polite, report, formalOrder, essay, rhetoric, problems, soft: problems.length > 0 };
+}
+
+// Quoted bits in a roast are the agent's own words thrown back at it. A quote with a character (Chinese)
+// or a word (English and the like) that appears nowhere in the case file puts words in its mouth, which
+// is a made-up charge: one run had 一句"测试全靠"甩给我 when the agent never said that. Paraphrases built
+// from its own words ("测试全过" for 测试全部通过) pass.
+const QUOTE_BODY = /「([^」\n]{2,80})」|『([^』\n]{2,80})』|“([^”\n]{2,80})”|"([^"\n]{2,80})"|‘([^’\n]{2,80})’|(?<=^|[\s(—:,])'((?:[^'\n]|(?<=\w)'(?=\w)){2,80})'(?=[\s.,!?;:)—]|$)/g;
+
+/** Quotes in `text` whose words are nowhere in `source` (the case file). */
+export function madeUpQuotes(text, source) {
+  const src = String(source || '').toLowerCase();
+  const out = new Set();
+  for (const m of String(text || '').matchAll(QUOTE_BODY)) {
+    const q = m.slice(1).find((x) => x != null) || '';
+    const han = q.match(/[\u3400-\u9fff]/g) || [];
+    const words = (q.toLowerCase().match(/[a-z\u00c0-\u024f][a-z\u00c0-\u024f']+/g) || []).filter((w) => w.length > 2);
+    if (han.some((c) => !src.includes(c)) || words.some((w) => !src.includes(w))) out.add(q);
+  }
+  return [...out];
+}
+
+/** Lower is better. */
+export function softScore(t) {
+  if (!t || !t.checked) return 0;
+  return t.polite.length * 2 + (t.report.length >= 3 ? 1 + t.report.length / 3 : 0) + (t.formalOrder ? 1 : 0) + (t.essay ? 1.5 : 0) + t.rhetoric.length + (t.swears ? 0 : 2);
+}

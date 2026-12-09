@@ -27,17 +27,19 @@ const I18N = {
     board: '最欠骂排行榜', share: '晒战绩', totals: '累计代骂 {n} 次 · 替你打了 {c} 字 · 省下约 {m} 分钟 · 放过 {p} 次',
     boardEmpty: '榜单还空着。总会有人上榜。', roasted: '挨骂', dumbRate: '欠骂率', noModel: '型号不明',
     log: '骂人记录', all: '全部', onlyRoasts: '挨骂', onlyPasses: '放过', passTag: '放过', more: '再看 30 条', logEmpty: '还没有记录。',
-    request: '我说', claim: '它说', evidence: '证据', signals: '信号', severity: '严重度', delivery: '送达', cost: '花费',
+    request: '我说', claim: '它说', whyMad: '我为啥火大', evidence: '罪证', signals: '可疑信号', severity: '欠骂程度', delivery: '送达', cost: '花费',
     deliveredVia: '已送达 · {v}', queued: '已装填，等它下一个动作', failed: '没送到：{e}',
     agents: '接管状态', agentsHint: '接管后全自动：智能体每干完一轮，FuckPilot 审一次，欠骂就直接骂过去。',
     wired: '已接管', notWired: '未接管', notFound: '未安装', online: '扩展在线', offline: '扩展未加载', wire: '接管', unwire: '撤下',
-    codexTrust: '第一次要在 Codex 里信任这个钩子：CLI 输入 /hooks，桌面版打开 设置 › Hooks。',
-    extSteps: '加载浏览器扩展（ChatGPT、ChatGPT Work、Claude 网页版）：', ext1: '打开 chrome://extensions，开启开发者模式', ext2: '点"加载已解压的扩展程序"，选择', ext3: '照常打开 chatgpt.com 或 claude.ai',
+    codexTrust: '只有第一次：在 Codex 里点一次信任（CLI 输入 /hooks，桌面版打开 设置 › Hooks）。以后更新不用再点。',
+    extSteps: '浏览器里的 ChatGPT、ChatGPT Work、Claude 也想骂？两下点击：', extOpen: '打开扩展页和扩展文件夹', extOpened: '已经打开了，照下面做：', ext1: '打开扩展页右上角的「开发者模式」', ext2: '把弹出的 extension 文件夹拖进扩展页（或点「加载已解压的扩展程序」选它）', ext3: '照常用 chatgpt.com 或 claude.ai',
     ammo: '弹药与阀门', keyRow: 'DeepSeek Key', keyMissing: '未设置', replace: '更换', calls: '今日调用', spend: '今日花费', tokens: 'Token 入 / 出', lastError: '最近报错',
+    privacy: '隐私', privacyStandard: '标准：发截短、打码后的片段', privacyStrict: '严格：一行代码都不发', privacyHint: '只发给 DeepSeek：你的需求、智能体的操作摘要和回复（截短、打码）。不发：读到的文件内容、密钥、你的用户路径。想让某个项目完全不被看：在里面放一个空文件 .fuckpilot-off。',
+    sentShow: '看最近一次发出去的原文', sentHide: '收起', sentNone: '还没发过任何东西。',
     advanced: '防失控阀门', advHint: '防重复、防无限互骂、防额度失控。', save: '保存', saved: '已保存',
     minSeverity: '最低开骂严重度 (1-5)', maxChase: '每轮最多追骂', cooldown: '会话冷却 (秒)', perHour: '每会话每小时上限', dailyCalls: '每日调用上限', dailyBudget: '每日预算 (USD)', judgeMode: '审查方式', everyTurn: '每轮都审', suspicious: '只审可疑的',
     footer: '只骂 AI，不骂人。', censorOn: '🫣 打码中', censorOff: '🫣 打码', lang: 'EN',
-    snapshot: '只读快照 · 导出于 {t}。这是真实记录，不连接守护进程。', offlineBanner: '连不上 FuckPilot 守护进程。运行 fuckpilot start 后刷新。',
+    snapshot: '只读快照 · 导出于 {t}。这是真实记录，不连接守护进程。', offlineBanner: '连不上 FuckPilot 守护进程。智能体下次干活时它会自己爬起来，到时刷新就好。',
     toast: '🔥 刚刚替你骂了 {a}', ago: { s: '刚刚', m: '{n} 分钟前', h: '{n} 小时前', d: '{n} 天前' },
   },
   en: {
@@ -54,17 +56,19 @@ const I18N = {
     board: 'Most roastable', share: 'Share', totals: '{n} roasts sent · {c} chars typed for you · ~{m} min saved · {p} spared',
     boardEmpty: 'Nobody on the board yet. Somebody will be.', roasted: 'roasted', dumbRate: 'dumb rate', noModel: 'unknown model',
     log: 'Roast log', all: 'All', onlyRoasts: 'Roasted', onlyPasses: 'Spared', passTag: 'spared', more: 'Show 30 more', logEmpty: 'Nothing yet.',
-    request: 'I said', claim: 'It said', evidence: 'Evidence', signals: 'Signals', severity: 'Severity', delivery: 'Delivery', cost: 'Cost',
+    request: 'I said', claim: 'It said', whyMad: 'Why I\'m mad', evidence: 'Receipts', signals: 'Red flags', severity: 'How bad', delivery: 'Delivery', cost: 'Cost',
     deliveredVia: 'Delivered · {v}', queued: 'Loaded, fires on its next move', failed: 'Not delivered: {e}',
     agents: 'Wired agents', agentsHint: 'Fully automatic once wired: after every agent turn FuckPilot judges it, and roasts it if it earned one.',
     wired: 'Wired', notWired: 'Not wired', notFound: 'Not installed', online: 'Extension online', offline: 'Extension not loaded', wire: 'Wire', unwire: 'Unwire',
-    codexTrust: 'First time only: trust the hook in Codex (/hooks in the CLI, Settings › Hooks in the app).',
-    extSteps: 'Load the browser extension (ChatGPT, ChatGPT Work, Claude on the web):', ext1: 'Open chrome://extensions and turn on Developer mode', ext2: 'Click "Load unpacked" and pick', ext3: 'Use chatgpt.com or claude.ai as usual',
+    codexTrust: 'First time only: approve the hook in Codex (/hooks in the CLI, Settings › Hooks in the app). Updates keep it approved.',
+    extSteps: 'Roast ChatGPT, ChatGPT Work and Claude in the browser too? Two clicks:', extOpen: 'Open the extensions page and the folder', extOpened: 'Both are open now:', ext1: 'Switch on "Developer mode" (top right of the extensions page)', ext2: 'Drag the extension folder into the page (or click "Load unpacked" and pick it)', ext3: 'Use chatgpt.com or claude.ai as usual',
     ammo: 'Ammo & valves', keyRow: 'DeepSeek key', keyMissing: 'not set', replace: 'Replace', calls: 'Calls today', spend: 'Spend today', tokens: 'Tokens in / out', lastError: 'Last error',
+    privacy: 'Privacy', privacyStandard: 'Standard: short, redacted snippets', privacyStrict: 'Strict: not a single line of code', privacyHint: 'Sent to DeepSeek, nothing else: your request, a summary of what the agent did, and its reply (cut short, secrets masked). Never sent: file contents it read, keys, your home path. Keep a project out entirely: put an empty .fuckpilot-off file in it.',
+    sentShow: 'Show the last request, word for word', sentHide: 'Hide', sentNone: 'Nothing has been sent yet.',
     advanced: 'Runaway valves', advHint: 'No duplicates, no endless shouting matches, no exploding bills.', save: 'Save', saved: 'Saved',
     minSeverity: 'Min severity to roast (1-5)', maxChase: 'Max chase roasts per turn', cooldown: 'Session cooldown (s)', perHour: 'Per session per hour', dailyCalls: 'Daily call limit', dailyBudget: 'Daily budget (USD)', judgeMode: 'Judging', everyTurn: 'Every turn', suspicious: 'Suspicious only',
     footer: 'Only roasts AIs. Never humans.', censorOn: '🫣 Censored', censorOff: '🫣 Censor', lang: '中文',
-    snapshot: 'Read-only snapshot · exported {t}. Real records, not connected to the daemon.', offlineBanner: 'Cannot reach the FuckPilot daemon. Run fuckpilot start, then reload.',
+    snapshot: 'Read-only snapshot · exported {t}. Real records, not connected to the daemon.', offlineBanner: 'Cannot reach the FuckPilot daemon. It gets back up on the next agent turn; reload then.',
     toast: '🔥 Just roasted {a}', ago: { s: 'just now', m: '{n} min ago', h: '{n} h ago', d: '{n} d ago' },
   },
 };
@@ -74,7 +78,9 @@ let lang = (navigator.language || 'zh').toLowerCase().startsWith('zh') ? 'zh' : 
 let langPinned = false;
 let filter = 'all';
 let shown = 30;
-let preview = null; // { text, demand } from the "try one" button
+let preview = null; // { text } from the "try one" button
+let sentText = null; // the last DeepSeek request, shown on demand
+let extOpened = false; // the daemon opened the extensions page and the folder
 let censor = localStorage.getItem('fp-censor') === '1';
 let sloganIdx = 0;
 
@@ -210,10 +216,10 @@ function renderMain(flash) {
   const tryBtn = `<button id="try" class="link-btn" type="button" ${canTry ? '' : 'disabled'}>${esc(t('tryOne'))}</button>`;
   if (preview) {
     box.innerHTML = `<p class="caption"><span>${esc(t('previewCap'))} · ${esc(t('sampleCase'))}</span>${tryBtn}</p>
-      <p class="text">${bleep(preview.text)}</p>${preview.demand ? `<span class="demand">👉 ${bleep(preview.demand)}</span>` : ''}<span class="demand">${esc(t('previewNote'))}</span>`;
+      <p class="text">${bleep(preview.text)}</p><span class="demand">${esc(t('previewNote'))}</span>`;
   } else if (latest) {
     box.innerHTML = `<p class="caption"><span>${esc(t('latestCap'))} · ${esc(latest.agentName || latest.adapter)} · ${esc(ago(latest.ts))}</span>${tryBtn}</p>
-      <p class="text">${bleep(latest.roast)}</p>${latest.demand ? `<span class="demand">👉 ${bleep(latest.demand)}</span>` : ''}`;
+      <p class="text">${bleep(latest.roast)}</p>`;
   } else {
     box.innerHTML = `<p class="caption"><span>${esc(t('previewCap'))}</span>${tryBtn}</p><p class="text" style="color:var(--muted)">${esc(t('emptyPreview'))}</p>`;
   }
@@ -234,10 +240,10 @@ async function tryOne() {
   b.disabled = true;
   b.textContent = t('trying');
   try {
-    const r = await api('/api/preview', {});
-    preview = r.ok ? { text: r.verdict?.roast || r.message, demand: r.verdict?.demand || '' } : { text: `✗ ${r.reason}${r.error ? `: ${r.error}` : ''}`, demand: '' };
+    const r = await api('/api/preview', { lang });
+    preview = r.ok ? { text: r.verdict?.roast || r.message } : { text: `✗ ${r.reason}${r.error ? `: ${r.error}` : ''}` };
   } catch (err) {
-    preview = { text: `✗ ${err.message}`, demand: '' };
+    preview = { text: `✗ ${err.message}` };
   }
   renderMain(true);
 }
@@ -285,6 +291,7 @@ function renderLog() {
         <dl class="detail">
           <dt>${esc(t('request'))}</dt><dd>${esc(r.request || '—')}</dd>
           <dt>${esc(t('claim'))}</dt><dd>${esc(r.claim || '—')}</dd>
+          ${r.whyMad ? `<dt>${esc(t('whyMad'))}</dt><dd>${esc(r.whyMad)}</dd>` : ''}
           <dt>${esc(t('evidence'))}</dt><dd>${esc(r.evidence || '—')}</dd>
           ${r.signals?.length ? `<dt>${esc(t('signals'))}</dt><dd>${esc(r.signals.join(', '))}</dd>` : ''}
           <dt>${esc(t('severity'))}</dt><dd>${r.severity ?? 0}/5 · ${esc(t('fire'))} ${r.fireLevel}/5 · ${esc(pick(state.catalog.personas[r.persona]?.name) || '')}</dd>
@@ -319,9 +326,15 @@ function renderAgents() {
     };
   }
   const extOn = state.adapters.some((a) => a.kind === 'browser' && a.lastSeen);
+  // no typing, no copying: the daemon opens the extensions page and the folder, the user drags it in
   $('#ext').innerHTML = extOn || !state.extensionDir
     ? ''
-    : `${esc(t('extSteps'))}<ol><li>${esc(t('ext1'))}</li><li>${esc(t('ext2'))} <code>${esc(state.extensionDir)}</code></li><li>${esc(t('ext3'))}</li></ol>`;
+    : `<p>${esc(extOpened ? t('extOpened') : t('extSteps'))}</p>${LIVE && !extOpened ? `<button id="ext-open" class="btn small" type="button">${esc(t('extOpen'))}</button>` : ''}<ol><li>${esc(t('ext1'))}</li><li>${esc(t('ext2'))}</li><li>${esc(t('ext3'))}</li></ol>`;
+  const eo = $('#ext-open');
+  if (eo) eo.onclick = async () => {
+    eo.disabled = true;
+    try { const r = await api('/api/extension/open', {}); extOpened = !!r.ok; } catch {} finally { renderAgents(); }
+  };
 }
 
 // ---------- ammo & valves ----------
@@ -335,10 +348,21 @@ function renderAmmo() {
       <span>${esc(t('spend'))}</span><span>$${(b.today.costUSD || 0).toFixed(4)} / $${b.dailyBudgetUSD}</span>
       <span>${esc(t('tokens'))}</span><span>${num(b.today.inputTokens)} / ${num(b.today.outputTokens)}</span>
       ${state.counters?.lastError ? `<span>${esc(t('lastError'))}</span><span>${esc(ago(state.counters.lastError.at))} · ${esc(state.counters.lastError.message)}</span>` : ''}
+      <span>${esc(t('privacy'))}</span><span><select id="privacy" ${LIVE ? '' : 'disabled'}><option value="standard" ${state.config.privacy !== 'strict' ? 'selected' : ''}>${esc(t('privacyStandard'))}</option><option value="strict" ${state.config.privacy === 'strict' ? 'selected' : ''}>${esc(t('privacyStrict'))}</option></select></span>
     </div>
-    <div class="gauge" role="img" aria-label="${pct}%"><i style="width:${pct}%"></i></div>`;
+    <div class="gauge" role="img" aria-label="${pct}%"><i style="width:${pct}%"></i></div>
+    <p class="sub privacy-hint">${esc(t('privacyHint'))}</p>
+    ${LIVE ? `<button id="sent-toggle" class="link-btn" type="button">${esc(sentText == null ? t('sentShow') : t('sentHide'))}</button>${sentText == null ? '' : `<pre class="sent">${esc(sentText)}</pre>`}` : ''}`;
   const rep = $('#key-replace');
   if (rep) rep.onclick = () => { state.key.present = false; renderMain(); $('#key').focus(); };
+  const pv = $('#privacy');
+  if (pv) pv.onchange = () => save({ privacy: pv.value });
+  const st = $('#sent-toggle');
+  if (st) st.onclick = async () => {
+    if (sentText != null) { sentText = null; renderAmmo(); return; }
+    try { const r = await api('/api/last-sent'); sentText = r.ok ? r.text : t('sentNone'); } catch { sentText = t('sentNone'); }
+    renderAmmo();
+  };
 
   const c = state.config;
   const ro = !LIVE;

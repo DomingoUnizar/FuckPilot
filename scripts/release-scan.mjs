@@ -3,6 +3,7 @@
 //   node scripts/release-scan.mjs [--extra "pattern1,pattern2"]
 // --extra adds private strings that must never ship (your username, machine names, project names, ...).
 import { execFileSync } from 'node:child_process';
+import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -23,10 +24,10 @@ const RULES = [
   ['JWT', /\beyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{5,}/g],
   ['bearer token in text', /Bearer\s+(?!\$\{|sk-test|sk-detected)[A-Za-z0-9._-]{24,}/g],
   ['email address', /\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}\b/g],
-  ['home folder path', new RegExp(`(?:[A-Za-z]:[\\\\/]+Users[\\\\/]+|/home/|/Users/)(?:${escapeRe(os.userInfo().username)})\\b`, 'gi')],
+  ['home folder path', new RegExp(`(?:[A-Za-z]:[\\\\/]+Users[\\\\/]+|/home/|/Users/|[A-Za-z]--Users-|-Users-|-home-)(?:${escapeRe(os.userInfo().username)})\\b`, 'gi')],
   // a concrete path into someone's agent transcripts or scratch space (generic "~/.claude/projects" docs are fine)
   ['private agent data path', /(?:[A-Za-z]:|\/home|\/Users)[\\/]+[^\\/\s"']+[\\/]+(?:\.kiro[\\/]+crew|\.claude[\\/]+projects|\.codex[\\/]+sessions|\.gemini[\\/]+antigravity[\\/]+brain)/gi],
-  ['scratch path', /\.kiro[\\/]+crew[\\/]+scratch/gi],
+  ['scratch path', /[.\\/-]kiro[\\/-]+crew[\\/-]+scratch/gi],
 ];
 const extraArg = process.argv.indexOf('--extra');
 const EXTRA = extraArg > 0 ? process.argv[extraArg + 1].split(',').map((s) => s.trim()).filter(Boolean) : [];
@@ -57,9 +58,7 @@ const findings = [];
 for (const f of git('ls-files', '-co', '--exclude-standard').split('\n').filter(Boolean)) {
   if (/\.(png|gif|mp4|webm|jpg|jpeg|ico|woff2?)$/i.test(f)) continue;
   let text;
-  try { text = execFileSync('git', ['show', `:${f}`], { cwd: root, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }); } catch {
-    try { text = (await import('node:fs')).readFileSync(path.join(root, f), 'utf8'); } catch { continue; }
-  }
+  try { text = fs.readFileSync(path.join(root, f), 'utf8'); } catch { continue; }
   scan(`tree:${f}`, text, findings);
 }
 // 2. every patch and commit message in the history
@@ -71,7 +70,7 @@ for (const id of new Set(git('log', '--all', '--format=%an <%ae>|%cn <%ce>').spl
   console.log(`identity in history: ${id}`);
 }
 
-const binaries = git('ls-files').split('\n').filter((f) => /\.(png|gif|mp4|webm|jpg|jpeg)$/i.test(f));
+const binaries = git('ls-files', '-co', '--exclude-standard').split('\n').filter((f) => /\.(png|gif|mp4|webm|jpg|jpeg)$/i.test(f));
 console.log(`\nbinary media to review by eye (${binaries.length}): ${binaries.join(', ') || 'none'}`);
 const uniq = new Map();
 for (const f of findings) uniq.set(`${f.where}|${f.rule}|${f.hit}`, f);

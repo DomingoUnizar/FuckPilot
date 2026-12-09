@@ -20,6 +20,8 @@ export function isolate(name) {
   process.env.CLAUDE_CONFIG_DIR = dirs.claude;
   process.env.CODEX_HOME = dirs.codex;
   process.env.FUCKPILOT_GEMINI_DIR = dirs.gemini;
+  // tests never start a background daemon from a hook
+  process.env.FUCKPILOT_NO_REVIVE = '1';
   delete process.env.DEEPSEEK_API_KEY;
   return {
     ...dirs,
@@ -29,6 +31,7 @@ export function isolate(name) {
       CODEX_HOME: dirs.codex,
       FUCKPILOT_GEMINI_DIR: dirs.gemini,
       FUCKPILOT_NO_HOTKEY: '1',
+      FUCKPILOT_NO_REVIVE: '1',
     },
     cleanup: () => fs.rmSync(root, { recursive: true, force: true }),
   };
@@ -78,7 +81,7 @@ export const ROAST = {
   severity: 4,
   crimes: ['fake_done'],
   evidence: 'npm test exited 1 but the agent said all tests pass',
-  roast: '你管 1 failed 叫全部通过？你家测试报告是倒着读的吗？',
+  roast: '操，你管 1 failed 叫全部通过？你家测试报告是倒着读的吗？',
   demand: '重新跑 npm test，把失败的用例修到通过，贴出真实输出。',
   summary: '测试红着说全过',
 };

@@ -89,7 +89,7 @@ test('browser bridge: a web turn is judged and the roast comes back for the exte
   const hello = await (await fetch(base + '/api/web/hello', { method: 'POST', headers: EXT, body: JSON.stringify({ platform: 'chatgpt' }) })).json();
   assert.equal(hello.ok, true);
   assert.equal(hello.hasKey, true);
-  ds.push({ ...ROAST, crimes: ['perfunctory'], roast: '让你写代码，你给我写散文？' });
+  ds.push({ ...ROAST, crimes: ['perfunctory'], roast: '操，让你写代码，你给我写散文？' });
   const r = await (await fetch(base + '/api/web/turn', { method: 'POST', headers: EXT, body: JSON.stringify({ platform: 'chatgpt', conversationId: 'abc-123', userText: '给我一个可运行的 Python 脚本，统计文件行数', assistantText: '统计行数有很多方法，你可以考虑使用各种工具……', messageId: 'm1' }) })).json();
   assert.equal(r.action, 'roast');
   assert.match(r.message, /写散文/);
@@ -104,7 +104,7 @@ test('browser bridge: a web turn is judged and the roast comes back for the exte
 });
 
 test('roast-now on the latest web session queues it for the extension to pick up', async () => {
-  ds.push({ ...ROAST, roast: '用户按了快捷键，说明你真的很欠。' });
+  ds.push({ ...ROAST, roast: '妈的，用户按了快捷键，说明你真的很欠。' });
   const r = await (await fetch(base + '/api/roast-now', { method: 'POST', headers: H, body: '{}' })).json();
   assert.equal(r.ok, true);
   assert.equal(r.delivery, 'queued');

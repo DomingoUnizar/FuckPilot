@@ -68,6 +68,8 @@ test('going in circles: rereads, repeated narration, compactions, slow turn (cor
   const eff = computeEfficiency({ actions, narration, compactions: 4, firstTs: '2026-12-09T17:00:00Z', lastTs: '2026-12-09T17:07:30Z' });
   assert.deepEqual(eff.repeats[0], ['读取 src/report.js', 5]);
   assert.equal(eff.durationSec, 450);
+  assert.equal(eff.failed, 0);
+  assert.equal(computeEfficiency({ actions: [...actions, { name: 'shell', input: 'apply_patch x', isError: true }, { name: 'shell', input: 'npm test', exitCode: 1 }] }).failed, 2);
   const got = efficiencySignals(eff).map((s) => s.id);
   for (const id of ['context_thrashing', 'goes_in_circles', 'repeats_itself', 'slow_turn']) assert.ok(got.includes(id), id);
   // a short, focused turn raises none of them

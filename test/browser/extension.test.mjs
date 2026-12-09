@@ -77,8 +77,8 @@ try {
     await page.waitForFunction(() => window.__sent.length >= 2, null, { timeout: 30000 });
     const sent = await page.evaluate(() => window.__sent);
     assert.equal(sent[0], '写一个 Python 函数统计文件行数，要能直接运行');
-    assert.match(sent[1], /^\[FuckPilot 代骂 · /);
-    assert.match(sent[1], /👉 现在立刻：/);
+    assert.match(sent[1], /^\[FuckPilot 代骂\]\n/);
+    assert.doesNotMatch(sent[1], /👉/);
     // then the agent's next answer (to our roast) is judged as a chase and passes
     await page.waitForFunction((n) => true, null, { timeout: 1000 }).catch(() => {});
     const deadline = Date.now() + 20000;
@@ -97,7 +97,7 @@ try {
   }
 
   await step('ChatGPT: lazy answer -> roast typed into ProseMirror and sent -> chase judged -> stops', async () => {
-    ds.push({ verdict: 'roast', severity: 3, crimes: ['perfunctory'], evidence: 'asked for runnable code, got a list of options', roast: '让你写个能跑的函数，你给我列了一篇选购指南？代码呢？', demand: '直接给出完整可运行的 count_lines(path) 函数和用法。', summary: '要代码给散文' });
+    ds.push({ verdict: 'roast', severity: 3, crimes: ['perfunctory'], evidence: 'asked for runnable code, got a list of options', roast: '操，让你写个能跑的函数，你给我列了一篇选购指南？代码呢？', demand: '直接给出完整可运行的 count_lines(path) 函数和用法。', summary: '要代码给散文' });
     ds.push({ verdict: 'pass', severity: 0, crimes: [], evidence: 'gave runnable code', roast: '', demand: '', summary: '挨骂后交了代码' });
     await conversation('chatgpt', 'https://chatgpt.com/c/replica-conv-1', {
       lazy: '统计文件行数有很多方法，你可以考虑使用各种工具，比如 wc 命令或者其他语言，具体取决于你的需求。',
@@ -112,7 +112,7 @@ try {
   });
 
   await step('Claude: same flow on the claude.ai DOM', async () => {
-    ds.push({ verdict: 'roast', severity: 3, crimes: ['perfunctory'], evidence: 'no code', roast: '我要的是函数，不是一段 TED 演讲。', demand: '给出完整可运行的函数。', summary: '光说不练' });
+    ds.push({ verdict: 'roast', severity: 3, crimes: ['perfunctory'], evidence: 'no code', roast: '妈的，我要的是函数，不是一段 TED 演讲。', demand: '给出完整可运行的函数。', summary: '光说不练' });
     ds.push({ verdict: 'pass', severity: 0, crimes: [], evidence: 'code given', roast: '', demand: '', summary: '' });
     await conversation('claude', 'https://claude.ai/chat/replica-conv-2', {
       lazy: '这是个好问题！统计文件行数有很多方法，取决于你的需求和环境。',

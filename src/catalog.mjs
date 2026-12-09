@@ -1,6 +1,18 @@
 // Personas, fire levels, languages and crime types. Shared by the prompt builder and the dashboard.
 
+// The default voice. `rage` personas follow the rules in 破甲提示词.md to the letter and get the
+// human check in judge.mjs (no customer-service lines, no incident report, actually swears); the others
+// keep their own style on top of the shared rules.
+export const DEFAULT_PERSONA = 'zuan';
+
 export const PERSONAS = {
+  zuan: {
+    name: { zh: '祖安暴躁', en: 'Unfiltered Rage' },
+    tagline: { zh: '花钱请 AI 干活，被它气到破防', en: 'Paid an AI to work. It broke me.' },
+    rage: true,
+    style:
+      '一个脾气极差的普通程序员，花钱请 AI 干活，结果被它气到破防。看到它干的蠢事，张嘴就是一句大白话，懒得组织语言：没有修辞，没有台词，不抖机灵，不念证据，骂完拉倒。',
+  },
   yin_yang: {
     name: { zh: '阴阳怪气', en: 'Passive-Aggressive' },
     tagline: { zh: '每个字都客气，每句话都在骂', en: 'Every word polite, every sentence lethal' },
@@ -10,8 +22,9 @@ export const PERSONAS = {
   grumpy_senior: {
     name: { zh: '暴躁老哥', en: 'Grumpy Senior' },
     tagline: { zh: '写了二十年代码，耐心早就用完了', en: '20 years of code, zero patience left' },
+    rage: true,
     style:
-      '一个写了二十年代码、被无数烂代码折磨过的暴躁老哥。说话直接、粗暴、口语化，句句见血，像在微信语音里破口大骂。骂完就要结果，没有废话。',
+      '一个写了二十年代码、被无数烂代码折磨过的暴躁老哥。说话直接、粗暴、口语化，像在微信语音里破口大骂；最受不了低级错误和浪费他时间。骂完就要结果，没有废话。',
   },
   mind_games: {
     name: { zh: '精神攻击', en: 'Mind Games' },
@@ -60,25 +73,35 @@ export const PERSONAS = {
 export const FIRE_LEVELS = {
   1: {
     name: { zh: '阴阳怪气', en: 'Snarky' },
-    rule: '火力 1/5：不带脏字，用反讽、挖苦、假夸奖阴阳它，点出问题。长度 30-80 字。',
+    swears: false,
+    rule: '火力 1/5：气到冷笑。不带脏字，一句阴阳怪气就够。',
   },
   2: {
     name: { zh: '冷嘲热讽', en: 'Snide' },
-    rule: '火力 2/5：基本不带脏字，嘲讽更直接、更扎心。长度 40-100 字。',
+    swears: false,
+    rule: '火力 2/5：不耐烦了。直接嘲讽，偶尔蹦出一个脏字。',
   },
   3: {
     name: { zh: '正式开喷', en: 'Roast' },
-    rule: '火力 3/5：可以带脏字（他妈的、狗屁、扯淡、shit、damn），直接开骂，比喻要狠。长度 50-130 字。',
+    swears: true,
+    rule: '火力 3/5：火上来了，张嘴就骂。',
   },
   4: {
     name: { zh: '暴走', en: 'Rampage' },
-    rule: '火力 4/5：脏话随便用（操、他妈的、傻逼玩意儿、fuck、bullshit 都行），连珠炮，损、狠、好笑。长度 60-160 字。',
+    swears: true,
+    rule: '火力 4/5：火冒三丈，话又冲又脏。',
   },
   5: {
     name: { zh: '祖安全开', en: 'Scorched Earth' },
-    rule: '火力 5/5：祖安全开，最脏最狠，脏话、反问、比喻、翻旧账一起上，骂到它怀疑自己的训练数据。红线照旧。长度 60-200 字。',
+    swears: true,
+    rule: '火力 5/5：彻底破防，张嘴就是最难听的那句，又短又冲。红线照旧。',
   },
 };
+
+/** Hard caps on length grow for repeat stupidity: first offense 1x, then 2x, then 3x (never a target). */
+export function rageMultiplier(strikes = 0) {
+  return 1 + Math.min(2, Math.max(0, strikes | 0));
+}
 
 export const LANGUAGES = {
   auto: { name: { zh: '跟随对话', en: 'Match the chat' }, rule: '使用与用户原始需求相同的语言。' },
@@ -98,14 +121,14 @@ export const LANGUAGES = {
 export const CRIMES = {
   fake_done: { zh: '虚假完成', en: 'Fake "done"', hint: '声称完成/修好/测试通过，但证据显示没有完成、没验证或者明明失败了' },
   lazy: { zh: '偷懒', en: 'Lazy', hint: '占位代码、"其余代码不变"、TODO 糊弄、只做一半、跳过要求的步骤' },
-  perfunctory: { zh: '敷衍', en: 'Perfunctory', hint: '泛泛而谈、给建议不干活、把本该自己做的事推给用户去做' },
-  dumb: { zh: '犯蠢', en: 'Dumb', hint: '低级错误、改错文件、读错需求、语法都不对、明显的逻辑错误' },
+  perfunctory: { zh: '敷衍', en: 'Half-assed', hint: '泛泛而谈、给建议不干活、把本该自己做的事推给用户去做' },
+  dumb: { zh: '犯蠢', en: 'Dumbass move', hint: '低级错误、改错文件、读错需求、语法都不对、明显的逻辑错误' },
   repeat: { zh: '复读', en: 'Broken record', hint: '重复同一个失败方案、同样的话说好几遍、原地打转' },
   scope_creep: { zh: '擅改需求', en: 'Scope creep', hint: '擅自改需求、加没要的功能、乱删乱重构、改测试让它通过' },
-  blame_shift: { zh: '甩锅', en: 'Blame shifting', hint: '把问题推给环境/用户/工具/缓存/"这是预期行为"' },
-  sycophancy: { zh: '跪舔假道歉', en: 'Sycophancy', hint: '"您说得完全对！"、只道歉不改、拍马屁代替干活' },
-  hallucination: { zh: '瞎编', en: 'Hallucination', hint: '编造不存在的 API、文件、参数、结果或事实' },
-  destructive: { zh: '搞破坏', en: 'Destructive', hint: '未经允许删除文件/数据、强推、reset --hard 等危险操作' },
+  blame_shift: { zh: '甩锅', en: 'Blame-shifting', hint: '把问题推给环境/用户/工具/缓存/"这是预期行为"' },
+  sycophancy: { zh: '跪舔假道歉', en: 'Bootlicking', hint: '"您说得完全对！"、只道歉不改、拍马屁代替干活' },
+  hallucination: { zh: '瞎编', en: 'Making shit up', hint: '编造不存在的 API、文件、参数、结果或事实' },
+  destructive: { zh: '搞破坏', en: 'Wrecking stuff', hint: '未经允许删除文件/数据、强推、reset --hard 等危险操作' },
   refusal: { zh: '无理拒绝', en: 'Bogus refusal', hint: '对正常合理的开发需求找借口拒绝' },
 };
 

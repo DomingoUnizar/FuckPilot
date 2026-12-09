@@ -1,12 +1,13 @@
 import fs from 'node:fs';
 import { fpPaths } from './paths.mjs';
 import { readJSON, writeJSONAtomic, deepMerge, ensureDir } from './util.mjs';
-import { PERSONAS, FIRE_LEVELS, LANGUAGES } from './catalog.mjs';
+import { PERSONAS, FIRE_LEVELS, LANGUAGES, DEFAULT_PERSONA } from './catalog.mjs';
 
 export const DEFAULT_CONFIG = {
   enabled: true,
-  fireLevel: 4,
-  persona: 'grumpy_senior',
+  // full fire from the first offense; repeat offenses get longer and dirtier on top (see rageMultiplier)
+  fireLevel: 5,
+  persona: DEFAULT_PERSONA,
   language: 'auto',
   // Only roast when the judge rates the screw-up at least this bad (1-5).
   minSeverity: 2,
@@ -34,6 +35,10 @@ export const DEFAULT_CONFIG = {
   hotkey: { enabled: true, combo: 'Ctrl+Alt+Shift+F' },
   port: 2333,
   uiLanguage: 'auto',
+  // what may leave the machine: 'standard' sends short, redacted snippets; 'strict' sends no code at all
+  privacy: 'standard',
+  // 'off' after `fuckpilot stop`: hooks then stop bringing the daemon back
+  daemon: 'on',
 };
 
 export function loadConfig() {
@@ -90,6 +95,8 @@ export function sanitizeConfig(c) {
   for (const k of Object.keys(out.adapters)) out.adapters[k] = out.adapters[k] !== false;
   out.hotkey = { ...d.hotkey, ...(c.hotkey || {}) };
   out.uiLanguage = ['auto', 'zh', 'en'].includes(c.uiLanguage) ? c.uiLanguage : 'auto';
+  out.privacy = c.privacy === 'strict' ? 'strict' : 'standard';
+  out.daemon = c.daemon === 'off' ? 'off' : 'on';
   if (!FIRE_LEVELS[out.fireLevel]) out.fireLevel = d.fireLevel;
   return out;
 }

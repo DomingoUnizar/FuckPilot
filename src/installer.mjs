@@ -93,9 +93,10 @@ export function registerAutostart(script = appScript()) {
     const file = launchAgentPath();
     ensureDir(path.dirname(file));
     const esc = (s) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;');
+    // KeepAlive/SuccessfulExit=false: launchd restarts it after a crash, but not after `fuckpilot stop`
     fs.writeFileSync(
       file,
-      `<?xml version="1.0" encoding="UTF-8"?>\n<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">\n<plist version="1.0"><dict>\n<key>Label</key><string>dev.fuckpilot.daemon</string>\n<key>ProgramArguments</key><array><string>${esc(node)}</string><string>${esc(script)}</string><string>daemon</string></array>\n<key>RunAtLoad</key><true/>\n<key>StandardErrorPath</key><string>${esc(fpPaths().daemonLog)}</string>\n</dict></plist>\n`
+      `<?xml version="1.0" encoding="UTF-8"?>\n<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">\n<plist version="1.0"><dict>\n<key>Label</key><string>dev.fuckpilot.daemon</string>\n<key>ProgramArguments</key><array><string>${esc(node)}</string><string>${esc(script)}</string><string>daemon</string><string>--quiet</string></array>\n<key>RunAtLoad</key><true/>\n<key>KeepAlive</key><dict><key>SuccessfulExit</key><false/></dict>\n<key>ThrottleInterval</key><integer>30</integer>\n<key>StandardErrorPath</key><string>${esc(fpPaths().daemonLog)}</string>\n</dict></plist>\n`
     );
     return { file };
   }
@@ -111,6 +112,58 @@ export function unregisterAutostart() {
   }
 }
 
+// --- browser extension -----------------------------------------------------------
+
+export function extensionDir() {
+  const script = loadConfig().installedScript;
+  return script ? path.join(path.dirname(path.dirname(script)), 'extension') : path.join(PACKAGE_ROOT, 'extension');
+}
+
+function findBrowser() {
+  if (process.platform !== 'win32') return null;
+  const pf = process.env.ProgramFiles || 'C:\\Program Files';
+  const pf86 = process.env['ProgramFiles(x86)'] || 'C:\\Program Files (x86)';
+  const local = process.env.LOCALAPPDATA || '';
+  return [
+    path.join(pf, 'Google', 'Chrome', 'Application', 'chrome.exe'),
+    path.join(local, 'Google', 'Chrome', 'Application', 'chrome.exe'),
+    path.join(pf86, 'Google', 'Chrome', 'Application', 'chrome.exe'),
+    path.join(pf86, 'Microsoft', 'Edge', 'Application', 'msedge.exe'),
+    path.join(pf, 'Microsoft', 'Edge', 'Application', 'msedge.exe'),
+  ].find((b) => b && fs.existsSync(b)) || null;
+}
+
+/**
+ * Browsers do not let a program install an unpacked extension, so we do everything around the last two
+ * clicks: open the browser's extensions page and the extension folder side by side. The user switches on
+ * Developer mode and drags the folder in. Nothing to type, nothing to copy.
+ */
+export function openExtensionSetup({ dryRun = false } = {}) {
+  const dir = extensionDir();
+  if (!fs.existsSync(path.join(dir, 'manifest.json'))) return { ok: false, reason: 'missing', dir };
+  const opened = [];
+  if (!dryRun) {
+    const quiet = { detached: true, stdio: 'ignore', windowsHide: true };
+    const run = (cmd, args) => {
+      try { spawn(cmd, args, quiet).on('error', () => {}).unref(); return true; } catch { return false; }
+    };
+    if (process.platform === 'win32') {
+      if (run('explorer.exe', [dir])) opened.push('folder');
+      const exe = findBrowser();
+      if (exe && run(exe, [/msedge/i.test(exe) ? 'edge://extensions' : 'chrome://extensions'])) opened.push(/msedge/i.test(exe) ? 'Edge' : 'Chrome');
+    } else if (process.platform === 'darwin') {
+      if (run('open', [dir])) opened.push('folder');
+      if (run('open', ['-a', 'Google Chrome', 'chrome://extensions'])) opened.push('Chrome');
+    } else {
+      if (run('xdg-open', [dir])) opened.push('folder');
+      for (const b of ['google-chrome', 'chromium', 'chromium-browser', 'microsoft-edge']) {
+        if (fs.existsSync(`/usr/bin/${b}`) && run(b, [b.includes('edge') ? 'edge://extensions' : 'chrome://extensions'])) { opened.push(b); break; }
+      }
+    }
+  }
+  return { ok: true, dir, opened };
+}
+
 // --- daemon process -----------------------------------------------------------
 
 export function daemonInfo() {
@@ -120,6 +173,8 @@ export function daemonInfo() {
 }
 
 export async function startDaemon(script = appScript(), { waitMs = 6000 } = {}) {
+  // starting it (by hand or by the installer) re-enables the hooks' automatic restart
+  if (loadConfig().daemon === 'off') saveConfig({ daemon: 'on' });
   const running = daemonInfo();
   if (running && (await ping(running.port))) return { started: false, ...running };
   ensureDir(fpPaths().logs);
@@ -139,7 +194,9 @@ export async function startDaemon(script = appScript(), { waitMs = 6000 } = {}) 
   return { started: false, error: 'daemon did not come up; see ' + fpPaths().daemonLog };
 }
 
-export async function stopDaemon() {
+/** @param {{ forGood?: boolean }} o forGood: the user asked for it, so hooks must not bring it back */
+export async function stopDaemon({ forGood = false } = {}) {
+  if (forGood) saveConfig({ daemon: 'off' });
   const info = readJSON(fpPaths().daemonInfo, null);
   if (!info) return { stopped: false };
   try {

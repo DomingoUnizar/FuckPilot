@@ -20,6 +20,8 @@ export function fpPaths() {
     data,
     records: path.join(data, 'roasts.jsonl'),
     state: path.join(data, 'state.json'),
+    // exactly what the last judge call sent to DeepSeek, for `fuckpilot sent` and the dashboard
+    lastSent: path.join(data, 'last-sent.txt'),
     lock: path.join(data, 'state.lock'),
     logs: path.join(home, 'logs'),
     hookLog: path.join(home, 'logs', 'hook.log'),

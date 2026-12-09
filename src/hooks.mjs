@@ -9,7 +9,8 @@ import { updateState, updateRecord } from './store.mjs';
 import { fpPaths } from './paths.mjs';
 import { appendLog, sha1 } from './util.mjs';
 import { actionKey } from './heuristics.mjs';
-import { CRIMES } from './catalog.mjs';
+import { chrome, crimeList } from './lang.mjs';
+import { reviveDaemon } from './revive.mjs';
 
 const WATCHDOG_MS = 110000;
 const FAILURE_RE = /(\bFAIL(ED)?\b|\d+ failed|Error:|Traceback \(most recent call last\)|SyntaxError|TypeError|ReferenceError|Cannot find module|ModuleNotFoundError|command not found|is not recognized as|[Ee]xit code:? [1-9]|npm ERR!|error TS\d+|panicked at|BUILD FAILED)/;
@@ -20,8 +21,19 @@ function neutral(adapterId, hookEvent) {
   return '';
 }
 
-function crimeLabel(crimes = []) {
-  return crimes.map((c) => CRIMES[c]?.zh || c).join(' + ') || '欠骂';
+/** The one-line notice the agent app shows the user, in the user's language. */
+function statusLine(adapter, record) {
+  const lang = record?.lang || 'zh-CN';
+  return chrome(lang).roasted(adapter.name, crimeList(record?.crimes || [], lang, 3));
+}
+
+function keepDaemonAlive(log) {
+  try {
+    const r = reviveDaemon();
+    if (r.started) log(`daemon was down; restarted it (pid ${r.pid})`);
+  } catch (err) {
+    log(`daemon revive failed: ${err.message}`);
+  }
 }
 
 export async function runHook(adapterId) {
@@ -83,29 +95,32 @@ async function dispatch(adapter, evt, log) {
   const sessionKey = sessionKeyOf(adapter.id, evt.sessionId);
 
   if (evt.hookEvent === 'Stop') {
+    keepDaemonAlive(log);
     if (adapter.shouldJudgeStop && !adapter.shouldJudgeStop(evt)) return adapter.stopOutput({ action: 'pass' });
     const queued = await takeQueuedFor(sessionKey);
     if (queued) {
       log(`deliver queued roast at Stop (${sessionKey})`);
-      return adapter.stopOutput({ action: 'roast', message: queued.text, crimeLabel: queued.crimeLabel });
+      return adapter.stopOutput({ action: 'roast', message: queued.text, statusLine: chrome(queued.lang).delivered });
     }
     const { handleTurn } = await import('./engine.mjs');
     const result = await handleTurn({ ...evt, trigger: 'stop' });
     log(`stop ${sessionKey}: ${result.action}${result.reason ? ` (${result.reason})` : ''}`);
     if (result.action === 'roast') {
       markDelivered(result.record.id, 'hook');
-      return adapter.stopOutput({ ...result, crimeLabel: crimeLabel(result.record.crimes) });
+      return adapter.stopOutput({ ...result, statusLine: statusLine(adapter, result.record) });
     }
     return adapter.stopOutput(result);
   }
 
   if (evt.hookEvent === 'UserPromptSubmit') {
+    keepDaemonAlive(log);
     // a new human turn: start counting repeated actions from zero
     touch(sessionKey, evt, { lastPromptAt: Date.now(), turnActions: {} });
     const queued = await takeQueuedFor(sessionKey);
     if (queued && adapter.midTurnOutput) {
       log(`deliver queued roast with the next prompt (${sessionKey})`);
-      return adapter.midTurnOutput(`用户的嘴替 FuckPilot 抢先发言（用户按了代骂快捷键）：\n${queued.text}`, 'UserPromptSubmit');
+      const c = chrome(queued.lang);
+      return adapter.midTurnOutput(`${c.hotkeyIntro}\n${queued.text}`, 'UserPromptSubmit', c.delivered);
     }
     return neutral(adapter.id, 'UserPromptSubmit');
   }
@@ -115,19 +130,19 @@ async function dispatch(adapter, evt, log) {
     if (queued && adapter.midTurnOutput) {
       log(`deliver queued roast after a tool call (${sessionKey})`);
       touch(sessionKey, evt);
-      return adapter.midTurnOutput(queued.text, 'PostToolUse');
+      return adapter.midTurnOutput(queued.text, 'PostToolUse', chrome(queued.lang).delivered);
     }
     const loop = trackTool(sessionKey, evt);
     if (loop && adapter.midTurnOutput) {
       const { handleTurn } = await import('./engine.mjs');
-      const what = loop.kind === 'circles'
-        ? `这一轮里同一个动作已经做了 ${loop.count} 遍：${loop.command}`
-        : `同一条命令已经连续失败 ${loop.count} 次：${loop.command}`;
-      const result = await handleTurn({ ...evt, trigger: 'loop', lastAssistantMessage: `（还没干完，正在原地打转：${what}）` });
+      // the judge reads Chinese case files; the roast itself comes back in the user's language
+      const c = chrome('zh-CN');
+      const what = loop.kind === 'circles' ? c.circles(loop.count, loop.command) : c.failing(loop.count, loop.command);
+      const result = await handleTurn({ ...evt, trigger: 'loop', lastAssistantMessage: c.loopNote(what) });
       log(`loop ${sessionKey}: ${result.action}${result.reason ? ` (${result.reason})` : ''}`);
       if (result.action === 'roast') {
         markDelivered(result.record.id, 'hook');
-        return adapter.midTurnOutput(result.message, 'PostToolUse');
+        return adapter.midTurnOutput(result.message, 'PostToolUse', chrome(result.record.lang).delivered);
       }
     }
     return neutral(adapter.id, 'PostToolUse');
@@ -156,7 +171,7 @@ async function takeQueuedFor(sessionKey) {
   const items = takeQueued(sessionKey);
   if (!items || !items.length) return null;
   for (const it of items) if (it.recordId) markDelivered(it.recordId, 'hook');
-  return { text: items.map((i) => i.text).join('\n\n'), crimeLabel: '快捷键代骂' };
+  return { text: items.map((i) => i.text).join('\n\n'), lang: items[items.length - 1].lang || 'zh-CN' };
 }
 
 function markDelivered(recordId, via) {

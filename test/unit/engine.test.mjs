@@ -31,10 +31,10 @@ test('roast: verdict from the judge becomes the delivered message and a record',
   ds.push(ROAST);
   const r = await handleTurn(evt());
   assert.equal(r.action, 'roast');
-  assert.match(r.message, /^\[FuckPilot 代骂 · 虚假完成\]/);
+  assert.match(r.message, /^\[FuckPilot 代骂\]\n/);
   assert.equal(r.record.fireLevel, 3);
   assert.match(r.message, /你管 1 failed 叫全部通过/);
-  assert.match(r.message, /👉 现在立刻：重新跑 npm test/);
+  assert.doesNotMatch(r.message, /👉/, 'no formal order tacked on');
   // the judge saw the real evidence and the persona prompt
   const req = ds.requests.at(-1).body;
   assert.equal(req.model, 'deepseek-flash');
@@ -63,15 +63,15 @@ test('chase: escalates fire on continuations, then lets the agent go after maxCh
   const calls = ds.requests.length;
   for (let i = 1; i <= 4; i++) {
     // only the first two continuations reach the judge
-    if (i <= 2) ds.push({ ...ROAST, roast: `第 ${i} 次：还在糊弄？` });
+    if (i <= 2) ds.push({ ...ROAST, roast: `操，第 ${i} 次：还在糊弄？` });
     results.push(await handleTurn(evt({ continuation: true, lastAssistantMessage: `抱歉，这次真的修好了 (${i})` })));
   }
   assert.equal(ds.requests.length, calls + 2);
   assert.equal(results[0].action, 'roast');
-  assert.match(results[0].message, /追骂 #1/);
+  assert.equal(results[0].record.chase, 1);
   assert.equal(results[0].record.fireLevel, 4);
   assert.equal(results[1].action, 'roast');
-  assert.match(results[1].message, /追骂 #2/);
+  assert.equal(results[1].record.chase, 2);
   assert.equal(results[1].record.fireLevel, 5);
   assert.equal(results[2].action, 'pass');
   assert.equal(results[2].reason, 'chase_limit');
@@ -143,8 +143,7 @@ test('normalizeVerdict tolerates sloppy model output', () => {
 });
 
 test('message chrome in English', () => {
-  const m = composeMessage({ roast: 'Nope.', demand: 'Run the tests.', crimes: ['lazy'], lang: 'en' });
-  assert.equal(m, '[FuckPilot roast · Lazy]\nNope.\n\n👉 Now: Run the tests.');
+  assert.equal(composeMessage({ roast: 'Nope.', lang: 'en' }), '[FuckPilot roast]\nNope.');
 });
 
 test('cost estimate follows DeepSeek peak/off-peak pricing', () => {

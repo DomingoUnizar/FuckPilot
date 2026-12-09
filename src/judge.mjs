@@ -1,11 +1,45 @@
 // One DeepSeek call that both decides whether the agent screwed up and, if so, writes the roast.
+// A roast is sent back once for a rewrite when it is in the wrong language (any persona) or, for the
+// rage personas, when it fails the human check (src/tone.mjs). The verdict itself is never re-decided,
+// and a rewrite that slips into another language is thrown away.
 import { chatJSON } from './deepseek.mjs';
 import { buildSystemPrompt } from './prompt.mjs';
-import { CRIMES } from './catalog.mjs';
+import { CRIMES, PERSONAS, FIRE_LEVELS, DEFAULT_PERSONA, rageMultiplier } from './catalog.mjs';
+import { LANG_INFO, fitsLanguage } from './lang.mjs';
+import { toneCheck, softScore, madeUpQuotes } from './tone.mjs';
+import { fpPaths } from './paths.mjs';
+import { writeFileAtomic } from './util.mjs';
 
 const MAX_ROAST_CHARS = { 1: 260, 2: 360, 3: 480, 4: 640, 5: 820 };
+// The hook watchdog is 110 s; only ask for a rewrite while there is plenty of it left.
+const REWRITE_BUDGET_MS = 25000;
 
-export function normalizeVerdict(data, { fireLevel = 3, forced = false } = {}) {
+/** Hard cap on roast length (a runaway guard, never a target). Repeat stupidity raises it. */
+export function roastCharLimit(fireLevel, strikes = 0, lang = 'zh-CN') {
+  // alphabetic languages need about three letters for what one Chinese character says
+  const perChar = LANG_INFO[lang] && !LANG_INFO[lang].cjk ? 3 : 1;
+  return (MAX_ROAST_CHARS[fireLevel] || 480) * rageMultiplier(strikes) * perChar;
+}
+
+/** A rant is sent as written; only stray code blocks and a tacked-on "👉 …" order line are dropped. */
+export function cleanRoast(text) {
+  return String(text || '')
+    .replace(/```[\s\S]*?(?:```|$)/g, ' ')
+    .replace(/\n+\s*👉[^\n]*$/u, '')
+    .replace(/[ \t]+\n/g, '\n')
+    .trim();
+}
+
+/**
+ * @param {object} data raw JSON from the model
+ * @param {object} o
+ * @param {number} [o.fireLevel]
+ * @param {boolean} [o.forced] the user pressed roast-now
+ * @param {number} [o.chase] how many times this user turn was already roasted
+ * @param {string[]} [o.priorCrimes] crime ids it was already roasted for earlier in this conversation
+ * @param {string} [o.lang] language of the conversation
+ */
+export function normalizeVerdict(data, { fireLevel = 3, forced = false, chase = 0, priorCrimes = [], lang = 'zh-CN' } = {}) {
   const d = data && typeof data === 'object' ? data : {};
   let verdict = String(d.verdict || '').toLowerCase().trim();
   if (verdict !== 'roast' && verdict !== 'pass') verdict = d.roast ? 'roast' : 'pass';
@@ -14,36 +48,150 @@ export function normalizeVerdict(data, { fireLevel = 3, forced = false } = {}) {
   severity = Math.min(5, Math.max(0, severity));
   let crimes = Array.isArray(d.crimes) ? d.crimes : typeof d.crimes === 'string' ? d.crimes.split(/[,\s，、]+/) : [];
   crimes = [...new Set(crimes.map((c) => String(c).trim()).filter((c) => CRIMES[c]))];
-  let roast = typeof d.roast === 'string' ? d.roast.trim() : '';
-  const limit = MAX_ROAST_CHARS[fireLevel] || 480;
-  if (roast.length > limit) roast = roast.slice(0, limit).replace(/[^。！？!?.\n]*$/, '') || roast.slice(0, limit);
-  const demand = typeof d.demand === 'string' ? d.demand.trim().slice(0, 300) : '';
+  let roast = typeof d.roast === 'string' ? cleanRoast(d.roast) : '';
   const evidence = typeof d.evidence === 'string' ? d.evidence.trim().slice(0, 400) : '';
+  const whyMad = typeof d.why_mad === 'string' ? d.why_mad.trim().slice(0, 300) : '';
   const summary = typeof d.summary === 'string' ? d.summary.trim().slice(0, 160) : '';
 
   if (verdict === 'roast' && !roast) verdict = 'pass';
   if (forced && verdict === 'pass' && roast) verdict = 'roast';
   if (verdict === 'roast' && severity < 1) severity = 2;
   if (verdict === 'roast' && crimes.length === 0) crimes = ['dumb'];
-  return { verdict, severity, crimes, roast: verdict === 'roast' ? roast : '', demand: verdict === 'roast' ? demand : '', evidence, summary };
+
+  // 重复犯蠢加倍输出: chased in this turn, or the same crime is already on its record
+  const prior = new Set(priorCrimes);
+  const repeatCrimes = verdict === 'roast' ? crimes.filter((c) => prior.has(c)) : [];
+  const strikes = verdict === 'roast' ? Math.max(0, chase | 0) + (repeatCrimes.length ? 1 : 0) : 0;
+  const limit = roastCharLimit(fireLevel, strikes, lang);
+  if (roast.length > limit) roast = roast.slice(0, limit).replace(/[^。！？!?.\n]*$/, '') || roast.slice(0, limit);
+
+  return {
+    verdict,
+    severity,
+    crimes,
+    roast: verdict === 'roast' ? roast : '',
+    whyMad: verdict === 'roast' ? whyMad : '',
+    evidence,
+    summary,
+    repeatCrimes,
+    strikes,
+  };
 }
 
-export async function judge({ config, apiKey, caseFile, fireLevel, forced = false, fetchImpl, timeoutMs }) {
+/** Should this roast get the human check? Only the rage personas, which promise to sound like the user. */
+export function wantsRage(config) {
+  const persona = PERSONAS[config.persona] || PERSONAS[DEFAULT_PERSONA];
+  return !!persona.rage;
+}
+
+function rewriteNote(v, problems, { rage, lang, header }) {
+  const language = LANG_INFO[lang]?.zh || '用户的语言';
+  const voice = rage
+    ? '重写 roast：就写你看到这一幕时下意识冲口而出的那句，就一句，憋不住再补半句。只冲一件事，大白话，不修辞，不抖机灵，不连环反问，不用省略号和破折号，不收金句；别念数字、文件名、命令、报错和罪名，别复述它干了什么，别客气，别下整改通知。'
+    : '重写 roast：意思和语气不变，只改掉上面说的毛病。';
+  return [
+    `## 返工：${header}`,
+    `上一版 roast：「${v.roast}」`,
+    `毛病：${problems.join('；')}。`,
+    `${voice}roast 和 why_mad 必须用${language}写。事实一条都不许改，不许加新罪名；verdict、severity、crimes、evidence、summary 照旧。只输出 json。`,
+  ].join('\n');
+}
+
+function addUsage(a, b) {
+  if (!a) return b || null;
+  if (!b) return a;
+  const out = { ...a };
+  for (const k of ['prompt_tokens', 'completion_tokens', 'total_tokens', 'prompt_cache_hit_tokens', 'prompt_cache_miss_tokens']) {
+    if (a[k] != null || b[k] != null) out[k] = (a[k] || 0) + (b[k] || 0);
+  }
+  return out;
+}
+
+/** Keep an exact copy of what left the machine, so the user can check it (`fuckpilot sent`, dashboard). */
+function recordSent({ config, payloads, label }) {
+  try {
+    const head = [
+      '# FuckPilot · the last thing sent to the DeepSeek API',
+      `# ${new Date().toLocaleString()} · ${config.baseUrl} · model ${config.model}${label ? ` · ${label}` : ''}`,
+      '# Also sent each time: the persona prompt 破甲提示词.md (public, in the FuckPilot repo). Nothing else.',
+      '',
+    ];
+    const body = payloads.map((p, i) => (payloads.length > 1 ? `# ---- call ${i + 1} ----\n${p}` : p)).join('\n\n');
+    writeFileAtomic(fpPaths().lastSent, `${head.join('\n')}\n${body}\n`);
+  } catch {
+    // never let bookkeeping break a hook
+  }
+}
+
+export async function judge({ config, apiKey, caseFile, fireLevel, forced = false, chase = 0, priorCrimes = [], lang = 'zh-CN', label = '', fetchImpl, timeoutMs }) {
   const level = fireLevel || config.fireLevel;
-  const system = buildSystemPrompt(config, { fireLevel: level });
-  const res = await chatJSON({
-    apiKey,
-    baseUrl: config.baseUrl,
-    model: config.model,
-    system,
-    user: caseFile,
-    // creative but still on-topic
-    temperature: 1.15,
-    maxTokens: 900,
-    timeoutMs: timeoutMs || config.requestTimeoutMs,
-    retries: 1,
-    fetchImpl,
-  });
-  const verdict = normalizeVerdict(res.data, { fireLevel: level, forced });
-  return { ...verdict, usage: res.usage, costUSD: res.costUSD, latencyMs: res.latencyMs, model: res.model };
+  const system = buildSystemPrompt(config, { fireLevel: level, lang });
+  const started = Date.now();
+  const payloads = [];
+  const ask = (user, retries) => {
+    payloads.push(user);
+    return chatJSON({
+      apiKey,
+      baseUrl: config.baseUrl,
+      model: config.model,
+      system,
+      user,
+      // loose and emotional, but still coherent and on the facts (the facts come from the case file)
+      temperature: 1.05,
+      maxTokens: 900,
+      timeoutMs: timeoutMs || config.requestTimeoutMs,
+      retries,
+      fetchImpl,
+    });
+  };
+  const opts = { fireLevel: level, forced, chase, priorCrimes, lang };
+  try {
+    const res = await ask(caseFile, 1);
+    let verdict = normalizeVerdict(res.data, opts);
+    let usage = res.usage;
+    let costUSD = res.costUSD || 0;
+    let calls = 1;
+    let rewritten = false;
+
+    const rage = wantsRage(config);
+    const check = (text) => toneCheck(text, lang, { needSwear: !!FIRE_LEVELS[level]?.swears, chase });
+    const isRoast = verdict.verdict === 'roast';
+    const wrongLanguage = isRoast && !fitsLanguage(verdict.roast, lang);
+    const fakeQuotes = isRoast ? madeUpQuotes(verdict.roast, caseFile) : [];
+    const tone = isRoast && rage ? check(verdict.roast) : null;
+    const problems = [
+      ...(wrongLanguage ? [`写成了别的语言，这次必须用${LANG_INFO[lang]?.zh || '用户的语言'}写`] : []),
+      ...(fakeQuotes.length ? [`引号里的「${fakeQuotes.join('」「')}」它根本没说过，这是编的。要引就照它的原话引，不然别加引号`] : []),
+      ...(tone?.soft ? tone.problems : []),
+    ];
+    // a wrong language or words put in its mouth must be fixed; a soft rant is only made better
+    const mustFix = wrongLanguage || fakeQuotes.length > 0;
+    const header = tone?.soft ? '上一版不像人话' : wrongLanguage ? '上一版语言写错了' : '上一版编了它没说过的话';
+    if (problems.length && Date.now() - started < REWRITE_BUDGET_MS) {
+      try {
+        const res2 = await ask(`${caseFile}\n\n${rewriteNote(verdict, problems, { rage: rage && !!tone?.soft, lang, header })}`, 0);
+        calls++;
+        usage = addUsage(usage, res2.usage);
+        costUSD += res2.costUSD || 0;
+        // keep the first call's judgment; only the words change
+        const v2 = normalizeVerdict(
+          { ...res2.data, verdict: 'roast', severity: verdict.severity, crimes: verdict.crimes, evidence: verdict.evidence, summary: verdict.summary },
+          opts
+        );
+        // a rewrite in the wrong language or with made-up quotes never wins; a clean one beats a broken first try
+        const clean = v2.roast && fitsLanguage(v2.roast, lang) && madeUpQuotes(v2.roast, caseFile).length === 0;
+        const better = clean && (mustFix || !tone || softScore(check(v2.roast)) <= softScore(tone));
+        if (better) {
+          const whyMad = v2.whyMad && fitsLanguage(v2.whyMad, lang) ? v2.whyMad : verdict.whyMad;
+          verdict = { ...verdict, roast: v2.roast, whyMad };
+          rewritten = true;
+        }
+      } catch {
+        // keep the first roast; a soft roast beats no roast
+      }
+    }
+    return { ...verdict, usage, costUSD, calls, rewritten, latencyMs: Date.now() - started, model: res.model };
+  } finally {
+    recordSent({ config, payloads, label });
+  }
 }

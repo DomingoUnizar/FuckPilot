@@ -87,17 +87,31 @@ export function defaultScriptPath() {
  * Claude Code and Codex share the same hooks layout:
  *   hooks: { Event: [ { matcher?, hooks: [ { type, command, timeout, ... } ] } ] }
  * Remove our old entries, keep everyone else's, then append ours.
+ *
+ * `preserve`: when our entry for an event already runs the same command, leave it exactly as it is and
+ * where it is. Codex trusts hooks by the hash of their definition and their position, so rewriting an
+ * unchanged hook on every update would make the user approve it again; with this it stays approved.
  */
-export function upsertMatcherHooks(hooks, specs) {
+export function upsertMatcherHooks(hooks, specs, { preserve = false } = {}) {
   const out = { ...(hooks || {}) };
+  const keep = new Map();
+  if (preserve) {
+    for (const [event, spec] of Object.entries(specs || {})) {
+      const groups = Array.isArray(out[event]) ? out[event] : [];
+      const same = (h) => isOurCommand(h?.command) && h.command === spec.command && (spec.commandWindows === undefined || h.commandWindows === spec.commandWindows);
+      const idx = groups.findIndex((g) => Array.isArray(g?.hooks) && g.hooks.some(same));
+      if (idx >= 0) keep.set(event, idx);
+    }
+  }
   for (const [event, groups] of Object.entries(out)) {
     if (!Array.isArray(groups)) continue;
     out[event] = groups
-      .map((g) => (g && Array.isArray(g.hooks) ? { ...g, hooks: g.hooks.filter((h) => !isOurCommand(h?.command) && !isOurCommand(h?.commandWindows)) } : g))
+      .map((g, i) => (keep.get(event) === i ? g : g && Array.isArray(g.hooks) ? { ...g, hooks: g.hooks.filter((h) => !isOurCommand(h?.command) && !isOurCommand(h?.commandWindows)) } : g))
       .filter((g) => !(g && Array.isArray(g.hooks) && g.hooks.length === 0));
     if (out[event].length === 0) delete out[event];
   }
   for (const [event, spec] of Object.entries(specs || {})) {
+    if (keep.has(event)) continue;
     const { matcher, ...handler } = spec;
     const group = { ...(matcher !== undefined ? { matcher } : {}), hooks: [{ type: 'command', ...handler }] };
     out[event] = [...(out[event] || []), group];

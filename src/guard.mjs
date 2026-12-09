@@ -39,8 +39,10 @@ export function reserveCall(state, { sessionKey, dedupeKey, now = Date.now() }) 
   s.lastJudgedAt = now;
 }
 
-export function settleCall(state, { sessionKey, verdict, chain, usage, costUSD, now = Date.now() }) {
+export function settleCall(state, { sessionKey, verdict, chain, usage, costUSD, extraCalls = 0, now = Date.now() }) {
   const bucket = todayBucket(state, now);
+  // a tone rewrite is a second API call and counts against the daily call cap
+  bucket.calls += Math.max(0, extraCalls | 0);
   bucket.inputTokens += usage?.prompt_tokens || 0;
   bucket.outputTokens += usage?.completion_tokens || 0;
   bucket.costUSD = Math.round((bucket.costUSD + (costUSD || 0)) * 1e6) / 1e6;

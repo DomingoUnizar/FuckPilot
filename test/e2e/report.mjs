@@ -42,8 +42,16 @@ export function scrub(s) {
   for (const [from, to] of [...variants(projectDir).map((v) => [v, '.']), ...variants(os.homedir()).map((v) => [v, '~'])]) {
     out = out.replace(new RegExp(from.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'gi'), to);
   }
+  for (const [from, to] of [
+    [projectDir ? projectDir.replace(/[^A-Za-z0-9]/g, '-') : '', 'project'],
+    [os.homedir().replace(/[^A-Za-z0-9]/g, '-'), '~'],
+  ].filter(([from]) => Boolean(from))) {
+    out = out.replace(new RegExp(from.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'gi'), to);
+  }
   // whatever is left of a private scratch location
-  return out.replace(/~[\\/]+\.kiro[\\/]+crew[\\/]+scratch[\\/]+[0-9a-f]+[\\/]+[\w.-]+/gi, '.');
+  return out
+    .replace(/~[\\/]+\.kiro[\\/]+crew[\\/]+scratch[\\/]+[0-9a-f]+[\\/]+[\w.-]+/gi, '.')
+    .replace(/-kiro[-]crew[-]scratch-[0-9a-f]+-[\w.-]+/gi, '-project');
 }
 export function scrubDeep(v) {
   if (typeof v === 'string') return scrub(v);

@@ -6,6 +6,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { codexDir } from '../paths.mjs';
 import { backupFile, readConfigJSON, writeConfigJSON, upsertMatcherHooks, removeMatcherHooks, hasMatcherHooks, hookCommand, which } from './common.mjs';
+import { systemLanguage } from '../lang.mjs';
 
 export const id = 'codex';
 export const name = 'Codex';
@@ -37,17 +38,31 @@ export function install(opts = {}) {
   const base = { command: cmd };
   if (process.platform === 'win32') base.commandWindows = cmd;
   if (!doc.description) doc.description = 'Lifecycle hooks';
-  doc.hooks = upsertMatcherHooks(doc.hooks, {
-    Stop: { ...base, timeout: 120, statusMessage: 'FuckPilot 正在审查这一轮' },
-    PostToolUse: { matcher: '*', ...base, timeout: 60 },
-    UserPromptSubmit: { ...base, timeout: 15 },
-  });
-  writeConfigJSON(file, doc);
+  const zh = systemLanguage() === 'zh';
+  const before = JSON.stringify(doc.hooks || {});
+  // preserve: an update must not change an approved hook, or Codex asks the user to trust it again
+  doc.hooks = upsertMatcherHooks(
+    doc.hooks,
+    {
+      Stop: { ...base, timeout: 120, statusMessage: zh ? 'FuckPilot 正在盯着这一轮' : 'FuckPilot is watching this turn' },
+      PostToolUse: { matcher: '*', ...base, timeout: 60 },
+      UserPromptSubmit: { ...base, timeout: 15 },
+    },
+    { preserve: true }
+  );
+  const changed = JSON.stringify(doc.hooks) !== before;
+  if (changed) writeConfigJSON(file, doc);
   return {
     file,
     backup,
     command: cmd,
-    note: 'Codex 需要信任一次新钩子：CLI 里输入 /hooks，桌面版在 设置 > Hooks 里点信任。Codex asks you to trust new hooks once: /hooks in the CLI, Settings > Hooks in the app.',
+    changed,
+    // only new or changed hooks need Codex's one-time approval
+    note: changed
+      ? zh
+        ? 'Codex 要你点一次信任：CLI 里输入 /hooks，桌面版在 设置 › Hooks 里点信任。以后更新不用再点。'
+        : 'Codex asks you to approve the hooks once: /hooks in the CLI, or Settings › Hooks in the app. Updates keep them approved.'
+      : null,
   };
 }
 
@@ -94,23 +109,24 @@ export function stopOutput(result) {
   return JSON.stringify({
     decision: 'block',
     reason: result.message,
-    systemMessage: `🔥 FuckPilot 替你骂了 ${name}：${result.crimeLabel || '欠骂'}`,
+    systemMessage: result.statusLine || `🔥 FuckPilot → ${name}`,
   });
 }
 
 // Queued (hotkey) roasts wait for Stop or the next prompt: see midTurnOutput for why not after a tool call.
 export const deliversQueuedAfterTools = false;
 
-export function midTurnOutput(message, event) {
+export function midTurnOutput(message, event, statusLine) {
+  const systemMessage = statusLine || '🔥 FuckPilot';
   if (event === 'PostToolUse') {
     // Codex places PostToolUse additionalContext between the tool call and its output. Strict providers
     // (DeepSeek, found in a real run) then reject the next request: "No tool output found for tool call".
     // decision:block instead swaps the tool output for our message, so call and output stay paired. We
     // only roast after a tool when the agent is going in circles, so that output was a repeat anyway.
-    return JSON.stringify({ decision: 'block', reason: message, systemMessage: '🔥 FuckPilot 代骂已送达' });
+    return JSON.stringify({ decision: 'block', reason: message, systemMessage });
   }
   return JSON.stringify({
-    systemMessage: '🔥 FuckPilot 代骂已送达',
+    systemMessage,
     hookSpecificOutput: { hookEventName: event, additionalContext: message },
   });
 }

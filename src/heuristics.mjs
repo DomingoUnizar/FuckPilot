@@ -110,7 +110,9 @@ export function computeEfficiency({ actions = [], narration = [], compactions = 
   const t0 = firstTs ? Date.parse(firstTs) : NaN;
   const t1 = lastTs ? Date.parse(lastTs) : NaN;
   const durationSec = Number.isFinite(t0) && Number.isFinite(t1) && t1 >= t0 ? Math.round((t1 - t0) / 1000) : null;
-  return { actions: actions.length, repeats, narration: narration.length, dupNarration, example, compactions, durationSec };
+  // whole-turn count: the case file only lists the last steps, and a roast should not undercount
+  const failed = actions.filter((a) => a.isError || (a.exitCode != null && a.exitCode !== 0)).length;
+  return { actions: actions.length, repeats, narration: narration.length, dupNarration, example, compactions, durationSec, failed };
 }
 
 export function efficiencySignals(eff) {
