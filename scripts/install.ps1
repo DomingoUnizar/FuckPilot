@@ -1,16 +1,16 @@
 # FuckPilot installer for Windows.
-#   irm https://raw.githubusercontent.com/DomingoUnizar/fuckpilot/main/scripts/install.ps1 | iex
+#   irm https://raw.githubusercontent.com/DomingoUnizar/FuckPilot/main/scripts/install.ps1 | iex
 # Downloads the latest source, wires every AI agent it finds, starts the background daemon and asks for
 # your DeepSeek API key once. Undo with: fuckpilot uninstall
 #
 # Optional environment variables:
-#   FUCKPILOT_REPO          owner/name on GitHub (default DomingoUnizar/fuckpilot)
+#   FUCKPILOT_REPO          owner/name on GitHub (default DomingoUnizar/FuckPilot)
 #   FUCKPILOT_REF           branch or tag (default main)
 #   FUCKPILOT_SOURCE        install from a local folder instead of downloading
 #   FUCKPILOT_INSTALL_ARGS  extra flags for `fuckpilot install`, e.g. "--no-autostart"
 #   FUCKPILOT_NO_PATH       set to 1 to leave PATH alone
 $ErrorActionPreference = 'Stop'
-$Repo = if ($env:FUCKPILOT_REPO) { $env:FUCKPILOT_REPO } else { 'DomingoUnizar/fuckpilot' }
+$Repo = if ($env:FUCKPILOT_REPO) { $env:FUCKPILOT_REPO } else { 'DomingoUnizar/FuckPilot' }
 $Ref = if ($env:FUCKPILOT_REF) { $env:FUCKPILOT_REF } else { 'main' }
 
 function Test-Node {

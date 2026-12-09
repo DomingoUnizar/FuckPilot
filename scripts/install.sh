@@ -1,13 +1,13 @@
 #!/usr/bin/env bash
 # FuckPilot installer for macOS and Linux.
-#   curl -fsSL https://raw.githubusercontent.com/DomingoUnizar/fuckpilot/main/scripts/install.sh | bash
+#   curl -fsSL https://raw.githubusercontent.com/DomingoUnizar/FuckPilot/main/scripts/install.sh | bash
 # Downloads the latest source, wires every AI agent it finds, starts the background daemon and asks for
 # your DeepSeek API key once. Undo with: fuckpilot uninstall
 #
 # Optional environment variables: FUCKPILOT_REPO, FUCKPILOT_REF, FUCKPILOT_SOURCE (local folder),
 # FUCKPILOT_INSTALL_ARGS (extra flags for `fuckpilot install`), FUCKPILOT_NO_PATH=1.
 set -euo pipefail
-REPO="${FUCKPILOT_REPO:-DomingoUnizar/fuckpilot}"
+REPO="${FUCKPILOT_REPO:-DomingoUnizar/FuckPilot}"
 REF="${FUCKPILOT_REF:-main}"
 
 printf '\n  FuckPilot  -  Automate everything. Even your rage.\n               You code. AI fucks up. We handle the rest.\n\n'

@@ -97,7 +97,7 @@ Not run: **ChatGPT Work**. The ChatGPT workspace on this machine is out of credi
 | One-liner install, Windows (`irm … \| iex` path) and sh, on a clean `git archive` with throwaway agent folders | all checks pass |
 | Global hotkey | WM_HOTKEY to the helper reaches `/api/roast-now` |
 | Release scan (`node scripts/release-scan.mjs`) over working tree and history | clean; reads the working tree directly and detects Claude dash-encoded paths; scrubbed a leaked Claude project path in `docs/demo/runs/claude-code-lazy-en.json` |
-| Demo media (`hero.*` and `demo.*`, EN + zh-CN) | English demo media re-recorded after scrubbing `claude-code-lazy-en.json`; all four GIFs (`hero.gif`, `hero.zh-CN.gif`, `demo.gif`, `demo.zh-CN.gif`) and stills reviewed frame by frame for readability and zero personal info |
+| Demo media (`hero.*` and `demo.*`, EN + zh-CN) | Re-recorded all four sets (`hero.png`/`hero.gif`, `hero.zh-CN.png`/`hero.zh-CN.gif`, `demo.mp4`/`demo.gif`, `demo.zh-CN.mp4`/`demo.zh-CN.gif`) after scrubbing `claude-code-lazy-en.json` and updating the repository URL to `DomingoUnizar/FuckPilot`; reviewed frame by frame for readability and zero personal info |
 | Package & version (`0.1.0-alpha`) | `npm pack --dry-run` lists 55 release files (`bin/`, `src/`, `prompts/`, `dashboard/`, `extension/`, `scripts/`, READMEs, `LICENSE`, `package.json`) with no `test/` or `docs/` |
 | Local deploy & doctor | Re-installed `0.1.0-alpha` to `~/.fuckpilot`; Claude Code, Codex and Antigravity all wired; DeepSeek `deepseek-flash` ok; dashboard returns HTTP 200 |
 | Hook overhead | about 75 ms per hook call |

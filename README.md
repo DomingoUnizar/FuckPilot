@@ -7,6 +7,13 @@
 <p align="center"><b>English</b> · <a href="README.zh-CN.md">简体中文</a></p>
 
 <p align="center">
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-green.svg" alt="License: MIT"></a>
+  <a href="https://github.com/DomingoUnizar/FuckPilot/releases"><img src="https://img.shields.io/github/v/release/DomingoUnizar/FuckPilot?include_prereleases" alt="Release"></a>
+</p>
+
+<p align="center"><b>Status: v0.1.0-alpha.</b> What has been verified, and what hasn't, is in <a href="docs/ACCEPTANCE.md">docs/ACCEPTANCE.md</a>.</p>
+
+<p align="center">
   <img src="docs/hero.gif" width="880" alt="A real Claude Code run: it says all tests pass without running one; FuckPilot stamps it Fake done and sends a full, filthy roast by itself; the agent argues and gets chased; then it runs npm test and fixes the code">
 </p>
 
@@ -15,11 +22,11 @@
 Your AI agent says "all tests pass ✅" without running a single test. You were about to type something unprintable. FuckPilot types it for you, the moment it happens, and sends it to the agent by itself. The agent reads it and goes back to work.
 
 ```powershell
-irm https://raw.githubusercontent.com/DomingoUnizar/fuckpilot/main/scripts/install.ps1 | iex   # Windows
+irm https://raw.githubusercontent.com/DomingoUnizar/FuckPilot/main/scripts/install.ps1 | iex   # Windows
 ```
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/DomingoUnizar/fuckpilot/main/scripts/install.sh | bash   # macOS / Linux
+curl -fsSL https://raw.githubusercontent.com/DomingoUnizar/FuckPilot/main/scripts/install.sh | bash   # macOS / Linux
 ```
 
 ## Hall of shame
@@ -71,7 +78,7 @@ Works with Claude Code, Codex (CLI, IDE, desktop app), ChatGPT Work local thread
 
 ## Install
 
-You need **Node.js 20+** and a **[DeepSeek API key](https://platform.deepseek.com/api_keys)**. Run the one-liner above (or `git clone https://github.com/DomingoUnizar/fuckpilot && node fuckpilot/bin/fuckpilot.mjs install`). The installer:
+You need **Node.js 20+** and a **[DeepSeek API key](https://platform.deepseek.com/api_keys)**. Run the one-liner above (or `git clone https://github.com/DomingoUnizar/FuckPilot && node FuckPilot/bin/fuckpilot.mjs install`). The installer:
 
 1. wires every agent it finds, backing up each config file first;
 2. asks for your DeepSeek key once (a key already on your machine is offered with one keypress; press Enter and it opens the page where you get one);
@@ -187,6 +194,10 @@ Last full acceptance run: [docs/ACCEPTANCE.md](docs/ACCEPTANCE.md). No runtime d
 **Does the agent get confused?** The roast is tagged as coming from FuckPilot on your behalf, and an angry human makes it obvious what they want. In our runs the agent goes and does the thing it skipped.
 
 **Why DeepSeek V4.1 Flash?** Fast enough to sit inside a hook, cheap enough to judge every turn, and fluent at swearing in a dozen languages.
+
+## Contributing
+
+See [CONTRIBUTING.md](CONTRIBUTING.md). Issues and PRs are welcome.
 
 ## License
 

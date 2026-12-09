@@ -64,7 +64,7 @@
   const afterLast = tl.slice(fps[fps.length - 1] + 1);
   const finalMsg = [...afterLast].reverse().find((s) => s.who === 'agent');
 
-  document.getElementById('foot').innerHTML = `<span>${esc(T.foot(run.agent))}</span><span>github.com/DomingoUnizar/fuckpilot</span>`;
+  document.getElementById('foot').innerHTML = `<span>${esc(T.foot(run.agent))}</span><span>github.com/DomingoUnizar/FuckPilot</span>`;
 
   const add = (cls, html) => {
     const row = document.createElement('div');

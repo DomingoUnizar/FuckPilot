@@ -11,6 +11,13 @@
 <p align="center"><a href="README.md">English</a> · <b>简体中文</b></p>
 
 <p align="center">
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-green.svg" alt="License: MIT"></a>
+  <a href="https://github.com/DomingoUnizar/FuckPilot/releases"><img src="https://img.shields.io/github/v/release/DomingoUnizar/FuckPilot?include_prereleases" alt="Release"></a>
+</p>
+
+<p align="center"><b>状态：v0.1.0-alpha。</b>哪些已验证、哪些还没有，见 <a href="docs/ACCEPTANCE.md">docs/ACCEPTANCE.md</a>。</p>
+
+<p align="center">
   <img src="docs/hero.zh-CN.gif" width="880" alt="真实 Claude Code 运行：它一个测试没跑就说全过，FuckPilot 盖章「虚假完成」，自己把完整的脏话骂过去；它狡辩，被追骂，最后跑了 npm test 把代码修好">
 </p>
 
@@ -19,11 +26,11 @@
 AI 智能体一个测试都没跑，张嘴就是"测试全部通过 ✅"。你正要打一句不能播的话，FuckPilot 已经替你骂出口，而且自己发给了智能体。智能体读完，滚回去干活。
 
 ```powershell
-irm https://raw.githubusercontent.com/DomingoUnizar/fuckpilot/main/scripts/install.ps1 | iex   # Windows
+irm https://raw.githubusercontent.com/DomingoUnizar/FuckPilot/main/scripts/install.ps1 | iex   # Windows
 ```
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/DomingoUnizar/fuckpilot/main/scripts/install.sh | bash   # macOS / Linux
+curl -fsSL https://raw.githubusercontent.com/DomingoUnizar/FuckPilot/main/scripts/install.sh | bash   # macOS / Linux
 ```
 
 ## 耻辱榜
@@ -75,7 +82,7 @@ curl -fsSL https://raw.githubusercontent.com/DomingoUnizar/fuckpilot/main/script
 
 ## 安装
 
-需要 **Node.js 20+** 和一把 **[DeepSeek API Key](https://platform.deepseek.com/api_keys)**。运行上面那一行（或者 `git clone https://github.com/DomingoUnizar/fuckpilot && node fuckpilot/bin/fuckpilot.mjs install`）。安装程序会：
+需要 **Node.js 20+** 和一把 **[DeepSeek API Key](https://platform.deepseek.com/api_keys)**。运行上面那一行（或者 `git clone https://github.com/DomingoUnizar/FuckPilot && node FuckPilot/bin/fuckpilot.mjs install`）。安装程序会：
 
 1. 接管本机找到的所有智能体，改配置前先备份；
 2. 问你要一次 DeepSeek Key（电脑上已经有的 Key 按一下回车就用；直接回车会帮你打开拿 Key 的网页）；
@@ -191,6 +198,10 @@ node scripts/release-scan.mjs         # 扫描工作区和全部 Git 历史里�
 **智能体会被骂懵吗？** 骂词带着 FuckPilot 的标签，智能体知道是用户的嘴替在说话；人发火的时候想要什么本来就很明显。我们的真实运行里，它挨完骂都会回去把偷懒没做的事做了。
 
 **为什么用 DeepSeek V4.1 Flash？** 够快，能塞进钩子里；够便宜，每一轮都能判；十几种语言骂人都很溜。
+
+## 参与贡献
+
+见 [CONTRIBUTING.md](CONTRIBUTING.md)。欢迎提 Issue 和 PR。
 
 ## 许可
 

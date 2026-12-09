@@ -474,7 +474,7 @@ function shareImage() {
   }
   ctx.fillStyle = '#8a8a90';
   ctx.font = font(500, 22);
-  ctx.fillText(lang === 'zh' ? '只骂 AI，不骂人。· github.com/DomingoUnizar/fuckpilot' : 'Only roasts AIs. Never humans. · github.com/DomingoUnizar/fuckpilot', 100, H - 80);
+  ctx.fillText(lang === 'zh' ? '只骂 AI，不骂人。· github.com/DomingoUnizar/FuckPilot' : 'Only roasts AIs. Never humans. · github.com/DomingoUnizar/FuckPilot', 100, H - 80);
   c.toBlob((blob) => {
     const a = document.createElement('a');
     a.href = URL.createObjectURL(blob);
