@@ -22,7 +22,14 @@ export function reviveDaemon({ now = Date.now() } = {}) {
   } catch {}
   ensureDir(p.data);
   fs.writeFileSync(stamp, String(now));
-  const child = spawn(process.execPath, [script, 'daemon', '--quiet'], { detached: true, stdio: 'ignore', windowsHide: true });
+  let child;
+  if (cfg.installMode === 'desktop' && cfg.desktopExecutable && !process.env.FUCKPILOT_NO_DESKTOP_REVIVE && fs.existsSync(cfg.desktopExecutable)) {
+    child = spawn(cfg.desktopExecutable, ['--background'], { detached: true, stdio: 'ignore', windowsHide: true });
+  } else {
+    const nodeExe = cfg.installedRuntime && fs.existsSync(cfg.installedRuntime) ? cfg.installedRuntime : process.execPath;
+    child = spawn(nodeExe, [script, 'daemon', '--quiet'], { detached: true, stdio: 'ignore', windowsHide: true });
+  }
+  child.on('error', () => {});
   child.unref();
   return { started: true, pid: child.pid };
 }

@@ -4,3 +4,7 @@ test-results/
 .DS_Store
 fuckpilot-snapshot/
 docs/demo/_capture/
+desktop/node_modules/
+desktop/dist/
+desktop/vendor/
+desktop/stage/

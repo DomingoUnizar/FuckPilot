@@ -48,7 +48,7 @@ export function install(opts = {}) {
       PostToolUse: { matcher: '*', ...base, timeout: 60 },
       UserPromptSubmit: { ...base, timeout: 15 },
     },
-    { preserve: true }
+    { preserve: true, preserveValid: opts.preserveValid }
   );
   const changed = JSON.stringify(doc.hooks) !== before;
   if (changed) writeConfigJSON(file, doc);

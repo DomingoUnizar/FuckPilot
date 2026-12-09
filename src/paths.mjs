@@ -30,6 +30,8 @@ export function fpPaths() {
     promptFile: path.join(home, 'prompts', '破甲提示词.md'),
     app: path.join(home, 'app'),
     bin: path.join(home, 'bin'),
+    runtime: path.join(home, 'runtime'),
+    nodeBin: path.join(home, 'runtime', process.platform === 'win32' ? 'node.exe' : 'node'),
     daemonInfo: path.join(home, 'daemon.json'),
     backups: path.join(home, 'backups'),
   };

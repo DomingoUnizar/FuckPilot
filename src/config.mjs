@@ -39,6 +39,9 @@ export const DEFAULT_CONFIG = {
   privacy: 'standard',
   // 'off' after `fuckpilot stop`: hooks then stop bringing the daemon back
   daemon: 'on',
+  onboardingDone: false,
+  codexTrustAcknowledged: false,
+  autoCheckUpdates: true,
 };
 
 export function loadConfig() {
@@ -56,7 +59,9 @@ export function saveConfig(patch) {
   // persist only what the user actually set, so improved defaults reach existing installs
   const persisted = {};
   for (const k of Object.keys(nextStored)) if (k in full) persisted[k] = full[k];
-  for (const k of ['installedAt', 'installedScript']) if (nextStored[k] !== undefined) persisted[k] = nextStored[k];
+  for (const k of ['installedAt', 'installedScript', 'installedRuntime', 'installMode', 'desktopExecutable']) {
+    if (nextStored[k] !== undefined) persisted[k] = nextStored[k];
+  }
   writeJSONAtomic(p.config, persisted);
   return full;
 }
@@ -97,6 +102,9 @@ export function sanitizeConfig(c) {
   out.uiLanguage = ['auto', 'zh', 'en'].includes(c.uiLanguage) ? c.uiLanguage : 'auto';
   out.privacy = c.privacy === 'strict' ? 'strict' : 'standard';
   out.daemon = c.daemon === 'off' ? 'off' : 'on';
+  out.onboardingDone = !!c.onboardingDone;
+  out.codexTrustAcknowledged = !!c.codexTrustAcknowledged;
+  out.autoCheckUpdates = c.autoCheckUpdates !== false;
   if (!FIRE_LEVELS[out.fireLevel]) out.fireLevel = d.fireLevel;
   return out;
 }

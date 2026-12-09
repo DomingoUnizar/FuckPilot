@@ -92,14 +92,15 @@ export function defaultScriptPath() {
  * where it is. Codex trusts hooks by the hash of their definition and their position, so rewriting an
  * unchanged hook on every update would make the user approve it again; with this it stays approved.
  */
-export function upsertMatcherHooks(hooks, specs, { preserve = false } = {}) {
+export function upsertMatcherHooks(hooks, specs, { preserve = false, preserveValid = null } = {}) {
   const out = { ...(hooks || {}) };
   const keep = new Map();
   if (preserve) {
     for (const [event, spec] of Object.entries(specs || {})) {
       const groups = Array.isArray(out[event]) ? out[event] : [];
       const same = (h) => isOurCommand(h?.command) && h.command === spec.command && (spec.commandWindows === undefined || h.commandWindows === spec.commandWindows);
-      const idx = groups.findIndex((g) => Array.isArray(g?.hooks) && g.hooks.some(same));
+      const valid = (h) => same(h) || (typeof preserveValid === 'function' && isOurCommand(h?.command) && !!preserveValid(h, spec, event));
+      const idx = groups.findIndex((g) => Array.isArray(g?.hooks) && g.hooks.some(valid));
       if (idx >= 0) keep.set(event, idx);
     }
   }
@@ -126,6 +127,50 @@ export function removeMatcherHooks(hooks) {
 export function hasMatcherHooks(hooks, event = 'Stop') {
   const groups = hooks?.[event];
   return Array.isArray(groups) && groups.some((g) => Array.isArray(g?.hooks) && g.hooks.some((h) => isOurCommand(h?.command)));
+}
+
+const nodeVersionCache = new Map();
+
+function normalizeCommandPath(p) {
+  const s = String(p).replace(/\\/g, '/');
+  return process.platform === 'win32' ? s.toLowerCase() : s;
+}
+
+export function isValidNodeCommand(cmd, expectedScript) {
+  try {
+    if (typeof cmd !== 'string' || !expectedScript) return false;
+    const trimmed = cmd.trim();
+    let exe = null;
+    let scriptRef = null;
+    let m = /^node\s+(?:"([^"]+)"|(\S+))/i.exec(trimmed);
+    if (m) {
+      exe = whichNode();
+      scriptRef = m[1] || m[2];
+    } else if ((m = /^(?:&\s+)?"([^"]+)"\s+(?:"([^"]+)"|(\S+))/.exec(trimmed))) {
+      exe = m[1];
+      scriptRef = m[2] || m[3];
+    }
+    if (!exe || !scriptRef) return false;
+    if (normalizeCommandPath(scriptRef) !== normalizeCommandPath(expectedScript)) return false;
+    if (nodeVersionCache.has(exe)) return nodeVersionCache.get(exe);
+    let ok = false;
+    try {
+      if (fs.existsSync(exe)) {
+        const out = execFileSync(exe, ['-p', 'process.versions.node.split(".")[0]'], {
+          encoding: 'utf8',
+          timeout: 3000,
+          windowsHide: true,
+        });
+        ok = Number.parseInt(String(out).trim(), 10) >= 20;
+      }
+    } catch {
+      ok = false;
+    }
+    nodeVersionCache.set(exe, ok);
+    return ok;
+  } catch {
+    return false;
+  }
 }
 
 /** Read all of stdin (hook input). Resolves '' if nothing arrives. */

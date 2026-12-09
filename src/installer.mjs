@@ -3,10 +3,12 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { spawn } from 'node:child_process';
+import crypto from 'node:crypto';
+import { spawn, execFileSync } from 'node:child_process';
 import { fpPaths, PACKAGE_ROOT, BUNDLED_PROMPT } from './paths.mjs';
-import { ensureDir, readJSON, writeJSONAtomic, isPidAlive, appendLog } from './util.mjs';
+import { ensureDir, readJSON, writeJSONAtomic, isPidAlive, appendLog, sleepSync } from './util.mjs';
 import { HOOK_ADAPTERS } from './adapters/index.mjs';
+import { isValidNodeCommand } from './adapters/common.mjs';
 import { saveConfig, saveApiKey, loadConfig } from './config.mjs';
 
 const APP_ENTRIES = ['bin', 'src', 'prompts', 'dashboard', 'extension', 'package.json', 'README.md', 'README.zh-CN.md', 'LICENSE'];
@@ -19,14 +21,68 @@ function samePath(a, b) {
   return path.resolve(a).toLowerCase() === path.resolve(b).toLowerCase();
 }
 
-export function copyApp() {
+function fileSha256(file) {
+  const hash = crypto.createHash('sha256');
+  const fd = fs.openSync(file, 'r');
+  try {
+    const buf = Buffer.allocUnsafe(64 * 1024);
+    let n;
+    while ((n = fs.readSync(fd, buf, 0, buf.length, null)) > 0) {
+      hash.update(buf.subarray(0, n));
+    }
+    return hash.digest('hex');
+  } finally {
+    fs.closeSync(fd);
+  }
+}
+
+function renameWithRetry(from, to) {
+  for (let i = 0; ; i++) {
+    try {
+      fs.renameSync(from, to);
+      return;
+    } catch (err) {
+      if (i >= 20 || !['EPERM', 'EACCES', 'EBUSY'].includes(err.code)) throw err;
+      sleepSync(25);
+    }
+  }
+}
+
+export function syncRuntime(srcNodeBin) {
   const p = fpPaths();
-  if (samePath(PACKAGE_ROOT, p.app)) return { copied: false, app: p.app };
+  ensureDir(p.runtime);
+  const nodeBin = p.nodeBin;
+  if (fs.existsSync(nodeBin) && fileSha256(srcNodeBin) === fileSha256(nodeBin)) {
+    return { copied: false, nodeBin };
+  }
+  const staging = `${nodeBin}.new`;
+  const old = `${nodeBin}.old`;
+  try { fs.rmSync(staging, { force: true }); } catch {}
+  try { fs.rmSync(old, { force: true }); } catch {}
+  fs.copyFileSync(srcNodeBin, staging);
+  if (process.platform !== 'win32') fs.chmodSync(staging, 0o755);
+  const hadExisting = fs.existsSync(nodeBin);
+  if (hadExisting) renameWithRetry(nodeBin, old);
+  try {
+    renameWithRetry(staging, nodeBin);
+  } catch (err) {
+    if (hadExisting && fs.existsSync(old) && !fs.existsSync(nodeBin)) {
+      try { renameWithRetry(old, nodeBin); } catch {}
+    }
+    throw err;
+  }
+  try { fs.rmSync(old, { force: true }); } catch {}
+  return { copied: true, nodeBin };
+}
+
+export function copyApp({ sourceRoot = PACKAGE_ROOT } = {}) {
+  const p = fpPaths();
+  if (samePath(sourceRoot, p.app)) return { copied: false, app: p.app };
   const staging = `${p.app}.new`;
   fs.rmSync(staging, { recursive: true, force: true });
   ensureDir(staging);
   for (const entry of APP_ENTRIES) {
-    const src = path.join(PACKAGE_ROOT, entry);
+    const src = path.join(sourceRoot, entry);
     if (fs.existsSync(src)) fs.cpSync(src, path.join(staging, entry), { recursive: true });
   }
   const old = `${p.app}.old`;
@@ -37,10 +93,11 @@ export function copyApp() {
   return { copied: true, app: p.app };
 }
 
-export function deployPrompt() {
+export function deployPrompt(sourceRoot = PACKAGE_ROOT) {
   const p = fpPaths();
   ensureDir(p.prompts);
-  const bundled = fs.readFileSync(BUNDLED_PROMPT, 'utf8');
+  const srcPrompt = path.join(sourceRoot, 'prompts', '破甲提示词.md');
+  const bundled = fs.readFileSync(fs.existsSync(srcPrompt) ? srcPrompt : BUNDLED_PROMPT, 'utf8');
   let backup = null;
   if (fs.existsSync(p.promptFile)) {
     const current = fs.readFileSync(p.promptFile, 'utf8');
@@ -53,15 +110,15 @@ export function deployPrompt() {
 }
 
 /** `fuckpilot` command in ~/.fuckpilot/bin (the install scripts put that folder on PATH). */
-export function writeShim(script = appScript()) {
+export function writeShim(script = appScript(), { nodePath = process.execPath } = {}) {
   const dir = ensureDir(fpPaths().bin);
   if (process.platform === 'win32') {
     const file = path.join(dir, 'fuckpilot.cmd');
-    fs.writeFileSync(file, `@echo off\r\n"${process.execPath}" "${script}" %*\r\n`);
+    fs.writeFileSync(file, `@echo off\r\n"${nodePath}" "${script}" %*\r\n`);
     return { file, dir };
   }
   const file = path.join(dir, 'fuckpilot');
-  fs.writeFileSync(file, `#!/bin/sh\nexec "${process.execPath}" "${script}" "$@"\n`, { mode: 0o755 });
+  fs.writeFileSync(file, `#!/bin/sh\nexec "${nodePath}" "${script}" "$@"\n`, { mode: 0o755 });
   return { file, dir };
 }
 
@@ -79,8 +136,8 @@ function xdgAutostartPath() {
   return path.join(process.env.XDG_CONFIG_HOME || path.join(os.homedir(), '.config'), 'autostart', 'fuckpilot.desktop');
 }
 
-export function registerAutostart(script = appScript()) {
-  const node = process.execPath;
+export function registerAutostart(script = appScript(), { nodePath = process.execPath } = {}) {
+  const node = nodePath;
   if (process.platform === 'win32') {
     const file = startupVbsPath();
     ensureDir(path.dirname(file));
@@ -106,10 +163,44 @@ export function registerAutostart(script = appScript()) {
   return { file };
 }
 
+export function unregisterCliAutostart() {
+  for (const f of [startupVbsPath(), launchAgentPath()]) {
+    try { fs.unlinkSync(f); } catch {}
+  }
+  try {
+    const file = xdgAutostartPath();
+    const content = fs.readFileSync(file, 'utf8');
+    if (content.includes('daemon') && !content.includes('--background')) {
+      fs.unlinkSync(file);
+    }
+  } catch {}
+}
+
+export function unregisterDesktopAutostart() {
+  if (process.platform === 'win32') {
+    const regName = process.env.FUCKPILOT_AUTOSTART_REG_VALUE || 'FuckPilot';
+    try {
+      execFileSync('reg.exe', ['delete', 'HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Run', '/v', regName, '/f'], {
+        windowsHide: true,
+        stdio: 'ignore',
+      });
+    } catch {}
+  } else if (process.platform === 'linux') {
+    try {
+      const file = xdgAutostartPath();
+      const content = fs.readFileSync(file, 'utf8');
+      if (content.includes('--background')) fs.unlinkSync(file);
+    } catch {}
+  } else if (process.platform === 'darwin') {
+    try { fs.unlinkSync(launchAgentPath()); } catch {}
+  }
+}
+
 export function unregisterAutostart() {
   for (const f of [startupVbsPath(), launchAgentPath(), xdgAutostartPath()]) {
     try { fs.unlinkSync(f); } catch {}
   }
+  unregisterDesktopAutostart();
 }
 
 // --- browser extension -----------------------------------------------------------
@@ -172,13 +263,13 @@ export function daemonInfo() {
   return null;
 }
 
-export async function startDaemon(script = appScript(), { waitMs = 6000 } = {}) {
+export async function startDaemon(script = appScript(), { waitMs = 6000, nodePath = process.execPath } = {}) {
   // starting it (by hand or by the installer) re-enables the hooks' automatic restart
   if (loadConfig().daemon === 'off') saveConfig({ daemon: 'on' });
   const running = daemonInfo();
   if (running && (await ping(running.port))) return { started: false, ...running };
   ensureDir(fpPaths().logs);
-  const child = spawn(process.execPath, [script, 'daemon'], {
+  const child = spawn(nodePath, [script, 'daemon'], {
     detached: true,
     stdio: 'ignore',
     windowsHide: true,
@@ -221,19 +312,39 @@ export async function ping(port) {
 
 // --- install / uninstall -----------------------------------------------------------
 
-export async function install({ adapters = null, autostart = true, start = true, dev = false, apiKey = '', log = () => {} } = {}) {
+export async function install({
+  adapters = null,
+  autostart = true,
+  start = true,
+  dev = false,
+  apiKey = '',
+  log = () => {},
+  sourceRoot = PACKAGE_ROOT,
+  runtimeNodeSrc = null,
+  nodePath = null,
+  preferBundledNode = false,
+  installMode = 'cli',
+  desktopExecutable = '',
+} = {}) {
   const p = fpPaths();
   ensureDir(p.home);
   ensureDir(p.data);
   ensureDir(p.logs);
-  const summary = { app: null, prompt: null, adapters: [], autostart: null, daemon: null, notes: [] };
+  const summary = { app: null, runtime: null, prompt: null, adapters: [], autostart: null, daemon: null, notes: [] };
 
-  const app = dev ? { copied: false, app: PACKAGE_ROOT } : copyApp();
+  const app = dev ? { copied: false, app: PACKAGE_ROOT } : copyApp({ sourceRoot });
   summary.app = app.app;
   const script = dev ? path.join(PACKAGE_ROOT, 'bin', 'fuckpilot.mjs') : appScript();
   log(`app: ${app.app}`);
 
-  summary.prompt = deployPrompt();
+  let resolvedNodePath = nodePath || process.execPath;
+  if (runtimeNodeSrc) {
+    summary.runtime = syncRuntime(runtimeNodeSrc);
+    if (!nodePath) resolvedNodePath = summary.runtime.nodeBin;
+    log(`runtime: ${summary.runtime.nodeBin}`);
+  }
+
+  summary.prompt = deployPrompt(sourceRoot);
   log(`破甲提示词: ${summary.prompt.file}${summary.prompt.backup ? ` (old copy saved to ${summary.prompt.backup})` : ''}`);
 
   if (!fs.existsSync(p.config)) saveConfig({});
@@ -246,7 +357,15 @@ export async function install({ adapters = null, autostart = true, start = true,
       continue;
     }
     try {
-      const r = a.install({ script });
+      const adapterOpts = { script };
+      if (preferBundledNode) {
+        adapterOpts.nodeOnPath = null;
+        adapterOpts.nodePath = resolvedNodePath;
+        if (a.id === 'codex') {
+          adapterOpts.preserveValid = (h) => isValidNodeCommand(h?.command, script);
+        }
+      }
+      const r = a.install(adapterOpts);
       summary.adapters.push({ id: a.id, name: a.name, installed: true, file: r.file, backup: r.backup, note: r.note });
       if (r.note) summary.notes.push(r.note);
       log(`${a.name}: hooks written to ${r.file}`);
@@ -257,14 +376,14 @@ export async function install({ adapters = null, autostart = true, start = true,
   }
 
   try {
-    summary.shim = writeShim(script);
+    summary.shim = writeShim(script, { nodePath: resolvedNodePath });
   } catch (err) {
     summary.shim = { error: err.message };
   }
 
   if (autostart) {
     try {
-      summary.autostart = registerAutostart(script);
+      summary.autostart = registerAutostart(script, { nodePath: resolvedNodePath });
     } catch (err) {
       summary.autostart = { error: err.message };
     }
@@ -272,23 +391,64 @@ export async function install({ adapters = null, autostart = true, start = true,
   if (start) {
     // a running daemon still has the old code loaded; restart it on upgrade
     if (app.copied && daemonInfo()) await stopDaemon();
-    summary.daemon = await startDaemon(script);
+    summary.daemon = await startDaemon(script, { nodePath: resolvedNodePath });
   }
-  saveConfig({ installedAt: loadConfig().installedAt || Date.now(), installedScript: script });
-  appendLog(p.daemonLog, `installed (dev=${dev}) script=${script}`);
+  const cfgPatch = {
+    installedAt: loadConfig().installedAt || Date.now(),
+    installedScript: script,
+    installMode,
+  };
+  if (runtimeNodeSrc || (installMode === 'desktop' && nodePath)) {
+    cfgPatch.installedRuntime = resolvedNodePath;
+  }
+  if (desktopExecutable) {
+    cfgPatch.desktopExecutable = desktopExecutable;
+  }
+  saveConfig(cfgPatch);
+  appendLog(p.daemonLog, `installed (dev=${dev}, mode=${installMode}) script=${script}`);
   return summary;
 }
 
-export async function uninstall({ purge = false } = {}) {
+function removeLocalBinSymlink() {
+  const linkPath = path.join(os.homedir(), '.local', 'bin', 'fuckpilot');
+  try {
+    const st = fs.lstatSync(linkPath);
+    if (!st.isSymbolicLink()) return;
+    let target;
+    try {
+      target = fs.realpathSync(linkPath);
+    } catch {
+      target = path.resolve(path.dirname(linkPath), fs.readlinkSync(linkPath));
+    }
+    let binDir;
+    try {
+      binDir = fs.realpathSync(fpPaths().bin);
+    } catch {
+      binDir = path.resolve(fpPaths().bin);
+    }
+    const rel = path.relative(binDir, target);
+    if (rel && !rel.startsWith('..') && !path.isAbsolute(rel)) {
+      fs.unlinkSync(linkPath);
+    }
+  } catch {}
+}
+
+export async function uninstall({ purge = false, desktop = false } = {}) {
   const out = { adapters: [], daemon: null, purged: false };
-  out.daemon = await stopDaemon();
+  out.daemon = await stopDaemon({ forGood: true });
   for (const a of Object.values(HOOK_ADAPTERS)) {
     try { out.adapters.push({ id: a.id, ...a.uninstall() }); } catch (err) { out.adapters.push({ id: a.id, error: err.message }); }
   }
   unregisterAutostart();
+  removeLocalBinSymlink();
   if (purge) {
     fs.rmSync(fpPaths().home, { recursive: true, force: true });
     out.purged = true;
+  } else if (desktop) {
+    const p = fpPaths();
+    for (const target of [p.app, p.runtime, p.bin, p.daemonInfo]) {
+      try { fs.rmSync(target, { recursive: true, force: true }); } catch {}
+    }
   }
   return out;
 }

@@ -116,7 +116,7 @@ async function main(cmd, args) {
       break;
     }
     case 'uninstall': {
-      const r = await installer.uninstall({ purge: flag(args, 'purge') });
+      const r = await installer.uninstall({ purge: flag(args, 'purge'), desktop: flag(args, 'desktop') });
       for (const a of r.adapters) console.log(`  ${a.changed ? '🧹' : '➖'} ${a.id}${a.file ? `  ${a.file}` : ''}${a.error ? `  ${a.error}` : ''}`);
       console.log(r.purged ? say('已彻底删除 ~/.fuckpilot。', 'Removed ~/.fuckpilot completely.') : say('钩子已拆除，数据保留在 ~/.fuckpilot（加 --purge 一起删）。', 'Hooks removed. Your data stays in ~/.fuckpilot (add --purge to delete it).'));
       break;

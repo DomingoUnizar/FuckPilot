@@ -7,6 +7,7 @@ import { fpPaths, DASHBOARD_DIR, EXTENSION_DIR } from '../paths.mjs';
 import { loadConfig, saveConfig, getApiKey, saveApiKey, maskKey, detectKeys, detectedKey } from '../config.mjs';
 import { readState, readRecords, computeStats, updateState, updateRecord, todayBucket } from '../store.mjs';
 import { adapterStatus, HOOK_ADAPTERS } from '../adapters/index.mjs';
+import { isValidNodeCommand, defaultScriptPath } from '../adapters/common.mjs';
 import { handleTurn, enqueue, latestSession, sessionKeyOf } from '../engine.mjs';
 import { PERSONAS, FIRE_LEVELS, LANGUAGES, CRIMES } from '../catalog.mjs';
 import { verifyKey } from '../deepseek.mjs';
@@ -22,7 +23,7 @@ import { SLOGANS } from '../brand.mjs';
 
 const VERSION = JSON.parse(fs.readFileSync(new URL('../../package.json', import.meta.url), 'utf8')).version;
 const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml', '.png': 'image/png', '.ico': 'image/x-icon', '.woff2': 'font/woff2', '.json': 'application/json' };
-const CONFIG_KEYS = ['enabled', 'fireLevel', 'persona', 'language', 'minSeverity', 'maxChase', 'sessionCooldownSec', 'maxRoastsPerSessionHour', 'dailyCallLimit', 'dailyBudgetUSD', 'judgeMode', 'adapters', 'hotkey', 'uiLanguage', 'privacy'];
+const CONFIG_KEYS = ['enabled', 'fireLevel', 'persona', 'language', 'minSeverity', 'maxChase', 'sessionCooldownSec', 'maxRoastsPerSessionHour', 'dailyCallLimit', 'dailyBudgetUSD', 'judgeMode', 'adapters', 'hotkey', 'uiLanguage', 'privacy', 'onboardingDone', 'codexTrustAcknowledged', 'autoCheckUpdates'];
 
 function log(m) {
   appendLog(fpPaths().daemonLog, m);
@@ -83,6 +84,7 @@ export function publicState() {
   const recent = records.filter((r) => r.source !== 'preview').slice(-80).reverse();
   return {
     version: VERSION,
+    installMode: config.installMode || 'cli',
     now: Date.now(),
     // <app>/bin/fuckpilot.mjs -> <app>/extension
     extensionDir: config.installedScript ? path.join(path.dirname(path.dirname(config.installedScript)), 'extension') : EXTENSION_DIR,
@@ -258,7 +260,20 @@ export async function roastNow() {
 
 // --- server -----------------------------------------------------------------------
 
-export async function startServer({ port: wantedPort, quiet = false } = {}) {
+function adapterInstallOpts(adapterId, cfg, { preserveCodex = false } = {}) {
+  const opts = cfg.installedScript ? { script: cfg.installedScript } : {};
+  if (cfg.installMode === 'desktop' && cfg.installedRuntime && fs.existsSync(cfg.installedRuntime)) {
+    opts.nodeOnPath = null;
+    opts.nodePath = cfg.installedRuntime;
+    if (preserveCodex && adapterId === 'codex') {
+      const script = cfg.installedScript || defaultScriptPath();
+      opts.preserveValid = (h) => isValidNodeCommand(h?.command, script);
+    }
+  }
+  return opts;
+}
+
+export async function startServer({ port: wantedPort, quiet = false, enableHotkey = true, onShutdown = null, onStateChange = null, manageSignals = true } = {}) {
   const config = loadConfig();
   const token = loadToken();
   const clients = new Set();
@@ -293,6 +308,7 @@ export async function startServer({ port: wantedPort, quiet = false } = {}) {
       lastSize = size;
       const last = readRecords({ limit: 1 })[0];
       broadcast('record', last || null);
+      onStateChange?.();
     }
   }, 1200);
   watcher.unref();
@@ -353,6 +369,7 @@ export async function startServer({ port: wantedPort, quiet = false } = {}) {
           const patch = Object.fromEntries(Object.entries(body || {}).filter(([k]) => CONFIG_KEYS.includes(k)));
           saveConfig(patch);
           broadcast('config', {});
+          onStateChange?.();
           return json(res, 200, { ok: true, config: loadConfig() });
         }
         if (route === 'POST /api/key') {
@@ -363,6 +380,7 @@ export async function startServer({ port: wantedPort, quiet = false } = {}) {
           if (!v.ok) return json(res, 200, { ok: false, reason: v.reason, status: v.status });
           saveApiKey(apiKey);
           broadcast('config', {});
+          onStateChange?.();
           return json(res, 200, { ok: true, masked: maskKey(apiKey) });
         }
         if (route === 'POST /api/key/use-detected') {
@@ -373,10 +391,12 @@ export async function startServer({ port: wantedPort, quiet = false } = {}) {
           if (!v.ok) return json(res, 200, { ok: false, reason: v.reason, status: v.status });
           saveApiKey(apiKey);
           broadcast('config', {});
+          onStateChange?.();
           return json(res, 200, { ok: true, masked: maskKey(apiKey) });
         }
         if (route === 'POST /api/key/delete') {
           saveApiKey('');
+          onStateChange?.();
           return json(res, 200, { ok: true });
         }
         if (route === 'POST /api/preview') {
@@ -394,12 +414,27 @@ export async function startServer({ port: wantedPort, quiet = false } = {}) {
         if (route === 'POST /api/extension/open') {
           return json(res, 200, openExtensionSetup());
         }
+        if (route === 'POST /api/adapters/rescan') {
+          const cfg = loadConfig();
+          for (const a of Object.values(HOOK_ADAPTERS)) {
+            try {
+              if (a.detect().present && !a.isInstalled()) {
+                a.install(adapterInstallOpts(a.id, cfg, { preserveCodex: true }));
+              }
+            } catch (err) {
+              log(`adapter rescan (${a.id}) failed: ${err.message}`);
+            }
+          }
+          onStateChange?.();
+          return json(res, 200, { ok: true, adapters: adapterStatus() });
+        }
         const m = /^POST \/api\/adapters\/([a-z-]+)\/(install|uninstall)$/.exec(route);
         if (m) {
           const a = HOOK_ADAPTERS[m[1]];
           if (!a) return json(res, 404, { error: 'unknown adapter' });
-          const script = loadConfig().installedScript;
-          const r = m[2] === 'install' ? a.install(script ? { script } : {}) : a.uninstall();
+          const cfg = loadConfig();
+          const r = m[2] === 'install' ? a.install(adapterInstallOpts(a.id, cfg)) : a.uninstall();
+          onStateChange?.();
           return json(res, 200, { ok: true, result: r });
         }
         if (route === 'GET /api/events') {
@@ -412,7 +447,8 @@ export async function startServer({ port: wantedPort, quiet = false } = {}) {
         }
         if (route === 'POST /api/shutdown') {
           json(res, 200, { ok: true });
-          setTimeout(() => process.exit(0), 100);
+          if (onShutdown) setTimeout(onShutdown, 100);
+          else setTimeout(() => process.exit(0), 100);
           return;
         }
         return json(res, 404, { error: 'not found' });
@@ -459,7 +495,7 @@ export async function startServer({ port: wantedPort, quiet = false } = {}) {
   if (!quiet) console.log(`FuckPilot daemon on http://127.0.0.1:${port}`);
 
   let hotkey = null;
-  if (config.hotkey?.enabled && process.platform === 'win32' && !process.env.FUCKPILOT_NO_HOTKEY) {
+  if (enableHotkey && config.hotkey?.enabled && process.platform === 'win32' && !process.env.FUCKPILOT_NO_HOTKEY) {
     hotkey = startHotkey({ port, token, combo: config.hotkey.combo, log });
   }
 
@@ -471,7 +507,9 @@ export async function startServer({ port: wantedPort, quiet = false } = {}) {
     try { hotkey?.stop(); } catch {}
   };
   process.on('exit', cleanup);
-  process.on('SIGINT', () => process.exit(0));
-  process.on('SIGTERM', () => process.exit(0));
-  return { server, port, token, close: () => new Promise((r) => { cleanup(); server.close(() => r()); for (const c of clients) try { c.end(); } catch {} }) };
+  if (manageSignals) {
+    process.on('SIGINT', () => process.exit(0));
+    process.on('SIGTERM', () => process.exit(0));
+  }
+  return { server, port, token, close: () => new Promise((r) => { clearInterval(watcher); process.off('exit', cleanup); cleanup(); server.close(() => r()); for (const c of clients) try { c.end(); } catch {} }) };
 }
