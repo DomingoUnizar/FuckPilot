@@ -30,7 +30,7 @@ Download the installer for your OS from [GitHub Releases](https://github.com/Dom
 | Windows | `FuckPilot-Setup-<version>-x64.exe` | x64 |
 | macOS (Apple Silicon) | `FuckPilot-<version>-arm64.dmg` | arm64 |
 | macOS (Intel) | `FuckPilot-<version>-x64.dmg` | x64 |
-| Linux (AppImage) | `FuckPilot-<version>-x64.AppImage` | x64 |
+| Linux (AppImage) | `FuckPilot-<version>-x86_64.AppImage` | x64 |
 | Linux (Debian / Ubuntu) | `FuckPilot-<version>-amd64.deb` | amd64 |
 
 Double-click to install, paste your DeepSeek API key in the setup guide, and click once to approve Codex hooks or load the browser extension if you use them. FuckPilot runs in the system tray, starts at login, checks for updates with SHA-256 verification (keeping your config, key, and Codex approvals across upgrades), and includes a clean uninstaller.

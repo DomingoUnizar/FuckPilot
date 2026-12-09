@@ -157,7 +157,7 @@ jobs:
           test ! -d /opt/FuckPilot
           test ! -e "$DEB_FP"
 
-          APPIMAGE="$(ls desktop/dist/FuckPilot-*-x64.AppImage | head -n 1)"
+          APPIMAGE="$(ls desktop/dist/FuckPilot-*.AppImage | head -n 1)"
           chmod +x "$APPIMAGE"
           if [ -e /dev/fuse ] && "$APPIMAGE" --appimage-version >/dev/null 2>&1; then
             echo "Running AppImage directly via FUSE"

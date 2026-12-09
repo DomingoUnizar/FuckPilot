@@ -99,7 +99,7 @@ const ASSET_PATTERNS = {
   'win32-x64': /^FuckPilot-Setup-.*-x64\.exe$/i,
   'darwin-arm64': /^FuckPilot-.*-arm64\.dmg$/i,
   'darwin-x64': /^FuckPilot-.*-x64\.dmg$/i,
-  'linux-x64-appimage': /^FuckPilot-.*-x64\.AppImage$/i,
+  'linux-x64-appimage': /^FuckPilot-.*-(?:x64|x86_64)\.AppImage$/i,
   'linux-x64-deb': /^FuckPilot-.*-amd64\.deb$/i,
 };
 

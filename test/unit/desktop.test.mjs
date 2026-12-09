@@ -105,6 +105,14 @@ test('updater selectReleaseAsset matches all target platforms and SHA256SUMS.txt
   assert.equal(linuxAppImage.asset?.name, 'FuckPilot-0.2.0-x64.AppImage');
   assert.equal(linuxAppImage.shaAsset?.name, 'SHA256SUMS.txt');
 
+  const linuxX8664Assets = [
+    { name: 'FuckPilot-0.2.0-x86_64.AppImage', browser_download_url: 'https://github.com/DomingoUnizar/FuckPilot/releases/download/v0.2.0/FuckPilot-0.2.0-x86_64.AppImage' },
+    { name: 'SHA256SUMS.txt', browser_download_url: 'https://github.com/DomingoUnizar/FuckPilot/releases/download/v0.2.0/SHA256SUMS.txt' },
+  ];
+  const linuxX8664AppImage = selectReleaseAsset(linuxX8664Assets, { platform: 'linux', arch: 'x64', isAppImage: true });
+  assert.equal(linuxX8664AppImage.asset?.name, 'FuckPilot-0.2.0-x86_64.AppImage');
+  assert.equal(linuxX8664AppImage.shaAsset?.name, 'SHA256SUMS.txt');
+
   const linuxDeb = selectReleaseAsset(assets, { platform: 'linux', arch: 'x64', isAppImage: false });
   assert.equal(linuxDeb.asset?.name, 'FuckPilot-0.2.0-amd64.deb');
   assert.equal(linuxDeb.shaAsset?.name, 'SHA256SUMS.txt');

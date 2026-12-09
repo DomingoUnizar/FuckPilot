@@ -96,12 +96,7 @@ function extractBinary(archivePath, spec, vendorDir, destBinPath) {
   fs.rmSync(extractDir, { recursive: true, force: true });
   fs.mkdirSync(extractDir, { recursive: true });
   try {
-    if (spec.type === 'zip') {
-      const psCmd = `Expand-Archive -LiteralPath '${archivePath.replace(/'/g, "''")}' -DestinationPath '${extractDir.replace(/'/g, "''")}' -Force`;
-      execFileSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', psCmd], { stdio: 'inherit' });
-    } else {
-      execFileSync('tar', ['-xf', archivePath, '-C', extractDir, spec.innerBin], { stdio: 'inherit' });
-    }
+    execFileSync('tar', ['-xf', archivePath, '-C', extractDir, spec.innerBin], { stdio: 'inherit' });
     const extracted = path.join(extractDir, ...spec.innerBin.split('/'));
     if (!fs.existsSync(extracted)) {
       throw new Error(`Expected binary missing after extraction: ${extracted}`);

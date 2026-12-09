@@ -34,7 +34,7 @@ AI 智能体一个测试都没跑，张嘴就是"测试全部通过 ✅"。你�
 | Windows | `FuckPilot-Setup-<version>-x64.exe` | x64 |
 | macOS（Apple Silicon） | `FuckPilot-<version>-arm64.dmg` | arm64 |
 | macOS（Intel） | `FuckPilot-<version>-x64.dmg` | x64 |
-| Linux（AppImage） | `FuckPilot-<version>-x64.AppImage` | x64 |
+| Linux（AppImage） | `FuckPilot-<version>-x86_64.AppImage` | x64 |
 | Linux（Debian / Ubuntu） | `FuckPilot-<version>-amd64.deb` | amd64 |
 
 双击安装后，在引导页填入 DeepSeek API Key，若使用 Codex 或浏览器网页版再按提示完成一次授权即可。FuckPilot 会常驻系统托盘并开机自启，支持带 SHA-256 校验的内置更新检查（升级保留配置、Key 和 Codex 授权），也提供完整卸载入口。
