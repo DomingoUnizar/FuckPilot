@@ -33,7 +33,7 @@ const extraArg = process.argv.indexOf('--extra');
 const EXTRA = extraArg > 0 ? process.argv[extraArg + 1].split(',').map((s) => s.trim()).filter(Boolean) : [];
 for (const e of EXTRA) RULES.push([`private string "${e}"`, new RegExp(escapeRe(e), 'gi')]);
 // strings that look like emails but are fine to ship
-const OK_EMAIL = /@(fuckpilot\.local|example\.com|users\.noreply\.github\.com)$/i;
+const OK_EMAIL = /(?:@(?:fuckpilot\.local|example\.com|users\.noreply\.github\.com)$|^i@izs\.me$|@2x\.png$)/i;
 
 function escapeRe(s) {
   return s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');

@@ -1,0 +1,216 @@
+name: Build, Test & Release Installers
+
+on:
+  push:
+    tags:
+      - 'v*'
+    branches:
+      - main
+      - 'feat/**'
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  unit-tests:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: npm ci
+      - run: node --test --test-concurrency=1 "test/unit/*.test.mjs"
+      - run: node scripts/release-scan.mjs
+
+  build-and-test:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: win-x64
+            os: windows-latest
+            platform: win32
+            arch: x64
+            build_script: build:win
+          - name: mac-arm64
+            os: macos-15
+            platform: darwin
+            arch: arm64
+            build_script: build:mac:arm64
+          - name: mac-x64
+            os: macos-15-intel
+            platform: darwin
+            arch: x64
+            build_script: build:mac:x64
+          - name: linux-x64
+            os: ubuntu-24.04
+            platform: linux
+            arch: x64
+            build_script: build:linux
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: npm ci
+      - run: npm ci --prefix desktop
+      - run: node desktop/scripts/fetch-runtime.mjs --platform ${{ matrix.platform }} --arch ${{ matrix.arch }}
+      - run: node desktop/scripts/stage-core.mjs
+      - run: npm --prefix desktop run ${{ matrix.build_script }}
+
+      - name: Read desktop version
+        id: meta
+        shell: bash
+        run: echo "version=$(node -p "require('./desktop/package.json').version")" >> "$GITHUB_OUTPUT"
+
+      - name: Verify Windows NSIS installer
+        if: matrix.platform == 'win32'
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $installer = (Get-ChildItem -Path desktop/dist -Filter "FuckPilot-Setup-*-x64.exe" | Select-Object -First 1).FullName
+          if (-not $installer) { throw "Missing Windows NSIS installer" }
+          $installDir = Join-Path $env:RUNNER_TEMP "fp-win-install"
+          if (Test-Path $installDir) { Remove-Item -Recurse -Force $installDir }
+          Start-Process -Wait -FilePath $installer -ArgumentList '/S', "/D=$installDir"
+          $appExe = Join-Path $installDir "FuckPilot.exe"
+          $uninst = Join-Path $installDir "Uninstall FuckPilot.exe"
+          if (-not (Test-Path $appExe)) { throw "Installed FuckPilot.exe missing" }
+          if (-not (Test-Path $uninst)) { throw "Installed Uninstall FuckPilot.exe missing" }
+          node desktop/test/ci-smoke.mjs --app-exec "$appExe" --expected-version "${{ steps.meta.outputs.version }}" --mode win-nsis
+          $purgeHome = Join-Path $env:RUNNER_TEMP "fp-win-purge"
+          if (Test-Path $purgeHome) { Remove-Item -Recurse -Force $purgeHome }
+          New-Item -ItemType Directory -Path $purgeHome -Force | Out-Null
+          $env:FUCKPILOT_HOME = $purgeHome
+          $env:FUCKPILOT_NO_AUTOSTART = '1'
+          $env:FUCKPILOT_PORT = '23946'
+          $env:FUCKPILOT_ALLOW_MULTI_INSTANCE = '1'
+          try {
+            $smokeProc = Start-Process -Wait -PassThru -FilePath $appExe -ArgumentList '--smoke-test'
+            if ($smokeProc.ExitCode -ne 0) { throw "Seed smoke-test exited $($smokeProc.ExitCode)" }
+            $purgeCfg = Join-Path $purgeHome "config.json"
+            if (-not (Test-Path $purgeCfg)) { throw "Expected seeded config at $purgeCfg" }
+            Start-Process -Wait -FilePath $uninst -ArgumentList '/S', '/PURGE'
+            $deadline = (Get-Date).AddSeconds(20)
+            while (((Test-Path $installDir) -or (Test-Path $purgeHome)) -and ((Get-Date) -lt $deadline)) { Start-Sleep -Milliseconds 250 }
+            if (Test-Path $installDir) { throw "Install directory remained after /PURGE uninstall" }
+            if (Test-Path $purgeHome) { throw "FUCKPILOT_HOME remained after /PURGE uninstall: $purgeHome" }
+          } finally {
+            Remove-Item Env:FUCKPILOT_HOME -ErrorAction SilentlyContinue
+            Remove-Item Env:FUCKPILOT_NO_AUTOSTART -ErrorAction SilentlyContinue
+            Remove-Item Env:FUCKPILOT_PORT -ErrorAction SilentlyContinue
+            Remove-Item Env:FUCKPILOT_ALLOW_MULTI_INSTANCE -ErrorAction SilentlyContinue
+          }
+
+      - name: Verify macOS DMG installer
+        if: matrix.platform == 'darwin'
+        shell: bash
+        run: |
+          set -euo pipefail
+          DMG="$(ls desktop/dist/FuckPilot-*-${{ matrix.arch }}.dmg | head -n 1)"
+          MOUNT_DIR="$RUNNER_TEMP/fp-dmg-mount"
+          APP_COPY="$RUNNER_TEMP/FuckPilot.app"
+          rm -rf "$MOUNT_DIR" "$APP_COPY"
+          mkdir -p "$MOUNT_DIR"
+          hdiutil attach "$DMG" -nobrowse -mountpoint "$MOUNT_DIR"
+          trap 'hdiutil detach "$MOUNT_DIR" -force >/dev/null 2>&1 || true' EXIT
+          cp -R "$MOUNT_DIR/FuckPilot.app" "$APP_COPY"
+          hdiutil detach "$MOUNT_DIR"
+          trap - EXIT
+          node desktop/test/ci-smoke.mjs \
+            --app-exec "$APP_COPY/Contents/MacOS/FuckPilot" \
+            --expected-version "${{ steps.meta.outputs.version }}" \
+            --mode mac-dmg
+
+      - name: Verify Linux deb and AppImage installers
+        if: matrix.platform == 'linux'
+        shell: bash
+        run: |
+          set -euo pipefail
+          sudo apt-get update
+          sudo apt-get install -y xvfb
+
+          DEB="$(ls desktop/dist/FuckPilot-*-amd64.deb | head -n 1)"
+          sudo dpkg -i "$DEB" || sudo apt-get install -f -y
+          xvfb-run -a node desktop/test/ci-smoke.mjs \
+            --app-exec /opt/FuckPilot/fuckpilot-desktop \
+            --expected-version "${{ steps.meta.outputs.version }}" \
+            --mode linux-deb \
+            --no-sandbox
+
+          DEB_FP="$RUNNER_TEMP/fp-deb-lifecycle"
+          rm -rf "$DEB_FP"
+          mkdir -p "$DEB_FP"
+          FUCKPILOT_HOME="$DEB_FP" FUCKPILOT_PORT=23946 FUCKPILOT_NO_AUTOSTART=1 FUCKPILOT_ALLOW_MULTI_INSTANCE=1 \
+            xvfb-run -a /opt/FuckPilot/fuckpilot-desktop --smoke-test --no-sandbox
+          test -f "$DEB_FP/config.json"
+          sudo env FUCKPILOT_HOME="$DEB_FP" dpkg -r fuckpilot
+          test ! -d /opt/FuckPilot
+          test ! -d "$DEB_FP/app"
+          test -f "$DEB_FP/config.json"
+
+          sudo dpkg -i "$DEB" || sudo apt-get install -f -y
+          sudo env FUCKPILOT_HOME="$DEB_FP" dpkg -P fuckpilot
+          test ! -d /opt/FuckPilot
+          test ! -e "$DEB_FP"
+
+          APPIMAGE="$(ls desktop/dist/FuckPilot-*-x64.AppImage | head -n 1)"
+          chmod +x "$APPIMAGE"
+          if [ -e /dev/fuse ] && "$APPIMAGE" --appimage-version >/dev/null 2>&1; then
+            echo "Running AppImage directly via FUSE"
+            xvfb-run -a node desktop/test/ci-smoke.mjs \
+              --app-exec "$APPIMAGE" \
+              --expected-version "${{ steps.meta.outputs.version }}" \
+              --mode linux-appimage \
+              --no-sandbox
+          else
+            echo "FUSE unavailable in runner; extracting AppImage via --appimage-extract"
+            EXTRACT_DIR="$RUNNER_TEMP/fp-appimage-extract"
+            rm -rf "$EXTRACT_DIR"
+            mkdir -p "$EXTRACT_DIR"
+            (cd "$EXTRACT_DIR" && "$APPIMAGE" --appimage-extract >/dev/null)
+            xvfb-run -a node desktop/test/ci-smoke.mjs \
+              --app-exec "$EXTRACT_DIR/squashfs-root/fuckpilot-desktop" \
+              --expected-version "${{ steps.meta.outputs.version }}" \
+              --mode linux-appimage \
+              --no-sandbox
+          fi
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: installers-${{ matrix.name }}
+          if-no-files-found: error
+          path: |
+            desktop/dist/*.exe
+            desktop/dist/*.dmg
+            desktop/dist/*.AppImage
+            desktop/dist/*.deb
+
+  release:
+    needs: [unit-tests, build-and-test]
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: release-assets
+          merge-multiple: true
+      - name: Generate SHA256SUMS.txt and publish GitHub Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd release-assets
+          sha256sum *.exe *.dmg *.AppImage *.deb > SHA256SUMS.txt
+          cat SHA256SUMS.txt
+          TAG="${GITHUB_REF_NAME}"
+          if ! gh release view "$TAG" >/dev/null 2>&1; then
+            gh release create "$TAG" --title "$TAG" --generate-notes
+          fi
+          gh release upload "$TAG" * --clobber

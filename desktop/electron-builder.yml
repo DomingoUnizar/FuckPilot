@@ -54,6 +54,7 @@ dmg:
       type: link
       path: /Applications
 linux:
+  executableName: fuckpilot-desktop
   target:
     - target: AppImage
       arch:

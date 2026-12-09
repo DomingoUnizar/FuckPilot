@@ -7,6 +7,7 @@ import { pipeline } from 'node:stream/promises';
 import { Readable } from 'node:stream';
 
 const DEFAULT_FEED_URL = 'https://api.github.com/repos/DomingoUnizar/FuckPilot/releases/latest';
+const DEFAULT_RELEASES_URL = 'https://api.github.com/repos/DomingoUnizar/FuckPilot/releases?per_page=10';
 const TRUSTED_ASSET_HOSTS = new Set([
   'objects.githubusercontent.com',
   'release-assets.githubusercontent.com',
@@ -131,6 +132,25 @@ async function fetchWithValidatedRedirects(url, { allowLocalhost = false, header
   throw new Error('Too many redirects while fetching update');
 }
 
+export function pickLatestRelease(payload, currentVersion) {
+  if (!Array.isArray(payload)) return payload || null;
+  const allowPrerelease = String(currentVersion || '').includes('-');
+  let best = null;
+  for (const r of payload) {
+    if (!r || r.draft || !r.tag_name) continue;
+    if (!allowPrerelease && r.prerelease) continue;
+    try {
+      parseSemver(r.tag_name);
+      if (!best || compareVersions(r.tag_name, best.tag_name) > 0) {
+        best = r;
+      }
+    } catch {
+      // Ignore entries with unparseable version tags.
+    }
+  }
+  return best;
+}
+
 export async function checkForUpdates({
   currentVersion,
   feedUrl = process.env.FUCKPILOT_UPDATE_FEED_URL || DEFAULT_FEED_URL,
@@ -139,18 +159,39 @@ export async function checkForUpdates({
   isAppImage = !!process.env.APPIMAGE,
 } = {}) {
   const allowLocalhost = Boolean(process.env.FUCKPILOT_UPDATE_FEED_URL);
+  const headers = {
+    Accept: 'application/vnd.github+json',
+    'User-Agent': 'FuckPilot-Desktop',
+  };
   try {
-    const res = await fetchWithValidatedRedirects(feedUrl, {
-      allowLocalhost,
-      headers: {
-        Accept: 'application/vnd.github+json',
-        'User-Agent': 'FuckPilot-Desktop',
-      },
-    });
-    if (!res.ok) {
+    const res = await fetchWithValidatedRedirects(feedUrl, { allowLocalhost, headers });
+    let payload;
+    if (feedUrl === DEFAULT_FEED_URL && (res.status === 404 || String(currentVersion || '').includes('-'))) {
+      const listRes = await fetchWithValidatedRedirects(DEFAULT_RELEASES_URL, { allowLocalhost, headers });
+      if (!listRes.ok) {
+        throw new Error(`HTTP ${listRes.status} checking updates`);
+      }
+      payload = await listRes.json();
+    } else if (!res.ok) {
       throw new Error(`HTTP ${res.status} checking updates`);
+    } else {
+      payload = await res.json();
     }
-    const release = await res.json();
+
+    const release = pickLatestRelease(payload, currentVersion);
+    if (!release) {
+      return {
+        status: 'up_to_date',
+        currentVersion,
+        latestVersion: currentVersion,
+        releaseUrl: '',
+        notes: '',
+        asset: null,
+        sha256: null,
+        error: null,
+      };
+    }
+
     const latestVersion = String(release.tag_name || '').trim().replace(/^v/i, '');
     if (!latestVersion) throw new Error('Release metadata missing tag_name');
 

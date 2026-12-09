@@ -25,6 +25,24 @@
 
 AI 智能体一个测试都没跑，张嘴就是"测试全部通过 ✅"。你正要打一句不能播的话，FuckPilot 已经替你骂出口，而且自己发给了智能体。智能体读完，滚回去干活。
 
+## 图形化安装包（推荐，无需命令行）
+
+去 [GitHub Releases](https://github.com/DomingoUnizar/FuckPilot/releases) 下载对应系统的安装包。安装包自带 Node.js 运行时，不需要自己装 Node.js、Git 或敲终端命令。
+
+| 平台 | 安装包文件名 | 架构 |
+|---|---|---|
+| Windows | `FuckPilot-Setup-<version>-x64.exe` | x64 |
+| macOS（Apple Silicon） | `FuckPilot-<version>-arm64.dmg` | arm64 |
+| macOS（Intel） | `FuckPilot-<version>-x64.dmg` | x64 |
+| Linux（AppImage） | `FuckPilot-<version>-x64.AppImage` | x64 |
+| Linux（Debian / Ubuntu） | `FuckPilot-<version>-amd64.deb` | amd64 |
+
+双击安装后，在引导页填入 DeepSeek API Key，若使用 Codex 或浏览器网页版再按提示完成一次授权即可。FuckPilot 会常驻系统托盘并开机自启，支持带 SHA-256 校验的内置更新检查（升级保留配置、Key 和 Codex 授权），也提供完整卸载入口。
+
+**首次启动提示（未签名构建）：** 当前 alpha 安装包暂未做代码签名。Windows 若弹出 SmartScreen 拦截，点「更多信息」→「仍要运行」；macOS 若弹出无法验证开发者，右键 `FuckPilot.app` 点「打开」（或执行 `xattr -cr /Applications/FuckPilot.app`）。
+
+### 或者用命令行安装（CLI）
+
 ```powershell
 irm https://raw.githubusercontent.com/DomingoUnizar/FuckPilot/main/scripts/install.ps1 | iex   # Windows
 ```

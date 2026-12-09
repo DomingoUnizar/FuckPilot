@@ -21,6 +21,24 @@
 
 Your AI agent says "all tests pass ✅" without running a single test. You were about to type something unprintable. FuckPilot types it for you, the moment it happens, and sends it to the agent by itself. The agent reads it and goes back to work.
 
+## Desktop installers (recommended, zero terminal)
+
+Download the installer for your OS from [GitHub Releases](https://github.com/DomingoUnizar/FuckPilot/releases). Node.js is bundled inside, so you do not need Node.js, Git, or a terminal.
+
+| Platform | Installer file | Architecture |
+|---|---|---|
+| Windows | `FuckPilot-Setup-<version>-x64.exe` | x64 |
+| macOS (Apple Silicon) | `FuckPilot-<version>-arm64.dmg` | arm64 |
+| macOS (Intel) | `FuckPilot-<version>-x64.dmg` | x64 |
+| Linux (AppImage) | `FuckPilot-<version>-x64.AppImage` | x64 |
+| Linux (Debian / Ubuntu) | `FuckPilot-<version>-amd64.deb` | amd64 |
+
+Double-click to install, paste your DeepSeek API key in the setup guide, and click once to approve Codex hooks or load the browser extension if you use them. FuckPilot runs in the system tray, starts at login, checks for updates with SHA-256 verification (keeping your config, key, and Codex approvals across upgrades), and includes a clean uninstaller.
+
+**First launch on unsigned builds:** these alpha builds are not code-signed yet. On Windows SmartScreen, click *More info* then *Run anyway*. On macOS Gatekeeper, right-click `FuckPilot.app` and click *Open* (or run `xattr -cr /Applications/FuckPilot.app`).
+
+### Or install from the terminal (CLI)
+
 ```powershell
 irm https://raw.githubusercontent.com/DomingoUnizar/FuckPilot/main/scripts/install.ps1 | iex   # Windows
 ```

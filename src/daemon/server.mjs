@@ -277,7 +277,8 @@ export async function startServer({ port: wantedPort, quiet = false, enableHotke
   const config = loadConfig();
   const token = loadToken();
   const clients = new Set();
-  const startPort = wantedPort || config.port;
+  const envPort = Number(process.env.FUCKPILOT_PORT);
+  const startPort = wantedPort || (Number.isInteger(envPort) && envPort >= 1024 && envPort <= 65535 ? envPort : 0) || config.port;
   let port = startPort;
 
   const allowedHosts = () => new Set([`127.0.0.1:${port}`, `localhost:${port}`]);
