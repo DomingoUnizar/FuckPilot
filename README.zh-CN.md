@@ -25,9 +25,9 @@
 
 AI 智能体一个测试都没跑，张嘴就是"测试全部通过 ✅"。你正要打一句不能播的话，FuckPilot 已经替你骂出口，而且自己发给了智能体。智能体读完，滚回去干活。
 
-## 图形化安装包（推荐，无需命令行）
+## 图形化安装包
 
-去 [GitHub Releases](https://github.com/DomingoUnizar/FuckPilot/releases) 下载对应系统的安装包。安装包自带 Node.js 运行时，不需要自己装 Node.js、Git 或敲终端命令。
+安装包自带 Node.js 运行时，通过 [GitHub Releases](https://github.com/DomingoUnizar/FuckPilot/releases) 发布。v1.1.0 安装包发布前，请使用下方的命令行安装方式。
 
 | 平台 | 安装包文件名 | 架构 |
 |---|---|---|

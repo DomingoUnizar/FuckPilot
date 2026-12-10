@@ -21,9 +21,9 @@
 
 Your AI agent says "all tests pass ✅" without running a single test. You were about to type something unprintable. FuckPilot types it for you, the moment it happens, and sends it to the agent by itself. The agent reads it and goes back to work.
 
-## Desktop installers (recommended, zero terminal)
+## Desktop installers
 
-Download the installer for your OS from [GitHub Releases](https://github.com/DomingoUnizar/FuckPilot/releases). Node.js is bundled inside, so you do not need Node.js, Git, or a terminal.
+Desktop installers bundle Node.js and are published via [GitHub Releases](https://github.com/DomingoUnizar/FuckPilot/releases). While the v1.1.0 installers are pending publication, use the terminal install below.
 
 | Platform | Installer file | Architecture |
 |---|---|---|

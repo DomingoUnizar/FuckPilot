@@ -21,9 +21,11 @@
 
 Tu agente de IA dice "todos los tests pasan ✅" sin ejecutar ni un solo test. Estabas a punto de escribir algo impublicable. FuckPilot lo escribe por ti en el instante en que ocurre y se lo envía al agente por su cuenta. El agente lo lee y vuelve al trabajo.
 
-## Instaladores de escritorio (recomendado, sin terminal)
+FuckPilot es un proyecto de código abierto para desarrolladores. Se dirige exclusivamente a agentes de IA.
 
-Descarga el instalador para tu sistema operativo desde [GitHub Releases](https://github.com/DomingoUnizar/FuckPilot/releases). Node.js ya viene incluido dentro, así que no necesitas instalar Node.js, Git ni abrir una terminal. Consulta todos los detalles en la [guía completa de instalación](docs/es/instalacion.md).
+## Instaladores de escritorio
+
+Los instaladores incluyen Node.js y se publican en [GitHub Releases](https://github.com/DomingoUnizar/FuckPilot/releases). Mientras los de v1.1.0 estén pendientes de publicación, usa la instalación por terminal de abajo. Consulta la [guía completa de instalación](docs/es/instalacion.md).
 
 | Plataforma | Archivo del instalador | Arquitectura |
 |---|---|---|
@@ -49,7 +51,7 @@ curl -fsSL https://raw.githubusercontent.com/DomingoUnizar/FuckPilot/main/script
 
 ## Muro de la vergüenza
 
-Broncas reales de ejecuciones reales, palabra por palabra. Nadie las editó y nadie presionó un botón.
+Broncas tomadas de registros de ejecuciones reales. Se muestran en su idioma original, con un enlace al registro de cada intervención.
 
 <!-- hall-of-shame:start (generado por scripts/readme-quotes.mjs desde docs/demo/runs) -->
 **Claude Code** hizo Read → Edit → Edit, cero tests ejecutados, y luego dijo "Fixed, all tests pass ✅". Lo que FuckPilot envió por su cuenta:

@@ -10,9 +10,9 @@ Esta guía cubre la instalación en Windows, macOS y Linux, la obtención de la 
 
 ---
 
-## 1. Instalación con instalador de escritorio (recomendado)
+## 1. Instalación con instalador de escritorio
 
-Descarga el paquete de tu sistema operativo desde la página de [GitHub Releases](https://github.com/DomingoUnizar/FuckPilot/releases).
+Los paquetes de escritorio se publican en [GitHub Releases](https://github.com/DomingoUnizar/FuckPilot/releases). Mientras los de v1.1.0 estén pendientes de publicación, sigue los pasos de instalación por terminal de la sección 2.
 
 ### Windows (`.exe` y SmartScreen)
 
