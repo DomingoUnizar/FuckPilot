@@ -159,6 +159,7 @@ try {
     await page.goto(baseUrl, { waitUntil: 'networkidle' });
     await page.waitForSelector('#anger-card');
     await page.waitForSelector('#voice-card');
+    await page.waitForSelector('#workshop-card');
     await page.waitForSelector('#report-card');
     await page.waitForSelector('#pet-card');
     await page.waitForSelector('#tts-card');
@@ -381,6 +382,85 @@ try {
     if (process.env.FUCKPILOT_QA_OUT) {
       fs.copyFileSync(dlPath, path.join(process.env.FUCKPILOT_QA_OUT, 'share-moment-export.png'));
     }
+
+    await page.locator('[data-share-theme="terminal"]').click();
+    await page.waitForFunction(() => document.querySelector('#share-preview')?.classList.contains('theme-terminal'));
+    await page.locator('[data-share-theme="poster"]').click();
+    await page.waitForFunction(() => document.querySelector('#share-preview')?.classList.contains('theme-poster'));
+    const [posterDl] = await Promise.all([
+      page.waitForEvent('download'),
+      page.locator('#share-save').click(),
+    ]);
+    assert.equal(parsePngDimensions(fs.readFileSync(await posterDl.path())).width, 2080);
+    await page.locator('[data-share-theme="dark"]').click();
+    await page.waitForFunction(() => document.querySelector('#share-preview')?.classList.contains('theme-dark'));
+
+    const pinBtn = page.locator('#share-pin');
+    assert.equal(await pinBtn.getAttribute('aria-pressed'), 'false');
+    await pinBtn.click();
+    await page.waitForFunction(() => document.querySelector('#share-pin')?.getAttribute('aria-pressed') === 'true');
+    assert.equal(await page.locator('#share-preview .share-pin-pill').isVisible(), true);
+
+    await page.locator('[data-share-filter="pinned"]').click();
+    await page.waitForFunction(() => document.querySelector('#share-index')?.textContent?.trim() === '1 / 1');
+    await page.locator('[data-share-filter="stubborn"]').click();
+    await page.waitForFunction(() => document.querySelector('#share-index')?.textContent?.trim() === '1 / 1');
+    await page.locator('[data-share-filter="all"]').click();
+    await page.waitForFunction(() => document.querySelector('#share-index')?.textContent?.includes('/ 13'));
+
+    const [mdDl] = await Promise.all([
+      page.waitForEvent('download'),
+      page.locator('#share-export-md').click(),
+    ]);
+    assert.equal(mdDl.suggestedFilename(), 'fuckpilot-moments.md');
+    const mdText = fs.readFileSync(await mdDl.path(), 'utf8');
+    assert.match(mdText, /# FuckPilot/);
+    assert.match(mdText, /已收藏/);
+
+    await pinBtn.click();
+    await page.waitForFunction(() => document.querySelector('#share-pin')?.getAttribute('aria-pressed') === 'false');
+  });
+
+  await step('Workshop card: browse, search, install cantonese_boss, activate, create/import custom pack, and uninstall', async () => {
+    assert.equal(await page.locator('#workshop-grid .workshop-item').count(), 8);
+
+    await page.locator('#workshop-search').fill('cantonese');
+    assert.equal(await page.locator('#workshop-grid .workshop-item').count(), 1);
+    await page.locator('[data-ws-install="cantonese_boss"]').click();
+    await page.waitForSelector('#personas [data-persona="cantonese_boss"]');
+
+    await page.locator('[data-ws-use="cantonese_boss"]').click();
+    await page.waitForFunction(() => document.querySelector('#personas [data-persona="cantonese_boss"]')?.getAttribute('aria-checked') === 'true');
+    await page.locator('#workshop-search').fill('');
+
+    await page.locator('#workshop-tab-create').click();
+    await page.waitForSelector('#workshop-create-form');
+    await page.locator('#ws-id').fill('browser_custom_sniper');
+    await page.locator('#ws-name-zh').fill('浏览器自定义嘴替');
+    await page.locator('#ws-name-en').fill('Browser Custom Sniper');
+    await page.locator('#ws-tag-zh').fill('测试工坊创作');
+    await page.locator('#ws-style').fill('短句开喷，直接打回没跑测试的交付。');
+    await page.locator('#ws-catchphrases').fill('测试没跑, 重来');
+    await page.locator('#ws-rage').click();
+    await page.locator('#ws-create-submit').click();
+
+    await page.waitForSelector('#personas [data-persona="browser_custom_sniper"]');
+    await page.waitForSelector('[data-ws-card="browser_custom_sniper"]');
+
+    const exportJson = await (await fetch(`${baseUrl}/api/workshop/export?id=qa_hunter`, { headers: authHeaders })).json();
+    assert.equal(exportJson.ok, true);
+    await page.locator('#workshop-tab-create').click();
+    await page.locator('#workshop-import-input').fill(exportJson.shareCode);
+    await page.locator('#workshop-import-btn').click();
+    await page.waitForSelector('#personas [data-persona="qa_hunter"]');
+
+    await page.locator('[data-ws-uninstall="qa_hunter"]').click();
+    await page.waitForFunction(() => !document.querySelector('#personas [data-persona="qa_hunter"]'));
+    await page.locator('[data-ws-uninstall="browser_custom_sniper"]').click();
+    await page.waitForFunction(() => !document.querySelector('#personas [data-persona="browser_custom_sniper"]'));
+    await page.locator('[data-ws-uninstall="cantonese_boss"]').click();
+    await page.waitForFunction(() => !document.querySelector('#personas [data-persona="cantonese_boss"]'));
+    assert.equal(await page.locator('#personas [data-persona="zuan"]').getAttribute('aria-checked'), 'true');
   });
 
   await step('Voice evolution: opt-in default off, observe renders stats, and reset clears', async () => {
@@ -417,6 +497,7 @@ try {
     await page.locator('#lang').click();
     assert.equal(await page.locator('#anger-title').textContent(), 'Anger Meter');
     assert.equal(await page.locator('#voice-title').textContent(), 'My Personal Voice');
+    assert.equal(await page.locator('#workshop-title').textContent(), 'Community Persona Workshop');
     assert.equal(await page.locator('#report-title').textContent(), 'Daily Rage Report');
     assert.equal(await page.locator('#pet-title').textContent(), 'Desktop Floating Pet');
     assert.equal(await page.locator('#tts-title').textContent(), 'Voice Roast (TTS)');
@@ -424,6 +505,8 @@ try {
     assert.equal(await page.locator('#tts-stop').textContent(), 'Stop');
     assert.equal(await page.locator('#stubborn-title').textContent(), 'Stubborn Excuse Detector');
     assert.equal(await page.locator('#share-title').textContent(), 'Social Share Cards');
+    assert.equal(await page.locator('#share-export-md').textContent(), 'Export Bundle (.md)');
+    assert.equal(await page.locator('#share-pin').textContent(), 'Pin');
     const enOverflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
     assert.equal(enOverflow, 0, `expected 0px horizontal overflow in English mobile, got ${enOverflow}`);
   });

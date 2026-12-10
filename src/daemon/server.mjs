@@ -5,15 +5,16 @@ import path from 'node:path';
 import crypto from 'node:crypto';
 import { fpPaths, DASHBOARD_DIR, EXTENSION_DIR } from '../paths.mjs';
 import { loadConfig, saveConfig, getApiKey, saveApiKey, getTtsApiKey, saveTtsApiKey, maskKey, detectKeys, detectedKey } from '../config.mjs';
-import { readState, readRecords, computeStats, computeDailyReport, updateState, updateRecord, todayBucket } from '../store.mjs';
+import { readState, readRecords, computeStats, computeDailyReport, updateState, updateRecord, todayBucket, setMomentPinned } from '../store.mjs';
 import { adapterStatus, HOOK_ADAPTERS } from '../adapters/index.mjs';
 import { isValidNodeCommand, defaultScriptPath } from '../adapters/common.mjs';
 import { handleTurn, enqueue, latestSession, sessionKeyOf } from '../engine.mjs';
-import { PERSONAS, FIRE_LEVELS, LANGUAGES, CRIMES, DEFAULT_PERSONA } from '../catalog.mjs';
+import { FIRE_LEVELS, LANGUAGES, CRIMES, DEFAULT_PERSONA, allPersonas } from '../catalog.mjs';
 import { ANGER_STAGES, angerToFireLevel, currentAngerSummary } from '../anger.mjs';
 import { loadVoiceProfile, saveVoiceProfile, deleteVoiceProfile, parseImportedRants, scanLocalRantCandidates, learnVoiceProfile, TRIGGER_LABELS, resetVoiceEvolution, observeUserBehavior } from '../voice.mjs';
 import { STUBBORN_PATTERNS, stubbornStats } from '../stubborn.mjs';
-import { buildShareCards, buildShareCardForRecord, redactForSocial } from '../share.mjs';
+import { SHARE_THEMES, buildShareCards, buildShareCardForRecord, redactForSocial, renderMomentsMarkdown } from '../share.mjs';
+import { WORKSHOP_CATALOG, listInstalledPersonas, installPersonaPack, uninstallPersonaPack, exportPersonaPack, encodeShareCode } from '../workshop.mjs';
 import { scrub } from '../privacy.mjs';
 import { verifyKey } from '../deepseek.mjs';
 import { composeMessage } from '../prompt.mjs';
@@ -35,7 +36,7 @@ const CONFIG_KEYS = [
   'judgeMode', 'adapters', 'hotkey', 'uiLanguage', 'privacy', 'onboardingDone',
   'codexTrustAcknowledged', 'autoCheckUpdates',
   'stubbornDetector', 'voiceEvolution', 'desktopPet', 'desktopPetClickThrough', 'desktopPetPosition',
-  'tts',
+  'shareTheme', 'tts',
 ];
 
 function log(m) {
@@ -79,7 +80,7 @@ function readBody(req, limit = 256 * 1024) {
 }
 
 function catalog() {
-  return { personas: PERSONAS, fireLevels: FIRE_LEVELS, languages: LANGUAGES, crimes: CRIMES };
+  return { personas: allPersonas(), fireLevels: FIRE_LEVELS, languages: LANGUAGES, crimes: CRIMES, shareThemes: SHARE_THEMES };
 }
 
 function angerSnapshot(config = loadConfig(), state = readState(), voiceProfile = loadVoiceProfile()) {
@@ -168,7 +169,12 @@ export function publicState({ ttsStatus = null } = {}) {
       patterns: STUBBORN_PATTERNS,
       stats: stubbornStats(records),
     },
-    shareCards: buildShareCards(records, { limit: 12 }),
+    shareCards: buildShareCards(records, { limit: 12, pinnedIds: state.pinnedMoments }),
+    pinnedMoments: state.pinnedMoments || [],
+    workshop: {
+      catalog: WORKSHOP_CATALOG,
+      installed: listInstalledPersonas(),
+    },
     voiceTriggers: TRIGGER_LABELS,
     voiceProfile,
     budget: { today, dailyCallLimit: config.dailyCallLimit, dailyBudgetUSD: config.dailyBudgetUSD },
@@ -207,7 +213,8 @@ async function preview(body) {
   const { key } = getApiKey();
   if (!key) return { ok: false, reason: 'no_key' };
   const cfg = { ...config };
-  if (body.persona && PERSONAS[body.persona]) cfg.persona = body.persona;
+  const personas = allPersonas();
+  if (body.persona && personas[body.persona]) cfg.persona = body.persona;
   if (body.fireLevel) cfg.fireLevel = Math.min(5, Math.max(1, Number(body.fireLevel) || cfg.fireLevel));
   if (body.angerMode === 'progressive' || body.angerMode === 'fixed') cfg.angerMode = body.angerMode;
   if (body.language && LANGUAGES[body.language]) cfg.language = body.language;
@@ -730,13 +737,88 @@ export async function startServer({ port: wantedPort, quiet = false, enableHotke
         if (route === 'GET /api/share-cards') {
           const id = url.searchParams.get('id');
           const records = readRecords();
+          const pinnedIds = readState().pinnedMoments;
           if (id) {
-            const card = buildShareCardForRecord(records, id);
+            const card = buildShareCardForRecord(records, id, { pinnedIds });
             return json(res, card ? 200 : 404, card ? { ok: true, card } : { ok: false, error: 'not found' });
           }
           const rawLimit = Number(url.searchParams.get('limit'));
           const limit = Number.isFinite(rawLimit) && rawLimit > 0 ? Math.min(100, Math.round(rawLimit)) : 20;
-          return json(res, 200, { ok: true, cards: buildShareCards(records, { limit }) });
+          const rawFilter = url.searchParams.get('filter') || 'all';
+          const filter = ['all', 'pinned', 'stubborn'].includes(rawFilter) ? rawFilter : 'all';
+          return json(res, 200, { ok: true, cards: buildShareCards(records, { limit, pinnedIds, filter }) });
+        }
+        if (route === 'POST /api/share-cards/pin') {
+          const recordId = String(body?.recordId || '').trim();
+          if (!recordId) return json(res, 400, { ok: false, error: 'recordId is required' });
+          const pinned = typeof body?.pinned === 'boolean' ? body.pinned : true;
+          const result = setMomentPinned(recordId, pinned);
+          broadcast('config', {});
+          onStateChange?.();
+          return json(res, 200, { ok: true, ...result });
+        }
+        if (route === 'GET /api/share-cards/export') {
+          const format = url.searchParams.get('format') === 'json' ? 'json' : 'md';
+          const rawFilter = url.searchParams.get('filter') || 'all';
+          const filter = ['all', 'pinned', 'stubborn'].includes(rawFilter) ? rawFilter : 'all';
+          const rawLimit = Number(url.searchParams.get('limit'));
+          const limit = Number.isFinite(rawLimit) && rawLimit > 0 ? Math.min(100, Math.round(rawLimit)) : 20;
+          const cfg = loadConfig();
+          const exportLang = url.searchParams.get('lang') || (cfg.uiLanguage === 'en' ? 'en' : 'zh');
+          const cards = buildShareCards(readRecords(), { limit, pinnedIds: readState().pinnedMoments, filter });
+          if (format === 'json') {
+            return json(res, 200, { ok: true, format: 'json', filter, count: cards.length, cards }, {
+              'Content-Disposition': 'attachment; filename="fuckpilot-moments.json"',
+            });
+          }
+          res.writeHead(200, {
+            'Content-Type': 'text/markdown; charset=utf-8',
+            'Cache-Control': 'no-store',
+            'Content-Disposition': 'attachment; filename="fuckpilot-moments.md"',
+          });
+          return res.end(renderMomentsMarkdown(cards, { lang: exportLang }));
+        }
+        if (route === 'GET /api/workshop') {
+          return json(res, 200, { ok: true, catalog: WORKSHOP_CATALOG, installed: listInstalledPersonas() });
+        }
+        if (route === 'POST /api/workshop/install') {
+          try {
+            const r = installPersonaPack(body);
+            broadcast('config', {});
+            onStateChange?.();
+            return json(res, 200, { ok: true, pack: r.pack, installed: listInstalledPersonas() });
+          } catch (err) {
+            return json(res, 400, { ok: false, error: err.message });
+          }
+        }
+        if (route === 'POST /api/workshop/create') {
+          try {
+            const r = installPersonaPack({ ...(body && typeof body === 'object' ? body : {}), schema: 'fuckpilot.persona.v1' });
+            broadcast('config', {});
+            onStateChange?.();
+            return json(res, 200, { ok: true, pack: r.pack, shareCode: encodeShareCode(r.pack), installed: listInstalledPersonas() });
+          } catch (err) {
+            return json(res, 400, { ok: false, error: err.message });
+          }
+        }
+        if (route === 'POST /api/workshop/uninstall') {
+          try {
+            const r = uninstallPersonaPack(body?.id);
+            broadcast('config', {});
+            onStateChange?.();
+            return json(res, 200, { ...r, installed: listInstalledPersonas() });
+          } catch (err) {
+            return json(res, 400, { ok: false, error: err.message });
+          }
+        }
+        if (route === 'GET /api/workshop/export') {
+          try {
+            const id = url.searchParams.get('id') || '';
+            const r = exportPersonaPack(id);
+            return json(res, 200, { ok: true, ...r });
+          } catch (err) {
+            return json(res, 400, { ok: false, error: err.message });
+          }
         }
         if (route === 'GET /api/report') {
           const dateParam = url.searchParams.get('date');

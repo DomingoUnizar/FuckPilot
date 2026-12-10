@@ -40,7 +40,7 @@ async function main(cmd, args) {
   const installer = await import('../src/installer.mjs');
   const { loadConfig, saveConfig, getApiKey, saveApiKey, maskKey } = await import('../src/config.mjs');
   const { verifyKey } = await import('../src/deepseek.mjs');
-  const { PERSONAS, LANGUAGES, FIRE_LEVELS, DEFAULT_PERSONA } = await import('../src/catalog.mjs');
+  const { LANGUAGES, FIRE_LEVELS, allPersonas, resolvePersona } = await import('../src/catalog.mjs');
   const { systemLanguage } = await import('../src/lang.mjs');
   const zh = systemLanguage() === 'zh';
   const say = (z, e) => (zh ? z : e);
@@ -171,7 +171,7 @@ async function main(cmd, args) {
       const c = loadConfig();
       const k = getApiKey();
       const info = installer.daemonInfo();
-      console.log(`FuckPilot ${c.enabled ? say('🟢 开骂中', '🟢 roasting') : say('⚪ 已暂停', '⚪ paused')}  ${say('火力', 'fire')} ${c.fireLevel}/5  ${say('人格', 'persona')} ${loc(PERSONAS[c.persona].name)}  ${say('语言', 'language')} ${c.language}  ${say('隐私', 'privacy')} ${c.privacy}`);
+      console.log(`FuckPilot ${c.enabled ? say('🟢 开骂中', '🟢 roasting') : say('⚪ 已暂停', '⚪ paused')}  ${say('火力', 'fire')} ${c.fireLevel}/5  ${say('人格', 'persona')} ${loc(resolvePersona(c.persona).name)}  ${say('语言', 'language')} ${c.language}  ${say('隐私', 'privacy')} ${c.privacy}`);
       console.log(`API Key: ${k.key ? `${maskKey(k.key)} (${k.source})` : say('❌ 未设置', '❌ missing')}`);
       console.log(`Daemon : ${info ? `http://127.0.0.1:${info.port}/ (pid ${info.pid})` : '⚪ not running'}`);
       for (const a of adapterStatus()) {
@@ -192,7 +192,7 @@ async function main(cmd, args) {
       const c = loadConfig();
       const k = getApiKey();
       console.log(`FuckPilot v${report.version}  Node ${report.nodeVersion}  Config v${report.configVersion ?? 'invalid'}`);
-      console.log(`${c.enabled ? say('🟢 开骂中', '🟢 roasting') : say('⚪ 已暂停', '⚪ paused')}  ${say('火力', 'fire')} ${c.fireLevel}/5  ${say('人格', 'persona')} ${loc(PERSONAS[c.persona].name)}  ${say('语言', 'language')} ${c.language}  ${say('隐私', 'privacy')} ${c.privacy}`);
+      console.log(`${c.enabled ? say('🟢 开骂中', '🟢 roasting') : say('⚪ 已暂停', '⚪ paused')}  ${say('火力', 'fire')} ${c.fireLevel}/5  ${say('人格', 'persona')} ${loc(resolvePersona(c.persona).name)}  ${say('语言', 'language')} ${c.language}  ${say('隐私', 'privacy')} ${c.privacy}`);
       console.log(`API Key: ${k.key ? `${maskKey(k.key)} (${k.source})` : say('❌ 未设置', '❌ missing')}`);
       console.log(`Daemon : ${report.daemon.running ? `http://127.0.0.1:${report.daemon.port}/ (pid ${report.daemon.pid})` : '⚪ not running'}`);
       console.log(`Runtime: ${report.bundledRuntime.present ? report.bundledRuntime.path : say('system node', 'system node')}`);
@@ -354,6 +354,7 @@ async function main(cmd, args) {
         console.log(say(`扫到 ${candidates.length} 条疑似吐槽发言：`, `Found ${candidates.length} candidate rant prompts:`));
         candidates.forEach((c, i) => console.log(`  ${String(i + 1).padStart(2)}. [${c.source}] ${c.text}`));
       } else if (sub === 'clear') {
+        const { DEFAULT_PERSONA } = await import('../src/catalog.mjs');
         deleteVoiceProfile();
         if (loadConfig().persona === 'personal') saveConfig({ persona: DEFAULT_PERSONA });
         console.log(say('🧹 个人嘴替档案已清除。', '🧹 Personal voice profile cleared.'));
@@ -366,6 +367,7 @@ async function main(cmd, args) {
           saveConfig({ voiceEvolution: false });
           console.log(say('⚪ 个人嘴替持续进化已关闭', '⚪ Personal voice evolution OFF'));
         } else if (evoSub === 'reset') {
+          const { DEFAULT_PERSONA } = await import('../src/catalog.mjs');
           const res = resetVoiceEvolution();
           if (!loadVoiceProfile() && loadConfig().persona === 'personal') saveConfig({ persona: DEFAULT_PERSONA });
           if (res.reset) {
@@ -471,12 +473,122 @@ async function main(cmd, args) {
       break;
     }
     case 'persona': {
-      if (!PERSONAS[args[0]]) {
-        for (const [id, p] of Object.entries(PERSONAS)) console.log(`  ${id.padEnd(20)} ${loc(p.name)} — ${loc(p.tagline)}`);
+      const personas = allPersonas();
+      if (!personas[args[0]]) {
+        for (const [id, p] of Object.entries(personas)) console.log(`  ${id.padEnd(22)} ${loc(p.name)} — ${loc(p.tagline)}`);
         break;
       }
       saveConfig({ persona: args[0] });
-      console.log(`🎭 ${loc(PERSONAS[args[0]].name)}`);
+      console.log(`🎭 ${loc(personas[args[0]].name)}`);
+      break;
+    }
+    case 'moments': {
+      const { readRecords, readState } = await import('../src/store.mjs');
+      const { buildShareCards, renderMomentsMarkdown } = await import('../src/share.mjs');
+      const rawLimit = Number(opt(args, 'limit'));
+      const limit = Number.isFinite(rawLimit) && rawLimit > 0 ? Math.min(100, Math.round(rawLimit)) : 5;
+      const rawFilter = opt(args, 'filter') || 'all';
+      const filter = ['all', 'pinned', 'stubborn'].includes(rawFilter) ? rawFilter : 'all';
+      const cards = buildShareCards(readRecords(), { limit, pinnedIds: readState().pinnedMoments, filter });
+      if (flag(args, 'md')) {
+        console.log(renderMomentsMarkdown(cards, { lang: zh ? 'zh' : 'en' }).trimEnd());
+        break;
+      }
+      if (!cards.length) {
+        console.log(say('还没有可分享的名场面记录。', 'No roast moments yet.'));
+        break;
+      }
+      for (const c of cards) {
+        const pinMark = c.pinned ? ' ⭐' : '';
+        console.log(`${c.tag} · ${c.agentName}${pinMark}  (${loc(c.wastedLabel)})`);
+        if (c.agentQuote) console.log(`  AI: ${c.agentQuote}`);
+        console.log(`  🔥 ${c.roast}`);
+      }
+      break;
+    }
+    case 'workshop': {
+      const fs = await import('node:fs');
+      const path = await import('node:path');
+      const sub = args[0] || 'list';
+      const {
+        WORKSHOP_CATALOG,
+        listInstalledPersonas,
+        installPersonaPack,
+        uninstallPersonaPack,
+        exportPersonaPack,
+      } = await import('../src/workshop.mjs');
+
+      if (sub === 'list') {
+        const installed = listInstalledPersonas();
+        const installedIds = new Set(installed.map((p) => p.id));
+        console.log(say('🧩 社区人格工坊 · 精选包：', '🧩 Community Persona Workshop · Curated Packs:'));
+        for (const p of WORKSHOP_CATALOG) {
+          const mark = installedIds.has(p.id) ? say('[已安装]', '[installed]') : '[ ]';
+          console.log(`  ${mark.padEnd(11)} ${p.id.padEnd(22)} ${loc(p.name)} — ${loc(p.tagline)}`);
+        }
+        const custom = installed.filter((p) => !WORKSHOP_CATALOG.some((c) => c.id === p.id));
+        if (custom.length) {
+          console.log(say('\n已安装的自定义人格：', '\nInstalled custom personas:'));
+          for (const p of custom) {
+            console.log(`  ${say('[已安装]', '[installed]').padEnd(11)} ${p.id.padEnd(22)} ${loc(p.name)} — ${loc(p.tagline)}`);
+          }
+        }
+      } else if (sub === 'install') {
+        const target = args[1] && !args[1].startsWith('--') ? args[1] : '';
+        if (!target) {
+          console.log('fuckpilot workshop install <id|file|code>');
+          process.exitCode = 1;
+          break;
+        }
+        let input = target;
+        if (!target.startsWith('fp-persona:') && !target.startsWith('{')) {
+          const resolved = path.resolve(target);
+          if (fs.existsSync(resolved) && fs.statSync(resolved).isFile()) {
+            input = fs.readFileSync(resolved, 'utf8');
+          }
+        }
+        try {
+          const { pack } = installPersonaPack(input);
+          console.log(say(`✅ 已安装人格：${loc(pack.name)} (${pack.id})`, `✅ Installed persona: ${loc(pack.name)} (${pack.id})`));
+        } catch (err) {
+          console.log(`❌ ${err.message}`);
+          process.exitCode = 1;
+        }
+      } else if (sub === 'uninstall') {
+        const id = args[1] && !args[1].startsWith('--') ? args[1] : '';
+        if (!id) {
+          console.log('fuckpilot workshop uninstall <id>');
+          process.exitCode = 1;
+          break;
+        }
+        try {
+          const r = uninstallPersonaPack(id);
+          console.log(r.removed
+            ? say(`🧹 已卸载人格 ${id}${r.resetPersona ? '（已恢复默认人格）' : ''}`, `🧹 Uninstalled persona ${id}${r.resetPersona ? ' (reset to default persona)' : ''}`)
+            : say(`➖ 未找到已安装的人格 ${id}`, `➖ Persona ${id} is not installed`));
+        } catch (err) {
+          console.log(`❌ ${err.message}`);
+          process.exitCode = 1;
+        }
+      } else if (sub === 'export') {
+        const id = args[1] && !args[1].startsWith('--') ? args[1] : '';
+        if (!id) {
+          console.log('fuckpilot workshop export <id>');
+          process.exitCode = 1;
+          break;
+        }
+        try {
+          const { pack, shareCode } = exportPersonaPack(id);
+          if (flag(args, 'json')) console.log(JSON.stringify(pack, null, 2));
+          else console.log(shareCode);
+        } catch (err) {
+          console.log(`❌ ${err.message}`);
+          process.exitCode = 1;
+        }
+      } else {
+        console.log('fuckpilot workshop [list|install <id|file|code>|uninstall <id>|export <id>]');
+        process.exitCode = 1;
+      }
       break;
     }
     case 'lang': {
@@ -612,6 +724,8 @@ async function main(cmd, args) {
   fuckpilot anger [on|off|reset|status]  渐进愤怒值开关、清零与状态
   fuckpilot stubborn [on|off|status]     嘴硬识别开关与命中统计
   fuckpilot voice [status|import <file>|scan|clear|evolve|preview]  个人嘴替学习、进化与预览
+  fuckpilot workshop [list|install|uninstall|export]             社区人格工坊管理与分享码
+  fuckpilot moments [--limit 5] [--md]                           查看或导出脱敏名场面合集
   fuckpilot tts [on|off|status|voices|test|stop]                 语音代骂开关、音色与试听
   fuckpilot roast-now          立刻代骂最近的智能体（快捷键 Ctrl+Alt+Shift+F 同款）
   fuckpilot stats              受气统计
@@ -634,6 +748,8 @@ You make the requests. The agent does the work. FuckPilot does the yelling.
   fuckpilot anger [on|off|reset|status]  progressive anger mode, reset and status
   fuckpilot stubborn [on|off|status]     stubbornness detector toggle and hit stats
   fuckpilot voice [status|import <file>|scan|clear|evolve|preview]  personal voice profile, evolution and preview
+  fuckpilot workshop [list|install|uninstall|export]             community persona workshop & share codes
+  fuckpilot moments [--limit 5] [--md]                           view or export redacted roast moments
   fuckpilot tts [on|off|status|voices|test|stop]                 voice roast (TTS) toggle, voices and test
   fuckpilot roast-now          roast the most recent agent now (same as Ctrl+Alt+Shift+F)
   fuckpilot stats              rage receipt

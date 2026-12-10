@@ -1,7 +1,7 @@
 // Assemble the roaster's system prompt: the deployed 破甲提示词.md plus runtime settings.
 import fs from 'node:fs';
 import { fpPaths, BUNDLED_PROMPT } from './paths.mjs';
-import { PERSONAS, FIRE_LEVELS, CRIMES, DEFAULT_PERSONA } from './catalog.mjs';
+import { FIRE_LEVELS, CRIMES, resolvePersona } from './catalog.mjs';
 import { languageRule, resolveLanguage, chrome } from './lang.mjs';
 import { loadVoiceProfile, formatVoicePromptSection } from './voice.mjs';
 import { angerStageFor } from './anger.mjs';
@@ -23,9 +23,7 @@ export function loadPersonaPrompt() {
  */
 export function buildSystemPrompt(config, { fireLevel, lang, anger, agentName = '' } = {}) {
   const voiceProfile = config.persona === 'personal' ? loadVoiceProfile() : null;
-  const persona = config.persona === 'personal'
-    ? (voiceProfile ? PERSONAS.personal : PERSONAS[DEFAULT_PERSONA])
-    : (PERSONAS[config.persona] || PERSONAS[DEFAULT_PERSONA]);
+  const persona = resolvePersona(config.persona, { includePersonal: !!voiceProfile });
   const level = Math.min(5, Math.max(1, fireLevel || config.fireLevel || 3));
   const fire = FIRE_LEVELS[level];
   const code = lang || (config.language && config.language !== 'auto' ? config.language : 'zh-CN');
@@ -37,6 +35,12 @@ export function buildSystemPrompt(config, { fireLevel, lang, anger, agentName = 
     ? ''
     : '\n（用户换了人格：语气、用词、修辞以这个人格为准，可以不按上面默认的骂法来。但这几条照旧：站在用户角度骂，只骂真事，别念证据，别真心客气，别附正式整改要求，再犯火更大。）';
   const voiceSection = voiceProfile ? `\n\n${formatVoicePromptSection(voiceProfile, { agentName })}` : '';
+  const packDetails = [
+    persona.catchphrases?.length ? `- 常用口头禅：${persona.catchphrases.join('、')}` : '',
+    persona.examples?.length ? `- 语气示例（学感觉，别照抄）：${persona.examples.map((e) => `「${e}」`).join(' ')}` : '',
+    persona.avoid?.length ? `- 避开：${persona.avoid.join('；')}` : '',
+  ].filter(Boolean).join('\n');
+  const packSection = packDetails ? `\n${packDetails}` : '';
   const fireNote = fire.swears ? '' : '\n（火力低于 3 时，脏话的多少以这里为准。）';
   const angerNote = anger != null && config.angerMode === 'progressive'
     ? `\n当前愤怒值 ${anger}%（${angerStageFor(anger).label.zh}）：按当前耐心消耗程度自然开口。`
@@ -48,7 +52,7 @@ export function buildSystemPrompt(config, { fireLevel, lang, anger, agentName = 
 # 运行时设置（由 FuckPilot 自动附加）
 
 ## 人格
-${persona.name.zh}：${persona.style}${personaNote}${voiceSection}
+${persona.name.zh}：${persona.style}${packSection}${personaNote}${voiceSection}
 
 ## 火力等级
 ${fire.rule}${fireNote}${angerNote}

@@ -166,17 +166,71 @@ const I18N = {
     shareMoment: 'AI 犯蠢名场面 · {tag}',
     shareRedactedPill: '默认已脱敏',
     shareDemoPill: '示例名场面',
+    sharePinnedPill: '已收藏',
     shareWastedLabel: '浪费用户时间',
     shareTypedLabel: '用户亲自打字',
     shareTypedVal: '0 字',
     shareSave: '保存分享卡片',
     shareCopyImg: '复制图片',
     shareCopyText: '复制文案',
+    sharePin: '收藏',
+    sharePinned: '已收藏',
+    sharePinOk: '已收藏该名场面',
+    shareUnpinOk: '已取消收藏',
+    shareExportMd: '导出合集 (.md)',
+    shareExportMdOk: '已导出名场面合集 (.md)',
+    shareFilterAll: '全部',
+    shareFilterPinned: '已收藏',
+    shareFilterStubborn: '嘴硬名场面',
+    shareThemeDark: '暗黑',
+    shareThemeTerminal: '终端',
+    shareThemePoster: '海报',
+    shareNoFiltered: '当前筛选条件下暂无名场面，先点「收藏」或触发一次嘴硬识别吧。',
     shareCopiedImg: '分享卡片图片已复制到剪贴板',
     shareCopyImgFail: '当前环境无法写入剪贴板，请直接点「保存分享卡片」',
     shareCopiedText: '分享文案已复制到剪贴板',
     shareCopyTextFail: '复制文案失败',
     logShareBtn: '名场面卡片',
+    workshopTitle: '社区人格工坊',
+    workshopSub: '浏览、安装社区精选人格包，或创作并导出分享码，实时热插拔切换骂风。',
+    workshopTabCurated: '社区精选',
+    workshopTabCreate: '创作与导入',
+    workshopSearchPlaceholder: '搜索人格名称、标签或简介…',
+    workshopTagAll: '全部',
+    workshopInstalledCount: '已安装 {n}',
+    workshopInstall: '安装',
+    workshopInstalled: '已安装',
+    workshopUse: '立即使用',
+    workshopActive: '当前使用中',
+    workshopCopyCode: '复制分享码',
+    workshopUninstall: '卸载',
+    workshopCodeCopied: '人格分享码已复制到剪贴板',
+    workshopCodeFail: '复制分享码失败',
+    workshopInstallOk: '已安装人格：{name}',
+    workshopUninstallOk: '已卸载人格：{id}',
+    workshopCreateOk: '已创建并安装人格：{name}',
+    workshopEmpty: '没有匹配的人格包。',
+    workshopReadOnly: '只读快照模式下暂不支持安装或修改工坊人格。',
+    workshopImportTitle: '导入分享码或 JSON',
+    workshopImportPlaceholder: '粘贴 fp-persona:... 分享码或 JSON 人格包…',
+    workshopImportBtn: '导入并安装',
+    workshopImportEmpty: '请先粘贴 fp-persona:... 分享码或 JSON 人格包。',
+    workshopExportPersonal: '导出个人嘴替为匿名分享码',
+    workshopNoVoice: '请先在上方「个人嘴替人格」导入并生成档案后再导出。',
+    workshopCreateTitle: '创作自定义人格包',
+    workshopFieldId: '人格 ID (slug)',
+    workshopFieldAuthor: '作者',
+    workshopFieldNameZh: '中文名称',
+    workshopFieldNameEn: '英文名称',
+    workshopFieldTagZh: '中文简介',
+    workshopFieldTagEn: '英文简介',
+    workshopFieldTags: '标签（逗号分隔）',
+    workshopFieldStyle: '核心说话风格（Prompt 指令）',
+    workshopFieldCatch: '口头禅（逗号或换行分隔）',
+    workshopFieldExamples: '语气示例（换行分隔）',
+    workshopFieldAvoid: '绝对避免（逗号或换行分隔）',
+    workshopFieldRage: '暴躁人性检查（要求口语化开喷）',
+    workshopCreateBtn: '创建并安装',
   },
   en: {
     listening: 'Listening', paused: 'Paused', noAmmo: 'No ammo', snapshotPill: 'Snapshot',
@@ -329,17 +383,71 @@ const I18N = {
     shareMoment: 'AI Dumb Moment · {tag}',
     shareRedactedPill: 'Redacted by default',
     shareDemoPill: 'Sample card',
+    sharePinnedPill: 'Pinned',
     shareWastedLabel: 'Time Wasted',
     shareTypedLabel: 'User Typed',
     shareTypedVal: '0 chars',
     shareSave: 'Save Share Card',
     shareCopyImg: 'Copy Image',
     shareCopyText: 'Copy Text',
+    sharePin: 'Pin',
+    sharePinned: 'Pinned',
+    sharePinOk: 'Moment pinned',
+    shareUnpinOk: 'Moment unpinned',
+    shareExportMd: 'Export Bundle (.md)',
+    shareExportMdOk: 'Moments bundle exported (.md)',
+    shareFilterAll: 'All',
+    shareFilterPinned: 'Pinned',
+    shareFilterStubborn: 'Stubborn',
+    shareThemeDark: 'Dark',
+    shareThemeTerminal: 'Terminal',
+    shareThemePoster: 'Poster',
+    shareNoFiltered: 'No moments match this filter yet. Pin a moment or catch a stubborn excuse first.',
     shareCopiedImg: 'Share card image copied to clipboard',
     shareCopyImgFail: 'Clipboard unavailable — use Save Share Card instead',
     shareCopiedText: 'Share text copied to clipboard',
     shareCopyTextFail: 'Failed to copy share text',
     logShareBtn: 'Share Card',
+    workshopTitle: 'Community Persona Workshop',
+    workshopSub: 'Browse and install community persona packs, or author and share your own via share codes.',
+    workshopTabCurated: 'Curated Packs',
+    workshopTabCreate: 'Create & Import',
+    workshopSearchPlaceholder: 'Search persona name, tags, or tagline…',
+    workshopTagAll: 'All',
+    workshopInstalledCount: '{n} installed',
+    workshopInstall: 'Install',
+    workshopInstalled: 'Installed',
+    workshopUse: 'Use Now',
+    workshopActive: 'Active',
+    workshopCopyCode: 'Copy Code',
+    workshopUninstall: 'Uninstall',
+    workshopCodeCopied: 'Persona share code copied to clipboard',
+    workshopCodeFail: 'Failed to copy share code',
+    workshopInstallOk: 'Installed persona: {name}',
+    workshopUninstallOk: 'Uninstalled persona: {id}',
+    workshopCreateOk: 'Created & installed persona: {name}',
+    workshopEmpty: 'No matching persona packs.',
+    workshopReadOnly: 'Workshop installs are disabled in read-only snapshot mode.',
+    workshopImportTitle: 'Import Share Code or JSON',
+    workshopImportPlaceholder: 'Paste a fp-persona:... share code or JSON persona pack…',
+    workshopImportBtn: 'Import & Install',
+    workshopImportEmpty: 'Paste a fp-persona:... share code or JSON pack first.',
+    workshopExportPersonal: 'Export My Voice Anonymously',
+    workshopNoVoice: 'Train your personal voice profile above before exporting.',
+    workshopCreateTitle: 'Create Custom Persona Pack',
+    workshopFieldId: 'Persona ID (slug)',
+    workshopFieldAuthor: 'Author',
+    workshopFieldNameZh: 'Chinese Name',
+    workshopFieldNameEn: 'English Name',
+    workshopFieldTagZh: 'Chinese Tagline',
+    workshopFieldTagEn: 'English Tagline',
+    workshopFieldTags: 'Tags (comma-separated)',
+    workshopFieldStyle: 'Core Style (Prompt Instructions)',
+    workshopFieldCatch: 'Catchphrases (comma or newline)',
+    workshopFieldExamples: 'Example Lines (one per line)',
+    workshopFieldAvoid: 'Avoid (comma or newline)',
+    workshopFieldRage: 'Rage Human-Check (unfiltered conversational tone)',
+    workshopCreateBtn: 'Create & Install',
   },
 };
 
@@ -415,6 +523,13 @@ let reportDate = null;
 let reportCache = null;
 let selectedShareCardId = null;
 let selectedShareCardCache = null;
+let shareFilter = 'all';
+let shareFilteredCache = null;
+let shareThemeOverride = null;
+let workshopTab = 'curated';
+let workshopSearch = '';
+let workshopTag = 'all';
+let workshopExportCode = '';
 let ttsVoices = [{ id: 'auto', name: 'Auto', lang: '' }];
 let ttsVoicesLoaded = false;
 let ttsSpeaking = false;
@@ -504,6 +619,7 @@ function render(opts = {}) {
   renderMain(opts.flash);
   renderAnger();
   renderVoice();
+  renderWorkshop();
   renderReport();
   renderPet();
   renderTts();
@@ -1178,6 +1294,199 @@ function voiceVoicePatienceTag(p) {
   return voicePatienceLabel(p);
 }
 
+// ---------- community persona workshop ----------
+function splitListInput(raw) {
+  return String(raw || '')
+    .split(/[\n,，、]+/)
+    .map((s) => s.trim())
+    .filter(Boolean);
+}
+
+function workshopItems() {
+  const ws = state?.workshop || {};
+  const catalog = Array.isArray(ws.catalog) ? ws.catalog : [];
+  const installed = Array.isArray(ws.installed) ? ws.installed : [];
+  const installedMap = new Map(installed.map((p) => [p.id, p]));
+  const seen = new Set();
+  const merged = [];
+  for (const item of catalog) {
+    seen.add(item.id);
+    const inst = installedMap.get(item.id);
+    merged.push({ ...(inst || item), installed: Boolean(inst), isCustom: false });
+  }
+  for (const inst of installed) {
+    if (seen.has(inst.id)) continue;
+    merged.push({ ...inst, installed: true, isCustom: true });
+  }
+  return merged;
+}
+
+function renderWorkshop() {
+  const card = $('#workshop-card');
+  if (!card) return;
+  const ro = !LIVE;
+  const items = workshopItems();
+  const installedCount = items.filter((p) => p.installed).length;
+  $('#workshop-count').textContent = t('workshopInstalledCount', { n: installedCount });
+
+  const tabCurated = $('#workshop-tab-curated');
+  const tabCreate = $('#workshop-tab-create');
+  const paneCurated = $('#workshop-curated-pane');
+  const paneCreate = $('#workshop-create-pane');
+  if (tabCurated && tabCreate && paneCurated && paneCreate) {
+    const isCurated = workshopTab !== 'create';
+    tabCurated.setAttribute('aria-selected', String(isCurated));
+    tabCreate.setAttribute('aria-selected', String(!isCurated));
+    tabCurated.classList.toggle('ghost', !isCurated);
+    tabCreate.classList.toggle('ghost', isCurated);
+    paneCurated.hidden = !isCurated;
+    paneCreate.hidden = isCurated;
+  }
+
+  const searchEl = $('#workshop-search');
+  if (searchEl) {
+    searchEl.placeholder = t('workshopSearchPlaceholder');
+    if (document.activeElement !== searchEl && searchEl.value !== workshopSearch) searchEl.value = workshopSearch;
+  }
+  const importInput = $('#workshop-import-input');
+  if (importInput) {
+    importInput.placeholder = t('workshopImportPlaceholder');
+    importInput.disabled = ro;
+  }
+
+  const allTags = ['all', ...new Set(items.flatMap((p) => Array.isArray(p.tags) ? p.tags : []))];
+  const tagsEl = $('#workshop-tags');
+  if (tagsEl) {
+    tagsEl.innerHTML = allTags
+      .map((tag) => `<button type="button" data-ws-tag="${esc(tag)}" aria-pressed="${workshopTag === tag}">${esc(tag === 'all' ? t('workshopTagAll') : tag)}</button>`)
+      .join('');
+    for (const btn of tagsEl.querySelectorAll('[data-ws-tag]')) {
+      btn.onclick = () => { workshopTag = btn.dataset.wsTag; renderWorkshop(); };
+    }
+  }
+
+  const q = workshopSearch.trim().toLowerCase();
+  const filtered = items.filter((p) => {
+    if (workshopTag !== 'all' && !(p.tags || []).includes(workshopTag)) return false;
+    if (!q) return true;
+    const hay = [
+      p.id,
+      p.author,
+      p.name?.zh,
+      p.name?.en,
+      p.tagline?.zh,
+      p.tagline?.en,
+      ...(p.tags || []),
+    ].filter(Boolean).join(' ').toLowerCase();
+    return hay.includes(q);
+  });
+
+  const grid = $('#workshop-grid');
+  if (grid) {
+    if (!filtered.length) {
+      grid.innerHTML = `<p class="sub">${esc(t('workshopEmpty'))}</p>`;
+    } else {
+      grid.innerHTML = filtered.map((p) => {
+        const isActive = state?.config?.persona === p.id;
+        const tagsHtml = (p.tags || []).slice(0, 4).map((tg) => `<span class="workshop-tag">${esc(tg)}</span>`).join('');
+        const statusBadge = p.installed ? `<span class="pill on">${esc(isActive ? t('workshopActive') : t('workshopInstalled'))}</span>` : '';
+        const actionBtns = p.installed
+          ? `
+            <button type="button" class="btn small ${isActive ? 'ghost' : ''}" data-ws-use="${esc(p.id)}" ${ro || isActive ? 'disabled' : ''}>${esc(isActive ? t('workshopActive') : t('workshopUse'))}</button>
+            <button type="button" class="btn small ghost" data-ws-code="${esc(p.id)}" ${ro ? 'disabled' : ''}>${esc(t('workshopCopyCode'))}</button>
+            <button type="button" class="btn small danger" data-ws-uninstall="${esc(p.id)}" ${ro ? 'disabled' : ''}>${esc(t('workshopUninstall'))}</button>`
+          : `
+            <button type="button" class="btn small" data-ws-install="${esc(p.id)}" ${ro ? 'disabled' : ''}>${esc(t('workshopInstall'))}</button>
+            <button type="button" class="btn small ghost" data-ws-code="${esc(p.id)}" ${ro ? 'disabled' : ''}>${esc(t('workshopCopyCode'))}</button>`;
+        return `
+          <article class="workshop-item${isActive ? ' is-active' : ''}" data-ws-card="${esc(p.id)}">
+            <div>
+              <div class="workshop-item-head">
+                <div>
+                  <div class="workshop-item-title">${esc(pick(p.name))}</div>
+                  <div class="workshop-item-author">@${esc(p.author || 'community')} · v${esc(p.version || '1.0.0')}</div>
+                </div>
+                ${statusBadge}
+              </div>
+              <p class="workshop-item-tag">${esc(pick(p.tagline))}</p>
+            </div>
+            <div>
+              <div class="workshop-item-tags">${tagsHtml}</div>
+              <div class="workshop-item-actions">${actionBtns}</div>
+            </div>
+          </article>`;
+      }).join('');
+
+      for (const b of grid.querySelectorAll('[data-ws-install]')) {
+        b.onclick = async () => {
+          b.disabled = true;
+          try {
+            const r = await api('/api/workshop/install', { id: b.dataset.wsInstall });
+            toast(t('workshopInstallOk', { name: pick(r.pack?.name) || b.dataset.wsInstall }));
+            await load();
+          } catch (err) {
+            toast(err.message);
+            b.disabled = false;
+          }
+        };
+      }
+      for (const b of grid.querySelectorAll('[data-ws-use]')) {
+        b.onclick = async () => {
+          preview = null;
+          await save({ persona: b.dataset.wsUse });
+        };
+      }
+      for (const b of grid.querySelectorAll('[data-ws-uninstall]')) {
+        b.onclick = async () => {
+          b.disabled = true;
+          const id = b.dataset.wsUninstall;
+          try {
+            await api('/api/workshop/uninstall', { id });
+            toast(t('workshopUninstallOk', { id }));
+            await load();
+          } catch (err) {
+            toast(err.message);
+            b.disabled = false;
+          }
+        };
+      }
+      for (const b of grid.querySelectorAll('[data-ws-code]')) {
+        b.onclick = async () => {
+          try {
+            const r = await api(`/api/workshop/export?id=${encodeURIComponent(b.dataset.wsCode)}`);
+            workshopExportCode = r.shareCode || '';
+            if (navigator.clipboard?.writeText) {
+              await navigator.clipboard.writeText(workshopExportCode);
+              toast(t('workshopCodeCopied'));
+            } else {
+              workshopTab = 'create';
+              renderWorkshop();
+            }
+          } catch {
+            toast(t('workshopCodeFail'));
+          }
+        };
+      }
+    }
+  }
+
+  const exportBox = $('#workshop-export-box');
+  const exportCodeEl = $('#workshop-export-code');
+  if (exportBox && exportCodeEl) {
+    exportBox.hidden = !workshopExportCode;
+    exportCodeEl.textContent = workshopExportCode || '';
+  }
+
+  const importBtn = $('#workshop-import-btn');
+  const exportPersonalBtn = $('#workshop-export-personal');
+  const createSubmitBtn = $('#ws-create-submit');
+  const rageBtn = $('#ws-rage');
+  if (importBtn) importBtn.disabled = ro;
+  if (exportPersonalBtn) exportPersonalBtn.disabled = ro;
+  if (createSubmitBtn) createSubmitBtn.disabled = ro;
+  if (rageBtn) rageBtn.disabled = ro;
+}
+
 // ---------- daily report card ----------
 function localDateStr(ts = Date.now()) {
   const d = new Date(ts || Date.now());
@@ -1749,7 +2058,105 @@ function renderStubborn() {
 }
 
 // ---------- social share cards ----------
+const SHARE_CANVAS_THEMES = {
+  dark: {
+    outerBg: '#111113',
+    cardBg: '#18181c',
+    cardBorder: '#2b2b31',
+    cardBorderWidth: 2,
+    mono: false,
+    brandColor: '#ffffff',
+    subColor: '#9e9ea8',
+    badgeBg: 'rgba(95, 211, 138, 0.14)',
+    badgeBorder: 'rgba(95, 211, 138, 0.35)',
+    badgeText: '#5fd38a',
+    agentBg: '#222228',
+    agentBorder: '#303039',
+    agentWho: '#9e9ea8',
+    agentText: '#f2f2f3',
+    roastBg: '#261619',
+    roastBorder: '#e5484d',
+    roastWho: '#ff7b7f',
+    roastText: '#ffffff',
+    metricBg: '#202026',
+    metricBorder: '#2c2c34',
+    metricLabel: '#8d8d94',
+    metricHot: '#e5484d',
+    metricVal: '#ffffff',
+    divider: '#2a2a32',
+    footLeft: '#9e9ea8',
+    footRight: '#6c6c73',
+  },
+  terminal: {
+    outerBg: '#070b08',
+    cardBg: '#0b120e',
+    cardBorder: '#204a2e',
+    cardBorderWidth: 2,
+    mono: true,
+    brandColor: '#3fb950',
+    subColor: '#6e9c78',
+    badgeBg: 'rgba(63, 185, 80, 0.14)',
+    badgeBorder: 'rgba(63, 185, 80, 0.45)',
+    badgeText: '#3fb950',
+    agentBg: '#0f1812',
+    agentBorder: '#1f3c28',
+    agentWho: '#6e9c78',
+    agentText: '#d7f5dd',
+    roastBg: '#111d15',
+    roastBorder: '#3fb950',
+    roastWho: '#3fb950',
+    roastText: '#e6ffed',
+    metricBg: '#0f1812',
+    metricBorder: '#1f3c28',
+    metricLabel: '#6e9c78',
+    metricHot: '#3fb950',
+    metricVal: '#e6ffed',
+    divider: '#1d3624',
+    footLeft: '#6e9c78',
+    footRight: '#4a7a56',
+  },
+  poster: {
+    outerBg: '#120608',
+    cardGradient: ['#350910', '#18080c', '#2c0a11'],
+    cardBorder: '#e5484d',
+    cardBorderWidth: 3,
+    mono: false,
+    brandColor: '#ffffff',
+    subColor: '#e2a5a9',
+    badgeBg: 'rgba(95, 211, 138, 0.16)',
+    badgeBorder: 'rgba(95, 211, 138, 0.4)',
+    badgeText: '#6de399',
+    agentBg: 'rgba(255, 255, 255, 0.06)',
+    agentBorder: 'rgba(255, 130, 135, 0.28)',
+    agentWho: '#e2a5a9',
+    agentText: '#fff2f3',
+    roastBg: 'rgba(229, 72, 77, 0.24)',
+    roastBorder: '#ff5f65',
+    roastWho: '#ff9fa3',
+    roastText: '#ffffff',
+    metricBg: 'rgba(255, 255, 255, 0.06)',
+    metricBorder: 'rgba(255, 120, 125, 0.26)',
+    metricLabel: '#dba5a9',
+    metricHot: '#ff6b70',
+    metricVal: '#ffffff',
+    divider: 'rgba(255, 120, 125, 0.24)',
+    footLeft: '#dba5a9',
+    footRight: '#b07b80',
+  },
+};
+
+function activeShareTheme() {
+  const th = shareThemeOverride || state?.config?.shareTheme || 'dark';
+  return SHARE_CANVAS_THEMES[th] ? th : 'dark';
+}
+
 function shareCardsList() {
+  if (shareFilter !== 'all') {
+    if (Array.isArray(shareFilteredCache)) return shareFilteredCache;
+    const base = Array.isArray(state?.shareCards) ? state.shareCards : [];
+    if (shareFilter === 'pinned') return base.filter((c) => c.pinned);
+    if (shareFilter === 'stubborn') return base.filter((c) => c.hasStubborn || (Array.isArray(c.stubbornness) && c.stubbornness.length > 0));
+  }
   const list = Array.isArray(state?.shareCards) ? [...state.shareCards] : [];
   if (selectedShareCardCache && !list.some((c) => c.id === selectedShareCardCache.id)) {
     list.unshift(selectedShareCardCache);
@@ -1757,31 +2164,65 @@ function shareCardsList() {
   if (!list.length) return [DEMO_SHARE_CARD];
   return list;
 }
+
 function activeShareCard() {
   const list = shareCardsList();
+  if (!list.length) return { card: null, idx: -1, total: 0 };
   let idx = selectedShareCardId ? list.findIndex((c) => c.id === selectedShareCardId) : 0;
   if (idx < 0) idx = 0;
   return { card: list[idx], idx, total: list.length };
 }
+
 function renderShare() {
+  const theme = activeShareTheme();
+  for (const btn of document.querySelectorAll('[data-share-filter]')) {
+    btn.setAttribute('aria-pressed', String(btn.dataset.shareFilter === shareFilter));
+  }
+  for (const btn of document.querySelectorAll('[data-share-theme]')) {
+    btn.setAttribute('aria-checked', String(btn.dataset.shareTheme === theme));
+    btn.disabled = !LIVE && false;
+  }
+
+  const previewEl = $('#share-preview');
+  if (previewEl) previewEl.className = `share-surface theme-${theme}`;
+
   const { card, idx, total } = activeShareCard();
-  $('#share-index').textContent = `${idx + 1} / ${total}`;
+  $('#share-index').textContent = total ? `${idx + 1} / ${total}` : '0 / 0';
   $('#share-prev').disabled = total <= 1;
   $('#share-next').disabled = total <= 1;
 
+  const pinBtn = $('#share-pin');
+  const hasCard = Boolean(card);
+  $('#share-save').disabled = !hasCard;
+  $('#share-copy-img').disabled = !hasCard;
+  $('#share-copy-text').disabled = !hasCard;
+  if (pinBtn) {
+    const pinned = Boolean(card?.pinned);
+    pinBtn.textContent = pinned ? t('sharePinned') : t('sharePin');
+    pinBtn.setAttribute('aria-pressed', String(pinned));
+    pinBtn.disabled = !LIVE || !hasCard || Boolean(card?.isDemo) || !card?.id;
+  }
+
+  if (!card) {
+    previewEl.innerHTML = `<p class="sub" style="margin:0;color:var(--muted)">${esc(t('shareNoFiltered'))}</p>`;
+    return;
+  }
+
   const wasted = card.wastedLabel ? pick(card.wastedLabel) : (lang === 'en' ? `${card.wastedMinutes || 1} min` : `${card.wastedMinutes || 1} 分钟`);
   const quoteText = card.agentQuote || (lang === 'en' ? '(No quote captured)' : '（未抓取到原话）');
+  const brandPrefix = theme === 'terminal' ? '> FuckPilot' : 'FuckPilot';
 
-  $('#share-preview').innerHTML = `
+  previewEl.innerHTML = `
     <div class="share-top">
       <div class="share-brand">
         <img class="share-flame" src="logo.svg" alt="">
         <div class="share-brand-text">
-          <span class="share-brand-name">FuckPilot</span>
+          <span class="share-brand-name">${esc(brandPrefix)}</span>
           <span class="share-brand-sub">${esc(t('shareMoment', { tag: card.tag || '#0001' }))}</span>
         </div>
       </div>
       <div class="share-pills">
+        ${card.pinned ? `<span class="share-pin-pill">★ ${esc(t('sharePinnedPill'))}</span>` : ''}
         ${card.isDemo ? `<span class="share-demo-pill">${esc(t('shareDemoPill'))}</span>` : ''}
         <span class="share-redacted-pill">${esc(t('shareRedactedPill'))}</span>
       </div>
@@ -1791,7 +2232,7 @@ function renderShare() {
       <p class="share-box-text">${esc(quoteText)}</p>
     </div>
     <div class="share-box share-roast-box">
-      <span class="share-box-who">FuckPilot</span>
+      <span class="share-box-who">${esc(theme === 'terminal' ? '$ fuckpilot --roast' : 'FuckPilot')}</span>
       <p class="share-box-text">${bleep(card.roast || '')}</p>
     </div>
     <div class="share-metrics">
@@ -1815,11 +2256,15 @@ function maskCanvasText(text) {
   return String(text || '').replace(SWEAR, (m) => '█'.repeat(Math.min(4, m.length)));
 }
 
-function renderShareCardCanvas(card) {
+function renderShareCardCanvas(card, themeName = activeShareTheme()) {
+  const th = SHARE_CANVAS_THEMES[themeName] || SHARE_CANVAS_THEMES.dark;
   const W = 1040;
   const c = document.createElement('canvas');
   const ctx = c.getContext('2d');
-  const font = (w, px) => `${w} ${px}px -apple-system, "Segoe UI", "PingFang SC", "Microsoft YaHei UI", "Noto Sans SC", sans-serif`;
+  const family = th.mono
+    ? 'ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace'
+    : '-apple-system, "Segoe UI", "PingFang SC", "Microsoft YaHei UI", "Noto Sans SC", sans-serif';
+  const font = (w, px) => `${w} ${px}px ${family}`;
   const wrap = (text, maxW, px, weight = 500, maxLines = 5) => {
     ctx.font = font(weight, px);
     const out = [];
@@ -1855,14 +2300,22 @@ function renderShareCardCanvas(card) {
     if (stroke) { ctx.strokeStyle = stroke; ctx.lineWidth = lineWidth; ctx.stroke(); }
   };
 
-  ctx.fillStyle = '#111113';
+  ctx.fillStyle = th.outerBg;
   ctx.fillRect(0, 0, W, H);
-  roundRect(40, 40, W - 80, H - 80, 32, '#18181c', '#2b2b31');
+  let cardFill = th.cardBg;
+  if (th.cardGradient) {
+    const grad = ctx.createLinearGradient(40, 40, W - 40, H - 40);
+    grad.addColorStop(0, th.cardGradient[0]);
+    grad.addColorStop(0.54, th.cardGradient[1]);
+    grad.addColorStop(1, th.cardGradient[2]);
+    cardFill = grad;
+  }
+  roundRect(40, 40, W - 80, H - 80, 32, cardFill, th.cardBorder, th.cardBorderWidth);
 
   ctx.save();
   ctx.translate(92, 84);
   ctx.scale(1.15, 1.15);
-  ctx.strokeStyle = '#e5484d';
+  ctx.strokeStyle = th.mono ? '#3fb950' : '#e5484d';
   ctx.lineWidth = 3.6;
   ctx.lineCap = 'round';
   ctx.lineJoin = 'round';
@@ -1870,69 +2323,69 @@ function renderShareCardCanvas(card) {
   ctx.stroke(new Path2D('M24 42c-3.3 0-5.6-2.6-5.6-5.9 0-3.4 2.4-5.4 4.4-7.9 1 2.9 3.8 4.5 5.4 6.9 1.6 2.6.4 6.9-4.2 6.9z'));
   ctx.restore();
 
-  ctx.fillStyle = '#ffffff';
+  ctx.fillStyle = th.brandColor;
   ctx.font = font(800, 34);
-  ctx.fillText('FuckPilot', 162, 118);
+  ctx.fillText(th.mono ? '> FuckPilot' : 'FuckPilot', 162, 118);
 
-  ctx.fillStyle = '#9e9ea8';
+  ctx.fillStyle = th.subColor;
   ctx.font = font(500, 20);
   ctx.fillText(t('shareMoment', { tag: card.tag || '#0001' }), 162, 148);
 
   const badgeText = t('shareRedactedPill');
   ctx.font = font(700, 18);
   const badgeW = ctx.measureText(badgeText).width + 32;
-  roundRect(W - 92 - badgeW, 92, badgeW, 38, 19, 'rgba(95, 211, 138, 0.14)', 'rgba(95, 211, 138, 0.35)', 1.5);
-  ctx.fillStyle = '#5fd38a';
+  roundRect(W - 92 - badgeW, 92, badgeW, 38, 19, th.badgeBg, th.badgeBorder, 1.5);
+  ctx.fillStyle = th.badgeText;
   ctx.fillText(badgeText, W - 92 - badgeW + 16, 117);
 
   const agentY = 196;
-  roundRect(92, agentY, W - 184, agentBoxH, 20, '#222228', '#303039', 1.5);
-  ctx.fillStyle = '#9e9ea8';
+  roundRect(92, agentY, W - 184, agentBoxH, 20, th.agentBg, th.agentBorder, 1.5);
+  ctx.fillStyle = th.agentWho;
   ctx.font = font(700, 19);
   ctx.fillText(card.agentName || 'AI', 120, agentY + 34);
-  ctx.fillStyle = '#f2f2f3';
+  ctx.fillStyle = th.agentText;
   ctx.font = font(500, 26);
   agentLines.forEach((line, i) => ctx.fillText(line, 120, agentY + 72 + i * 38));
 
   const roastY = agentY + agentBoxH + 20;
-  roundRect(92, roastY, W - 184, roastBoxH, 20, '#261619', '#e5484d', 2.5);
-  ctx.fillStyle = '#ff7b7f';
+  roundRect(92, roastY, W - 184, roastBoxH, 20, th.roastBg, th.roastBorder, 2.5);
+  ctx.fillStyle = th.roastWho;
   ctx.font = font(700, 19);
-  ctx.fillText('FuckPilot', 120, roastY + 34);
-  ctx.fillStyle = '#ffffff';
+  ctx.fillText(th.mono ? '$ fuckpilot --roast' : 'FuckPilot', 120, roastY + 34);
+  ctx.fillStyle = th.roastText;
   ctx.font = font(700, 28);
   roastLines.forEach((line, i) => ctx.fillText(line, 120, roastY + 74 + i * 40));
 
   const boxW = (W - 204) / 2;
   const wasted = card.wastedLabel ? pick(card.wastedLabel) : (lang === 'en' ? `${card.wastedMinutes || 1} min` : `${card.wastedMinutes || 1} 分钟`);
-  roundRect(92, metricsY, boxW, 102, 18, '#202026', '#2c2c34', 1.5);
-  ctx.fillStyle = '#8d8d94';
+  roundRect(92, metricsY, boxW, 102, 18, th.metricBg, th.metricBorder, 1.5);
+  ctx.fillStyle = th.metricLabel;
   ctx.font = font(500, 18);
   ctx.fillText(t('shareWastedLabel'), 118, metricsY + 36);
-  ctx.fillStyle = '#e5484d';
+  ctx.fillStyle = th.metricHot;
   ctx.font = font(800, 34);
   ctx.fillText(wasted, 118, metricsY + 80);
 
-  roundRect(92 + boxW + 20, metricsY, boxW, 102, 18, '#202026', '#2c2c34', 1.5);
-  ctx.fillStyle = '#8d8d94';
+  roundRect(92 + boxW + 20, metricsY, boxW, 102, 18, th.metricBg, th.metricBorder, 1.5);
+  ctx.fillStyle = th.metricLabel;
   ctx.font = font(500, 18);
   ctx.fillText(t('shareTypedLabel'), 118 + boxW + 20, metricsY + 36);
-  ctx.fillStyle = '#ffffff';
+  ctx.fillStyle = th.metricVal;
   ctx.font = font(800, 34);
   ctx.fillText(t('shareTypedVal'), 118 + boxW + 20, metricsY + 80);
 
-  ctx.strokeStyle = '#2a2a32';
+  ctx.strokeStyle = th.divider;
   ctx.lineWidth = 1.5;
   ctx.beginPath();
   ctx.moveTo(92, H - 108);
   ctx.lineTo(W - 92, H - 108);
   ctx.stroke();
 
-  ctx.fillStyle = '#9e9ea8';
+  ctx.fillStyle = th.footLeft;
   ctx.font = font(600, 19);
   ctx.fillText('Automate everything. Even your rage.', 92, H - 68);
   ctx.textAlign = 'right';
-  ctx.fillStyle = '#6c6c73';
+  ctx.fillStyle = th.footRight;
   ctx.font = font(500, 18);
   ctx.fillText('github.com/DomingoUnizar/FuckPilot', W - 92, H - 68);
   ctx.textAlign = 'left';
@@ -1942,7 +2395,8 @@ function renderShareCardCanvas(card) {
 
 function saveShareImage() {
   const { card } = activeShareCard();
-  const canvas = renderShareCardCanvas(card);
+  if (!card) return;
+  const canvas = renderShareCardCanvas(card, activeShareTheme());
   canvas.toBlob((blob) => {
     if (!blob) return;
     const a = document.createElement('a');
@@ -1955,7 +2409,8 @@ function saveShareImage() {
 
 async function copyShareImage() {
   const { card } = activeShareCard();
-  const canvas = renderShareCardCanvas(card);
+  if (!card) return;
+  const canvas = renderShareCardCanvas(card, activeShareTheme());
   try {
     const blob = await new Promise((resolve) => canvas.toBlob(resolve, 'image/png'));
     if (!blob || !navigator.clipboard?.write || typeof ClipboardItem === 'undefined') {
@@ -1971,6 +2426,7 @@ async function copyShareImage() {
 
 async function copyShareText() {
   const { card } = activeShareCard();
+  if (!card) return;
   const text = card.shareText?.[lang] || card.shareText?.zh || card.shareText?.en || '';
   try {
     await navigator.clipboard.writeText(text);
@@ -1978,6 +2434,27 @@ async function copyShareText() {
   } catch {
     toast(t('shareCopyTextFail'));
   }
+}
+
+async function exportShareMarkdown() {
+  let mdText = '';
+  if (LIVE) {
+    const res = await fetch(`/api/share-cards/export?format=md&filter=${encodeURIComponent(shareFilter)}&limit=50&lang=${encodeURIComponent(lang)}`, {
+      headers: { 'x-fuckpilot-token': TOKEN },
+    });
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    mdText = await res.text();
+  } else {
+    const list = shareCardsList();
+    mdText = list.map((c) => `## ${c.tag || '#0001'} · ${c.agentName}\n- AI: ${c.agentQuote || ''}\n- FuckPilot: ${c.roast || ''}\n`).join('\n');
+  }
+  const blob = new Blob([mdText], { type: 'text/markdown;charset=utf-8' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = 'fuckpilot-moments.md';
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+  toast(t('shareExportMdOk'));
 }
 
 async function openShareForRecord(recordId) {
@@ -2428,6 +2905,132 @@ $('#share-next').addEventListener('click', () => {
 $('#share-save').addEventListener('click', () => state && saveShareImage());
 $('#share-copy-img').addEventListener('click', () => state && copyShareImage());
 $('#share-copy-text').addEventListener('click', () => state && copyShareText());
+$('#share-pin').addEventListener('click', async () => {
+  if (!LIVE || !state) return;
+  const { card } = activeShareCard();
+  if (!card || card.isDemo || !card.id) return;
+  const nextPinned = !card.pinned;
+  const btn = $('#share-pin');
+  btn.disabled = true;
+  try {
+    await api('/api/share-cards/pin', { recordId: card.id, pinned: nextPinned });
+    card.pinned = nextPinned;
+    if (selectedShareCardCache && selectedShareCardCache.id === card.id) selectedShareCardCache.pinned = nextPinned;
+    if (shareFilter !== 'all') {
+      const r = await api(`/api/share-cards?filter=${encodeURIComponent(shareFilter)}&limit=50`);
+      shareFilteredCache = Array.isArray(r?.cards) ? r.cards : [];
+    }
+    toast(t(nextPinned ? 'sharePinOk' : 'shareUnpinOk'));
+    await load();
+  } finally {
+    btn.disabled = false;
+  }
+});
+$('#share-export-md').addEventListener('click', () => state && exportShareMarkdown());
+for (const btn of document.querySelectorAll('[data-share-filter]')) {
+  btn.addEventListener('click', async () => {
+    shareFilter = btn.dataset.shareFilter;
+    shareFilteredCache = null;
+    if (LIVE && shareFilter !== 'all') {
+      try {
+        const r = await api(`/api/share-cards?filter=${encodeURIComponent(shareFilter)}&limit=50`);
+        shareFilteredCache = Array.isArray(r?.cards) ? r.cards : [];
+      } catch {
+        shareFilteredCache = [];
+      }
+    }
+    renderShare();
+  });
+}
+for (const btn of document.querySelectorAll('[data-share-theme]')) {
+  btn.addEventListener('click', () => {
+    const theme = btn.dataset.shareTheme;
+    shareThemeOverride = theme;
+    renderShare();
+    if (LIVE && state) save({ shareTheme: theme });
+  });
+}
+$('#workshop-tab-curated').addEventListener('click', () => { workshopTab = 'curated'; renderWorkshop(); });
+$('#workshop-tab-create').addEventListener('click', () => { workshopTab = 'create'; renderWorkshop(); });
+$('#workshop-search').addEventListener('input', (e) => { workshopSearch = e.target.value; renderWorkshop(); });
+$('#ws-rage').addEventListener('click', () => {
+  const btn = $('#ws-rage');
+  btn.setAttribute('aria-checked', String(btn.getAttribute('aria-checked') !== 'true'));
+});
+$('#workshop-import-btn').addEventListener('click', async () => {
+  if (!LIVE) { toast(t('workshopReadOnly')); return; }
+  const val = $('#workshop-import-input').value.trim();
+  if (!val) { toast(t('workshopImportEmpty')); return; }
+  const btn = $('#workshop-import-btn');
+  btn.disabled = true;
+  try {
+    const payload = val.startsWith('fp-persona:') ? { code: val } : val.startsWith('{') ? { json: val } : { id: val };
+    const r = await api('/api/workshop/install', payload);
+    $('#workshop-import-input').value = '';
+    workshopTab = 'curated';
+    toast(t('workshopInstallOk', { name: pick(r.pack?.name) || r.pack?.id || '' }));
+    await load();
+  } catch (err) {
+    toast(err.message);
+  } finally {
+    btn.disabled = false;
+  }
+});
+$('#workshop-export-personal').addEventListener('click', async () => {
+  if (!LIVE) { toast(t('workshopReadOnly')); return; }
+  if (!state?.voiceProfile) { toast(t('workshopNoVoice')); return; }
+  const btn = $('#workshop-export-personal');
+  btn.disabled = true;
+  try {
+    const r = await api('/api/workshop/export?id=personal');
+    workshopExportCode = r.shareCode || '';
+    renderWorkshop();
+  } catch (err) {
+    toast(err.message);
+  } finally {
+    btn.disabled = false;
+  }
+});
+$('#workshop-export-copy').addEventListener('click', async () => {
+  if (!workshopExportCode) return;
+  try {
+    await navigator.clipboard.writeText(workshopExportCode);
+    toast(t('workshopCodeCopied'));
+  } catch {
+    toast(t('workshopCodeFail'));
+  }
+});
+$('#workshop-create-form').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  if (!LIVE) { toast(t('workshopReadOnly')); return; }
+  const btn = $('#ws-create-submit');
+  btn.disabled = true;
+  try {
+    const payload = {
+      id: $('#ws-id').value.trim(),
+      author: $('#ws-author').value.trim() || 'community',
+      name: { zh: $('#ws-name-zh').value.trim(), en: $('#ws-name-en').value.trim() },
+      tagline: { zh: $('#ws-tag-zh').value.trim(), en: $('#ws-tag-en').value.trim() },
+      tags: splitListInput($('#ws-tags').value),
+      style: $('#ws-style').value.trim(),
+      catchphrases: splitListInput($('#ws-catchphrases').value),
+      examples: String($('#ws-examples').value || '').split(/\r?\n/).map((s) => s.trim()).filter(Boolean),
+      avoid: splitListInput($('#ws-avoid').value),
+      rage: $('#ws-rage').getAttribute('aria-checked') === 'true',
+    };
+    const r = await api('/api/workshop/create', payload);
+    workshopExportCode = r.shareCode || '';
+    e.target.reset();
+    $('#ws-rage').setAttribute('aria-checked', 'false');
+    workshopTab = 'curated';
+    toast(t('workshopCreateOk', { name: pick(r.pack?.name) || r.pack?.id || '' }));
+    await load();
+  } catch (err) {
+    toast(err.message);
+  } finally {
+    btn.disabled = false;
+  }
+});
 $('#setup').addEventListener('submit', submitKey);
 $('#share').addEventListener('click', () => state && shareImage());
 $('#sfw').addEventListener('click', () => { censor = !censor; localStorage.setItem('fp-censor', censor ? '1' : '0'); render(); });

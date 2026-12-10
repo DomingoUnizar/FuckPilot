@@ -4,7 +4,7 @@
 // and a rewrite that slips into another language is thrown away.
 import { chatJSON } from './deepseek.mjs';
 import { buildSystemPrompt } from './prompt.mjs';
-import { CRIMES, PERSONAS, FIRE_LEVELS, DEFAULT_PERSONA, rageMultiplier } from './catalog.mjs';
+import { CRIMES, FIRE_LEVELS, rageMultiplier, resolvePersona } from './catalog.mjs';
 import { LANG_INFO, fitsLanguage } from './lang.mjs';
 import { toneCheck, softScore, madeUpQuotes } from './tone.mjs';
 import { fpPaths } from './paths.mjs';
@@ -80,8 +80,7 @@ export function normalizeVerdict(data, { fireLevel = 3, forced = false, chase = 
 
 /** Should this roast get the human check? Only the rage personas, which promise to sound like the user. */
 export function wantsRage(config) {
-  const persona = PERSONAS[config.persona] || PERSONAS[DEFAULT_PERSONA];
-  return !!persona.rage;
+  return !!resolvePersona(config.persona).rage;
 }
 
 function rewriteNote(v, problems, { rage, lang, header }) {

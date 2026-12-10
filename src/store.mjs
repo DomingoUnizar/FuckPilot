@@ -34,19 +34,37 @@ export function withLock(fn) {
   }
 }
 
+const MAX_PINNED_MOMENTS = 100;
+
+function normalizePinnedMoments(list) {
+  if (!Array.isArray(list)) return [];
+  const seen = new Set();
+  const out = [];
+  for (const raw of list) {
+    const id = typeof raw === 'string' ? raw.trim() : String(raw || '').trim();
+    if (!id || seen.has(id)) continue;
+    seen.add(id);
+    out.push(id);
+  }
+  return out.length > MAX_PINNED_MOMENTS ? out.slice(-MAX_PINNED_MOMENTS) : out;
+}
+
 export function emptyState() {
-  return { version: 1, sessions: {}, dedupe: [], daily: {}, queue: {}, counters: {} };
+  return { version: 1, sessions: {}, dedupe: [], daily: {}, queue: {}, counters: {}, pinnedMoments: [] };
 }
 
 export function readState() {
   const s = readJSON(fpPaths().state, null);
   if (!s || typeof s !== 'object') return emptyState();
-  return { ...emptyState(), ...s };
+  const merged = { ...emptyState(), ...s };
+  merged.pinnedMoments = normalizePinnedMoments(merged.pinnedMoments);
+  return merged;
 }
 
 export function writeState(state) {
   // keep the state file small
   if (state.dedupe.length > 800) state.dedupe = state.dedupe.slice(-800);
+  state.pinnedMoments = normalizePinnedMoments(state.pinnedMoments);
   const cutoff = Date.now() - 14 * 86400e3;
   for (const [k, s] of Object.entries(state.sessions)) {
     if (!s.lastSeen) s.lastSeen = Date.now();
@@ -63,6 +81,18 @@ export function updateState(mutator) {
     const result = mutator(state);
     writeState(state);
     return result;
+  });
+}
+
+export function setMomentPinned(recordId, pinned = true) {
+  const id = String(recordId || '').trim();
+  if (!id) throw new Error('recordId is required');
+  const nextPinned = Boolean(pinned);
+  return updateState((state) => {
+    const current = normalizePinnedMoments(state.pinnedMoments).filter((item) => item !== id);
+    if (nextPinned) current.push(id);
+    state.pinnedMoments = current.length > MAX_PINNED_MOMENTS ? current.slice(-MAX_PINNED_MOMENTS) : current;
+    return { recordId: id, pinned: nextPinned, pinnedMoments: state.pinnedMoments };
   });
 }
 

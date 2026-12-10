@@ -365,13 +365,14 @@ test('tray: renders bilingual TTS toggle and stop speaking callbacks', async () 
   assert.ok(enStop);
 });
 
-test('cli: fuckpilot tts on|off|status and --version 0.3.0 work in isolated home', () => {
+test('cli: fuckpilot tts on|off|status and --version match package.json in isolated home', () => {
+  const pkgVersion = JSON.parse(fs.readFileSync('package.json', 'utf8')).version;
   const runCli = (args, lang = 'zh-CN') => execFileSync(process.execPath, ['bin/fuckpilot.mjs', ...args], {
     env: { ...process.env, ...env.env, FUCKPILOT_UI_LANG: lang },
     encoding: 'utf8',
   });
 
-  assert.equal(runCli(['--version']).trim(), '0.3.0');
+  assert.equal(runCli(['--version']).trim(), pkgVersion);
   assert.match(runCli(['help'], 'zh-CN'), /fuckpilot tts/);
   assert.match(runCli(['help'], 'en'), /fuckpilot tts/);
 

@@ -1,7 +1,8 @@
 import fs from 'node:fs';
 import { fpPaths } from './paths.mjs';
 import { readJSON, writeJSONAtomic, deepMerge, ensureDir } from './util.mjs';
-import { PERSONAS, FIRE_LEVELS, LANGUAGES, DEFAULT_PERSONA } from './catalog.mjs';
+import { PERSONAS, FIRE_LEVELS, LANGUAGES, DEFAULT_PERSONA, allPersonas } from './catalog.mjs';
+import { SHARE_THEMES } from './share.mjs';
 
 export const DEFAULT_CONFIG = {
   configVersion: 1,
@@ -49,6 +50,7 @@ export const DEFAULT_CONFIG = {
   desktopPet: false,
   desktopPetClickThrough: true,
   desktopPetPosition: null,
+  shareTheme: 'dark',
   tts: {
     enabled: false,
     engine: 'system',
@@ -157,7 +159,7 @@ export function sanitizeConfig(c) {
   out.enabled = c.enabled !== false;
   out.fireLevel = clampInt(c.fireLevel, 1, 5, d.fireLevel);
   out.angerMode = c.angerMode === 'progressive' ? 'progressive' : 'fixed';
-  out.persona = PERSONAS[c.persona] ? c.persona : d.persona;
+  out.persona = allPersonas()[c.persona] ? c.persona : d.persona;
   out.language = LANGUAGES[c.language] ? c.language : d.language;
   out.minSeverity = clampInt(c.minSeverity, 1, 5, d.minSeverity);
   out.maxChase = clampInt(c.maxChase, 0, 5, d.maxChase);
@@ -184,6 +186,7 @@ export function sanitizeConfig(c) {
   out.desktopPet = c.desktopPet === true;
   out.desktopPetClickThrough = c.desktopPetClickThrough !== false;
   out.desktopPetPosition = sanitizePosition(c.desktopPetPosition);
+  out.shareTheme = SHARE_THEMES[c.shareTheme] ? c.shareTheme : d.shareTheme;
   out.tts = sanitizeTts(c.tts, d.tts);
   if (!FIRE_LEVELS[out.fireLevel]) out.fireLevel = d.fireLevel;
   return out;

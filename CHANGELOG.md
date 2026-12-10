@@ -2,6 +2,21 @@
 
 All notable changes to FuckPilot are documented in this file.
 
+## v0.4.0
+
+### Moments Sharing Upgrade & Community Persona Workshop
+- Bumped package, desktop shell, and browser extension versions to `0.4.0`.
+- Upgraded share cards (`src/share.mjs`, `src/store.mjs`, `src/config.mjs`, `src/daemon/server.mjs`, `dashboard/`):
+  - Added 3 share themes (`SHARE_THEMES`: `dark`, `terminal`, `poster`) with `config.shareTheme` persistence, matching `#share-preview` CSS themes, and 2x Retina `renderShareCardCanvas(card, theme)` rendering.
+  - Added `pinnedMoments` persistence (max 100 IDs) via `setMomentPinned()` and `POST /api/share-cards/pin`, category filtering (`all | pinned | stubborn`) in `buildShareCards` and `#share-card`, `renderMomentsMarkdown()`, and `GET /api/share-cards/export?format=md|json`.
+  - Added `fuckpilot moments [--limit 5] [--md]` CLI command.
+- Added Community Persona Workshop (`src/workshop.mjs`, `src/paths.mjs`, `src/catalog.mjs`, `src/prompt.mjs`, `src/judge.mjs`, `src/daemon/server.mjs`, `dashboard/`, `bin/fuckpilot.mjs`):
+  - Defined `fuckpilot.persona.v1` schema, `validatePersonaPack()` (slug/reserved-ID checks, `scrub()`/`redactForSocial()` sanitization, prompt-injection and schema-tamper stripping), and `fp-persona:` share codes (`encodeShareCode` / `decodeShareCode`).
+  - Shipped 8 curated workshop packs (`cantonese_boss`, `code_reviewer_linus`, `pm_deadline`, `cyber_monk`, `sichuan_spicy`, `tokyo_senpai`, `qa_hunter`, `minimal_sniper`).
+  - Added `listInstalledPersonas()`, `installPersonaPack()`, `uninstallPersonaPack()` (resets active persona to default), and `exportPersonaPack()` (including strictly anonymized `'personal'` voice export without raw transcripts).
+  - Wired `allPersonas()` and `resolvePersona()` across `catalog.mjs`, `config.mjs`, `prompt.mjs`, `judge.mjs`, `server.mjs`, and `bin/fuckpilot.mjs` (`fuckpilot workshop [list|install|uninstall|export]`).
+  - Added `#workshop-card` (`社区人格工坊` / `Community Persona Workshop`) with curated browsing/search/tag filtering and custom pack creation/import/export in the dashboard.
+
 ## v0.3.0
 
 ### Voice Roasting (TTS) & Pet Lip-Sync

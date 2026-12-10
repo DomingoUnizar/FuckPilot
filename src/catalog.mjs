@@ -1,4 +1,8 @@
 // Personas, fire levels, languages and crime types. Shared by the prompt builder and the dashboard.
+import fs from 'node:fs';
+import path from 'node:path';
+import { fpPaths } from './paths.mjs';
+import { readJSON } from './util.mjs';
 
 // The default voice. `rage` personas follow the rules in 破甲提示词.md to the letter and get the
 // human check in judge.mjs (no customer-service lines, no incident report, actually swears); the others
@@ -156,6 +160,58 @@ export function codexAgentName(originator = '') {
   if (/desktop|app/i.test(o)) return 'Codex App';
   if (/exec|cli/i.test(o)) return 'Codex CLI';
   return 'Codex';
+}
+
+function readInstalledPersonaMap() {
+  const dir = fpPaths().personasDir;
+  let entries;
+  try {
+    entries = fs.readdirSync(dir, { withFileTypes: true });
+  } catch {
+    return {};
+  }
+  const out = {};
+  for (const entry of entries) {
+    if (!entry.isFile() || !entry.name.endsWith('.json')) continue;
+    const raw = readJSON(path.join(dir, entry.name), null);
+    if (!raw || typeof raw !== 'object' || Array.isArray(raw)) continue;
+    if (raw.schema !== 'fuckpilot.persona.v1') continue;
+    const id = typeof raw.id === 'string' ? raw.id.trim() : '';
+    if (!/^[a-z0-9][a-z0-9_-]{1,31}$/.test(id)) continue;
+    if (Object.prototype.hasOwnProperty.call(PERSONAS, id) || id === 'personal') continue;
+    if (typeof raw.style !== 'string' || !raw.style.trim()) continue;
+    out[id] = {
+      ...raw,
+      id,
+      name: raw.name && typeof raw.name === 'object' ? raw.name : { zh: id, en: id },
+      tagline: raw.tagline && typeof raw.tagline === 'object' ? raw.tagline : { zh: '', en: '' },
+      rage: raw.rage === true,
+      workshop: true,
+    };
+  }
+  return out;
+}
+
+export function allPersonas() {
+  const merged = { ...PERSONAS };
+  for (const [id, pack] of Object.entries(readInstalledPersonaMap())) {
+    if (!Object.prototype.hasOwnProperty.call(PERSONAS, id)) merged[id] = pack;
+  }
+  return merged;
+}
+
+export function resolvePersona(id, { includePersonal = true } = {}) {
+  if (id === 'personal') {
+    return includePersonal ? PERSONAS.personal : PERSONAS[DEFAULT_PERSONA];
+  }
+  if (id && Object.prototype.hasOwnProperty.call(PERSONAS, id)) {
+    return PERSONAS[id];
+  }
+  if (id) {
+    const installed = readInstalledPersonaMap()[id];
+    if (installed) return installed;
+  }
+  return PERSONAS[DEFAULT_PERSONA];
 }
 
 export function pick(obj, lang) {

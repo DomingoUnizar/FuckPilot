@@ -4,6 +4,12 @@ import { scrub } from './privacy.mjs';
 import { ADAPTER_NAMES, CRIMES } from './catalog.mjs';
 import { SLOGANS } from './brand.mjs';
 
+export const SHARE_THEMES = {
+  dark: { id: 'dark', name: { zh: '暗黑经典', en: 'Classic Dark' } },
+  terminal: { id: 'terminal', name: { zh: '终端极客', en: 'Terminal Geek' } },
+  poster: { id: 'poster', name: { zh: '烈焰海报', en: 'Flame Poster' } },
+};
+
 const REPO_URL_RE = /^https?:\/\/(?:www\.)?github\.com\/DomingoUnizar\/FuckPilot\b/i;
 const EMAIL_RE = /\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}\b/g;
 const IPV4_RE = /\b(?:(?:25[0-5]|2[0-4]\d|1?\d\d?)\.){3}(?:25[0-5]|2[0-4]\d|1?\d\d?)(?::\d{1,5})?\b/g;
@@ -96,7 +102,7 @@ export function formatWastedMinutes(record) {
   return { minutes, exactSec: null, estimated: true };
 }
 
-function buildCard(r, serial) {
+function buildCard(r, serial, { pinnedSet } = {}) {
   const tag = '#' + String(serial).padStart(4, '0');
   const project = r.cwd ? path.basename(String(r.cwd).replace(/[\\/]+$/, '')) : '';
   const rawQuote = r.claim || r.evidence || r.summary || '';
@@ -116,6 +122,8 @@ function buildCard(r, serial) {
         return next;
       })
     : [];
+  const hasStubborn = stubbornness.length > 0;
+  const pinned = pinnedSet ? pinnedSet.has(r.id) : false;
   const redactedCount = q.redactedCount + rst.redactedCount;
   const slogan = SLOGANS[0]?.en || 'Automate everything. Even your rage.';
   const crimeTextZh = crimes.map((c) => CRIMES[c]?.zh || c).join(' · ');
@@ -151,6 +159,8 @@ function buildCard(r, serial) {
     severity: r.severity || 0,
     crimes,
     stubbornness,
+    hasStubborn,
+    pinned,
     agentQuote: q.text,
     roast: rst.text,
     wastedMinutes: m,
@@ -163,21 +173,71 @@ function buildCard(r, serial) {
   };
 }
 
-function chronologicalRoasts(records = []) {
+function chronologicalRoasts(records = [], { pinnedIds = [] } = {}) {
+  const pinnedSet = new Set(Array.isArray(pinnedIds) ? pinnedIds.map((id) => String(id || '').trim()).filter(Boolean) : []);
   return (records || [])
     .filter((r) => r && r.verdict === 'roast' && r.source !== 'preview' && r.roast)
     .map((r, idx) => ({ r, idx }))
     .sort((a, b) => (a.r.ts || 0) - (b.r.ts || 0) || a.idx - b.idx)
-    .map(({ r }, i) => buildCard(r, i + 1));
+    .map(({ r }, i) => buildCard(r, i + 1, { pinnedSet }));
 }
 
-export function buildShareCards(records = [], { limit = 12 } = {}) {
-  const cards = chronologicalRoasts(records);
+export function buildShareCards(records = [], { limit = 12, pinnedIds = [], filter = 'all' } = {}) {
+  let cards = chronologicalRoasts(records, { pinnedIds });
+  if (filter === 'pinned') cards = cards.filter((c) => c.pinned);
+  else if (filter === 'stubborn') cards = cards.filter((c) => c.hasStubborn);
   cards.sort((a, b) => (b.ts || 0) - (a.ts || 0) || (b.severity || 0) - (a.severity || 0));
   return limit > 0 ? cards.slice(0, limit) : cards;
 }
 
-export function buildShareCardForRecord(records = [], recordId) {
+export function buildShareCardForRecord(records = [], recordId, { pinnedIds = [] } = {}) {
   if (!recordId) return null;
-  return chronologicalRoasts(records).find((c) => c.id === recordId) || null;
+  return chronologicalRoasts(records, { pinnedIds }).find((c) => c.id === recordId) || null;
+}
+
+export function renderMomentsMarkdown(cards = [], { lang = 'zh' } = {}) {
+  const isEn = String(lang || 'zh').toLowerCase().startsWith('en');
+  const list = Array.isArray(cards) ? cards : [];
+  const lines = [
+    isEn ? '# FuckPilot · AI Dumb Moments Compilation' : '# FuckPilot · AI 犯蠢名场面合集',
+    '',
+    isEn
+      ? `> ${list.length} redacted moment(s) · Paths, emails, IPs, and secrets stripped automatically.`
+      : `> 共 ${list.length} 条已脱敏名场面 · 路径、邮箱、IP 与密钥已自动打码。`,
+    '',
+  ];
+
+  if (!list.length) {
+    lines.push(isEn ? '_No matching moments yet._' : '_暂无符合条件的名场面记录。_');
+    return lines.join('\n') + '\n';
+  }
+
+  for (const card of list) {
+    const tag = card.tag || `#${String(card.serial || 0).padStart(4, '0')}`;
+    const agent = redactForSocial(card.agentName || 'AI').text;
+    const pinBadge = card.pinned ? (isEn ? ' · ⭐ Pinned' : ' · ⭐ 已收藏') : '';
+    const crimes = Array.isArray(card.crimes) && card.crimes.length
+      ? card.crimes.map((c) => (isEn ? CRIMES[c]?.en : CRIMES[c]?.zh) || c).join(' · ')
+      : '';
+    const wasted = card.wastedLabel
+      ? (isEn ? card.wastedLabel.en : card.wastedLabel.zh)
+      : (isEn ? `${card.wastedMinutes || 1} min` : `${card.wastedMinutes || 1} 分钟`);
+    const when = card.ts ? new Date(card.ts).toISOString().slice(0, 16).replace('T', ' ') : '';
+    const quote = card.agentQuote ? redactForSocial(card.agentQuote).text : '';
+    const roast = redactForSocial(card.roast || '').text;
+
+    lines.push(`## ${tag} · ${agent}${pinBadge}`);
+    const meta = [
+      when ? (isEn ? `Time: ${when}` : `时间：${when}`) : '',
+      crimes ? (isEn ? `Crimes: ${crimes}` : `罪名：${crimes}`) : '',
+      card.hasStubborn ? (isEn ? 'Stubbornness detected' : '命中嘴硬话术') : '',
+      isEn ? `Wasted: ${wasted}` : `浪费：${wasted}`,
+    ].filter(Boolean);
+    lines.push(`- ${meta.join(' | ')}`);
+    if (quote) lines.push(isEn ? `- **AI said:** "${quote}"` : `- **AI 原话：**「${quote}」`);
+    lines.push(isEn ? `- **FuckPilot:** "${roast}"` : `- **FuckPilot 开喷：**「${roast}」`);
+    lines.push('');
+  }
+
+  return lines.join('\n').trimEnd() + '\n';
 }

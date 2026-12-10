@@ -102,6 +102,64 @@
       <div id="voice-evolution" class="voice-evo"></div>
     </section>
 
+    <section id="workshop-card" class="card" aria-labelledby="workshop-title">
+      <div class="card-head workshop-head">
+        <h2 id="workshop-title" data-i18n="workshopTitle">社区人格工坊</h2>
+        <span id="workshop-count" class="pill">0</span>
+      </div>
+      <p class="sub" data-i18n="workshopSub">浏览、安装社区精选人格包，或创作并导出分享码，实时热插拔切换骂风。</p>
+      <div class="workshop-tabs" role="tablist">
+        <button id="workshop-tab-curated" class="btn small" type="button" role="tab" aria-selected="true" data-i18n="workshopTabCurated">社区精选</button>
+        <button id="workshop-tab-create" class="btn small ghost" type="button" role="tab" aria-selected="false" data-i18n="workshopTabCreate">创作与导入</button>
+      </div>
+      <div id="workshop-curated-pane">
+        <div class="workshop-controls">
+          <input id="workshop-search" type="search" placeholder="搜索人格名称、标签或简介…" aria-label="搜索人格">
+          <div id="workshop-tags" class="pills small"></div>
+        </div>
+        <div id="workshop-grid" class="workshop-grid"></div>
+      </div>
+      <div id="workshop-create-pane" hidden>
+        <div class="workshop-split">
+          <div class="workshop-box">
+            <h3 data-i18n="workshopImportTitle">导入分享码或 JSON</h3>
+            <textarea id="workshop-import-input" class="voice-textarea" placeholder="粘贴 fp-persona:... 分享码或 JSON 人格包…"></textarea>
+            <div class="workshop-actions">
+              <button id="workshop-import-btn" class="btn small" type="button" data-i18n="workshopImportBtn">导入并安装</button>
+              <button id="workshop-export-personal" class="btn small ghost" type="button" data-i18n="workshopExportPersonal">导出个人嘴替为匿名分享码</button>
+            </div>
+            <div id="workshop-export-box" class="workshop-export-box" hidden>
+              <code id="workshop-export-code" class="workshop-code"></code>
+              <button id="workshop-export-copy" class="btn small ghost" type="button" data-i18n="workshopCopyCode">复制分享码</button>
+            </div>
+          </div>
+          <form id="workshop-create-form" class="workshop-box">
+            <h3 data-i18n="workshopCreateTitle">创作自定义人格包</h3>
+            <div class="workshop-form-grid">
+              <label><span data-i18n="workshopFieldId">人格 ID (slug)</span><input id="ws-id" type="text" required pattern="[a-z0-9][a-z0-9_\-]{1,31}" placeholder="my_roaster"></label>
+              <label><span data-i18n="workshopFieldAuthor">作者</span><input id="ws-author" type="text" placeholder="community"></label>
+              <label><span data-i18n="workshopFieldNameZh">中文名称</span><input id="ws-name-zh" type="text" required placeholder="毒舌架构师"></label>
+              <label><span data-i18n="workshopFieldNameEn">英文名称</span><input id="ws-name-en" type="text" placeholder="Snarky Architect"></label>
+              <label><span data-i18n="workshopFieldTagZh">中文简介</span><input id="ws-tag-zh" type="text" placeholder="一句话说明骂风"></label>
+              <label><span data-i18n="workshopFieldTagEn">英文简介</span><input id="ws-tag-en" type="text" placeholder="One-line tagline"></label>
+            </div>
+            <label class="workshop-field"><span data-i18n="workshopFieldTags">标签（逗号分隔）</span><input id="ws-tags" type="text" placeholder="engineering, sharp"></label>
+            <label class="workshop-field"><span data-i18n="workshopFieldStyle">核心说话风格（Prompt 指令）</span><textarea id="ws-style" class="voice-textarea" required placeholder="描述人格的语气、口吻和吐槽重点…"></textarea></label>
+            <label class="workshop-field"><span data-i18n="workshopFieldCatch">口头禅（逗号或换行分隔）</span><input id="ws-catchphrases" type="text" placeholder="测试呢, 别画饼"></label>
+            <label class="workshop-field"><span data-i18n="workshopFieldExamples">语气示例（换行分隔）</span><textarea id="ws-examples" class="voice-textarea small" placeholder="连测试都不跑就交差？"></textarea></label>
+            <label class="workshop-field"><span data-i18n="workshopFieldAvoid">绝对避免（逗号或换行分隔）</span><input id="ws-avoid" type="text" placeholder="客套话, 客服腔"></label>
+            <div class="row">
+              <span class="row-title" data-i18n="workshopFieldRage">暴躁人性检查（要求口语化开喷）</span>
+              <button id="ws-rage" class="check" type="button" role="switch" aria-checked="false"></button>
+            </div>
+            <div class="workshop-actions">
+              <button id="ws-create-submit" class="btn small" type="submit" data-i18n="workshopCreateBtn">创建并安装</button>
+            </div>
+          </form>
+        </div>
+      </div>
+    </section>
+
     <section id="report-card" class="card" aria-labelledby="report-title">
       <div class="card-head report-head">
         <h2 id="report-title" data-i18n="reportTitle">每日受气报告</h2>
@@ -263,11 +321,25 @@
         </div>
       </div>
       <p class="sub" data-i18n="shareSub">自动脱敏路径、邮箱、IP 与密钥，把 AI 犯蠢名场面一键生成传播卡片。</p>
-      <div id="share-preview" class="share-surface"></div>
+      <div class="share-toolbar">
+        <div id="share-filters" class="pills small" role="group" aria-label="名场面筛选">
+          <button type="button" data-share-filter="all" aria-pressed="true" data-i18n="shareFilterAll">全部</button>
+          <button type="button" data-share-filter="pinned" aria-pressed="false" data-i18n="shareFilterPinned">已收藏</button>
+          <button type="button" data-share-filter="stubborn" aria-pressed="false" data-i18n="shareFilterStubborn">嘴硬名场面</button>
+        </div>
+        <div id="share-themes" class="pills small" role="radiogroup" aria-label="卡片主题">
+          <button type="button" role="radio" data-share-theme="dark" aria-checked="true" data-i18n="shareThemeDark">暗黑</button>
+          <button type="button" role="radio" data-share-theme="terminal" aria-checked="false" data-i18n="shareThemeTerminal">终端</button>
+          <button type="button" role="radio" data-share-theme="poster" aria-checked="false" data-i18n="shareThemePoster">海报</button>
+        </div>
+      </div>
+      <div id="share-preview" class="share-surface theme-dark"></div>
       <div class="share-actions">
         <button id="share-save" class="btn small" type="button" data-i18n="shareSave">保存分享卡片</button>
         <button id="share-copy-img" class="btn small ghost" type="button" data-i18n="shareCopyImg">复制图片</button>
         <button id="share-copy-text" class="btn small ghost" type="button" data-i18n="shareCopyText">复制文案</button>
+        <button id="share-pin" class="btn small ghost" type="button" aria-pressed="false" data-i18n="sharePin">收藏</button>
+        <button id="share-export-md" class="btn small ghost" type="button" data-i18n="shareExportMd">导出合集 (.md)</button>
       </div>
     </section>
 

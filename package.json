@@ -1,6 +1,6 @@
 {
   "name": "fuckpilot",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "description": "You prompt. The agent screws up. FuckPilot cusses it out for you. Automatic, context-aware roasting of AI coding agents (Claude Code, Codex, ChatGPT Work, Antigravity, ChatGPT, Claude).",
   "type": "module",
   "bin": {
