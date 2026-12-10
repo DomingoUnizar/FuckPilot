@@ -7,6 +7,10 @@ import { daemonInfo, ping } from './installer.mjs';
 import { HOOK_ADAPTERS, WEB_ADAPTERS } from './adapters/index.mjs';
 import { defaultScriptPath, isOurCommand, isValidNodeCommand, readConfigJSON } from './adapters/common.mjs';
 import { verifyKey } from './deepseek.mjs';
+import { detectSystemTts } from './tts.mjs';
+import { listInstalledPersonas } from './workshop.mjs';
+import { scrub } from './privacy.mjs';
+import { redactForSocial } from './share.mjs';
 
 function readPackageVersion() {
   try {
@@ -40,6 +44,7 @@ function extractAdapterCommands(adapter) {
   for (const groups of Object.values(doc.hooks)) {
     if (!Array.isArray(groups)) continue;
     for (const group of groups) {
+      if (isOurCommand(group?.command)) cmds.push(group.command);
       if (!Array.isArray(group?.hooks)) continue;
       for (const hook of group.hooks) {
         if (isOurCommand(hook?.command)) cmds.push(hook.command);
@@ -50,6 +55,18 @@ function extractAdapterCommands(adapter) {
     }
   }
   return cmds;
+}
+
+function runRedactionSelfTest() {
+  const probe = 'key=sk-testkeytestkeytestkey path=C:\\Users\\alice\\secret.txt email=alice@example.com ip=192.168.1.55';
+  const scrubbed = scrub(probe);
+  const social = redactForSocial(scrubbed).text;
+  const leaked =
+    social.includes('sk-testkeytestkeytestkey') ||
+    social.includes('alice@example.com') ||
+    social.includes('192.168.1.55') ||
+    /C:\\Users\\alice/i.test(social);
+  return { ok: !leaked };
 }
 
 /** Run local diagnostics across runtime, config schema, daemon, key, and wired adapters. */
@@ -257,6 +274,29 @@ export async function runDoctor({ verifyRemote = false } = {}) {
     });
   }
 
+  const sysTts = detectSystemTts();
+  const tts = {
+    enabled: Boolean(cfg.tts?.enabled),
+    engine: cfg.tts?.engine || 'system',
+    available: Boolean(sysTts.available),
+    backend: sysTts.backend || 'none',
+  };
+  const installedPacks = listInstalledPersonas();
+  const workshop = { installedCount: installedPacks.length };
+  const hookList = Array.isArray(cfg.webhooks) ? cfg.webhooks : [];
+  const webhooks = {
+    total: hookList.length,
+    enabled: hookList.filter((w) => w && w.enabled !== false).length,
+  };
+  const redactionSelfTest = runRedactionSelfTest();
+  if (!redactionSelfTest.ok) {
+    issues.push({
+      severity: 'error',
+      code: 'redaction_self_test_failed',
+      message: 'Redaction self-test failed to strip synthetic secrets or paths',
+    });
+  }
+
   const ok = configValid && issues.every((i) => i.severity !== 'error');
   return {
     ok,
@@ -266,6 +306,10 @@ export async function runDoctor({ verifyRemote = false } = {}) {
     daemon,
     keyPresent,
     configVersion,
+    tts,
+    workshop,
+    webhooks,
+    redactionSelfTest,
     adapters,
     issues,
   };

@@ -98,13 +98,38 @@ Not run: **ChatGPT Work**. The ChatGPT workspace on this machine is out of credi
 | Global hotkey | WM_HOTKEY to the helper reaches `/api/roast-now` |
 | Release scan (`node scripts/release-scan.mjs`) over working tree and history | clean; reads the working tree directly and detects Claude dash-encoded paths; scrubbed a leaked Claude project path in `docs/demo/runs/claude-code-lazy-en.json` |
 | Demo media (`hero.*` and `demo.*`, EN + zh-CN) | Re-recorded all four sets (`hero.png`/`hero.gif`, `hero.zh-CN.png`/`hero.zh-CN.gif`, `demo.mp4`/`demo.gif`, `demo.zh-CN.mp4`/`demo.zh-CN.gif`) after scrubbing `claude-code-lazy-en.json` and updating the repository URL to `DomingoUnizar/FuckPilot`; reviewed frame by frame for readability and zero personal info |
-| Package & version (`0.1.0-alpha`) | `npm pack --dry-run` lists 55 release files (`bin/`, `src/`, `prompts/`, `dashboard/`, `extension/`, `scripts/`, READMEs, `LICENSE`, `package.json`) with no `test/` or `docs/` |
-| Local deploy & doctor | Re-installed `0.1.0-alpha` to `~/.fuckpilot`; Claude Code, Codex and Antigravity all wired; DeepSeek `deepseek-flash` ok; dashboard returns HTTP 200 |
+| Package & version (`1.0.0`) | `package.json`, `desktop/package.json`, `extension/manifest.json` bumped to `1.0.0` |
+| Local deploy & doctor | `runDoctor()` covers Node runtime, config schema v1, daemon, key, all 9 adapters, TTS backend, workshop pack count, webhooks, and redaction self-test |
 | Hook overhead | about 75 ms per hook call |
+
+## 4. v0.1.1 → v1.0.0 Feature & Adapter Verification Matrix
+
+### Feature Progression (`v0.1.1` → `v1.0.0`)
+
+- **v0.1.1**: Desktop installers (Windows NSIS, macOS DMG, Linux AppImage/deb) with bundled Node runtime, SHA-256 auto-updater, UTF-8 Windows `.cmd` shim, `configVersion: 1` migration, and `fuckpilot doctor`.
+- **v0.2.0**: Progressive anger meter (`anger.mjs`), opt-in local personal voice evolution (`voice.mjs`), context-aware stubbornness detector (`stubborn.mjs`), and daily rage report (`report-card`).
+- **v0.3.0**: Cross-platform TTS voice roasting (`tts.mjs`) supporting OS-native speech, browser speechSynthesis, and custom OpenAI-compatible endpoints, plus interactive translucent desktop floating pet (`pet.mjs`, `pet.html`) with lip-sync.
+- **v0.4.0**: 3-theme social share cards (`dark`, `terminal`, `poster`), pinned moments + `.md`/`.json` compilation export (`share.mjs`), and Community Persona Workshop (`workshop.mjs`) with 8 curated packs, `fp-persona:` share codes, and prompt-injection defense.
+- **v1.0.0**: Expanded 9-adapter ecosystem (Cursor, Gemini CLI, Gemini Web, DeepSeek Chat Web), open `POST /api/adapter/turn` API, redacted outbound webhooks (`webhook.mjs` for Discord/Slack/Feishu/DingTalk/Generic), portable `fuckpilot.bundle.v1` backup/restore (`backup.mjs`, key-free), and enhanced `runDoctor()` + `#ecosystem-card`.
+
+### Honest Adapter Verification Status
+
+| Adapter | Channel / Config | Verification Method | Notes |
+|---|---|---|---|
+| **Claude Code** | `~/.claude/settings.json` (`Stop`, `PostToolUse`, `UserPromptSubmit`) | **Real CLI + Real DeepSeek** (`test/e2e/claude-code.e2e.mjs`, `natural.mjs`) + unit/hook contract tests | Verified live end-to-end in ZH and EN |
+| **Codex (CLI / IDE / App)** | `~/.codex/hooks.json` (`Stop`, `PostToolUse`, `UserPromptSubmit`) | **Real CLI + Real DeepSeek** (`natural.mjs`) + unit/hook contract tests | Verified live end-to-end including mid-turn loop detection & SHA-256 approval stability |
+| **ChatGPT Work (local)** | Codex hooks (`codexAgentName` originator detection) | **Unit & transcript parser tests** (not run live) | Local workspace credits unavailable; shares verified Codex hook pipeline |
+| **Cursor** | `~/.cursor/hooks.json` (`stop`, `afterShellExecution`, `beforeSubmitPrompt`) | **Unit & CLI hook contract tests** (`ecosystem-v100.test.mjs`) | Verified hook install/preserve/uninstall, `followup_message` Stop output, and `afterShellExecution` |
+| **Gemini CLI** | `~/.gemini/settings.json` (`AfterAgent`, `AfterTool`, `BeforeAgent`) | **Unit & CLI hook contract tests** (`ecosystem-v100.test.mjs`) | Verified isolated from Antigravity `config/hooks.json`, `decision: block` output, and preservation |
+| **Antigravity (App / CLI)** | `~/.gemini/config/hooks.json` (`fuckpilot.Stop`) | **Unit & transcript parser tests** (`adapters.test.mjs`, `transcripts.test.mjs`) | Hook format & payload parsing verified; live app run skipped to avoid modifying active user threads |
+| **ChatGPT / ChatGPT Work (Web)** | Extension (`extension/content/chatgpt.js`) | **Playwright headless Chromium replica E2E** (`test/browser/extension.test.mjs`) | Real extension + ProseMirror + real daemon; live site gated by Cloudflare |
+| **Claude (Web)** | Extension (`extension/content/claude.js`) | **Playwright headless Chromium replica E2E** (`test/browser/extension.test.mjs`) | Real extension + ProseMirror + real daemon; live site requires login |
+| **Gemini (Web)** | Extension (`extension/content/gemini.js`) | **Playwright headless Chromium replica E2E** (`test/browser/extension.test.mjs`) | Real extension + ProseMirror + real daemon against Gemini DOM replica |
+| **DeepSeek Chat (Web)** | Extension (`extension/content/deepseek.js`) | **Playwright headless Chromium replica E2E** (`test/browser/extension.test.mjs`) | Real extension + textarea/composer + real daemon against DeepSeek DOM replica |
 
 ## Not covered
 
 | Item | Why |
 |---|---|
-| Live chatgpt.com / claude.ai | Cloudflare blocks headless browsers; Claude needs a login. Covered by the replica test; needs one check in a real browser with the extension loaded. |
-| Antigravity live run | Would create a conversation in the user's Antigravity app. Hook format covered by unit tests; the hook is wired. |
+| Live `chatgpt.com` / `claude.ai` / `gemini.google.com` / `chat.deepseek.com` | Cloudflare / login gates block headless automation; covered by Playwright replica E2E tests with the real unpacked extension. |
+| Live Cursor / Gemini CLI / Antigravity app runs | Avoided mutating active IDE/agent sessions on the dev host; hook schemas, commands, and stdin/stdout contracts are covered by isolated unit and subprocess tests. |

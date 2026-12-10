@@ -313,8 +313,26 @@ export function parseAntigravity(lines) {
 
 export function parseTranscript(adapter, file) {
   const lines = readJSONLTail(file);
-  if (adapter === 'claude-code') return parseClaudeCode(lines);
+  if (adapter === 'claude-code' || adapter === 'cursor') return parseClaudeCode(lines);
   if (adapter === 'codex') return parseCodex(lines);
   if (adapter === 'antigravity') return parseAntigravity(lines);
+  if (adapter === 'gemini-cli') {
+    const cc = parseClaudeCode(lines);
+    if (cc.items.length > 0) return cc;
+    if (lines.length === 1 && Array.isArray(lines[0]?.messages)) {
+      const items = [];
+      let model = null;
+      for (const m of lines[0].messages) {
+        if (!m || typeof m !== 'object') continue;
+        if (m.model) model = m.model;
+        const text = textOf(m.content ?? m.text);
+        if (!text.trim()) continue;
+        if (m.type === 'user' || m.role === 'user') items.push({ kind: 'user', text, human: !isFP(text), fromFuckPilot: isFP(text) });
+        else if (m.type === 'gemini' || m.type === 'model' || m.role === 'model' || m.role === 'assistant') items.push({ kind: 'assistant', text });
+      }
+      return { items, model };
+    }
+    return { items: [], model: null };
+  }
   return { items: [], model: null };
 }

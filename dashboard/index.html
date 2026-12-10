@@ -377,6 +377,78 @@
       </details>
     </section>
 
+    <section id="ecosystem-card" class="card" aria-labelledby="ecosystem-title">
+      <div class="card-head">
+        <h2 id="ecosystem-title" data-i18n="ecoTitle">跨平台开放生态</h2>
+        <span id="eco-adapter-count" class="pill">9</span>
+      </div>
+      <p class="sub" data-i18n="ecoSub">支持 9 大智能体通道、脱敏 Webhook 推送、便携配置迁移与开放 Adapter API。</p>
+
+      <div class="eco-section">
+        <div class="eco-section-head">
+          <h3 data-i18n="ecoWebhookTitle">脱敏 Webhook 推送</h3>
+          <span class="tag grey" data-i18n="ecoWebhookBadge">仅支持 HTTPS / 本机回环</span>
+        </div>
+        <div id="webhook-list" class="eco-wh-list"></div>
+        <form id="webhook-form" class="eco-wh-form">
+          <div class="eco-wh-grid">
+            <label><span data-i18n="ecoWhName">名称</span><input id="wh-name" type="text" placeholder="Team Discord"></label>
+            <label><span data-i18n="ecoWhFormat">平台格式</span>
+              <select id="wh-format">
+                <option value="discord">Discord</option>
+                <option value="slack">Slack</option>
+                <option value="feishu">Feishu / 飞书</option>
+                <option value="dingtalk">DingTalk / 钉钉</option>
+                <option value="generic">Generic JSON</option>
+              </select>
+            </label>
+            <label><span data-i18n="ecoWhSeverity">最低严重度</span>
+              <select id="wh-severity">
+                <option value="1">1</option>
+                <option value="2" selected>2</option>
+                <option value="3">3</option>
+                <option value="4">4</option>
+                <option value="5">5</option>
+              </select>
+            </label>
+          </div>
+          <div class="eco-wh-url-row">
+            <input id="wh-url" type="url" autocomplete="off" spellcheck="false" placeholder="https://discord.com/api/webhooks/..." aria-label="Webhook URL">
+            <button id="wh-add" class="btn small" type="submit" data-i18n="ecoWhAdd">添加 Webhook</button>
+          </div>
+          <p id="wh-err" class="err" role="alert"></p>
+        </form>
+      </div>
+
+      <div class="eco-section">
+        <div class="eco-section-head">
+          <h3 data-i18n="ecoBackupTitle">便携配置备份与恢复</h3>
+          <span class="tag pass" data-i18n="ecoBackupBadge">不含 API Key</span>
+        </div>
+        <p class="fine" data-i18n="ecoBackupHint">导出人格包、个人嘴替、火力与防失控配置，跨 Windows / macOS / Linux 一键迁移。</p>
+        <div class="eco-actions">
+          <button id="backup-export" class="btn small" type="button" data-i18n="ecoBackupExport">导出便携配置 (.json)</button>
+          <label class="btn small ghost voice-file-label">
+            <input id="backup-import-file" type="file" accept=".json" hidden>
+            <span data-i18n="ecoBackupImport">导入配置备份 (.json)</span>
+          </label>
+        </div>
+        <p id="eco-backup-status" class="fine"></p>
+      </div>
+
+      <div class="eco-section">
+        <div class="eco-section-head">
+          <h3 data-i18n="ecoApiTitle">开放 Adapter API 与系统体检</h3>
+          <button id="eco-doctor-btn" class="btn small ghost" type="button" data-i18n="ecoDoctorBtn">系统体检 (Doctor)</button>
+        </div>
+        <pre id="eco-api-snippet" class="eco-code"></pre>
+        <div class="eco-actions">
+          <button id="eco-copy-api" class="btn small ghost" type="button" data-i18n="ecoCopyApi">复制 API 调用示例</button>
+        </div>
+        <div id="eco-doctor-result" class="eco-doctor-box" hidden></div>
+      </div>
+    </section>
+
     <section id="desktop-app" class="card desktop-card" aria-labelledby="desktop-app-title" hidden></section>
 
     <footer class="foot">

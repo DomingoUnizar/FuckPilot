@@ -2,6 +2,24 @@
 
 All notable changes to FuckPilot are documented in this file.
 
+## v1.0.0
+
+### Mature Cross-Platform AI Roast Ecosystem
+- Bumped package, desktop shell, and browser extension versions to `1.0.0`.
+- Expanded Adapter Ecosystem to 9 total adapters (`src/paths.mjs`, `src/adapters/cursor.mjs`, `src/adapters/gemini-cli.mjs`, `src/adapters/index.mjs`, `src/catalog.mjs`, `src/config.mjs`, `extension/`):
+  - Added **Cursor** hook adapter (`~/.cursor/hooks.json` with `stop` `followup_message`, `afterShellExecution`, `beforeSubmitPrompt`, backup & existing-hook preservation).
+  - Added **Gemini CLI** hook adapter (`~/.gemini/settings.json` with `AfterAgent` `decision: block`, `AfterTool`, `BeforeAgent`, completely isolated from Antigravity's `~/.gemini/config/hooks.json`).
+  - Expanded the Chrome/Edge browser extension with **Gemini Web** (`https://gemini.google.com/*`, `gemini-web`) and **DeepSeek Chat** (`https://chat.deepseek.com/*`, `deepseek-web`) content scripts and daemon `/api/web/*` routing.
+- Added Open Ecosystem API (`POST /api/adapter/turn` in `src/daemon/server.mjs`) allowing VS Code, Windsurf, Cline, Aider, OpenCode, and custom tools to submit turns for judging and delivery tracking.
+- Added Redacted Outbound Webhooks (`src/webhook.mjs`, `src/config.mjs`, `src/daemon/server.mjs`):
+  - Supports `generic`, `discord`, `slack`, `feishu`, and `dingtalk` payloads, opt-in by default (`webhooks: []`).
+  - Enforces HTTPS-only or loopback `http://127.0.0.1` / `http://localhost` URLs (blocking SSRF/metadata/embedded-credential URLs), scrubs all fields via `scrub()` + `redactForSocial()`, and masks webhook URLs in redacted snapshots (`exportSnapshot(..., { redact: true })`).
+  - Added `POST /api/webhooks/test` and automatic non-blocking dispatch on new roasts.
+- Added Portable Cross-OS Backup & Restore (`src/backup.mjs`, `GET /api/backup/export`, `POST /api/backup/import`, `fuckpilot backup [export [file]|import <file>]`):
+  - Exports `fuckpilot.bundle.v1` bundles containing sanitized config, `voiceProfile`, `pinnedMoments`, and installed `~/.fuckpilot/personas/*.json` packs, strictly excluding `secrets.json` API keys and machine-local paths/webhooks.
+- Enhanced `runDoctor()` (`src/doctor.mjs`, `GET /api/doctor`, `fuckpilot doctor --json`) to validate all 9 adapters (including Cursor & Gemini CLI), TTS backend availability, installed workshop pack count, webhook counts, `configVersion`, and a live redaction self-test.
+- Added `#ecosystem-card` (`跨平台开放生态` / `Cross-Platform Ecosystem`) to the dashboard (`dashboard/`) with Webhook management, 1-click portable bundle export/import, Open Adapter API snippet copy, and inline System Doctor diagnostics.
+
 ## v0.4.0
 
 ### Moments Sharing Upgrade & Community Persona Workshop

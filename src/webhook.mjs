@@ -1,0 +1,235 @@
+// Outbound redacted webhooks for Discord, Slack, Feishu, DingTalk, and Generic JSON.
+// Enforces HTTPS-only (or loopback HTTP for local testing) and scrubs all text via scrub + redactForSocial.
+import path from 'node:path';
+import { scrub } from './privacy.mjs';
+import { redactForSocial } from './share.mjs';
+import { ADAPTER_NAMES, CRIMES } from './catalog.mjs';
+import { newId } from './util.mjs';
+
+export const WEBHOOK_FORMATS = ['generic', 'discord', 'slack', 'feishu', 'dingtalk'];
+
+const LOOPBACK_HOSTS = new Set(['127.0.0.1', 'localhost', '::1', '[::1]']);
+const BLOCKED_HOSTS = new Set(['0.0.0.0', '169.254.169.254', 'metadata.google.internal', 'metadata']);
+
+export function validateWebhookUrl(rawUrl) {
+  const raw = String(rawUrl || '').trim();
+  if (!raw) return { ok: false, error: 'Webhook URL is required' };
+  let u;
+  try {
+    u = new URL(raw);
+  } catch {
+    return { ok: false, error: 'Invalid webhook URL' };
+  }
+  if (u.username || u.password) {
+    return { ok: false, error: 'Webhook URL must not contain embedded credentials' };
+  }
+  const host = u.hostname.toLowerCase();
+  if (!host || BLOCKED_HOSTS.has(host)) {
+    return { ok: false, error: 'Webhook host is not allowed' };
+  }
+  if (u.protocol === 'https:') {
+    if (/^169\.254\./.test(host)) return { ok: false, error: 'Link-local webhook host is not allowed' };
+    return { ok: true, url: u.toString() };
+  }
+  if (u.protocol === 'http:') {
+    if (LOOPBACK_HOSTS.has(host)) return { ok: true, url: u.toString() };
+    return { ok: false, error: 'Only https:// or loopback http://127.0.0.1 / http://localhost webhooks are allowed' };
+  }
+  return { ok: false, error: `Unsupported webhook protocol: ${u.protocol}` };
+}
+
+function clampSeverity(v, fallback = 2) {
+  const n = Math.round(Number(v));
+  if (!Number.isFinite(n)) return fallback;
+  return Math.min(5, Math.max(1, n));
+}
+
+export function sanitizeWebhooks(list, { strict = false } = {}) {
+  if (!Array.isArray(list)) {
+    if (strict && list !== undefined) throw new Error('webhooks must be an array');
+    return [];
+  }
+  const out = [];
+  for (const item of list.slice(0, 20)) {
+    if (!item || typeof item !== 'object' || Array.isArray(item)) {
+      if (strict) throw new Error('Each webhook must be an object');
+      continue;
+    }
+    const check = validateWebhookUrl(item.url);
+    if (!check.ok) {
+      if (strict) throw new Error(check.error);
+      continue;
+    }
+    const format = WEBHOOK_FORMATS.includes(item.format) ? item.format : 'generic';
+    let hostLabel = '';
+    try { hostLabel = new URL(check.url).hostname; } catch {}
+    const name = String(item.name || '').trim().slice(0, 60) || hostLabel || format;
+    const rawId = typeof item.id === 'string' ? item.id.trim().replace(/[^a-zA-Z0-9_-]/g, '') : '';
+    out.push({
+      id: rawId || newId('wh'),
+      name,
+      url: check.url,
+      format,
+      enabled: item.enabled !== false,
+      minSeverity: clampSeverity(item.minSeverity, 2),
+    });
+  }
+  return out;
+}
+
+function scrubField(text, project = '') {
+  return redactForSocial(scrub(String(text ?? '')), { project }).text.trim();
+}
+
+export function formatWebhookPayload(webhook, record = {}) {
+  const project = record.cwd ? path.basename(String(record.cwd).replace(/[\\/]+$/, '')) : '';
+  const agentName = scrubField(record.agentName || ADAPTER_NAMES[record.adapter] || record.adapter || 'AI', project) || 'AI';
+  const agentQuote = scrubField(record.claim || record.evidence || record.summary || '', project);
+  const roast = scrubField(record.roast || record.message || '', project);
+  const whyMad = scrubField(record.whyMad || '', project);
+  const severity = clampSeverity(record.severity, 3);
+  const crimes = Array.isArray(record.crimes) ? record.crimes.map((c) => CRIMES[c]?.zh || String(c)) : [];
+  const format = WEBHOOK_FORMATS.includes(webhook?.format) ? webhook.format : 'generic';
+  const title = `🔥 FuckPilot · ${agentName} (${severity}/5)`;
+
+  if (format === 'discord') {
+    const fields = [];
+    if (crimes.length) fields.push({ name: '罪名', value: crimes.join(' · '), inline: true });
+    if (agentQuote) fields.push({ name: 'AI 原话', value: agentQuote.slice(0, 1000) });
+    if (whyMad) fields.push({ name: '火点', value: whyMad.slice(0, 1000) });
+    return {
+      username: 'FuckPilot',
+      content: `${title}\n${roast}`,
+      embeds: [
+        {
+          title,
+          description: roast.slice(0, 2000),
+          color: 0xe5484d,
+          fields,
+          footer: { text: 'FuckPilot · Redacted Webhook' },
+        },
+      ],
+    };
+  }
+
+  if (format === 'slack') {
+    const lines = [
+      `*${title}*`,
+      crimes.length ? `*罪名:* ${crimes.join(' · ')}` : '',
+      agentQuote ? `*AI:* > ${agentQuote}` : '',
+      `*FuckPilot:* ${roast}`,
+      whyMad ? `_原因: ${whyMad}_` : '',
+    ].filter(Boolean);
+    return {
+      text: lines.join('\n'),
+      blocks: [
+        {
+          type: 'section',
+          text: { type: 'mrkdwn', text: lines.join('\n').slice(0, 2900) },
+        },
+      ],
+    };
+  }
+
+  if (format === 'feishu') {
+    const mdLines = [
+      crimes.length ? `**罪名：** ${crimes.join(' · ')}` : '',
+      agentQuote ? `**AI 原话：** ${agentQuote}` : '',
+      `**FuckPilot：** ${roast}`,
+      whyMad ? `**原因：** ${whyMad}` : '',
+    ].filter(Boolean);
+    return {
+      msg_type: 'interactive',
+      card: {
+        header: {
+          template: 'red',
+          title: { tag: 'plain_text', content: title },
+        },
+        elements: [
+          {
+            tag: 'markdown',
+            content: mdLines.join('\n'),
+          },
+        ],
+      },
+    };
+  }
+
+  if (format === 'dingtalk') {
+    const mdLines = [
+      `### ${title}`,
+      crimes.length ? `- **罪名**：${crimes.join(' · ')}` : '',
+      agentQuote ? `- **AI 原话**：${agentQuote}` : '',
+      `- **FuckPilot**：${roast}`,
+      whyMad ? `- **原因**：${whyMad}` : '',
+    ].filter(Boolean);
+    return {
+      msgtype: 'markdown',
+      markdown: {
+        title,
+        text: mdLines.join('\n'),
+      },
+    };
+  }
+
+  return {
+    event: 'fuckpilot.roast',
+    version: 1,
+    ts: record.ts || Date.now(),
+    severity,
+    crimes: Array.isArray(record.crimes) ? record.crimes : [],
+    agentName,
+    agentQuote,
+    roast,
+    whyMad,
+  };
+}
+
+export async function sendWebhook(webhook, record, { fetchImpl = fetch, timeoutMs = 5000 } = {}) {
+  const check = validateWebhookUrl(webhook?.url);
+  const id = webhook?.id || '';
+  const name = webhook?.name || '';
+  const format = WEBHOOK_FORMATS.includes(webhook?.format) ? webhook.format : 'generic';
+  if (!check.ok) {
+    return { ok: false, status: 0, error: check.error, id, name, format };
+  }
+  const payload = formatWebhookPayload({ ...webhook, format }, record);
+  try {
+    const res = await fetchImpl(check.url, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+      signal: AbortSignal.timeout(timeoutMs),
+    });
+    return {
+      ok: res.ok,
+      status: res.status,
+      error: res.ok ? '' : `HTTP ${res.status}`,
+      id,
+      name,
+      format,
+      payload,
+    };
+  } catch (err) {
+    return {
+      ok: false,
+      status: 0,
+      error: String(err?.message || 'network_error').slice(0, 200),
+      id,
+      name,
+      format,
+      payload,
+    };
+  }
+}
+
+export async function dispatchWebhooks(record, { config = {}, fetchImpl = fetch, timeoutMs = 5000 } = {}) {
+  if (!record || record.source === 'preview' || record.verdict !== 'roast') return [];
+  const hooks = Array.isArray(config?.webhooks) ? config.webhooks : [];
+  if (!hooks.length) return [];
+  const sev = Number(record.severity) || 0;
+  const targets = hooks.filter((w) => w && w.enabled !== false && sev >= clampSeverity(w.minSeverity, 2));
+  if (!targets.length) return [];
+  const settled = await Promise.allSettled(targets.map((w) => sendWebhook(w, record, { fetchImpl, timeoutMs })));
+  return settled.map((r) => (r.status === 'fulfilled' ? r.value : { ok: false, status: 0, error: String(r.reason) }));
+}

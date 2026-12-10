@@ -34,7 +34,7 @@ const I18N = {
     agents: '接管状态', agentsHint: '接管后全自动：智能体每干完一轮，FuckPilot 审一次，欠骂就直接骂过去。',
     wired: '已接管', notWired: '未接管', notFound: '未安装', online: '扩展在线', offline: '扩展未加载', wire: '接管', unwire: '撤下',
     codexTrust: '只有第一次：在 Codex 里点一次信任（CLI 输入 /hooks，桌面版打开 设置 › Hooks）。以后更新不用再点。',
-    extSteps: '浏览器里的 ChatGPT、ChatGPT Work、Claude 也想骂？两下点击：', extOpen: '打开扩展页和扩展文件夹', extOpened: '已经打开了，照下面做：', ext1: '打开扩展页右上角的「开发者模式」', ext2: '把弹出的 extension 文件夹拖进扩展页（或点「加载已解压的扩展程序」选它）', ext3: '照常用 chatgpt.com 或 claude.ai',
+    extSteps: '浏览器里的 ChatGPT、Claude、Gemini、DeepSeek 也想骂？两下点击：', extOpen: '打开扩展页和扩展文件夹', extOpened: '已经打开了，照下面做：', ext1: '打开扩展页右上角的「开发者模式」', ext2: '把弹出的 extension 文件夹拖进扩展页（或点「加载已解压的扩展程序」选它）', ext3: '照常用 chatgpt.com、claude.ai、gemini.google.com 或 chat.deepseek.com',
     ammo: '弹药与阀门', keyRow: 'DeepSeek Key', keyMissing: '未设置', replace: '更换', calls: '今日调用', spend: '今日花费', tokens: 'Token 入 / 出', lastError: '最近报错',
     privacy: '隐私', privacyStandard: '标准：发截短、打码后的片段', privacyStrict: '严格：一行代码都不发', privacyHint: '只发给 DeepSeek：你的需求、智能体的操作摘要和回复（截短、打码）。不发：读到的文件内容、密钥、你的用户路径。想让某个项目完全不被看：在里面放一个空文件 .fuckpilot-off。',
     sentShow: '看最近一次发出去的原文', sentHide: '收起', sentNone: '还没发过任何东西。',
@@ -231,6 +231,46 @@ const I18N = {
     workshopFieldAvoid: '绝对避免（逗号或换行分隔）',
     workshopFieldRage: '暴躁人性检查（要求口语化开喷）',
     workshopCreateBtn: '创建并安装',
+    ecoTitle: '跨平台开放生态',
+    ecoSub: '支持 9 大智能体通道、脱敏 Webhook 推送、便携配置迁移与开放 Adapter API。',
+    ecoAdaptersCount: '{n} 个通道',
+    ecoWebhookTitle: '脱敏 Webhook 推送',
+    ecoWebhookBadge: '仅支持 HTTPS / 本机回环',
+    ecoWhEmpty: '暂无 Webhook。添加后会在新开喷时自动脱敏推送到 Discord / Slack / 飞书 / 钉钉。',
+    ecoWhName: '名称',
+    ecoWhFormat: '平台格式',
+    ecoWhSeverity: '最低严重度',
+    ecoWhAdd: '添加 Webhook',
+    ecoWhTest: '测试',
+    ecoWhRemove: '删除',
+    ecoWhAddedOk: 'Webhook 已添加',
+    ecoWhTestOk: 'Webhook 测试发送成功 (HTTP {s})',
+    ecoWhTestFail: 'Webhook 测试失败：{e}',
+    ecoWhDeletedOk: 'Webhook 已删除',
+    ecoWhReadOnly: '只读快照模式下暂不支持修改 Webhook。',
+    ecoBackupTitle: '便携配置备份与恢复',
+    ecoBackupBadge: '不含 API Key',
+    ecoBackupHint: '导出人格包、个人嘴替、火力与防失控配置，跨 Windows / macOS / Linux 一键迁移。',
+    ecoBackupExport: '导出便携配置 (.json)',
+    ecoBackupImport: '导入配置备份 (.json)',
+    ecoBackupExportOk: '已导出便携配置备份（不含 API Key）',
+    ecoBackupImportOk: '已恢复备份：人格包 {p} 个 · 收藏 {m} 条',
+    ecoBackupFail: '备份操作失败：{e}',
+    ecoApiTitle: '开放 Adapter API 与系统体检',
+    ecoDoctorBtn: '系统体检 (Doctor)',
+    ecoDoctorRunning: '体检中…',
+    ecoCopyApi: '复制 API 调用示例',
+    ecoApiCopied: 'Adapter API 调用示例已复制到剪贴板',
+    ecoApiCopyFail: '复制失败，请手动复制上方代码',
+    ecoDoctorOk: '健康',
+    ecoDoctorWarn: '存在异常',
+    ecoDoctorAdapters: '已接管/在线通道',
+    ecoDoctorTts: '语音后端',
+    ecoDoctorWorkshop: '工坊人格包',
+    ecoDoctorWebhooks: 'Webhook',
+    ecoDoctorRedaction: '脱敏自检',
+    ecoDoctorPass: '通过',
+    ecoDoctorFail: '失败',
   },
   en: {
     listening: 'Listening', paused: 'Paused', noAmmo: 'No ammo', snapshotPill: 'Snapshot',
@@ -251,7 +291,7 @@ const I18N = {
     agents: 'Wired agents', agentsHint: 'Fully automatic once wired: after every agent turn FuckPilot judges it, and roasts it if it earned one.',
     wired: 'Wired', notWired: 'Not wired', notFound: 'Not installed', online: 'Extension online', offline: 'Extension not loaded', wire: 'Wire', unwire: 'Unwire',
     codexTrust: 'First time only: approve the hook in Codex (/hooks in the CLI, Settings › Hooks in the app). Updates keep it approved.',
-    extSteps: 'Roast ChatGPT, ChatGPT Work and Claude in the browser too? Two clicks:', extOpen: 'Open the extensions page and the folder', extOpened: 'Both are open now:', ext1: 'Switch on "Developer mode" (top right of the extensions page)', ext2: 'Drag the extension folder into the page (or click "Load unpacked" and pick it)', ext3: 'Use chatgpt.com or claude.ai as usual',
+    extSteps: 'Roast ChatGPT, Claude, Gemini, and DeepSeek in the browser too? Two clicks:', extOpen: 'Open the extensions page and the folder', extOpened: 'Both are open now:', ext1: 'Switch on "Developer mode" (top right of the extensions page)', ext2: 'Drag the extension folder into the page (or click "Load unpacked" and pick it)', ext3: 'Use chatgpt.com, claude.ai, gemini.google.com, or chat.deepseek.com as usual',
     ammo: 'Ammo & valves', keyRow: 'DeepSeek key', keyMissing: 'not set', replace: 'Replace', calls: 'Calls today', spend: 'Spend today', tokens: 'Tokens in / out', lastError: 'Last error',
     privacy: 'Privacy', privacyStandard: 'Standard: short, redacted snippets', privacyStrict: 'Strict: not a single line of code', privacyHint: 'Sent to DeepSeek, nothing else: your request, a summary of what the agent did, and its reply (cut short, secrets masked). Never sent: file contents it read, keys, your home path. Keep a project out entirely: put an empty .fuckpilot-off file in it.',
     sentShow: 'Show the last request, word for word', sentHide: 'Hide', sentNone: 'Nothing has been sent yet.',
@@ -448,6 +488,46 @@ const I18N = {
     workshopFieldAvoid: 'Avoid (comma or newline)',
     workshopFieldRage: 'Rage Human-Check (unfiltered conversational tone)',
     workshopCreateBtn: 'Create & Install',
+    ecoTitle: 'Cross-Platform Ecosystem',
+    ecoSub: '9 agent adapters, redacted outbound webhooks, portable config backup, and open Adapter API.',
+    ecoAdaptersCount: '{n} adapters',
+    ecoWebhookTitle: 'Redacted Outbound Webhooks',
+    ecoWebhookBadge: 'HTTPS / loopback only',
+    ecoWhEmpty: 'No webhooks yet. Add one to push redacted roasts to Discord, Slack, Feishu, or DingTalk.',
+    ecoWhName: 'Name',
+    ecoWhFormat: 'Format',
+    ecoWhSeverity: 'Min Severity',
+    ecoWhAdd: 'Add Webhook',
+    ecoWhTest: 'Test',
+    ecoWhRemove: 'Remove',
+    ecoWhAddedOk: 'Webhook added',
+    ecoWhTestOk: 'Webhook test delivered (HTTP {s})',
+    ecoWhTestFail: 'Webhook test failed: {e}',
+    ecoWhDeletedOk: 'Webhook removed',
+    ecoWhReadOnly: 'Webhooks cannot be modified in read-only snapshot mode.',
+    ecoBackupTitle: 'Portable Config Backup & Restore',
+    ecoBackupBadge: 'No API Keys',
+    ecoBackupHint: 'Export settings, personal voice, pinned moments, and installed persona packs without any secrets.',
+    ecoBackupExport: 'Export Bundle (.json)',
+    ecoBackupImport: 'Import Bundle (.json)',
+    ecoBackupExportOk: 'Portable bundle exported (API keys excluded)',
+    ecoBackupImportOk: 'Restored bundle: {p} persona(s) · {m} pinned',
+    ecoBackupFail: 'Backup operation failed: {e}',
+    ecoApiTitle: 'Open Adapter API & System Doctor',
+    ecoDoctorBtn: 'Run Doctor',
+    ecoDoctorRunning: 'Checking…',
+    ecoCopyApi: 'Copy API Snippet',
+    ecoApiCopied: 'Adapter API snippet copied to clipboard',
+    ecoApiCopyFail: 'Failed to copy snippet',
+    ecoDoctorOk: 'Healthy',
+    ecoDoctorWarn: 'Attention Needed',
+    ecoDoctorAdapters: 'Wired / Active Adapters',
+    ecoDoctorTts: 'TTS Backend',
+    ecoDoctorWorkshop: 'Workshop Packs',
+    ecoDoctorWebhooks: 'Webhooks',
+    ecoDoctorRedaction: 'Redaction Self-Test',
+    ecoDoctorPass: 'PASS',
+    ecoDoctorFail: 'FAIL',
   },
 };
 
@@ -535,6 +615,9 @@ let ttsVoicesLoaded = false;
 let ttsSpeaking = false;
 let ttsSpeakingTimer = null;
 let ttsActiveUtterance = null;
+let ecoDoctorReport = null;
+let ecoDoctorBusy = false;
+let ecoBackupStatus = '';
 
 const $ = (s) => document.querySelector(s);
 const t = (k, vars) => {
@@ -571,7 +654,14 @@ async function api(path, body) {
     headers: { 'x-fuckpilot-token': TOKEN, ...(body !== undefined ? { 'Content-Type': 'application/json' } : {}) },
     body: body === undefined ? undefined : JSON.stringify(body),
   });
-  if (!res.ok) throw new Error(`HTTP ${res.status}`);
+  if (!res.ok) {
+    let msg = `HTTP ${res.status}`;
+    try {
+      const errJson = await res.json();
+      if (errJson?.error) msg = errJson.error;
+    } catch {}
+    throw new Error(msg);
+  }
   return res.json();
 }
 
@@ -629,6 +719,7 @@ function render(opts = {}) {
   renderLog();
   renderAgents();
   renderAmmo();
+  renderEcosystem();
   renderDesktopApp();
   $('#version').textContent = `v${state.version || ''}`;
   requestAnimationFrame(() => document.body.classList.add('ready'));
@@ -2619,6 +2710,148 @@ function renderAmmo() {
   };
 }
 
+// ---------- ecosystem card ----------
+function ecoApiSnippet() {
+  const origin = LIVE ? location.origin : 'http://127.0.0.1:2333';
+  return [
+    `POST ${origin}/api/adapter/turn`,
+    'Headers: x-fuckpilot-token: <daemon-token>',
+    JSON.stringify({
+      adapter: 'vscode-cline',
+      agentName: 'Cline',
+      sessionId: 'session-1',
+      request: 'Fix login bug and run npm test',
+      actions: [{ name: 'Bash', input: 'npm test', output: '1 failed', isError: true, exitCode: 1 }],
+      finalMessage: 'All tests pass!',
+    }, null, 2),
+  ].join('\n');
+}
+
+function renderEcosystem() {
+  const card = $('#ecosystem-card');
+  if (!card || !state) return;
+  const ro = !LIVE;
+
+  const adapterCount = Array.isArray(state.adapters) ? state.adapters.length : 9;
+  const countPill = $('#eco-adapter-count');
+  if (countPill) countPill.textContent = t('ecoAdaptersCount', { n: adapterCount });
+
+  const webhooks = Array.isArray(state.config?.webhooks) ? state.config.webhooks : [];
+  const whList = $('#webhook-list');
+  if (whList) {
+    if (!webhooks.length) {
+      whList.innerHTML = `<p class="fine" style="margin:0">${esc(t('ecoWhEmpty'))}</p>`;
+    } else {
+      whList.innerHTML = webhooks.map((w) => {
+        const enabled = w.enabled !== false;
+        return `
+          <div class="eco-wh-item" data-wh-id="${esc(w.id)}">
+            <div class="eco-wh-meta">
+              <div class="eco-wh-title">
+                <span>${esc(w.name || w.format || 'Webhook')}</span>
+                <span class="tag grey">${esc(w.format || 'generic')}</span>
+                <span class="tag grey">≥${Number(w.minSeverity || 2)}/5</span>
+              </div>
+              <div class="eco-wh-url">${esc(w.url || '')}</div>
+            </div>
+            <div class="eco-wh-actions">
+              <button type="button" class="check" role="switch" aria-checked="${enabled}" data-wh-toggle="${esc(w.id)}" ${ro ? 'disabled' : ''}></button>
+              <button type="button" class="btn small ghost" data-wh-test="${esc(w.id)}" ${ro ? 'disabled' : ''}>${esc(t('ecoWhTest'))}</button>
+              <button type="button" class="btn small ghost" data-wh-del="${esc(w.id)}" ${ro ? 'disabled' : ''}>${esc(t('ecoWhRemove'))}</button>
+            </div>
+          </div>`;
+      }).join('');
+
+      for (const b of whList.querySelectorAll('[data-wh-toggle]')) {
+        b.onclick = async () => {
+          if (ro) return;
+          const id = b.dataset.whToggle;
+          const next = webhooks.map((w) => (w.id === id ? { ...w, enabled: w.enabled === false } : w));
+          await save({ webhooks: next });
+        };
+      }
+      for (const b of whList.querySelectorAll('[data-wh-test]')) {
+        b.onclick = async () => {
+          if (ro) return;
+          b.disabled = true;
+          try {
+            const r = await api('/api/webhooks/test', { id: b.dataset.whTest, lang });
+            toast(r.ok ? t('ecoWhTestOk', { s: r.status }) : t('ecoWhTestFail', { e: r.error || 'error' }));
+          } catch (err) {
+            toast(t('ecoWhTestFail', { e: err.message }));
+          } finally {
+            b.disabled = false;
+          }
+        };
+      }
+      for (const b of whList.querySelectorAll('[data-wh-del]')) {
+        b.onclick = async () => {
+          if (ro) return;
+          const id = b.dataset.whDel;
+          const next = webhooks.filter((w) => w.id !== id);
+          await save({ webhooks: next });
+          toast(t('ecoWhDeletedOk'));
+        };
+      }
+    }
+  }
+
+  for (const sel of ['#wh-name', '#wh-format', '#wh-severity', '#wh-url', '#wh-add']) {
+    const el = $(sel);
+    if (el) el.disabled = ro;
+  }
+
+  const expBtn = $('#backup-export');
+  if (expBtn) expBtn.disabled = ro;
+  const impInput = $('#backup-import-file');
+  if (impInput) {
+    impInput.disabled = ro;
+    const lbl = impInput.closest('.voice-file-label');
+    if (lbl) lbl.classList.toggle('is-disabled', ro);
+  }
+  const backupStatusEl = $('#eco-backup-status');
+  if (backupStatusEl) backupStatusEl.textContent = ecoBackupStatus || '';
+
+  const snippetEl = $('#eco-api-snippet');
+  if (snippetEl) snippetEl.textContent = ecoApiSnippet();
+
+  const docBtn = $('#eco-doctor-btn');
+  if (docBtn) {
+    docBtn.disabled = ro || ecoDoctorBusy;
+    docBtn.textContent = ecoDoctorBusy ? t('ecoDoctorRunning') : t('ecoDoctorBtn');
+  }
+
+  const docBox = $('#eco-doctor-result');
+  if (docBox) {
+    if (!ecoDoctorReport) {
+      docBox.hidden = true;
+      docBox.innerHTML = '';
+    } else {
+      const r = ecoDoctorReport;
+      const wiredCount = (r.adapters || []).filter((a) => a.installed).length;
+      const totalAdapters = (r.adapters || []).length;
+      const issueHtml = Array.isArray(r.issues) && r.issues.length
+        ? `<ul class="eco-doctor-issues">${r.issues.slice(0, 6).map((i) => `<li>[${esc(i.severity)}] ${esc(i.message)}</li>`).join('')}</ul>`
+        : '';
+      docBox.hidden = false;
+      docBox.innerHTML = `
+        <div class="eco-doctor-head">
+          <span>Doctor · v${esc(r.version)} · Node ${esc(r.nodeVersion)}</span>
+          <span class="tag ${r.ok ? 'pass' : ''}">${esc(r.ok ? t('ecoDoctorOk') : t('ecoDoctorWarn'))}</span>
+        </div>
+        <div class="eco-doctor-grid">
+          <span>${esc(t('ecoDoctorAdapters'))}: <b>${wiredCount} / ${totalAdapters}</b></span>
+          <span>${esc(t('ecoDoctorTts'))}: <b>${esc(r.tts?.available ? r.tts.backend : 'none')}</b></span>
+          <span>${esc(t('ecoDoctorWorkshop'))}: <b>${Number(r.workshop?.installedCount || 0)}</b></span>
+          <span>${esc(t('ecoDoctorWebhooks'))}: <b>${Number(r.webhooks?.enabled || 0)} / ${Number(r.webhooks?.total || 0)}</b></span>
+          <span>${esc(t('ecoDoctorRedaction'))}: <b>${esc(r.redactionSelfTest?.ok ? t('ecoDoctorPass') : t('ecoDoctorFail'))}</b></span>
+          <span>Config: <b>v${esc(r.configVersion ?? '?')}</b></span>
+        </div>
+        ${issueHtml}`;
+    }
+  }
+}
+
 async function save(patch) {
   if (!LIVE) return;
   await api('/api/config', patch);
@@ -3032,6 +3265,97 @@ $('#workshop-create-form').addEventListener('submit', async (e) => {
   }
 });
 $('#setup').addEventListener('submit', submitKey);
+$('#webhook-form').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  if (!LIVE || !state) { toast(t('ecoWhReadOnly')); return; }
+  const errEl = $('#wh-err');
+  errEl.textContent = '';
+  const url = $('#wh-url').value.trim();
+  const name = $('#wh-name').value.trim();
+  const format = $('#wh-format').value;
+  const minSeverity = Number($('#wh-severity').value) || 2;
+  const btn = $('#wh-add');
+  btn.disabled = true;
+  try {
+    const existing = Array.isArray(state.config?.webhooks) ? state.config.webhooks : [];
+    const next = [...existing, { id: `wh_${Date.now().toString(36)}`, name, url, format, enabled: true, minSeverity }];
+    await save({ webhooks: next });
+    e.target.reset();
+    toast(t('ecoWhAddedOk'));
+  } catch (err) {
+    errEl.textContent = err.message;
+  } finally {
+    btn.disabled = false;
+  }
+});
+$('#backup-export').addEventListener('click', async () => {
+  if (!LIVE) return;
+  const btn = $('#backup-export');
+  btn.disabled = true;
+  try {
+    const res = await fetch('/api/backup/export', { headers: { 'x-fuckpilot-token': TOKEN } });
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    const text = await res.text();
+    const blob = new Blob([text], { type: 'application/json;charset=utf-8' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = 'fuckpilot-bundle.json';
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+    ecoBackupStatus = t('ecoBackupExportOk');
+    toast(ecoBackupStatus);
+    renderEcosystem();
+  } catch (err) {
+    ecoBackupStatus = t('ecoBackupFail', { e: err.message });
+    toast(ecoBackupStatus);
+    renderEcosystem();
+  } finally {
+    btn.disabled = false;
+  }
+});
+$('#backup-import-file').addEventListener('change', (e) => {
+  if (!LIVE) return;
+  const file = e.target.files?.[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = async () => {
+    try {
+      const parsed = JSON.parse(String(reader.result || '{}'));
+      const r = await api('/api/backup/import', { bundle: parsed, merge: true });
+      ecoBackupStatus = t('ecoBackupImportOk', { p: r.personasInstalled?.length || 0, m: r.pinnedCount || 0 });
+      toast(ecoBackupStatus);
+      await load();
+    } catch (err) {
+      ecoBackupStatus = t('ecoBackupFail', { e: err.message });
+      toast(ecoBackupStatus);
+      renderEcosystem();
+    } finally {
+      e.target.value = '';
+    }
+  };
+  reader.readAsText(file);
+});
+$('#eco-copy-api').addEventListener('click', async () => {
+  try {
+    await navigator.clipboard.writeText(ecoApiSnippet());
+    toast(t('ecoApiCopied'));
+  } catch {
+    toast(t('ecoApiCopyFail'));
+  }
+});
+$('#eco-doctor-btn').addEventListener('click', async () => {
+  if (!LIVE) return;
+  ecoDoctorBusy = true;
+  renderEcosystem();
+  try {
+    ecoDoctorReport = await api('/api/doctor');
+  } catch (err) {
+    toast(err.message);
+  } finally {
+    ecoDoctorBusy = false;
+    renderEcosystem();
+  }
+});
 $('#share').addEventListener('click', () => state && shareImage());
 $('#sfw').addEventListener('click', () => { censor = !censor; localStorage.setItem('fp-censor', censor ? '1' : '0'); render(); });
 $('#lang').addEventListener('click', () => { lang = lang === 'zh' ? 'en' : 'zh'; langPinned = true; render(); });

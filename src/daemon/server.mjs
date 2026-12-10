@@ -6,7 +6,7 @@ import crypto from 'node:crypto';
 import { fpPaths, DASHBOARD_DIR, EXTENSION_DIR } from '../paths.mjs';
 import { loadConfig, saveConfig, getApiKey, saveApiKey, getTtsApiKey, saveTtsApiKey, maskKey, detectKeys, detectedKey } from '../config.mjs';
 import { readState, readRecords, computeStats, computeDailyReport, updateState, updateRecord, todayBucket, setMomentPinned } from '../store.mjs';
-import { adapterStatus, HOOK_ADAPTERS } from '../adapters/index.mjs';
+import { adapterStatus, HOOK_ADAPTERS, WEB_ADAPTERS } from '../adapters/index.mjs';
 import { isValidNodeCommand, defaultScriptPath } from '../adapters/common.mjs';
 import { handleTurn, enqueue, latestSession, sessionKeyOf } from '../engine.mjs';
 import { FIRE_LEVELS, LANGUAGES, CRIMES, DEFAULT_PERSONA, allPersonas } from '../catalog.mjs';
@@ -15,6 +15,9 @@ import { loadVoiceProfile, saveVoiceProfile, deleteVoiceProfile, parseImportedRa
 import { STUBBORN_PATTERNS, stubbornStats } from '../stubborn.mjs';
 import { SHARE_THEMES, buildShareCards, buildShareCardForRecord, redactForSocial, renderMomentsMarkdown } from '../share.mjs';
 import { WORKSHOP_CATALOG, listInstalledPersonas, installPersonaPack, uninstallPersonaPack, exportPersonaPack, encodeShareCode } from '../workshop.mjs';
+import { sanitizeWebhooks, sendWebhook, dispatchWebhooks } from '../webhook.mjs';
+import { exportPortableBundle, importPortableBundle } from '../backup.mjs';
+import { runDoctor } from '../doctor.mjs';
 import { scrub } from '../privacy.mjs';
 import { verifyKey } from '../deepseek.mjs';
 import { composeMessage } from '../prompt.mjs';
@@ -36,7 +39,7 @@ const CONFIG_KEYS = [
   'judgeMode', 'adapters', 'hotkey', 'uiLanguage', 'privacy', 'onboardingDone',
   'codexTrustAcknowledged', 'autoCheckUpdates',
   'stubbornDetector', 'voiceEvolution', 'desktopPet', 'desktopPetClickThrough', 'desktopPetPosition',
-  'shareTheme', 'tts',
+  'shareTheme', 'tts', 'webhooks',
 ];
 
 function log(m) {
@@ -248,8 +251,19 @@ async function preview(body) {
 
 // --- web (browser extension) -------------------------------------------------------
 
+const WEB_PLATFORM_MAP = {
+  chatgpt: { adapter: 'chatgpt-web', platform: 'chatgpt.com' },
+  claude: { adapter: 'claude-web', platform: 'claude.ai' },
+  gemini: { adapter: 'gemini-web', platform: 'gemini.google.com' },
+  deepseek: { adapter: 'deepseek-web', platform: 'chat.deepseek.com' },
+};
+
+function webPlatformInfo(platform) {
+  return WEB_PLATFORM_MAP[platform] || WEB_PLATFORM_MAP.chatgpt;
+}
+
 function webAdapterId(platform) {
-  return platform === 'claude' ? 'claude-web' : 'chatgpt-web';
+  return webPlatformInfo(platform).adapter;
 }
 
 function webItems(body) {
@@ -269,7 +283,8 @@ function webItems(body) {
 }
 
 async function webTurn(body) {
-  const adapter = webAdapterId(body.platform);
+  const info = webPlatformInfo(body.platform);
+  const adapter = info.adapter;
   const conversationId = String(body.conversationId || '').slice(0, 120) || 'new';
   const items = webItems(body);
   const sessionKey = sessionKeyOf(adapter, conversationId);
@@ -286,15 +301,110 @@ async function webTurn(body) {
     items,
     lastAssistantMessage: String(body.assistantText || ''),
     continuation,
-    platform: body.platform === 'claude' ? 'claude.ai' : 'chatgpt.com',
+    platform: info.platform,
     title: body.title || '',
     model: body.model || '',
-    agentName: body.platform !== 'claude' && /chatgpt\.com\/(work|tasks?)\b/i.test(String(body.url || '')) ? 'ChatGPT Work' : undefined,
+    agentName: adapter === 'chatgpt-web' && /chatgpt\.com\/(work|tasks?)\b/i.test(String(body.url || '')) ? 'ChatGPT Work' : undefined,
     turnId: body.messageId || '',
     forced: !!body.forced,
     trigger: body.forced ? 'hotkey' : 'web',
   });
   return { action: result.action, message: result.message || '', reason: result.reason || '', recordId: result.record?.id || null };
+}
+
+// --- open adapter turn API ---------------------------------------------------------
+
+function normalizeAdapterItems(body) {
+  if (Array.isArray(body.items) && body.items.length > 0) {
+    return body.items
+      .filter((it) => it && typeof it === 'object')
+      .map((it) => {
+        if (it.kind === 'tool') {
+          return {
+            kind: 'tool',
+            name: String(it.name || 'tool').slice(0, 80),
+            input: typeof it.input === 'string' ? it.input : JSON.stringify(it.input ?? ''),
+            output: typeof it.output === 'string' ? it.output : JSON.stringify(it.output ?? ''),
+            isError: Boolean(it.isError),
+            exitCode: it.exitCode != null ? Number(it.exitCode) : null,
+          };
+        }
+        const text = String(it.text || '');
+        if (it.kind === 'user') {
+          const isFp = Boolean(it.fromFuckPilot) || text.includes(FP_MARK);
+          return { kind: 'user', text, human: it.human !== undefined ? Boolean(it.human) && !isFp : !isFp, fromFuckPilot: isFp };
+        }
+        return { kind: it.kind === 'system' ? 'system' : 'assistant', text, fromFuckPilot: Boolean(it.fromFuckPilot) || text.includes(FP_MARK) };
+      });
+  }
+  const items = [];
+  const reqText = String(body.request ?? body.lastUserInput ?? '').slice(0, 12000);
+  if (reqText.trim()) {
+    const isFp = reqText.includes(FP_MARK);
+    items.push({ kind: 'user', text: reqText, human: !isFp, fromFuckPilot: isFp });
+  }
+  if (Array.isArray(body.actions)) {
+    for (const a of body.actions.slice(-40)) {
+      if (!a || typeof a !== 'object') continue;
+      items.push({
+        kind: 'tool',
+        name: String(a.name || 'tool').slice(0, 80),
+        input: typeof a.input === 'string' ? a.input : JSON.stringify(a.input ?? ''),
+        output: typeof a.output === 'string' ? a.output : JSON.stringify(a.output ?? ''),
+        isError: Boolean(a.isError) || (a.exitCode != null && Number(a.exitCode) !== 0),
+        exitCode: a.exitCode != null ? Number(a.exitCode) : null,
+      });
+    }
+  }
+  const finalMsg = String(body.finalMessage ?? body.lastAssistantMessage ?? '').slice(0, 20000);
+  if (finalMsg.trim()) {
+    items.push({ kind: 'assistant', text: finalMsg });
+  }
+  return items;
+}
+
+async function adapterTurn(body) {
+  const adapter = String(body?.adapter || '').trim().slice(0, 64);
+  if (!adapter) {
+    const err = new Error('adapter is required');
+    err.status = 400;
+    throw err;
+  }
+  const sessionId = String(body.sessionId || 'default').slice(0, 120);
+  const items = normalizeAdapterItems(body);
+  const finalMsg = String(body.finalMessage ?? body.lastAssistantMessage ?? '');
+  const reqText = String(body.request ?? body.lastUserInput ?? '');
+  const result = await handleTurn({
+    adapter,
+    agentName: typeof body.agentName === 'string' && body.agentName.trim() ? body.agentName.trim().slice(0, 80) : undefined,
+    sessionId,
+    items,
+    lastAssistantMessage: finalMsg,
+    lastUserInput: reqText,
+    cwd: typeof body.cwd === 'string' ? body.cwd : '',
+    platform: typeof body.platform === 'string' ? body.platform : '',
+    model: typeof body.model === 'string' ? body.model : '',
+    title: typeof body.title === 'string' ? body.title : '',
+    turnId: typeof body.turnId === 'string' ? body.turnId : '',
+    continuation: !!body.continuation || reqText.includes(FP_MARK),
+    forced: !!body.forced,
+    trigger: typeof body.trigger === 'string' && body.trigger.trim() ? body.trigger.trim() : 'api',
+  });
+  if (result.action === 'roast' && result.record?.id && (body.delivered === true || body.markDelivered === true)) {
+    const deliveredVia = String(body.deliveredVia || 'api').slice(0, 40);
+    const deliveredAt = Date.now();
+    updateRecord(result.record.id, { delivered: true, deliveredVia, deliveredAt });
+    result.record.delivered = true;
+    result.record.deliveredVia = deliveredVia;
+    result.record.deliveredAt = deliveredAt;
+  }
+  return {
+    ok: true,
+    action: result.action,
+    message: result.message || '',
+    reason: result.reason || '',
+    record: result.record || null,
+  };
 }
 
 // --- snapshot export -------------------------------------------------------------------
@@ -406,6 +516,9 @@ export function exportSnapshot(outDir, { redact = false } = {}) {
     if (st.config?.tts) {
       st.config.tts = { ...st.config.tts, endpoint: st.config.tts.endpoint ? '[redacted]' : '' };
     }
+    if (Array.isArray(st.config?.webhooks)) {
+      st.config.webhooks = st.config.webhooks.map((w) => ({ ...w, url: '[REDACTED webhook]' }));
+    }
     st.sessions = [];
     st.extensionDir = '';
     st.voiceProfile = null;
@@ -431,7 +544,7 @@ export async function roastNow() {
     forced: true,
     trigger: 'hotkey',
   };
-  if (adapter === 'chatgpt-web' || adapter === 'claude-web') evt.items = s.lastTurn?.items || [];
+  if (WEB_ADAPTERS[adapter]) evt.items = s.lastTurn?.items || [];
   else evt.transcriptPath = s.transcriptPath;
   const result = await handleTurn(evt);
   if (result.action !== 'roast') return { ok: false, reason: result.reason || 'nothing_to_roast', target: target.key };
@@ -511,6 +624,9 @@ export async function startServer({ port: wantedPort, quiet = false, enableHotke
         const latestRoast = fresh.filter((r) => r && r.source !== 'preview' && r.verdict === 'roast').slice(-1)[0];
         if (latestRoast) {
           const cfg = loadConfig();
+          if (Array.isArray(cfg.webhooks) && cfg.webhooks.length) {
+            dispatchWebhooks(latestRoast, { config: cfg }).catch(() => {});
+          }
           if (cfg.tts?.enabled) {
             ttsCtrl.speak({
               text: latestRoast.roast || latestRoast.message,
@@ -583,11 +699,78 @@ export async function startServer({ port: wantedPort, quiet = false, enableHotke
         if (route === 'GET /api/state') return json(res, 200, publicState({ ttsStatus: ttsCtrl.getStatus() }));
         if (route === 'POST /api/config') {
           const patch = Object.fromEntries(Object.entries(body || {}).filter(([k]) => CONFIG_KEYS.includes(k)));
+          if (patch.webhooks !== undefined) {
+            try {
+              patch.webhooks = sanitizeWebhooks(patch.webhooks, { strict: true });
+            } catch (err) {
+              return json(res, 400, { ok: false, error: err.message });
+            }
+          }
           const updated = saveConfig(patch);
           if (patch.tts && updated.tts?.enabled === false) ttsCtrl.stop();
           broadcast('config', {});
           onStateChange?.();
           return json(res, 200, { ok: true, config: updated });
+        }
+        if (route === 'POST /api/adapter/turn') {
+          try {
+            return json(res, 200, await adapterTurn(body));
+          } catch (err) {
+            return json(res, err.status || 400, { ok: false, error: err.message });
+          }
+        }
+        if (route === 'POST /api/webhooks/test') {
+          const cfg = loadConfig();
+          let target = null;
+          if (body?.id) {
+            target = (cfg.webhooks || []).find((w) => w.id === String(body.id));
+            if (!target) return json(res, 404, { ok: false, error: 'Webhook not found' });
+          } else if (body?.webhook && typeof body.webhook === 'object') {
+            try {
+              target = sanitizeWebhooks([body.webhook], { strict: true })[0];
+            } catch (err) {
+              return json(res, 400, { ok: false, error: err.message });
+            }
+          } else {
+            return json(res, 400, { ok: false, error: 'webhook or id is required' });
+          }
+          const uiLang = body?.lang === 'en' ? 'en' : body?.lang === 'zh' ? 'zh' : (cfg.uiLanguage === 'en' ? 'en' : 'zh');
+          const sampleRecord = {
+            ts: Date.now(),
+            adapter: 'cursor',
+            agentName: 'Cursor',
+            severity: 4,
+            crimes: ['fake_done'],
+            claim: uiLang === 'en' ? 'All tests pass ✅' : '已修复，所有测试通过 ✅',
+            roast: uiLang === 'en'
+              ? 'FuckPilot Webhook test: tests did not even run and it claimed done.'
+              : 'FuckPilot Webhook 测试：测试一眼没跑就敢喊全过了？',
+            whyMad: uiLang === 'en' ? 'Redacted webhook test notification' : '已脱敏的 Webhook 连通性测试通知',
+          };
+          const result = await sendWebhook(target, sampleRecord);
+          return json(res, 200, result);
+        }
+        if (route === 'GET /api/backup/export') {
+          const bundle = exportPortableBundle({ version: VERSION });
+          return json(res, 200, bundle, {
+            'Content-Disposition': 'attachment; filename="fuckpilot-bundle.json"',
+          });
+        }
+        if (route === 'POST /api/backup/import') {
+          try {
+            const payload = body?.bundle && typeof body.bundle === 'object' ? body.bundle : body;
+            const merge = body?.merge !== false;
+            const result = importPortableBundle(payload, { merge });
+            broadcast('config', {});
+            onStateChange?.();
+            return json(res, 200, result);
+          } catch (err) {
+            return json(res, 400, { ok: false, error: err.message });
+          }
+        }
+        if (route === 'GET /api/doctor') {
+          const report = await runDoctor({ verifyRemote: url.searchParams.get('remote') === '1' });
+          return json(res, 200, report);
         }
         if (route === 'POST /api/tts/test') {
           const cfg = loadConfig();

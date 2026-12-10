@@ -165,6 +165,8 @@ try {
     await page.waitForSelector('#tts-card');
     await page.waitForSelector('#stubborn-card');
     await page.waitForSelector('#share-card');
+    await page.waitForSelector('#ecosystem-card');
+    assert.equal(await page.locator('#agents li').count(), 9, 'expected 9 adapters in #agents');
     const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
     assert.equal(overflow, 0, `expected 0px horizontal overflow on desktop, got ${overflow}`);
   });
@@ -433,6 +435,11 @@ try {
     await page.waitForFunction(() => document.querySelector('#personas [data-persona="cantonese_boss"]')?.getAttribute('aria-checked') === 'true');
     await page.locator('#workshop-search').fill('');
 
+    if (process.env.FUCKPILOT_QA_OUT) {
+      fs.mkdirSync(process.env.FUCKPILOT_QA_OUT, { recursive: true });
+      await page.locator('#workshop-card').screenshot({ path: path.join(process.env.FUCKPILOT_QA_OUT, 'workshop-card.png') });
+    }
+
     await page.locator('#workshop-tab-create').click();
     await page.waitForSelector('#workshop-create-form');
     await page.locator('#ws-id').fill('browser_custom_sniper');
@@ -484,6 +491,62 @@ try {
     await page.waitForFunction(() => document.querySelector('#voice-evolve-toggle')?.getAttribute('aria-checked') === 'false');
   });
 
+  await step('Ecosystem card: Doctor check, Backup export (key-free), and Webhook add/test/delete', async () => {
+    const whPayloads = [];
+    const whSrv = http.createServer((req, res) => {
+      let body = '';
+      req.on('data', (c) => (body += c));
+      req.on('end', () => {
+        whPayloads.push(JSON.parse(body));
+        res.writeHead(200, { 'Content-Type': 'application/json' });
+        res.end('{"ok":true}');
+      });
+    });
+    await new Promise((r) => whSrv.listen(0, '127.0.0.1', r));
+    const whUrl = `http://127.0.0.1:${whSrv.address().port}/hook`;
+
+    try {
+      await page.locator('#wh-name').fill('QA Discord');
+      await page.locator('#wh-format').selectOption('discord');
+      await page.locator('#wh-url').fill(whUrl);
+      await page.locator('#wh-add').click();
+      await page.waitForSelector('.eco-wh-item');
+
+      await page.locator('[data-wh-test]').first().click();
+      await page.waitForFunction(() => true);
+      const deadline = Date.now() + 5000;
+      while (whPayloads.length < 1 && Date.now() < deadline) await new Promise((r) => setTimeout(r, 100));
+      assert.equal(whPayloads.length, 1);
+      assert.match(JSON.stringify(whPayloads[0]), /FuckPilot/);
+
+      await page.locator('#eco-doctor-btn').click();
+      await page.waitForSelector('#eco-doctor-result .eco-doctor-head');
+      const docText = await page.locator('#eco-doctor-result').textContent();
+      assert.match(docText || '', /\/ 9/);
+      assert.match(docText || '', /通过|PASS/);
+
+      if (process.env.FUCKPILOT_QA_OUT) {
+        fs.mkdirSync(process.env.FUCKPILOT_QA_OUT, { recursive: true });
+        await page.locator('#ecosystem-card').screenshot({ path: path.join(process.env.FUCKPILOT_QA_OUT, 'ecosystem-card.png') });
+      }
+
+      const [bundleDl] = await Promise.all([
+        page.waitForEvent('download'),
+        page.locator('#backup-export').click(),
+      ]);
+      assert.equal(bundleDl.suggestedFilename(), 'fuckpilot-bundle.json');
+      const bundleRaw = fs.readFileSync(await bundleDl.path(), 'utf8');
+      const bundleJson = JSON.parse(bundleRaw);
+      assert.equal(bundleJson.schema, 'fuckpilot.bundle.v1');
+      assert.equal(bundleRaw.includes('sk-testkeytestkeytestkey'), false);
+
+      await page.locator('[data-wh-del]').first().click();
+      await page.waitForFunction(() => document.querySelectorAll('.eco-wh-item').length === 0);
+    } finally {
+      await new Promise((r) => whSrv.close(r));
+    }
+  });
+
   await step('Mobile (390x844): responsive layout with 0px horizontal overflow and bilingual switch', async () => {
     await page.setViewportSize({ width: 390, height: 844 });
     await page.waitForTimeout(150);
@@ -507,6 +570,7 @@ try {
     assert.equal(await page.locator('#share-title').textContent(), 'Social Share Cards');
     assert.equal(await page.locator('#share-export-md').textContent(), 'Export Bundle (.md)');
     assert.equal(await page.locator('#share-pin').textContent(), 'Pin');
+    assert.equal(await page.locator('#ecosystem-title').textContent(), 'Cross-Platform Ecosystem');
     const enOverflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
     assert.equal(enOverflow, 0, `expected 0px horizontal overflow in English mobile, got ${enOverflow}`);
   });

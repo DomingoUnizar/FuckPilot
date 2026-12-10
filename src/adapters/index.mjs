@@ -1,13 +1,17 @@
 import * as claudeCode from './claude-code.mjs';
 import * as codex from './codex.mjs';
+import * as cursor from './cursor.mjs';
+import * as geminiCli from './gemini-cli.mjs';
 import * as antigravity from './antigravity.mjs';
 
-export const HOOK_ADAPTERS = { 'claude-code': claudeCode, codex, antigravity };
+export const HOOK_ADAPTERS = { 'claude-code': claudeCode, codex, cursor, 'gemini-cli': geminiCli, antigravity };
 
 // Browser adapters live in the extension; the daemon only needs their names.
 export const WEB_ADAPTERS = {
   'chatgpt-web': { id: 'chatgpt-web', name: 'ChatGPT / ChatGPT Work', kind: 'browser', hosts: ['chatgpt.com', 'chat.openai.com'] },
   'claude-web': { id: 'claude-web', name: 'Claude', kind: 'browser', hosts: ['claude.ai'] },
+  'gemini-web': { id: 'gemini-web', name: 'Gemini', kind: 'browser', hosts: ['gemini.google.com'] },
+  'deepseek-web': { id: 'deepseek-web', name: 'DeepSeek', kind: 'browser', hosts: ['chat.deepseek.com'] },
 };
 
 export function getHookAdapter(id) {

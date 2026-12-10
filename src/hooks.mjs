@@ -21,7 +21,7 @@ const FAILURE_RE = /(\bFAIL(ED)?\b|\d+ failed|Error:|Traceback \(most recent cal
 
 function neutral(adapterId, hookEvent) {
   if (adapterId === 'codex' && hookEvent === 'Stop') return '{}';
-  if (adapterId === 'antigravity') return '{}';
+  if (adapterId === 'antigravity' || adapterId === 'cursor' || adapterId === 'gemini-cli') return '{}';
   return '';
 }
 

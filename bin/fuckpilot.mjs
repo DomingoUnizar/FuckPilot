@@ -196,6 +196,8 @@ async function main(cmd, args) {
       console.log(`API Key: ${k.key ? `${maskKey(k.key)} (${k.source})` : say('❌ 未设置', '❌ missing')}`);
       console.log(`Daemon : ${report.daemon.running ? `http://127.0.0.1:${report.daemon.port}/ (pid ${report.daemon.pid})` : '⚪ not running'}`);
       console.log(`Runtime: ${report.bundledRuntime.present ? report.bundledRuntime.path : say('system node', 'system node')}`);
+      console.log(`TTS    : ${report.tts?.available ? `${report.tts.backend} (${report.tts.enabled ? 'on' : 'off'})` : say('无系统语音后端', 'no system TTS')}`);
+      console.log(`Workshop: ${report.workshop?.installedCount ?? 0} ${say('个已安装人格包', 'installed pack(s)')}  ·  Webhooks: ${report.webhooks?.enabled ?? 0}/${report.webhooks?.total ?? 0}  ·  Redaction: ${report.redactionSelfTest?.ok ? '✅' : '❌'}`);
       for (const a of report.adapters) {
         if (a.kind === 'browser') continue;
         const badge = a.installed ? (a.valid === false ? '❌' : '✅') : a.present ? '⚠️ ' : '➖';
@@ -621,6 +623,45 @@ async function main(cmd, args) {
       console.log(`📦 ${r.records} ${say('条记录', 'records')} → ${r.dir}${flag(args, 'redact') ? say('（已脱敏）', ' (redacted)') : ''}`);
       break;
     }
+    case 'backup': {
+      const fs = await import('node:fs');
+      const path = await import('node:path');
+      const sub = args[0] || 'export';
+      const { exportPortableBundle, importPortableBundle } = await import('../src/backup.mjs');
+      if (sub === 'export') {
+        const fileArg = args.slice(1).find((a) => !a.startsWith('--'));
+        const bundle = exportPortableBundle();
+        if (flag(args, 'stdout')) {
+          console.log(JSON.stringify(bundle, null, 2));
+        } else {
+          const out = path.resolve(fileArg || 'fuckpilot-bundle.json');
+          fs.writeFileSync(out, JSON.stringify(bundle, null, 2));
+          console.log(`📦 ${say('已导出便携备份（不含 API Key）', 'Exported portable bundle (no API keys)')} → ${out}`);
+        }
+      } else if (sub === 'import') {
+        const fileArg = args.slice(1).find((a) => !a.startsWith('--'));
+        if (!fileArg) {
+          console.log('fuckpilot backup import <file> [--replace]');
+          process.exitCode = 1;
+          break;
+        }
+        try {
+          const parsed = JSON.parse(fs.readFileSync(path.resolve(fileArg), 'utf8'));
+          const r = importPortableBundle(parsed, { merge: !flag(args, 'replace') });
+          console.log(say(
+            `✅ 已恢复便携备份：人格包 ${r.personasInstalled.length} 个 · 个人嘴替 ${r.voiceRestored ? '已恢复' : '未包含'} · 收藏 ${r.pinnedCount} 条`,
+            `✅ Imported portable bundle: ${r.personasInstalled.length} persona(s) · voice ${r.voiceRestored ? 'restored' : 'unchanged'} · ${r.pinnedCount} pinned`
+          ));
+        } catch (err) {
+          console.log(`❌ ${err.message}`);
+          process.exitCode = 1;
+        }
+      } else {
+        console.log('fuckpilot backup [export [file]|import <file>]');
+        process.exitCode = 1;
+      }
+      break;
+    }
     case 'roast-now': {
       const { roastNow } = await import('../src/daemon/server.mjs');
       const r = await roastNow();
@@ -731,6 +772,7 @@ async function main(cmd, args) {
   fuckpilot stats              受气统计
   fuckpilot report [--date YYYY-MM-DD]   每日受气报告
   fuckpilot export <dir>       导出只读驾驶舱快照（--redact 脱敏后可分享）
+  fuckpilot backup [export [file]|import <file>]                 导出/恢复便携配置备份（不含 API Key）
   fuckpilot uninstall [--purge]`, `FuckPilot — Automate everything. Even your rage.
 You make the requests. The agent does the work. FuckPilot does the yelling.
 
@@ -755,6 +797,7 @@ You make the requests. The agent does the work. FuckPilot does the yelling.
   fuckpilot stats              rage receipt
   fuckpilot report [--date YYYY-MM-DD]   daily rage report
   fuckpilot export <dir>       read-only dashboard snapshot (--redact before sharing)
+  fuckpilot backup [export [file]|import <file>]                 export/restore portable bundle (no API keys)
   fuckpilot uninstall [--purge]`));
   }
 

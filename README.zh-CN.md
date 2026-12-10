@@ -15,7 +15,7 @@
   <a href="https://github.com/DomingoUnizar/FuckPilot/releases"><img src="https://img.shields.io/github/v/release/DomingoUnizar/FuckPilot?include_prereleases" alt="Release"></a>
 </p>
 
-<p align="center"><b>状态：v0.1.0-alpha。</b>哪些已验证、哪些还没有，见 <a href="docs/ACCEPTANCE.md">docs/ACCEPTANCE.md</a>。</p>
+<p align="center"><b>状态：v1.0.0。</b>哪些已验证、哪些还没有，见 <a href="docs/ACCEPTANCE.md">docs/ACCEPTANCE.md</a>。</p>
 
 <p align="center">
   <img src="docs/hero.zh-CN.gif" width="880" alt="真实 Claude Code 运行：它一个测试没跑就说全过，FuckPilot 盖章「虚假完成」，自己把完整的脏话骂过去；它狡辩，被追骂，最后跑了 npm test 把代码修好">
@@ -96,13 +96,15 @@ curl -fsSL https://raw.githubusercontent.com/DomingoUnizar/FuckPilot/main/script
 - **受气小票与每日受气报告。** 今日代骂次数、少打字数、今日欠骂排行榜一键保存为分享图片或复制到剪贴板；另有累计战绩榜单。
 - **渐进愤怒值系统。** 可开启渐进愤怒模式：从心平气和逐渐失去耐心到彻底破防，干得好或空闲一段时间自动消气，也可在驾驶舱拖动滑块实时模拟各阶段语气。
 - **个人嘴替人格。** 自愿导入过去骂 AI 的聊天记录（或从本机记录里筛选），先在本地脱敏预览，再提炼你的口头禅、脾气耐心与说话习惯，生成专属嘴替人格。
-- **桌面嘴替宠物。** 可选的半透明置顶小窗，实时显示正在盯谁、最新骂词气泡和剩余耐心值；默认鼠标穿透，不抢焦点不挡点击。
+- **桌面嘴替宠物与语音代骂（TTS）。** 可选的半透明置顶小窗，实时显示正在盯谁、最新骂词气泡和剩余耐心值（默认鼠标穿透），并支持系统原生、浏览器或 OpenAI 兼容 TTS 语音开喷、嘴型同步、勿扰时段与脏话消音。
 - **嘴硬识别系统。** 结合本轮真实上下文（是否改了代码、是否跑了测试、用户原始意图）精准识别「你说得对」「权限受限」「建议手动执行」「好问题」「已制定计划」「下一步」等经典敷衍话术，真干完活绝不误伤。
-- **自动生成社交分享内容。** 自动将高光骂点整理成带 `#0001`+ 编号的吐槽时刻卡片，保存 2 倍清晰度 PNG 或复制文案前自动对路径、邮箱、IP、手机号、URL 和密钥打码脱敏。
+- **多主题社交分享卡片与合集导出。** 自动将高光骂点整理成带 `#0001`+ 编号的吐槽时刻卡片（支持暗黑 / 终端 / 烈焰海报 3 套主题），支持收藏置顶、类别筛选、2 倍清晰度 PNG 下载以及 `.md`/`.json` 合集导出，全程自动脱敏路径、邮箱、IP、手机号、URL 和密钥。
+- **社区人格工坊。** 内置 8 套社区精选人格包（广式毒舌老细、Linus 式暴躁审稿人、催命产品经理、赛博木鱼主持、川渝麻辣嘴替、毒舌东京前辈、地狱测试猎手、冷血一刀流），支持自定义创作、`fp-persona:` 分享码导入导出（防 Prompt 注入），以及个人嘴替匿名导出。
 - **用户专属人格进化。** 默认关闭；开启后仅在本地基于脱敏后的用户提问，私密学习你的口头禅和常用脏话、最易引爆雷区、长短句风格、对不同智能体的容忍度与忍耐阈值。
-- **火力 1-5 档、10+1 种人格**，想收着点也行：阴阳怪气、暴躁老哥、精神攻击、魔鬼教官、地狱厨神，以及你自己的个人嘴替。
+- **跨平台开放生态。** 内置 9 大智能体通道，支持脱敏 Webhook 推送（Discord / Slack / 飞书 / 钉钉 / 通用 JSON，强制 HTTPS 或本机回环）、`POST /api/adapter/turn` 开放接口（适配 VS Code / Windsurf / Cline / Aider / OpenCode）、跨平台便携配置备份 `fuckpilot.bundle.v1`（绝不含 API Key）与 `fuckpilot doctor` 系统体检。
+- **火力 1-5 档、10+1+工坊人格**，想收着点也行：阴阳怪气、暴躁老哥、精神攻击、魔鬼教官、地狱厨神，以及你自己的个人嘴替和社区工坊包。
 
-支持 Claude Code、Codex（CLI、IDE、桌面版）、ChatGPT Work 本地线程、Antigravity，以及浏览器里的 ChatGPT 和 Claude。
+支持 Claude Code、Codex（CLI、IDE、桌面版）、ChatGPT Work 本地线程、Cursor、Gemini CLI、Antigravity，以及浏览器里的 ChatGPT、Claude、Gemini 和 DeepSeek。
 
 ## 安装
 
@@ -160,9 +162,14 @@ FuckPilot 只把一样东西发给 DeepSeek API，而且只在判一轮的时候
 |---|---|---|
 | Claude Code | `~/.claude/settings.json` 里的 `Stop`、`PostToolUse`、`UserPromptSubmit` 钩子 | `Stop` 钩子返回 `decision: block`，骂词就是理由 |
 | Codex CLI / IDE / 桌面版、ChatGPT Work（本地） | `~/.codex/hooks.json` 里的钩子 | `Stop` 钩子 `decision: block`，变成一条续写提示 |
+| Cursor | `~/.cursor/hooks.json` 里的 `stop`、`afterShellExecution`、`beforeSubmitPrompt` 钩子 | `stop` 钩子返回 `followup_message` 注入追骂 |
+| Gemini CLI | `~/.gemini/settings.json` 里的 `AfterAgent`、`AfterTool`、`BeforeAgent` 钩子 | `AfterAgent` 钩子返回 `decision: block`，骂词在 `reason` 中 |
 | Antigravity（App、CLI） | `~/.gemini/config/hooks.json` 里的命名 `Stop` 钩子 | `decision: continue`，骂词注入对话 |
-| ChatGPT / ChatGPT Work（网页） | 浏览器扩展监听 chatgpt.com | 打进输入框，按发送 |
-| Claude（网页） | 浏览器扩展监听 claude.ai | 打进输入框，按发送 |
+| ChatGPT / ChatGPT Work（网页） | 浏览器扩展监听 `chatgpt.com` | 打进输入框，按发送 |
+| Claude（网页） | 浏览器扩展监听 `claude.ai` | 打进输入框，按发送 |
+| Gemini（网页） | 浏览器扩展监听 `gemini.google.com` | 打进输入框，按发送 |
+| DeepSeek（网页） | 浏览器扩展监听 `chat.deepseek.com` | 打进输入框，按发送 |
+| VS Code / Windsurf / Cline / Aider / OpenCode | 开放接口 `POST /api/adapter/turn` | 返回 `{ action, message, record }` 给外部插件 |
 
 全程后台运行。FuckPilot 从不抢你的鼠标键盘，也从不碰你的剪贴板。
 
@@ -190,10 +197,14 @@ fuckpilot privacy [mode]      standard，或 strict（一行代码都不发）
 fuckpilot sent                一字不差地显示最近一次发给 DeepSeek 的内容
 fuckpilot extension           打开浏览器扩展页和扩展文件夹
 fuckpilot on | off            开骂 / 暂停
+fuckpilot workshop [list|install|uninstall|export]  社区人格工坊管理与分享码
+fuckpilot moments [--limit 5] [--md]  查看或导出脱敏名场面合集
+fuckpilot tts [on|off|status|voices|test|stop]  语音代骂开关与试听
 fuckpilot roast-now           立刻代骂最近的智能体（Windows 快捷键 Ctrl+Alt+Shift+F）
 fuckpilot stats               在终端里打印受气小票
 fuckpilot report [--date YYYY-MM-DD]   查看每日受气报告
 fuckpilot export <dir>        导出只读驾驶舱快照（分享前加 --redact 脱敏）
+fuckpilot backup [export [file]|import <file>]  导出/恢复便携配置备份（不含 API Key）
 fuckpilot stop | start        彻底停掉守护进程 / 重新启动
 fuckpilot uninstall [--purge] 拆掉所有钩子（加 --purge 连数据一起删）
 ```

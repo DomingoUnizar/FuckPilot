@@ -3,6 +3,7 @@ import { fpPaths } from './paths.mjs';
 import { readJSON, writeJSONAtomic, deepMerge, ensureDir } from './util.mjs';
 import { PERSONAS, FIRE_LEVELS, LANGUAGES, DEFAULT_PERSONA, allPersonas } from './catalog.mjs';
 import { SHARE_THEMES } from './share.mjs';
+import { sanitizeWebhooks } from './webhook.mjs';
 
 export const DEFAULT_CONFIG = {
   configVersion: 1,
@@ -30,10 +31,15 @@ export const DEFAULT_CONFIG = {
   adapters: {
     'claude-code': true,
     codex: true,
+    cursor: true,
+    'gemini-cli': true,
     antigravity: true,
     'chatgpt-web': true,
     'claude-web': true,
+    'gemini-web': true,
+    'deepseek-web': true,
   },
+  webhooks: [],
   // global hotkey (Windows) to roast the most recent agent right now; four keys so it never steals an IDE shortcut
   hotkey: { enabled: true, combo: 'Ctrl+Alt+Shift+F' },
   port: 2333,
@@ -187,6 +193,7 @@ export function sanitizeConfig(c) {
   out.desktopPetClickThrough = c.desktopPetClickThrough !== false;
   out.desktopPetPosition = sanitizePosition(c.desktopPetPosition);
   out.shareTheme = SHARE_THEMES[c.shareTheme] ? c.shareTheme : d.shareTheme;
+  out.webhooks = sanitizeWebhooks(c.webhooks);
   out.tts = sanitizeTts(c.tts, d.tts);
   if (!FIRE_LEVELS[out.fireLevel]) out.fireLevel = d.fireLevel;
   return out;

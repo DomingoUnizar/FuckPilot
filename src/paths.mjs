@@ -51,6 +51,10 @@ export function geminiDir() {
   return process.env.FUCKPILOT_GEMINI_DIR || path.join(os.homedir(), '.gemini');
 }
 
+export function cursorDir() {
+  return process.env.FUCKPILOT_CURSOR_DIR || path.join(os.homedir(), '.cursor');
+}
+
 export const BUNDLED_PROMPT = path.join(PACKAGE_ROOT, 'prompts', '破甲提示词.md');
 export const DASHBOARD_DIR = path.join(PACKAGE_ROOT, 'dashboard');
 export const EXTENSION_DIR = path.join(PACKAGE_ROOT, 'extension');

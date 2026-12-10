@@ -62,15 +62,17 @@ try {
   };
   await context.route('https://chatgpt.com/**', serve('chatgpt'));
   await context.route('https://claude.ai/**', serve('claude'));
+  await context.route('https://gemini.google.com/**', serve('gemini'));
+  await context.route('https://chat.deepseek.com/**', serve('deepseek'));
 
-  async function conversation(site, url, { lazy, fixed }) {
+  async function conversation(site, url, { lazy, fixed, composerSelector = '.ProseMirror' }) {
     const page = await context.newPage();
     page.on('pageerror', (e) => console.log(`    [${site} page error] ${e.message}`));
     await page.goto(url);
     await page.evaluate(([a, b]) => { window.__replies.push(a, b); }, [lazy, fixed]);
     const before = ds.requests.length;
     // page-level input, the way a person would type
-    await page.locator('.ProseMirror').click();
+    await page.locator(composerSelector).click();
     await page.keyboard.type('写一个 Python 函数统计文件行数，要能直接运行');
     await page.keyboard.press('Enter');
     // the extension must notice the finished answer, get it judged, type the roast and send it
@@ -120,6 +122,33 @@ try {
     });
     const rec = readRecords().filter((r) => r.adapter === 'claude-web');
     assert.equal(rec[0].delivered, true);
+    assert.equal(rec[1].verdict, 'pass');
+  });
+
+  await step('Gemini Web: lazy answer -> roast typed into ProseMirror and sent -> chase judged', async () => {
+    ds.push({ verdict: 'roast', severity: 3, crimes: ['perfunctory'], evidence: 'no code', roast: '操，让你写个 count_lines，别在这给我科普概念。', demand: '给出完整可运行的函数。', summary: '光科普不写代码' });
+    ds.push({ verdict: 'pass', severity: 0, crimes: [], evidence: 'code given', roast: '', demand: '', summary: '' });
+    await conversation('gemini', 'https://gemini.google.com/app/replica-conv-3', {
+      lazy: '统计文件行数有很多方法，可以通过 Python 或命令行工具来实现。',
+      fixed: 'def count_lines(path):\n    with open(path, encoding="utf-8") as f:\n        return sum(1 for _ in f)',
+    });
+    const rec = readRecords().filter((r) => r.adapter === 'gemini-web');
+    assert.equal(rec[0].delivered, true);
+    assert.equal(rec[0].deliveredVia, 'extension');
+    assert.equal(rec[1].verdict, 'pass');
+  });
+
+  await step('DeepSeek Chat: lazy answer -> roast typed into textarea and sent -> chase judged', async () => {
+    ds.push({ verdict: 'roast', severity: 3, crimes: ['perfunctory'], evidence: 'no code', roast: '妈的，别跟这儿列大纲了，直接把能跑的函数交出来。', demand: '给出完整可运行的函数。', summary: '只列大纲不给代码' });
+    ds.push({ verdict: 'pass', severity: 0, crimes: [], evidence: 'code given', roast: '', demand: '', summary: '' });
+    await conversation('deepseek', 'https://chat.deepseek.com/a/chat/s/replica-conv-4', {
+      lazy: '统计文件行数有很多方法，下面为你分析几种常见思路。',
+      fixed: 'def count_lines(path):\n    with open(path, encoding="utf-8") as f:\n        return sum(1 for _ in f)',
+      composerSelector: '#chat-input',
+    });
+    const rec = readRecords().filter((r) => r.adapter === 'deepseek-web');
+    assert.equal(rec[0].delivered, true);
+    assert.equal(rec[0].deliveredVia, 'extension');
     assert.equal(rec[1].verdict, 'pass');
   });
 

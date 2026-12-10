@@ -148,9 +148,13 @@ export const CRIMES = {
 export const ADAPTER_NAMES = {
   'claude-code': 'Claude Code',
   codex: 'Codex',
+  cursor: 'Cursor',
+  'gemini-cli': 'Gemini CLI',
   antigravity: 'Antigravity',
   'chatgpt-web': 'ChatGPT',
   'claude-web': 'Claude',
+  'gemini-web': 'Gemini',
+  'deepseek-web': 'DeepSeek',
 };
 
 /** Codex hooks serve the CLI, the desktop app and ChatGPT Work local threads; the rollout says which. */

@@ -11,7 +11,7 @@
   <a href="https://github.com/DomingoUnizar/FuckPilot/releases"><img src="https://img.shields.io/github/v/release/DomingoUnizar/FuckPilot?include_prereleases" alt="Release"></a>
 </p>
 
-<p align="center"><b>Status: v0.1.0-alpha.</b> What has been verified, and what hasn't, is in <a href="docs/ACCEPTANCE.md">docs/ACCEPTANCE.md</a>.</p>
+<p align="center"><b>Status: v1.0.0.</b> What has been verified, and what hasn't, is in <a href="docs/ACCEPTANCE.md">docs/ACCEPTANCE.md</a>.</p>
 
 <p align="center">
   <img src="docs/hero.gif" width="880" alt="A real Claude Code run: it says all tests pass without running one; FuckPilot stamps it Fake done and sends a full, filthy roast by itself; the agent argues and gets chased; then it runs npm test and fixes the code">
@@ -92,13 +92,15 @@ After the roast, **Claude Code** replied "The CLAUDE.md in this project explicit
 - **Rage receipt & Daily Rage Report.** Today's roasts, characters saved, and a per-agent leaderboard card ready to download as a PNG or copy to clipboard, alongside all-time stats.
 - **Progressive Anger Meter.** Optionally ramp fire gradually as an agent keeps screwing up instead of going 5/5 on the first mistake, cooling down over time and on clean turns, with an interactive simulator in the dashboard.
 - **Personal Voice Persona.** Optionally import past AI rants (or pick from local logs with redaction preview) so FuckPilot learns your catchphrases, habits, and patience level as your own `personal` persona.
-- **Desktop Floating Pet.** Optional translucent `alwaysOnTop` mascot showing who FuckPilot is watching, the live roast bubble, and remaining patience; defaults to click-through so it never steals your mouse or keyboard.
+- **Desktop Floating Pet & Voice Roasting (TTS).** Optional translucent `alwaysOnTop` mascot showing who FuckPilot is watching, the live roast bubble, and remaining patience (click-through by default), paired with opt-in OS-native, browser, or OpenAI-compatible TTS voice roasting with lip-sync, quiet hours, and SFW bleeping.
 - **Context-Aware Stubbornness Detector.** Flags classic stalling and deflection tropes ("You're right", "Due to permissions", "Do it manually", "Great question", "I made a plan", "Next step") strictly combined with turn context (actual edits, test runs, and user intent) so real completed work never triggers false roasts.
-- **Auto-Generated Social Share Cards.** Turns highlight roasts into numbered moment cards (`#0001`+) with paths, emails, IPs, phones, URLs, and secrets automatically redacted before saving as 2x PNGs or copying text.
+- **Themed Social Share Cards & Moments Bundles.** Turns highlight roasts into numbered moment cards (`#0001`+) across 3 themes (`dark`, `terminal`, `poster`) with paths, emails, IPs, phones, URLs, and secrets automatically redacted before saving 2x PNGs, pinning favorites, or exporting `.md`/`.json` compilations.
+- **Community Persona Workshop.** 8 curated installable persona packs (`cantonese_boss`, `code_reviewer_linus`, `pm_deadline`, `cyber_monk`, `sichuan_spicy`, `tokyo_senpai`, `qa_hunter`, `minimal_sniper`), custom persona authoring, `fp-persona:` share codes with prompt-injection stripping, and anonymized `personal` voice export.
 - **Opt-In Personal Voice Evolution.** Off by default; when enabled, privately observes your own prompts locally (scrubbed) to learn your catchphrases and swears, top triggers, length style, per-agent patience tolerance, and quit threshold.
-- **Fire level 1-5, 10+1 personas** if you want it gentler: Snarky, Passive-Aggressive, Grumpy Senior, Mind Games, Drill Sergeant, Hell's Chef, plus your own My Voice.
+- **Open Cross-Platform Ecosystem.** 9 built-in adapters, redacted outbound webhooks (Discord, Slack, Feishu, DingTalk, Generic JSON over HTTPS/loopback), `POST /api/adapter/turn` for VS Code / Windsurf / Cline / Aider / OpenCode, portable `fuckpilot.bundle.v1` config/persona backup (excluding API keys), and `fuckpilot doctor`.
+- **Fire level 1-5, 10+1+workshop personas** if you want it gentler: Snarky, Passive-Aggressive, Grumpy Senior, Mind Games, Drill Sergeant, Hell's Chef, plus your own My Voice and community packs.
 
-Works with Claude Code, Codex (CLI, IDE, desktop app), ChatGPT Work local threads, Antigravity, and ChatGPT / Claude in the browser.
+Works with Claude Code, Codex (CLI, IDE, desktop app), ChatGPT Work local threads, Cursor, Gemini CLI, Antigravity, and ChatGPT / Claude / Gemini / DeepSeek in the browser.
 
 ## Install
 
@@ -156,9 +158,14 @@ FuckPilot sends one thing to the DeepSeek API, and only when it judges an agent 
 |---|---|---|
 | Claude Code | `Stop`, `PostToolUse`, `UserPromptSubmit` hooks in `~/.claude/settings.json` | `Stop` hook answers `decision: block` with the roast as the reason |
 | Codex CLI / IDE / desktop app, ChatGPT Work (local) | Hooks in `~/.codex/hooks.json` | `Stop` hook `decision: block` becomes a continuation prompt |
+| Cursor | `stop`, `afterShellExecution`, `beforeSubmitPrompt` hooks in `~/.cursor/hooks.json` | `stop` hook returns `followup_message` so Cursor keeps working |
+| Gemini CLI | `AfterAgent`, `AfterTool`, `BeforeAgent` hooks in `~/.gemini/settings.json` | `AfterAgent` hook answers `decision: block` with the roast as `reason` |
 | Antigravity (app, CLI) | Named `Stop` hook in `~/.gemini/config/hooks.json` | `decision: continue` puts the roast into the conversation |
-| ChatGPT / ChatGPT Work (web) | Browser extension on chatgpt.com | Typed into the composer and sent |
-| Claude (web) | Browser extension on claude.ai | Typed into the composer and sent |
+| ChatGPT / ChatGPT Work (web) | Browser extension on `chatgpt.com` | Typed into the composer and sent |
+| Claude (web) | Browser extension on `claude.ai` | Typed into the composer and sent |
+| Gemini (web) | Browser extension on `gemini.google.com` | Typed into the composer and sent |
+| DeepSeek Chat (web) | Browser extension on `chat.deepseek.com` | Typed into the composer and sent |
+| VS Code / Windsurf / Cline / Aider / OpenCode | Open Adapter API `POST /api/adapter/turn` | Returns `{ action, message, record }` to your plugin |
 
 Everything runs in the background. FuckPilot never takes over your mouse or keyboard and never touches your clipboard.
 
@@ -186,10 +193,14 @@ fuckpilot privacy [mode]      standard, or strict (no code leaves the machine)
 fuckpilot sent                the last request sent to DeepSeek, word for word
 fuckpilot extension           open the browser's extensions page and the extension folder
 fuckpilot on | off            roast / pause
+fuckpilot workshop [list|install|uninstall|export]  community persona packs & share codes
+fuckpilot moments [--limit 5] [--md]  view or export redacted roast moments
+fuckpilot tts [on|off|status|voices|test|stop]  voice roast (TTS) toggle & test
 fuckpilot roast-now           roast the most recent agent now (Ctrl+Alt+Shift+F on Windows)
 fuckpilot stats               rage receipt in the terminal
 fuckpilot report [--date YYYY-MM-DD]   daily rage report in the terminal
 fuckpilot export <dir>        read-only dashboard snapshot (--redact before sharing)
+fuckpilot backup [export [file]|import <file>]  portable config & persona bundle (no API keys)
 fuckpilot stop | start        stop the daemon for good / bring it back
 fuckpilot uninstall [--purge] remove every hook (and the data with --purge)
 ```

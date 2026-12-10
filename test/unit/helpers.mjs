@@ -14,12 +14,14 @@ export function isolate(name) {
     claude: path.join(root, 'claude'),
     codex: path.join(root, 'codex'),
     gemini: path.join(root, 'gemini'),
+    cursor: path.join(root, 'cursor'),
   };
   for (const d of Object.values(dirs)) fs.mkdirSync(d, { recursive: true });
   process.env.FUCKPILOT_HOME = dirs.fp;
   process.env.CLAUDE_CONFIG_DIR = dirs.claude;
   process.env.CODEX_HOME = dirs.codex;
   process.env.FUCKPILOT_GEMINI_DIR = dirs.gemini;
+  process.env.FUCKPILOT_CURSOR_DIR = dirs.cursor;
   // tests never start a background daemon from a hook
   process.env.FUCKPILOT_NO_REVIVE = '1';
   delete process.env.DEEPSEEK_API_KEY;
@@ -30,6 +32,7 @@ export function isolate(name) {
       CLAUDE_CONFIG_DIR: dirs.claude,
       CODEX_HOME: dirs.codex,
       FUCKPILOT_GEMINI_DIR: dirs.gemini,
+      FUCKPILOT_CURSOR_DIR: dirs.cursor,
       FUCKPILOT_NO_HOTKEY: '1',
       FUCKPILOT_NO_REVIVE: '1',
     },
