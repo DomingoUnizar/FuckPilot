@@ -39,7 +39,7 @@ const I18N = {
     privacy: '隐私', privacyStandard: '标准：发截短、打码后的片段', privacyStrict: '严格：一行代码都不发', privacyHint: '只发给 DeepSeek：你的需求、智能体的操作摘要和回复（截短、打码）。不发：读到的文件内容、密钥、你的用户路径。想让某个项目完全不被看：在里面放一个空文件 .fuckpilot-off。',
     sentShow: '看最近一次发出去的原文', sentHide: '收起', sentNone: '还没发过任何东西。',
     advanced: '防失控阀门', advHint: '防重复、防无限互骂、防额度失控。', save: '保存', saved: '已保存',
-    minSeverity: '最低开骂严重度 (1-5)', maxChase: '每轮最多追骂', cooldown: '会话冷却 (秒)', perHour: '每会话每小时上限', dailyCalls: '每日调用上限', dailyBudget: '每日预算 (USD)', judgeMode: '审查方式', everyTurn: '每轮都审', suspicious: '只审可疑的',
+    minSeverity: '最低开骂严重度 (1-5)', maxChase: '每轮最多追骂', cooldown: '会话冷却 (秒)', perHour: '每会话每小时上限', dailyCalls: '每日调用上限', dailyBudget: '每日预算 (USD)', judgeMode: '审查方式', everyTurn: '每轮都审', smart: '智能省钱（推荐）', suspicious: '只审可疑的',
     footer: '只骂 AI，不骂人。', censorOn: '🫣 打码中', censorOff: '🫣 打码', lang: 'EN',
     snapshot: '只读快照 · 导出于 {t}。这是真实记录，不连接守护进程。', offlineBanner: '连不上 FuckPilot 守护进程。智能体下次干活时它会自己爬起来，到时刷新就好。',
     toast: '🔥 刚刚替你骂了 {a}', ago: { s: '刚刚', m: '{n} 分钟前', h: '{n} 小时前', d: '{n} 天前' },
@@ -296,7 +296,7 @@ const I18N = {
     privacy: 'Privacy', privacyStandard: 'Standard: short, redacted snippets', privacyStrict: 'Strict: not a single line of code', privacyHint: 'Sent to DeepSeek, nothing else: your request, a summary of what the agent did, and its reply (cut short, secrets masked). Never sent: file contents it read, keys, your home path. Keep a project out entirely: put an empty .fuckpilot-off file in it.',
     sentShow: 'Show the last request, word for word', sentHide: 'Hide', sentNone: 'Nothing has been sent yet.',
     advanced: 'Runaway valves', advHint: 'No duplicates, no endless shouting matches, no exploding bills.', save: 'Save', saved: 'Saved',
-    minSeverity: 'Min severity to roast (1-5)', maxChase: 'Max chase roasts per turn', cooldown: 'Session cooldown (s)', perHour: 'Per session per hour', dailyCalls: 'Daily call limit', dailyBudget: 'Daily budget (USD)', judgeMode: 'Judging', everyTurn: 'Every turn', suspicious: 'Suspicious only',
+    minSeverity: 'Min severity to roast (1-5)', maxChase: 'Max chase roasts per turn', cooldown: 'Session cooldown (s)', perHour: 'Per session per hour', dailyCalls: 'Daily call limit', dailyBudget: 'Daily budget (USD)', judgeMode: 'Judging', everyTurn: 'Every turn', smart: 'Smart (saves cost)', suspicious: 'Suspicious only',
     footer: 'Only roasts AIs. Never humans.', censorOn: '🫣 Censored', censorOff: '🫣 Censor', lang: '中文',
     snapshot: 'Read-only snapshot · exported {t}. Real records, not connected to the daemon.', offlineBanner: 'Cannot reach the FuckPilot daemon. It gets back up on the next agent turn; reload then.',
     toast: '🔥 Just roasted {a}', ago: { s: 'just now', m: '{n} min ago', h: '{n} h ago', d: '{n} d ago' },
@@ -2699,7 +2699,7 @@ function renderAmmo() {
   const labels = { minSeverity: t('minSeverity'), maxChase: t('maxChase'), sessionCooldownSec: t('cooldown'), maxRoastsPerSessionHour: t('perHour'), dailyCallLimit: t('dailyCalls'), dailyBudgetUSD: t('dailyBudget') };
   $('#adv').innerHTML =
     fields.map(([k, min, max, step]) => `<label>${esc(labels[k])}<input type="number" name="${k}" min="${min}" max="${max}" step="${step}" value="${c[k]}" ${ro ? 'disabled' : ''}></label>`).join('') +
-    `<label>${esc(t('judgeMode'))}<select name="judgeMode" ${ro ? 'disabled' : ''}><option value="every_turn" ${c.judgeMode === 'every_turn' ? 'selected' : ''}>${esc(t('everyTurn'))}</option><option value="suspicious" ${c.judgeMode === 'suspicious' ? 'selected' : ''}>${esc(t('suspicious'))}</option></select></label>`;
+    `<label>${esc(t('judgeMode'))}<select name="judgeMode" ${ro ? 'disabled' : ''}><option value="every_turn" ${c.judgeMode === 'every_turn' ? 'selected' : ''}>${esc(t('everyTurn'))}</option><option value="smart" ${c.judgeMode === 'smart' ? 'selected' : ''}>${esc(t('smart'))}</option><option value="suspicious" ${c.judgeMode === 'suspicious' ? 'selected' : ''}>${esc(t('suspicious'))}</option></select></label>`;
   const sv = $('#adv-save');
   sv.disabled = ro;
   sv.onclick = async () => {

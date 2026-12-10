@@ -122,11 +122,12 @@ function recordSent({ config, payloads, label }) {
   }
 }
 
-export async function judge({ config, apiKey, caseFile, fireLevel, forced = false, chase = 0, priorCrimes = [], lang = 'zh-CN', anger = null, label = '', agentName = '', fetchImpl, timeoutMs }) {
-  const level = fireLevel || config.fireLevel;
+export async function judge({ config, apiKey, caseFile, fireLevel, effectiveFireLevel, lengthPreference = 'medium', forced = false, chase = 0, priorCrimes = [], lang = 'zh-CN', anger = null, label = '', agentName = '', fetchImpl, timeoutMs }) {
+  const level = effectiveFireLevel || fireLevel || config.fireLevel;
   const system = buildSystemPrompt(config, { fireLevel: level, lang, anger, agentName: agentName || label });
   const started = Date.now();
   const payloads = [];
+  const maxTokens = chase > 0 || lengthPreference === 'long' ? 780 : 550;
   const ask = (user, retries) => {
     payloads.push(user);
     return chatJSON({
@@ -137,7 +138,7 @@ export async function judge({ config, apiKey, caseFile, fireLevel, forced = fals
       user,
       // loose and emotional, but still coherent and on the facts (the facts come from the case file)
       temperature: 1.05,
-      maxTokens: 900,
+      maxTokens,
       timeoutMs: timeoutMs || config.requestTimeoutMs,
       retries,
       fetchImpl,
@@ -153,7 +154,7 @@ export async function judge({ config, apiKey, caseFile, fireLevel, forced = fals
     let rewritten = false;
 
     const rage = wantsRage(config);
-    const check = (text) => toneCheck(text, lang, { needSwear: !!FIRE_LEVELS[level]?.swears, chase });
+    const check = (text) => toneCheck(text, lang, { needSwear: !!FIRE_LEVELS[level]?.swears, chase, lengthPreference });
     const isRoast = verdict.verdict === 'roast';
     const wrongLanguage = isRoast && !fitsLanguage(verdict.roast, lang);
     const fakeQuotes = isRoast ? madeUpQuotes(verdict.roast, caseFile) : [];

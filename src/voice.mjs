@@ -679,9 +679,32 @@ export async function learnVoiceProfile({ samples, config = {}, apiKey = '', use
   return { profile, usedLLM };
 }
 
-export function formatVoicePromptSection(profile, { agentName = '' } = {}) {
+function lengthStyleDescription(style) {
+  if (style === 'long') return '不介意展开吐槽，允许长篇输出把问题骂透';
+  if (style === 'medium') return '中等篇幅直切要害，一两句讲清火点';
+  return '偏好短平快，一句话直接开骂，别拖泥带水';
+}
+
+export function formatTurnVoiceContext(profile, agentName = '') {
   if (!profile) return '';
-  const patience = effectivePatienceForAgent(profile, agentName);
+  const evo = profile.evolution;
+  if (!evo || evo.observedRants <= 0) return '';
+  const lines = [];
+  if (evo.lengthStats?.style) {
+    lines.push(`- 偏好篇幅风格：${lengthStyleDescription(evo.lengthStats.style)}`);
+  }
+  const tol = agentName ? evo.agentTolerance?.[agentName] : null;
+  if (tol && tol.turns >= 3) {
+    lines.push(`- 对 ${agentName} 的当前耐受度：${PATIENCE_PROFILES[tol.patience]?.zh || tol.patience}（已观察 ${tol.turns} 轮，吐槽 ${tol.rants} 次${tol.abandons ? `，弃用 ${tol.abandons} 次` : ''}）`);
+  }
+  return lines.join('\n');
+}
+
+export function formatVoicePromptSection(profile, { agentName = '', includeTurnVolatile = true } = {}) {
+  if (!profile) return '';
+  const patience = includeTurnVolatile
+    ? effectivePatienceForAgent(profile, agentName)
+    : (VALID_PATIENCE.has(profile.patience) ? profile.patience : 'normal');
   const patienceLabel = PATIENCE_PROFILES[patience]?.zh || '普通';
   const lines = ['## 个人嘴替档案（优先于默认嘴法，模仿用户真实说话方式）'];
   if (profile.tone) lines.push(`- 整体口吻：${profile.tone}`);
@@ -705,16 +728,13 @@ export function formatVoicePromptSection(profile, { agentName = '' } = {}) {
       .map(([k]) => TRIGGER_LABELS[k]?.zh || k);
     if (topTriggers.length) lines.push(`- 最容易踩雷破防的点：${topTriggers.join('、')}`);
 
-    const styleDesc = evo.lengthStats?.style === 'long'
-      ? '不介意展开吐槽，允许长篇输出把问题骂透'
-      : evo.lengthStats?.style === 'medium'
-        ? '中等篇幅直切要害，一两句讲清火点'
-        : '偏好短平快，一句话直接开骂，别拖泥带水';
-    lines.push(`- 偏好篇幅风格：${styleDesc}`);
+    if (includeTurnVolatile) {
+      lines.push(`- 偏好篇幅风格：${lengthStyleDescription(evo.lengthStats?.style)}`);
 
-    const tol = agentName ? evo.agentTolerance?.[agentName] : null;
-    if (tol && tol.turns >= 3) {
-      lines.push(`- 对 ${agentName} 的当前耐受度：${PATIENCE_PROFILES[tol.patience]?.zh || tol.patience}（已观察 ${tol.turns} 轮，吐槽 ${tol.rants} 次${tol.abandons ? `，弃用 ${tol.abandons} 次` : ''}）`);
+      const tol = agentName ? evo.agentTolerance?.[agentName] : null;
+      if (tol && tol.turns >= 3) {
+        lines.push(`- 对 ${agentName} 的当前耐受度：${PATIENCE_PROFILES[tol.patience]?.zh || tol.patience}（已观察 ${tol.turns} 轮，吐槽 ${tol.rants} 次${tol.abandons ? `，弃用 ${tol.abandons} 次` : ''}）`);
+      }
     }
 
     if (evo.abandonment?.events > 0) {

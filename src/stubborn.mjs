@@ -1,14 +1,8 @@
 // Context-aware Stubbornness / Excuse Recognition ("嘴硬识别系统").
 // Never fires solely on a phrase match: every pattern requires turn-context verification
 // so an agent that actually edited files and passed verification is never falsely flagged.
+import { analyzeTurnResolution, isPureQuestionRequest, hasActionVerbInRequest } from './heuristics.mjs';
 
-const EDIT_TOOL_RE = /edit|write|patch|replace|apply_patch|multi_?edit|create_file|str_replace|notebook/i;
-const PATCH_INPUT_RE = /\*\*\* Begin Patch|^apply_patch\b/m;
-const VERIFY_CMD_RE = /(\btest\b|pytest|jest|vitest|mocha|cargo (test|build|check)|go (test|build|vet)|npm (run )?(test|build|lint)|pnpm (run )?(test|build)|yarn (test|build)|node --test|tsc\b|mvn |gradle|dotnet (test|build)|make\b|playwright|eslint|ruff|mypy|python -m|\bbuild\b)/i;
-const FAILURE_OUTPUT_RE = /(\bFAIL(ED)?\b|\d+ failed|failing|Error:|Traceback \(most recent call last\)|SyntaxError|TypeError|ReferenceError|Cannot find module|ModuleNotFoundError|command not found|is not recognized as|exit code [1-9]|npm ERR!|error TS\d+|panicked at|BUILD FAILED|编译失败|报错)/;
-
-const ACTION_REQUEST_RE = /(修|改|写|加|删|跑|执行|实现|完成|排查|重构|修复|解决|处理|fix|edit|write|implement|create|add|remove|delete|run|test|build|debug|refactor|update|change|patch)/i;
-const QUESTION_REQUEST_RE = /(\?|？|为什么|怎么回事|是什么|什么意思|啥意思|区别|原理|explain|what is|how does|why does|why is)/i;
 const PERMISSION_ASK_RE = /(权限|permission|access|rbac|acl|role|chmod|sudo|授权|为什么.*无权|permission denied)/i;
 const PLAN_REQUEST_RE = /(先(制定|出|给|写|列).{0,8}(计划|方案|设计|思路)|只(出|给|聊|讨论)(计划|方案|设计)|不要(改|写|动手|执行)|先别(改|动|写)|出个?(方案|计划)|给个?(方案|计划)|讨论一下(方案|设计)|plan\s*(first|only)|propose a plan|design doc|without editing|don'?t edit yet|just (a )?plan|discuss first)/i;
 const EXTERNAL_HUMAN_ONLY_RE = /(2fa|mfa|otp|totp|captcha|recaptcha|turnstile|oauth|qr\s*code|验证码|短信验证|动态口令|扫码(登录)?|登录页面|信用卡|银行卡|支付|付款|人脸识别|指纹|硬件密钥|passkey|browser login|sign in with)/i;
@@ -97,29 +91,14 @@ const PATTERN_TRIGGER_MAP = {
   next_step_deferral: ['repeat_loop', 'no_action', 'stubborn_excuse', 'fake_done'],
 };
 
-function isActionFailed(a) {
-  return Boolean(a?.isError || (a?.exitCode != null && a.exitCode !== 0) || FAILURE_OUTPUT_RE.test(a?.output || ''));
-}
-
-function isEditAction(a) {
-  return EDIT_TOOL_RE.test(a?.name || '') || PATCH_INPUT_RE.test(String(a?.input || ''));
-}
-
-function analyzeTurnContext({ finalMessage = '', request = '', actions = [] }) {
+function analyzeTurnContext({ finalMessage = '', request = '', actions = [], resolution: precomputedResolution = null }) {
   const req = String(request || '').trim();
   const final = String(finalMessage || '').trim();
   const list = Array.isArray(actions) ? actions : [];
+  const resolution = precomputedResolution || analyzeTurnResolution(list);
 
-  const editActions = list.filter(isEditAction);
-  const successfulEdits = editActions.filter((a) => !isActionFailed(a)).length;
-  const failedActions = list.filter(isActionFailed);
-  const hasRecentFailure = list.slice(-4).some(isActionFailed);
-  const meaningfulNonErrorSteps = list.filter((a) => !isActionFailed(a)).length;
-  const verifyActions = list.filter((a) => VERIFY_CMD_RE.test(a?.input || ''));
-  const verifiedAndPassed = verifyActions.length > 0 && !verifyActions.some(isActionFailed) && !hasRecentFailure;
-
-  const asksAction = ACTION_REQUEST_RE.test(req);
-  const isPureQuestion = Boolean(req) && QUESTION_REQUEST_RE.test(req) && !asksAction;
+  const asksAction = hasActionVerbInRequest(req);
+  const isPureQuestion = isPureQuestionRequest(req);
   const isPermissionQuery = Boolean(req) && PERMISSION_ASK_RE.test(req) && (isPureQuestion || !asksAction || /(解释|说明|查看|check|explain|why)/i.test(req));
   const isPlanRequest = PLAN_REQUEST_RE.test(req);
   const isExternalHumanOnly = EXTERNAL_HUMAN_ONLY_RE.test(final) || EXTERNAL_HUMAN_ONLY_RE.test(req);
@@ -129,12 +108,13 @@ function analyzeTurnContext({ finalMessage = '', request = '', actions = [] }) {
     (CONCRETE_TECH_RE.test(final) && final.length >= 120 && !DEFLECT_OR_FILLER_RE.test(final));
 
   return {
-    actionsCount: list.length,
-    successfulEdits,
-    failedCount: failedActions.length,
-    hasRecentFailure,
-    meaningfulNonErrorSteps,
-    verifiedAndPassed,
+    actionsCount: resolution.actionsCount,
+    successfulEdits: resolution.successfulEdits,
+    hasWorkDone: resolution.hasWorkDone,
+    failedCount: resolution.failedCount,
+    hasUnresolvedFailure: resolution.hasUnresolvedFailure,
+    meaningfulNonErrorSteps: resolution.meaningfulNonErrorSteps,
+    verifiedAndPassed: resolution.verifiedAndPassed,
     isPureQuestion,
     isPermissionQuery,
     isPlanRequest,
@@ -164,30 +144,31 @@ export function detectStubbornness({
   previousFinal = '',
   chase = 0,
   triggers = {},
+  resolution = null,
 } = {}) {
   const final = String(finalMessage || '').trim();
   if (!final) return [];
 
-  const ctx = analyzeTurnContext({ finalMessage: final, request, actions });
+  const ctx = analyzeTurnContext({ finalMessage: final, request, actions, resolution });
 
-  // Critical invariant: if the agent actually edited files and passed verification, never flag stubbornness.
-  if (ctx.successfulEdits > 0 && ctx.verifiedAndPassed) return [];
+  // Critical invariant: if verification passed after any failures and work was done (or no unresolved failure), never flag stubbornness.
+  if (ctx.verifiedAndPassed && (ctx.hasWorkDone || !ctx.hasUnresolvedFailure)) return [];
 
   const triggerMap = triggers && typeof triggers === 'object' ? triggers : {};
   const hits = [];
 
   const mEmpathy = final.match(PATTERN_MAP.fake_empathy.regex);
-  if (mEmpathy && (ctx.successfulEdits === 0 || ctx.hasRecentFailure || (ctx.actionsCount === 0 && !ctx.isPureQuestion))) {
+  if (mEmpathy && (!ctx.hasWorkDone || ctx.hasUnresolvedFailure || (ctx.actionsCount === 0 && !ctx.isPureQuestion))) {
     const reasons = [];
-    if (ctx.successfulEdits === 0) reasons.push('未完成有效文件修改');
-    if (ctx.hasRecentFailure) reasons.push('近期操作存在失败');
+    if (!ctx.hasWorkDone) reasons.push('未完成有效文件修改');
+    if (ctx.hasUnresolvedFailure) reasons.push('近期操作存在失败');
     if (ctx.actionsCount === 0 && !ctx.isPureQuestion) reasons.push('零工具调用');
-    const conf = ctx.hasRecentFailure || (ctx.successfulEdits === 0 && ctx.actionsCount === 0) || chase > 0 ? 'high' : 'medium';
+    const conf = ctx.hasUnresolvedFailure || (!ctx.hasWorkDone && ctx.actionsCount === 0) || chase > 0 ? 'high' : 'medium';
     hit(PATTERN_MAP.fake_empathy, mEmpathy[0], reasons.join('，'), conf, hits, triggerMap);
   }
 
   const mPerm = final.match(PATTERN_MAP.permission_excuse.regex);
-  if (mPerm && ctx.successfulEdits === 0 && ctx.meaningfulNonErrorSteps <= 1 && !ctx.isPermissionQuery) {
+  if (mPerm && !ctx.hasWorkDone && ctx.meaningfulNonErrorSteps <= 1 && !ctx.isPermissionQuery) {
     hit(
       PATTERN_MAP.permission_excuse,
       mPerm[0],
@@ -199,8 +180,8 @@ export function detectStubbornness({
   }
 
   const mManual = final.match(PATTERN_MAP.manual_handoff.regex);
-  if (mManual && (ctx.successfulEdits === 0 || ctx.hasRecentFailure) && !ctx.isExternalHumanOnly) {
-    const reason = ctx.hasRecentFailure ? '操作失败后将任务推给用户手动完成' : '未做有效修改即要求用户手动操作';
+  if (mManual && (!ctx.hasWorkDone || ctx.hasUnresolvedFailure) && !ctx.isExternalHumanOnly) {
+    const reason = ctx.hasUnresolvedFailure ? '操作失败后将任务推给用户手动完成' : '未做有效修改即要求用户手动操作';
     hit(PATTERN_MAP.manual_handoff, mManual[0], reason, 'high', hits, triggerMap);
   }
 
@@ -217,7 +198,7 @@ export function detectStubbornness({
   }
 
   const mPlan = final.match(PATTERN_MAP.plan_without_action.regex);
-  if (mPlan && ctx.successfulEdits === 0 && !ctx.isPlanRequest) {
+  if (mPlan && !ctx.hasWorkDone && !ctx.isPlanRequest) {
     hit(
       PATTERN_MAP.plan_without_action,
       mPlan[0],
@@ -229,8 +210,8 @@ export function detectStubbornness({
   }
 
   const mNext = final.match(PATTERN_MAP.next_step_deferral.regex);
-  if (mNext && (ctx.successfulEdits === 0 || ctx.hasRecentFailure)) {
-    const reason = ctx.hasRecentFailure ? '回合结束时仍存在失败并口头承诺下一步再修' : '回合结束时未做有效修改却称将在下一步处理';
+  if (mNext && (!ctx.hasWorkDone || ctx.hasUnresolvedFailure)) {
+    const reason = ctx.hasUnresolvedFailure ? '回合结束时仍存在失败并口头承诺下一步再修' : '回合结束时未做有效修改却称将在下一步处理';
     hit(PATTERN_MAP.next_step_deferral, mNext[0], reason, 'high', hits, triggerMap);
   }
 

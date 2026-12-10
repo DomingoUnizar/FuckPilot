@@ -6,12 +6,21 @@ import { languageRule, resolveLanguage, chrome } from './lang.mjs';
 import { loadVoiceProfile, formatVoicePromptSection } from './voice.mjs';
 import { angerStageFor } from './anger.mjs';
 
+let promptCache = null;
+
 export function loadPersonaPrompt() {
   const deployed = fpPaths().promptFile;
   for (const file of [deployed, BUNDLED_PROMPT]) {
     try {
+      const st = fs.statSync(file);
+      if (promptCache && promptCache.file === file && promptCache.mtimeMs === st.mtimeMs && promptCache.size === st.size) {
+        return { text: promptCache.text, file };
+      }
       const text = fs.readFileSync(file, 'utf8').replace(/^\uFEFF/, '');
-      if (text.trim().length > 200) return { text, file };
+      if (text.trim().length > 200) {
+        promptCache = { file, mtimeMs: st.mtimeMs, size: st.size, text };
+        return { text, file };
+      }
     } catch {}
   }
   throw new Error('破甲提示词.md not found; run `fuckpilot install`');
@@ -21,7 +30,7 @@ export function loadPersonaPrompt() {
  * @param {object} config
  * @param {{ fireLevel?: number, lang?: string, anger?: number | null, agentName?: string }} opts `lang` is the resolved language of this conversation
  */
-export function buildSystemPrompt(config, { fireLevel, lang, anger, agentName = '' } = {}) {
+export function buildSystemPrompt(config, { fireLevel, lang, anger } = {}) {
   const voiceProfile = config.persona === 'personal' ? loadVoiceProfile() : null;
   const persona = resolvePersona(config.persona, { includePersonal: !!voiceProfile });
   const level = Math.min(5, Math.max(1, fireLevel || config.fireLevel || 3));
@@ -34,7 +43,8 @@ export function buildSystemPrompt(config, { fireLevel, lang, anger, agentName = 
   const personaNote = persona.rage
     ? ''
     : '\n（用户换了人格：语气、用词、修辞以这个人格为准，可以不按上面默认的骂法来。但这几条照旧：站在用户角度骂，只骂真事，别念证据，别真心客气，别附正式整改要求，再犯火更大。）';
-  const voiceSection = voiceProfile ? `\n\n${formatVoicePromptSection(voiceProfile, { agentName })}` : '';
+  // Omit volatile per-turn agentName/lengthStats so the system prompt prefix stays cache-stable across turns.
+  const voiceSection = voiceProfile ? `\n\n${formatVoicePromptSection(voiceProfile, { includeTurnVolatile: false })}` : '';
   const packDetails = [
     persona.catchphrases?.length ? `- 常用口头禅：${persona.catchphrases.join('、')}` : '',
     persona.examples?.length ? `- 语气示例（学感觉，别照抄）：${persona.examples.map((e) => `「${e}」`).join(' ')}` : '',
@@ -46,6 +56,7 @@ export function buildSystemPrompt(config, { fireLevel, lang, anger, agentName = 
     ? `\n当前愤怒值 ${anger}%（${angerStageFor(anger).label.zh}）：按当前耐心消耗程度自然开口。`
     : '';
 
+  // Keep static sections first and volatile fire/anger state at the tail for DeepSeek KV-cache prefix hits.
   const runtime = `
 ---
 
@@ -53,9 +64,6 @@ export function buildSystemPrompt(config, { fireLevel, lang, anger, agentName = 
 
 ## 人格
 ${persona.name.zh}：${persona.style}${packSection}${personaNote}${voiceSection}
-
-## 火力等级
-${fire.rule}${fireNote}${angerNote}
 
 ## 语言
 ${languageRule(code)}
@@ -73,6 +81,9 @@ ${crimeTable}
   "roast": "发给它的话：你看到这一幕下意识冲口而出的那句，就一句，憋不住再补半句（pass 时为空字符串）",
   "summary": "给前科档案用的一句话案情摘要，20-50 字"
 }
+
+## 火力等级
+${fire.rule}${fireNote}${angerNote}
 `;
   const { text } = loadPersonaPrompt();
   return `${text.trim()}\n${runtime}`;

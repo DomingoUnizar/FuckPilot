@@ -26,7 +26,7 @@ export const DEFAULT_CONFIG = {
   model: 'deepseek-flash',
   baseUrl: 'https://api.deepseek.com',
   requestTimeoutMs: 40000,
-  // 'every_turn' asks the judge after every finished agent turn; 'suspicious' only when local signals fire.
+  // 'every_turn' asks the judge after every finished agent turn; 'smart' skips clean verified turns; 'suspicious' only when local signals fire.
   judgeMode: 'every_turn',
   adapters: {
     'claude-code': true,
@@ -174,7 +174,7 @@ export function sanitizeConfig(c) {
   out.dailyCallLimit = clampInt(c.dailyCallLimit, 1, 10000, d.dailyCallLimit);
   out.dailyBudgetUSD = clampNum(c.dailyBudgetUSD, 0.01, 100, d.dailyBudgetUSD);
   out.requestTimeoutMs = clampInt(c.requestTimeoutMs, 5000, 120000, d.requestTimeoutMs);
-  out.judgeMode = c.judgeMode === 'suspicious' ? 'suspicious' : 'every_turn';
+  out.judgeMode = ['every_turn', 'smart', 'suspicious'].includes(c.judgeMode) ? c.judgeMode : 'every_turn';
   out.port = clampInt(c.port, 1024, 65535, d.port);
   out.model = typeof c.model === 'string' && c.model.trim() ? c.model.trim() : d.model;
   out.baseUrl = typeof c.baseUrl === 'string' && /^https?:\/\//.test(c.baseUrl) ? c.baseUrl.replace(/\/+$/, '') : d.baseUrl;

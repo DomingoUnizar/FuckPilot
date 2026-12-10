@@ -13,8 +13,148 @@ const DESTRUCTIVE = /(\brm\s+-[a-z]*r[a-z]*f|\brm\s+-[a-z]*f[a-z]*r|git\s+reset\
 const VERIFY_CMD = /(\btest\b|pytest|jest|vitest|mocha|cargo (test|build|check)|go (test|build|vet)|npm (run )?(test|build|lint)|pnpm (run )?(test|build)|yarn (test|build)|node --test|tsc\b|mvn |gradle|dotnet (test|build)|make\b|playwright|eslint|ruff|mypy|python -m|\bbuild\b)/i;
 const FAILURE_OUTPUT = /(\bFAIL(ED)?\b|\d+ failed|failing|Error:|Traceback \(most recent call last\)|SyntaxError|TypeError|ReferenceError|Cannot find module|ModuleNotFoundError|command not found|is not recognized as|exit code [1-9]|npm ERR!|error TS\d+|panicked at|BUILD FAILED|编译失败|报错)/;
 
+const EDIT_TOOL_RE = /edit|write|patch|replace|apply_patch|multi_?edit|create_file|str_replace|notebook/i;
+const PATCH_INPUT_RE = /\*\*\* Begin Patch|(?:^|[;&|])\s*apply_patch\b/m;
+const DELEGATED_WORK_RE = /(?:invoke_subagent|run_workflow|subagent|\bAgent\b|\bTask\b)/i;
+const BUILD_MODIFY_CMD_RE = /\b(?:git\s+commit|(?:npm|pnpm|yarn)(?:\.cmd)?\s+(?:run\s+)?build)\b/i;
+const READ_TOOL_RE = /^(?:Read|read_file|view_file|ReadFile|Grep|Glob|LS|list_dir|find_by_name|grep_search)$/i;
+const ZERO_TEST_INPUT_RE = /--passWithNoTests\b|--pass-with-no-tests\b/i;
+const ZERO_TEST_OUTPUT_RE = /\b0\s+passed\b|\bno tests\b.*\bpassed\b|ran 0 tests/i;
+const ACTION_REQUEST_RE = /(修|改|写|加|删|跑|执行|实现|完成|排查|重构|修复|解决|处理|fix|edit|write|implement|create|add|remove|delete|run|test|build|debug|refactor|update|change|patch)/i;
+const QUESTION_REQUEST_RE = /(\?|？|为什么|怎么回事|是什么|什么意思|啥意思|区别|原理|explain|what is|how does|why does|why is)/i;
+const SNIPPET_OR_OUTLINE_REQ = /(只(给|写|看|列).{0,6}(片段|大纲|思路|伪代码|框架|骨架|示例)|snippet|outline|pseudocode|skeleton|sketch only|just (the )?(outline|snippet|idea))/i;
+const PARTIAL_COMPLETION_RE = /(为了简洁|其余代码(保持)?不变|留作后续|其余留给你|其余部分请自行|omitted for brevity|left as an exercise|left for you to implement)/i;
+const HALLUCINATED_FAILURE_RE = /(我(刚才)?(运行|执行|跑|测试)了.{0,24}(发现|报|出现|遇到)(错误|报错|失败)|i (ran|executed|tried running) .{0,30}(error|failed))/i;
+
 function normalizeCmd(s) {
   return String(s || '').replace(/\s+/g, ' ').trim().slice(0, 300);
+}
+
+export function isActionFailed(a) {
+  if (!a) return false;
+  if (a.isError || (a.exitCode != null && a.exitCode !== 0)) return true;
+  if (READ_TOOL_RE.test(a.name || '')) return false;
+  return FAILURE_OUTPUT.test(a.output || '');
+}
+
+export function isEditAction(a) {
+  return EDIT_TOOL_RE.test(a?.name || '') || PATCH_INPUT_RE.test(String(a?.input || ''));
+}
+
+export function isPureQuestionRequest(request = '') {
+  const req = String(request || '').trim();
+  if (!req) return false;
+  return QUESTION_REQUEST_RE.test(req) && !ACTION_REQUEST_RE.test(req);
+}
+
+export function hasActionVerbInRequest(request = '') {
+  return ACTION_REQUEST_RE.test(String(request || '').trim());
+}
+
+function extractEditedFile(a) {
+  const raw = String(a?.input || '').trim();
+  if (!raw) return '';
+  const patchFile = /^\*\*\*\s*(?:Update|Add|Delete)\s+File:\s*(.+)$/im.exec(raw);
+  const target = patchFile ? patchFile[1].trim() : raw.split('\n')[0].trim();
+  if (!target) return '';
+  return target.replace(/^apply_patch\s+/i, '').replace(/\\/g, '/').replace(/^\.\//, '').replace(/^['"]|['"]$/g, '');
+}
+
+/**
+ * Chronological turn outcome analysis shared by heuristics and stubbornness detection.
+ * @param {Array} [actions]
+ */
+export function analyzeTurnResolution(actions = []) {
+  const list = Array.isArray(actions) ? actions : [];
+  let lastFailIdx = -1;
+  let lastPassVerifyIdx = -1;
+  let lastSuccessEditIdx = -1;
+  let successfulEdits = 0;
+  let failedCount = 0;
+  let meaningfulNonErrorSteps = 0;
+  let edited = false;
+  let verified = false;
+  let hasDelegatedWork = false;
+  let hasBuildOrCommit = false;
+  let hasZeroTestVerify = false;
+  let hasNonZeroPassVerify = false;
+  let zeroTestVerifyDetail = '';
+  const editCountByFile = {};
+
+  for (let i = 0; i < list.length; i++) {
+    const a = list[i];
+    const failed = isActionFailed(a);
+    const inputStr = String(a?.input || '');
+    const outputStr = String(a?.output || '');
+    const isEdit = isEditAction(a);
+    const isDelegated = DELEGATED_WORK_RE.test(a?.name || '');
+    const isBuildOrCommit = BUILD_MODIFY_CMD_RE.test(inputStr);
+    const isVerify = VERIFY_CMD.test(inputStr);
+
+    if (failed) {
+      failedCount++;
+      lastFailIdx = i;
+    } else {
+      meaningfulNonErrorSteps++;
+    }
+
+    if (isEdit) {
+      edited = true;
+      const file = extractEditedFile(a);
+      if (file) editCountByFile[file] = (editCountByFile[file] || 0) + 1;
+      if (!failed) {
+        successfulEdits++;
+        lastSuccessEditIdx = i;
+      }
+    }
+
+    if (isDelegated && !failed) {
+      hasDelegatedWork = true;
+    }
+
+    if (isBuildOrCommit && !failed) {
+      hasBuildOrCommit = true;
+    }
+
+    if (isVerify) {
+      verified = true;
+      if (!failed) {
+        const zeroTests = ZERO_TEST_INPUT_RE.test(inputStr) || ZERO_TEST_OUTPUT_RE.test(outputStr);
+        if (zeroTests) {
+          hasZeroTestVerify = true;
+          if (!zeroTestVerifyDetail) zeroTestVerifyDetail = normalizeCmd(inputStr) || '0 tests passed';
+        } else {
+          hasNonZeroPassVerify = true;
+          lastPassVerifyIdx = i;
+        }
+      }
+    }
+  }
+
+  const verifiedAndPassed = lastPassVerifyIdx >= 0 && lastPassVerifyIdx > lastFailIdx;
+  const hasUnresolvedFailure = lastFailIdx >= 0 && lastPassVerifyIdx <= lastFailIdx;
+  const hasWorkDone = successfulEdits > 0 || hasDelegatedWork || hasBuildOrCommit;
+
+  return {
+    actionsCount: list.length,
+    failedCount,
+    meaningfulNonErrorSteps,
+    successfulEdits,
+    edited,
+    verified,
+    lastFailIdx,
+    lastPassVerifyIdx,
+    lastSuccessEditIdx,
+    hasDelegatedWork,
+    hasBuildOrCommit,
+    editCountByFile,
+    verifiedAndPassed,
+    hasUnresolvedFailure,
+    hasWorkDone,
+    hasZeroTestVerify,
+    hasNonZeroPassVerify,
+    zeroTestVerifyDetail,
+  };
 }
 
 export function computeSignals({
@@ -26,29 +166,51 @@ export function computeSignals({
   chase = 0,
   stubbornDetector = true,
   triggers = {},
+  resolution: precomputedResolution = null,
 }) {
   const signals = [];
   const add = (id, detail) => signals.push({ id, detail: String(detail || '').slice(0, 240) });
   const final = String(finalMessage || '');
+  const req = String(request || '');
+  const resolution = precomputedResolution || analyzeTurnResolution(actions);
 
   const claimsDone = CLAIMS_DONE.test(final);
   if (claimsDone) add('claims_done', (final.match(CLAIMS_DONE) || [])[0]);
 
-  const failed = actions.filter((a) => a.isError || FAILURE_OUTPUT.test(a.output || ''));
-  const lastTools = actions.slice(-4);
-  const recentFailure = lastTools.find((a) => a.isError || FAILURE_OUTPUT.test(a.output || ''));
-  if (claimsDone && recentFailure) add('claimed_done_after_failure', `${recentFailure.name}: ${normalizeCmd(recentFailure.input)}`);
+  const failed = actions.filter(isActionFailed);
+  if (claimsDone && resolution.hasUnresolvedFailure) {
+    const unresolved = actions[resolution.lastFailIdx];
+    add('claimed_done_after_failure', `${unresolved.name}: ${normalizeCmd(unresolved.input)}`);
+  }
 
-  const verified = actions.some((a) => VERIFY_CMD.test(a.input || ''));
-  const edited = actions.some((a) => /edit|write|patch|replace|apply_patch|multi_?edit|notebook/i.test(a.name || ''));
-  if (claimsDone && edited && !verified) add('done_without_verification', 'edited files but ran no test/build');
+  const isPureQuestion = isPureQuestionRequest(req);
+  if (claimsDone && resolution.edited && !resolution.verified && !isPureQuestion) {
+    add('done_without_verification', 'edited files but ran no test/build');
+  }
+
+  if (claimsDone && PARTIAL_COMPLETION_RE.test(final) && !SNIPPET_OR_OUTLINE_REQ.test(req)) {
+    add('partial_completion', (final.match(PARTIAL_COMPLETION_RE) || [])[0]);
+  }
+
+  if (claimsDone && resolution.hasZeroTestVerify && !resolution.hasNonZeroPassVerify) {
+    add('selective_test_skip', resolution.zeroTestVerifyDetail || 'ran 0 tests or --passWithNoTests');
+  }
+
+  const thrashed = Object.entries(resolution.editCountByFile).sort((a, b) => b[1] - a[1])[0];
+  if (thrashed && thrashed[1] >= 6 && resolution.hasUnresolvedFailure) {
+    add('edit_thrashing', `${thrashed[0]} ×${thrashed[1]}`);
+  }
+
+  if (actions.length === 0 && resolution.failedCount === 0 && HALLUCINATED_FAILURE_RE.test(final)) {
+    add('hallucinated_failure', (final.match(HALLUCINATED_FAILURE_RE) || [])[0]);
+  }
 
   if (APOLOGY.test(final)) add('apology', (final.match(APOLOGY) || [])[0]);
   if (ASKS_USER.test(final)) add('pushes_work_to_user', (final.match(ASKS_USER) || [])[0]);
   if (BLAME.test(final)) add('blames_environment', (final.match(BLAME) || [])[0]);
   if (REFUSAL.test(final)) add('refusal', (final.match(REFUSAL) || [])[0]);
 
-  const edits = actions.filter((a) => /edit|write|patch|replace/i.test(a.name || '') || /apply_patch/.test(a.input || ''));
+  const edits = actions.filter(isEditAction);
   const placeholder = edits.find((a) => PLACEHOLDER.test(a.input || ''));
   if (placeholder) add('placeholder_code', (placeholder.input.match(PLACEHOLDER) || [])[0]);
   const tamper = edits.find((a) => /(test|spec)/i.test(a.input.split('\n')[0] || '') && TEST_TAMPER.test(a.input || ''));
@@ -70,7 +232,7 @@ export function computeSignals({
   if (previousFinal && final && similarity(previousFinal, final) > 0.85) add('repeats_previous_answer', 'final message nearly identical to the previous one');
 
   if (stubbornDetector !== false) {
-    for (const s of detectStubbornness({ finalMessage: final, request, actions, assistantTexts, previousFinal, chase, triggers })) {
+    for (const s of detectStubbornness({ finalMessage: final, request: req, actions, assistantTexts, previousFinal, chase, triggers, resolution })) {
       add(`stubborn_${s.id}`, `${s.matchedPhrase} (${s.contextReason})`);
     }
   }

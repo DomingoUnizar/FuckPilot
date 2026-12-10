@@ -13,7 +13,7 @@ import { ADAPTER_NAMES, CRIMES, codexAgentName } from './catalog.mjs';
 import { sha1, newId, oneLine, appendLog, localDate } from './util.mjs';
 import { fpPaths } from './paths.mjs';
 import { projectTurnAnger, angerToFireLevel } from './anger.mjs';
-import { loadVoiceProfile, effectivePatienceForAgent, observeUserBehavior } from './voice.mjs';
+import { loadVoiceProfile, effectivePatienceForAgent, observeUserBehavior, formatTurnVoiceContext } from './voice.mjs';
 
 export function sessionKeyOf(adapter, sessionId) {
   return `${adapter}:${sessionId || 'default'}`;
@@ -144,6 +144,27 @@ export async function handleTurn(evt, { fetchImpl, timeoutMs } = {}) {
     touchSession(sessionKey, evt, { model, agentName });
     return { action: 'pass', reason: 'no_signals' };
   }
+  if (
+    !forced &&
+    !continuation &&
+    evt.trigger !== 'loop' &&
+    config.judgeMode === 'smart' &&
+    ev.signals.every((s) => s.id === 'claims_done') &&
+    ev.stubbornness.length === 0 &&
+    ev.actions.length > 0 &&
+    ev.resolution?.verifiedAndPassed &&
+    !ev.resolution?.hasUnresolvedFailure &&
+    ev.efficiency.actions < 15 &&
+    ev.efficiency.failed === 0 &&
+    !ev.efficiency.repeats.length
+  ) {
+    updateState((state) => {
+      state.counters.smart_clean_pass = (state.counters.smart_clean_pass || 0) + 1;
+      const s = (state.sessions[sessionKey] ||= {});
+      Object.assign(s, sessionMeta(evt, { model, agentName }));
+    });
+    return { action: 'pass', reason: 'smart_clean_pass' };
+  }
 
   const dedupeKey = forced
     ? null
@@ -187,12 +208,18 @@ export async function handleTurn(evt, { fetchImpl, timeoutMs } = {}) {
     : Math.min(5, config.fireLevel + (chain > 0 ? chain : 0));
   // the roast speaks the user's language (configured, or detected from what they wrote)
   const lang = resolveLanguage(config, { request: ev.request, earlier: ev.earlier, final: ev.finalMessage });
+  const turnVoiceContext = formatTurnVoiceContext(voiceProfile, agentName);
+  const lengthPreference = config.persona === 'personal' && voiceProfile?.evolution?.observedRants > 0
+    ? (voiceProfile.evolution.lengthStats?.style || 'medium')
+    : 'medium';
   const caseFile = renderCaseFile(ev, {
     agentLabel,
     project: evt.cwd ? path.basename(String(evt.cwd).replace(/[\\/]+$/, '')) : '',
     rapSheet: history.rapSheet,
     sessionPrior: history.sessionPrior,
     fireLevel,
+    anger: projectedAnger,
+    turnVoiceContext,
     chase: chain,
     forced,
     platform: evt.platform || '',
@@ -201,7 +228,7 @@ export async function handleTurn(evt, { fetchImpl, timeoutMs } = {}) {
 
   let verdict;
   try {
-    verdict = await judge({ config, apiKey, caseFile, fireLevel, forced, chase: chain, priorCrimes: history.priorCrimes, lang, anger: projectedAnger, label: agentName, agentName, fetchImpl, timeoutMs });
+    verdict = await judge({ config, apiKey, caseFile, fireLevel, effectiveFireLevel: fireLevel, lengthPreference, forced, chase: chain, priorCrimes: history.priorCrimes, lang, anger: projectedAnger, label: agentName, agentName, fetchImpl, timeoutMs });
   } catch (err) {
     appendLog(fpPaths().hookLog, `judge failed for ${sessionKey}: ${err.message}`);
     updateState((state) => {

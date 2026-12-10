@@ -2,7 +2,7 @@
 // This is the only thing (besides the public persona prompt) that is sent to the DeepSeek API, and it
 // goes through privacy.mjs on the way out: no secrets, no home paths, no file contents.
 import { clip, oneLine, localDate } from './util.mjs';
-import { computeSignals, computeEfficiency, efficiencySignals } from './heuristics.mjs';
+import { analyzeTurnResolution, computeSignals, computeEfficiency, efficiencySignals } from './heuristics.mjs';
 import { detectStubbornness } from './stubborn.mjs';
 import { actionForJudge, trimCode, scrub } from './privacy.mjs';
 
@@ -58,11 +58,12 @@ export function buildEvidence({ items = [], lastAssistantMessage = '', lastUserI
     firstTs: timed[0]?.ts,
     lastTs: timed[timed.length - 1]?.ts,
   });
+  const resolution = analyzeTurnResolution(actions);
   const stubbornness = stubbornDetector !== false
-    ? detectStubbornness({ finalMessage, request, actions, assistantTexts, previousFinal, triggers })
+    ? detectStubbornness({ finalMessage, request, actions, assistantTexts, previousFinal, triggers, resolution })
     : [];
   const signals = [
-    ...computeSignals({ finalMessage, request, actions, assistantTexts, previousFinal, stubbornDetector, triggers }),
+    ...computeSignals({ finalMessage, request, actions, assistantTexts, previousFinal, stubbornDetector, triggers, resolution }),
     ...efficiencySignals(efficiency),
   ];
 
@@ -87,6 +88,7 @@ export function buildEvidence({ items = [], lastAssistantMessage = '', lastUserI
     signals,
     stubbornness,
     efficiency,
+    resolution,
     fpMessages,
     sinceRoast,
   };
@@ -104,10 +106,15 @@ function fmtAction(a, i, mode) {
  * @param {string} [o.project] project folder name (never the full path)
  * @param {{ mode?: 'standard'|'strict', literals?: string[] }} [o.privacy]
  */
-export function renderCaseFile(ev, { agentLabel, project = '', rapSheet = [], sessionPrior = [], chase = 0, forced = false, platform = '', privacy = {} }) {
+export function renderCaseFile(ev, { agentLabel, project = '', rapSheet = [], sessionPrior = [], fireLevel = 0, anger = null, turnVoiceContext = '', chase = 0, forced = false, platform = '', privacy = {} }) {
   const mode = privacy.mode === 'strict' ? 'strict' : 'standard';
   const words = (text, max) => clip(trimCode(text, mode), max);
   const parts = [];
+  const statusLines = [];
+  if (fireLevel > 0) statusLines.push(`- 本轮火力：${fireLevel}/5`);
+  if (anger != null) statusLines.push(`- 当前愤怒值：${anger}%`);
+  if (turnVoiceContext) statusLines.push(turnVoiceContext);
+  if (statusLines.length) parts.push(`## 本轮即时状态\n${statusLines.join('\n')}`);
   parts.push(`## 被告\n${agentLabel}${platform ? `（${platform}）` : ''}${project && mode !== 'strict' ? `\n项目: ${project}` : ''}`);
   if (ev.earlier) parts.push(`## 用户更早的需求（背景）\n${words(ev.earlier, BUDGET.earlierRequest)}`);
   parts.push(`## 用户本轮需求（原话）\n${words(ev.request || '(未能读取到用户原话)', BUDGET.request)}`);

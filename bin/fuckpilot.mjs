@@ -171,7 +171,7 @@ async function main(cmd, args) {
       const c = loadConfig();
       const k = getApiKey();
       const info = installer.daemonInfo();
-      console.log(`FuckPilot ${c.enabled ? say('🟢 开骂中', '🟢 roasting') : say('⚪ 已暂停', '⚪ paused')}  ${say('火力', 'fire')} ${c.fireLevel}/5  ${say('人格', 'persona')} ${loc(resolvePersona(c.persona).name)}  ${say('语言', 'language')} ${c.language}  ${say('隐私', 'privacy')} ${c.privacy}`);
+      console.log(`FuckPilot ${c.enabled ? say('🟢 开骂中', '🟢 roasting') : say('⚪ 已暂停', '⚪ paused')}  ${say('火力', 'fire')} ${c.fireLevel}/5  ${say('人格', 'persona')} ${loc(resolvePersona(c.persona).name)}  ${say('语言', 'language')} ${c.language}  ${say('隐私', 'privacy')} ${c.privacy}  ${say('审查', 'judge')} ${c.judgeMode}`);
       console.log(`API Key: ${k.key ? `${maskKey(k.key)} (${k.source})` : say('❌ 未设置', '❌ missing')}`);
       console.log(`Daemon : ${info ? `http://127.0.0.1:${info.port}/ (pid ${info.pid})` : '⚪ not running'}`);
       for (const a of adapterStatus()) {
@@ -608,6 +608,26 @@ async function main(cmd, args) {
         : say('标准模式：发送截短的命令和输出片段（已打码）。读到的文件内容、密钥、你的用户路径不发送。fuckpilot privacy strict 换成严格模式。', 'Standard: short, redacted snippets of commands and output. File contents, keys and your home path are never sent. fuckpilot privacy strict sends no code at all.'));
       break;
     }
+    case 'mode':
+    case 'judge-mode': {
+      const valid = ['every_turn', 'smart', 'suspicious'];
+      if (args[0]) {
+        if (!valid.includes(args[0])) {
+          console.log(`fuckpilot mode [${valid.join('|')}]`);
+          process.exitCode = 1;
+          break;
+        }
+        saveConfig({ judgeMode: args[0] });
+      }
+      const mode = loadConfig().judgeMode;
+      const labels = {
+        every_turn: say('every_turn（每轮都审）', 'every_turn (every turn)'),
+        smart: say('smart（智能省钱推荐）', 'smart (skip clean verified turns)'),
+        suspicious: say('suspicious（只审可疑的）', 'suspicious (signals only)'),
+      };
+      console.log(`⚖️ ${labels[mode] || mode}`);
+      break;
+    }
     case 'sent': {
       // exactly what the last DeepSeek request contained
       const fs = await import('node:fs');
@@ -759,6 +779,7 @@ async function main(cmd, args) {
   fuckpilot persona [id]       人格
   fuckpilot lang <code>        骂人语言（默认 auto：跟着你说的语言走）
   fuckpilot privacy [mode]     standard 或 strict（不发送任何代码）
+  fuckpilot mode [mode]        审查方式：every_turn | smart | suspicious
   fuckpilot sent               看最近一次发给 DeepSeek 的完整内容
   fuckpilot extension          打开浏览器扩展页和扩展文件夹
   fuckpilot on | off           开骂 / 暂停
@@ -784,6 +805,7 @@ You make the requests. The agent does the work. FuckPilot does the yelling.
   fuckpilot persona [id]       persona
   fuckpilot lang <code>        roast language (auto = whatever you speak)
   fuckpilot privacy [mode]     standard, or strict (no code leaves the machine)
+  fuckpilot mode [mode]        judge mode: every_turn | smart | suspicious
   fuckpilot sent               the exact text of the last DeepSeek request
   fuckpilot extension          open the browser's extensions page and the extension folder
   fuckpilot on | off           roast / pause

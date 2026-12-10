@@ -35,7 +35,7 @@ const REPORT = [
 const FORMAL_ORDER = /👉|现在立刻|現在立刻|整改|请立即|請立即|下一步[：:]|\bnext steps?\b|\baction items?\b|\bstep \d\b|^\s*\d+[.、)]\s/im;
 
 // Lines written to sound angry rather than said angry: a closing punchline, show-off words, set-piece metaphors
-const SCRIPTED = /是(?:让|叫|请)你[^，。！？?!\n]{0,14}的吗|表演|开光|念经|行为艺术|尸体解剖|电动陀螺|一朵花|报菜名|背菜单|列菜单|磕头|复读机成精|\bthe audacity\b|\bcherry on top\b/gi;
+const SCRIPTED = /是(?:让|叫|请)你[^，。！？?!\n]{0,14}的吗|表演|开光|念经|行为艺术|尸体解剖|电动陀螺|一朵花|报菜名|背菜单|列菜单|磕头|复读机成精|简直是|大开眼界|挑战我的底线|我真是服了你|给你颁个奖|奥斯卡|行为大赏|叹为观止|\bthe audacity\b|\bcherry on top\b|\bclassic move\b|\bbold strategy\b|\bplot twist\b/gi;
 
 const CHECKED = new Set(['zh-CN', 'zh-TW', 'yue', 'en']);
 
@@ -49,18 +49,23 @@ export function toneCheckable(text, lang) {
 }
 
 /** How long a gut reaction gets: one line, maybe half another. A chase may run a little longer. */
-export function essayLimit(chase = 0) {
+export function essayLimit(chase = 0, lengthPreference = 'medium') {
   const f = 1 + 0.5 * Math.min(2, Math.max(0, chase | 0));
-  return { cjk: Math.round(60 * f), words: Math.round(35 * f) };
+  const base = lengthPreference === 'short'
+    ? { cjk: 38, words: 22 }
+    : lengthPreference === 'long'
+      ? { cjk: 110, words: 65 }
+      : { cjk: 60, words: 35 };
+  return { cjk: Math.round(base.cjk * f), words: Math.round(base.words * f) };
 }
 
 /**
  * @param {string} text the roast
  * @param {string} [lang]
- * @param {{ needSwear?: boolean, chase?: number }} [o]
+ * @param {{ needSwear?: boolean, chase?: number, lengthPreference?: 'short'|'medium'|'long' }} [o]
  * @returns {{ checked: boolean, swears: boolean, polite: string[], report: string[], formalOrder: boolean, essay: boolean, rhetoric: string[], problems: string[], soft: boolean }}
  */
-export function toneCheck(text, lang, { needSwear = true, chase = 0 } = {}) {
+export function toneCheck(text, lang, { needSwear = true, chase = 0, lengthPreference = 'medium' } = {}) {
   const raw = String(text || '');
   const none = { checked: false, swears: true, polite: [], report: [], formalOrder: false, essay: false, rhetoric: [], problems: [], soft: false };
   if (!raw.trim() || !toneCheckable(raw, lang)) return none;
@@ -69,7 +74,7 @@ export function toneCheck(text, lang, { needSwear = true, chase = 0 } = {}) {
   const polite = [...new Set((plain.match(POLITE) || []).map((p) => p.toLowerCase()))];
   const report = [...new Set(REPORT.flatMap((re) => plain.match(re) || []))];
   const formalOrder = FORMAL_ORDER.test(plain);
-  const limit = essayLimit(chase);
+  const limit = essayLimit(chase, lengthPreference);
   const cjk = (raw.match(/[\u3400-\u9fff]/g) || []).length;
   const words = (raw.match(/[A-Za-z']+/g) || []).length;
   const essay = cjk > limit.cjk || (cjk < 20 && words > limit.words);
