@@ -8,7 +8,7 @@
 <p align="center">You code. AI fucks up. We handle the rest.<br>
 你写代码，AI 犯蠢，剩下的交给我们。</p>
 
-<p align="center"><a href="README.md">English</a> · <b>简体中文</b></p>
+<p align="center"><a href="README.md">English</a> · <b>简体中文</b> · <a href="README.es.md">Español</a></p>
 
 <p align="center">
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-green.svg" alt="License: MIT"></a>
