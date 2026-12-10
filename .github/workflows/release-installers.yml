@@ -131,7 +131,7 @@ jobs:
         run: |
           set -euo pipefail
           sudo apt-get update
-          sudo apt-get install -y xvfb
+          sudo apt-get install -y xvfb libfuse2t64
 
           DEB="$(ls desktop/dist/FuckPilot-*-amd64.deb | head -n 1)"
           sudo dpkg -i "$DEB" || sudo apt-get install -f -y
@@ -159,7 +159,7 @@ jobs:
 
           APPIMAGE="$(ls desktop/dist/FuckPilot-*.AppImage | head -n 1)"
           chmod +x "$APPIMAGE"
-          if [ -e /dev/fuse ] && "$APPIMAGE" --appimage-version >/dev/null 2>&1; then
+          if [ -e /dev/fuse ] && ldconfig -p | grep -q 'libfuse\.so\.2'; then
             echo "Running AppImage directly via FUSE"
             xvfb-run -a node desktop/test/ci-smoke.mjs \
               --app-exec "$APPIMAGE" \

@@ -512,5 +512,17 @@ export async function startServer({ port: wantedPort, quiet = false, enableHotke
     process.on('SIGINT', () => process.exit(0));
     process.on('SIGTERM', () => process.exit(0));
   }
-  return { server, port, token, close: () => new Promise((r) => { clearInterval(watcher); process.off('exit', cleanup); cleanup(); server.close(() => r()); for (const c of clients) try { c.end(); } catch {} }) };
+  const close = () =>
+    new Promise((r) => {
+      clearInterval(watcher);
+      process.off('exit', cleanup);
+      cleanup();
+      for (const c of clients) {
+        try { c.end(); } catch {}
+      }
+      clients.clear();
+      server.close(() => r());
+      server.closeAllConnections?.();
+    });
+  return { server, port, token, close };
 }

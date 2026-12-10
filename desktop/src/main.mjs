@@ -77,13 +77,27 @@ app.on('before-quit', () => {
   } catch {}
 });
 
+async function closeServer() {
+  if (!srv?.close) return;
+  let timer;
+  try {
+    await Promise.race([
+      srv.close(),
+      new Promise((r) => {
+        timer = setTimeout(r, 2000);
+        timer.unref?.();
+      }),
+    ]);
+  } catch {} finally {
+    clearTimeout(timer);
+  }
+}
+
 app.on('will-quit', async () => {
   try {
     trayCtrl?.destroy();
   } catch {}
-  try {
-    await srv?.close?.();
-  } catch {}
+  await closeServer();
 });
 
 function resolveWindowIcon() {
@@ -427,14 +441,15 @@ async function main() {
 
     isQuitting = true;
     try {
+      if (mainWindow && !mainWindow.isDestroyed()) mainWindow.destroy();
+    } catch {}
+    try {
       globalShortcut.unregisterAll();
     } catch {}
     try {
       trayCtrl?.destroy();
     } catch {}
-    try {
-      await srv?.close?.();
-    } catch {}
+    await closeServer();
     app.exit(report.ok ? 0 : 1);
     return;
   }
