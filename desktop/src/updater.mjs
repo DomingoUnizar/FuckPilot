@@ -332,7 +332,7 @@ export async function downloadAndApplyUpdate({
   }
 
   const partPath = `${dest}.part`;
-  fs.rmSync(partPath, { force: true });
+  fs.rmSync(partPath, { force: true, maxRetries: 10, retryDelay: 150 });
 
   const res = await fetchWithValidatedRedirects(url, {
     allowLocalhost,
@@ -391,17 +391,17 @@ export async function downloadAndApplyUpdate({
         setTimeout(done, 100).unref?.();
       });
     }
-    fs.rmSync(partPath, { force: true });
+    fs.rmSync(partPath, { force: true, maxRetries: 10, retryDelay: 150 });
     throw err;
   }
 
   const actualSha = hash.digest('hex').toLowerCase();
   if (expectedSha && actualSha !== expectedSha) {
-    fs.rmSync(partPath, { force: true });
+    fs.rmSync(partPath, { force: true, maxRetries: 10, retryDelay: 150 });
     throw new Error(`SHA-256 mismatch: expected ${expectedSha}, got ${actualSha}`);
   }
 
-  fs.rmSync(dest, { force: true });
+  fs.rmSync(dest, { force: true, maxRetries: 10, retryDelay: 150 });
   fs.renameSync(partPath, dest);
 
   const openPath = shellOpenFn || (async (p) => {

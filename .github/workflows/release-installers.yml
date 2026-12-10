@@ -105,6 +105,16 @@ jobs:
             Remove-Item Env:FUCKPILOT_ALLOW_MULTI_INSTANCE -ErrorAction SilentlyContinue
           }
 
+      - name: Run 7-phase Windows NSIS lifecycle E2E
+        if: matrix.platform == 'win32'
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $installer = (Get-ChildItem -Path desktop/dist -Filter "FuckPilot-Setup-*-x64.exe" | Select-Object -First 1).FullName
+          if (-not $installer) { throw "Missing Windows NSIS installer" }
+          $env:FUCKPILOT_E2E_V1_INSTALLER = $installer
+          node desktop/test/e2e-win-installer.mjs
+
       - name: Verify macOS DMG installer
         if: matrix.platform == 'darwin'
         shell: bash

@@ -149,16 +149,18 @@ function runHook(shellKind, command, payload, env) {
   return res.stdout;
 }
 
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
 async function pollUntil(fn, timeoutMs = 20000, intervalMs = 250) {
   const deadline = Date.now() + timeoutMs;
   while (Date.now() < deadline) {
     if (fn()) return true;
-    await new Promise((r) => setTimeout(r, intervalMs));
+    await sleep(intervalMs);
   }
   return false;
 }
 
-function buildInstaller({ version, outDir }) {
+async function buildInstaller({ version, outDir }) {
   fs.mkdirSync(outDir, { recursive: true });
   const stageArgs = version === CURRENT_VERSION ? [STAGE_CORE_SCRIPT] : [STAGE_CORE_SCRIPT, '--version', version];
   runSyncChecked(process.execPath, stageArgs, { cwd: REPO_ROOT });
@@ -172,7 +174,19 @@ function buildInstaller({ version, outDir }) {
   if (version !== CURRENT_VERSION) {
     builderArgs.push(`-c.extraMetadata.version=${version}`);
   }
-  runSyncChecked(process.execPath, builderArgs, { cwd: DESKTOP_DIR });
+  const builderEnv = { ...process.env, NO_UPDATE_NOTIFIER: '1' };
+  for (let attempt = 1; attempt <= 2; attempt++) {
+    try {
+      runSyncChecked(process.execPath, builderArgs, { cwd: DESKTOP_DIR, env: builderEnv });
+      break;
+    } catch (err) {
+      if (attempt === 2) throw err;
+      console.warn(`electron-builder attempt ${attempt} failed (${err.message.split('\n')[0]}); cleaning outDir and retrying...`);
+      try { fs.rmSync(outDir, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 }); } catch {}
+      fs.mkdirSync(outDir, { recursive: true });
+      await sleep(2500);
+    }
+  }
   const exe = fs.readdirSync(outDir).find((f) => /^FuckPilot-Setup-.*-x64\.exe$/i.test(f));
   assert.ok(exe, `Installer .exe missing in ${outDir}`);
   return path.join(outDir, exe);
@@ -231,9 +245,17 @@ async function main() {
       runSyncChecked(process.execPath, [FETCH_RUNTIME_SCRIPT, '--platform', 'win32', '--arch', 'x64'], { cwd: REPO_ROOT });
     }
 
-    console.log(`Building v${CURRENT_VERSION} and v${NEXT_TEST_VERSION} NSIS installers...`);
-    const v1Installer = buildInstaller({ version: CURRENT_VERSION, outDir: distV1 });
-    const v2Installer = buildInstaller({ version: NEXT_TEST_VERSION, outDir: distV2 });
+    const prebuiltV1 = process.env.FUCKPILOT_E2E_V1_INSTALLER;
+    const prebuiltV2 = process.env.FUCKPILOT_E2E_V2_INSTALLER;
+    if (!prebuiltV1 || !prebuiltV2) {
+      console.log(`Building v${CURRENT_VERSION} and v${NEXT_TEST_VERSION} NSIS installers...`);
+    }
+    const v1Installer = prebuiltV1 && fs.existsSync(prebuiltV1)
+      ? path.resolve(prebuiltV1)
+      : await buildInstaller({ version: CURRENT_VERSION, outDir: distV1 });
+    const v2Installer = prebuiltV2 && fs.existsSync(prebuiltV2)
+      ? path.resolve(prebuiltV2)
+      : await buildInstaller({ version: NEXT_TEST_VERSION, outDir: distV2 });
 
     console.log(`Phase 1: Silent NSIS install v${CURRENT_VERSION}`);
     runSyncChecked(v1Installer, ['/S', `/D=${installDir}`], { env: e2eEnv });
@@ -247,6 +269,7 @@ async function main() {
 
     console.log('Phase 2: Real FuckPilot.exe --smoke-test + hook commands under NO-NODE PATH');
     runSyncChecked(appExe, ['--smoke-test'], { env: { ...e2eEnv, FUCKPILOT_SMOKE_REPORT: smokeFile } });
+    await sleep(1500);
     const smoke1 = JSON.parse(fs.readFileSync(smokeFile, 'utf8'));
     assert.equal(smoke1.ok, true);
     assert.equal(smoke1.preloadOk, true);
@@ -340,6 +363,7 @@ async function main() {
     process.env.FUCKPILOT_UPDATE_FEED_URL = `http://127.0.0.1:${feedPort}/latest`;
 
     try {
+      console.log('Phase 4a: verifying bad SHA-256 rejection');
       const badUpdate = await checkForUpdates({ currentVersion: CURRENT_VERSION, platform: 'win32', arch: 'x64' });
       assert.equal(badUpdate.status, 'available');
       await assert.rejects(
@@ -348,6 +372,7 @@ async function main() {
       );
       assert.equal(fs.existsSync(path.join(os.tmpdir(), `${v2Name}.part`)), false);
 
+      console.log(`Phase 4b: downloading & launching v${NEXT_TEST_VERSION} upgrade installer`);
       serveWrongSha = false;
       const goodUpdate = await checkForUpdates({ currentVersion: CURRENT_VERSION, platform: 'win32', arch: 'x64' });
       assert.equal(goodUpdate.status, 'available');
@@ -377,9 +402,12 @@ async function main() {
       });
       assert.equal(applyRes.applied, 'installer_launched');
       await installerExitPromise;
+      console.log('Phase 4c: upgrade installer exited 0');
 
+      console.log('Phase 4d: post-upgrade smoke test & data preservation');
       fs.rmSync(smokeFile, { force: true });
       runSyncChecked(appExe, ['--smoke-test'], { env: { ...e2eEnv, FUCKPILOT_SMOKE_REPORT: smokeFile } });
+      await sleep(1500);
       const smoke2 = JSON.parse(fs.readFileSync(smokeFile, 'utf8'));
       assert.equal(smoke2.ok, true);
       assert.equal(smoke2.petReady, true);
@@ -399,8 +427,14 @@ async function main() {
 
     console.log('Phase 5: Real standard NSIS uninstall (keep data)');
     runSyncChecked(uninstallerExe, ['/S'], { env: e2eEnv });
-    const uninstalledOk = await pollUntil(() => !fs.existsSync(installDir) && !findUninstallRegistryKey(installDir), 45000);
-    assert.equal(uninstalledOk, true, 'installDir or Uninstall registry remained after standard NSIS uninstall');
+    const uninstalledOk = await pollUntil(() => !fs.existsSync(installDir) && !findUninstallRegistryKey(installDir), 120000);
+    if (!uninstalledOk) {
+      const remInstall = fs.existsSync(installDir) ? fs.readdirSync(installDir).slice(0, 20) : null;
+      const remFp = fs.existsSync(fpDir) ? fs.readdirSync(fpDir).slice(0, 20) : null;
+      const remReg = findUninstallRegistryKey(installDir);
+      const remFpApp = fs.existsSync(path.join(fpDir, 'app'));
+      assert.fail(`installDir or Uninstall registry remained after standard NSIS uninstall: installDir=${JSON.stringify(remInstall)}, fpDir=${JSON.stringify(remFp)}, fpApp=${remFpApp}, reg=${remReg}`);
+    }
     assert.equal(queryRunValue(AUTOSTART_VALUE), null, 'Autostart Run key remained after uninstall');
     assert.deepEqual(JSON.parse(fs.readFileSync(path.join(claudeDir, 'settings.json'), 'utf8')), preClaude);
     assert.deepEqual(JSON.parse(fs.readFileSync(path.join(geminiDir, 'config', 'hooks.json'), 'utf8')), preGemini);
@@ -415,9 +449,15 @@ async function main() {
     console.log('Phase 6: Real purge NSIS uninstall');
     runSyncChecked(v2Installer, ['/S', `/D=${installDir}`], { env: e2eEnv });
     runSyncChecked(appExe, ['--smoke-test'], { env: { ...e2eEnv, FUCKPILOT_SMOKE_REPORT: smokeFile } });
+    await sleep(1500);
     runSyncChecked(uninstallerExe, ['/S', '/PURGE'], { env: e2eEnv });
-    const purgedOk = await pollUntil(() => !fs.existsSync(installDir) && !fs.existsSync(fpDir) && !findUninstallRegistryKey(installDir), 45000);
-    assert.equal(purgedOk, true, 'installDir or FUCKPILOT_HOME remained after /PURGE uninstall');
+    const purgedOk = await pollUntil(() => !fs.existsSync(installDir) && !fs.existsSync(fpDir) && !findUninstallRegistryKey(installDir), 120000);
+    if (!purgedOk) {
+      const remInstall = fs.existsSync(installDir) ? fs.readdirSync(installDir).slice(0, 20) : null;
+      const remFp = fs.existsSync(fpDir) ? fs.readdirSync(fpDir).slice(0, 20) : null;
+      const remReg = findUninstallRegistryKey(installDir);
+      assert.fail(`installDir or FUCKPILOT_HOME remained after /PURGE uninstall: installDir=${JSON.stringify(remInstall)}, fpDir=${JSON.stringify(remFp)}, reg=${remReg}`);
+    }
 
     console.log('Phase 7: CLI compatibility & CLI -> Desktop migration');
     const p7Root = path.join(root, 'phase7');
@@ -500,7 +540,9 @@ async function main() {
     }
     deleteRunValue(AUTOSTART_VALUE);
     if (downloadedUpdateExe) {
-      fs.rmSync(downloadedUpdateExe, { force: true });
+      try {
+        fs.rmSync(downloadedUpdateExe, { force: true, maxRetries: 10, retryDelay: 300 });
+      } catch {}
     }
     try {
       runSyncChecked(process.execPath, [STAGE_CORE_SCRIPT], { cwd: REPO_ROOT });

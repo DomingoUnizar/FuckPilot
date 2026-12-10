@@ -12,6 +12,7 @@
     ${if} ${FileExists} "$INSTDIR\resources\runtime\node.exe"
     ${andIf} ${FileExists} "$INSTDIR\resources\core\bin\fuckpilot.mjs"
       nsExec::ExecToLog '"$INSTDIR\resources\runtime\node.exe" "$INSTDIR\resources\core\bin\fuckpilot.mjs" stop'
+      Sleep 300
     ${endif}
   ${endif}
 
@@ -49,6 +50,7 @@
       ${else}
         nsExec::ExecToLog '"$R4" "$INSTDIR\resources\core\bin\fuckpilot.mjs" uninstall --desktop'
       ${endif}
+      Sleep 300
     ${endif}
 
     ReadEnvStr $R5 "FUCKPILOT_AUTOSTART_REG_VALUE"

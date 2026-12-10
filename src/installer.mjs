@@ -442,12 +442,12 @@ export async function uninstall({ purge = false, desktop = false } = {}) {
   unregisterAutostart();
   removeLocalBinSymlink();
   if (purge) {
-    fs.rmSync(fpPaths().home, { recursive: true, force: true, maxRetries: 10, retryDelay: 50 });
+    fs.rmSync(fpPaths().home, { recursive: true, force: true, maxRetries: 30, retryDelay: 200 });
     out.purged = true;
   } else if (desktop) {
     const p = fpPaths();
     for (const target of [p.app, p.runtime, p.bin, p.daemonInfo]) {
-      try { fs.rmSync(target, { recursive: true, force: true, maxRetries: 10, retryDelay: 50 }); } catch {}
+      try { fs.rmSync(target, { recursive: true, force: true, maxRetries: 20, retryDelay: 150 }); } catch {}
     }
   }
   return out;
