@@ -4,6 +4,24 @@ All notable changes to FuckPilot are documented in this file.
 
 ## v1.0.0
 
+### Commercial Quality & Architecture Optimization
+- **Accuracy, Naturalness & DeepSeek KV-Cache Optimization**:
+  - Added chronological turn resolution (`analyzeTurnResolution` in `src/heuristics.mjs`, shared with `src/stubborn.mjs`): failures recovered by later passing verification no longer trigger false-positive `claimed_done_after_failure` or `stubborn_*` signals, and subagent delegation / build-commit workflows are recognized as real work.
+  - Added 4 high-precision false-negative catches (`partial_completion`, `selective_test_skip`, `edit_thrashing`, `hallucinated_failure`).
+  - Stabilized the static `system` prompt prefix in `src/prompt.mjs` (plus `(file, mtimeMs, size)` persona prompt caching) and moved volatile per-turn context to `renderCaseFile()` (`src/evidence.mjs`) to maximize DeepSeek KV-cache prefix hits; tightened `maxTokens` in `src/judge.mjs`; added zero-cost `judgeMode: 'smart'` fast-pass for provably clean verified turns (`src/engine.mjs`, `fuckpilot mode`).
+  - Expanded AI-performative cliché detection (`SCRIPTED`) and personal `lengthPreference` caps (`short` / `medium` / `long`) in `src/tone.mjs`.
+- **Performance, Crash Recovery, Security & Modular Daemon**:
+  - Added mtime+size in-memory record caching with monotonic revision tracking, dead-PID lock reclamation (`< 400ms`), atomic locked writes, and automatic monthly `roasts.YYYY-MM.jsonl` compaction in `src/store.mjs`.
+  - Added corruption-resilient `readJSONRecoverable()` (`src/util.mjs`) backing up corrupt `config.json`/`state.json` files (`*.corrupt.*`) for clean self-recovery.
+  - Hardened `src/privacy.mjs` (HuggingFace `hf_`, xAI `xai-`, URL query secrets), `src/webhook.mjs` (SSRF private/link-local/metadata IPv4+IPv6 rejection), `src/adapters/index.mjs` (env-aware 5s `adapterStatus()` TTL cache), and decomposed `src/daemon/server.mjs` into `snapshot.mjs` (memoized `publicState`, recursive `exportSnapshot`), `routes.mjs`, and lean `server.mjs` (strict `path.sep` traversal guard + SSE cap).
+- **Emotional Voice Roasting (TTS) & Living Desktop Pet**:
+  - Added `computeProsody()`, `resolveAutoVoice()` (Windows culture matching, macOS voice guard, Linux espeak language codes), XML-escaped W3C SSML (`buildWindowsSsml()`) with `SpeakSsml` -> `Speak` fallback, 60s `detectSystemTts()` caching, and custom TTS SSRF/20s/15 MiB guardrails in `src/tts.mjs`.
+  - Created shared layered-SVG devil mascot (`dashboard/js/mascot.js`) with 6 moods (`paused`, `calm`, `watching`, `annoyed`, `furious`, `exploding`) + speaking lip-sync, DOM diff-guarding (no poll animation resets), SSE exponential backoff, and Electron multi-monitor `display-metrics-changed` auto-clamping (`desktop/src/pet.mjs`).
+- **Commercial-Grade Dashboard UI/UX & Desktop Shell Polish**:
+  - Modularized `dashboard/app.js` into native ES modules (`dashboard/js/i18n.js`, `canvas.js`, `mascot.js`, `cards.js`) under strict `script-src 'self'` CSP.
+  - Added sticky translucent topbar (`#topbar`), quick Roast Now button, live anger badge, explicit Light/Dark/System theme switcher (`#theme-toggle`), 6 keyboard-accessible workspace tabs (`overview`, `voice`, `moments`, `companion`, `ecosystem`, `all`) with cross-tab auto-jumps, modern capsule toggle switches, and a guided 3-step onboarding stepper.
+  - Added `#111113` startup background + clamped `desktopWindowBounds` persistence (`desktop/src/window-bounds.mjs`, `desktop/src/main.mjs`) and transient retry + `bytesPerSec` progress + clean `.part` stream abort cleanup in `desktop/src/updater.mjs`.
+
 ### Mature Cross-Platform AI Roast Ecosystem
 - Bumped package, desktop shell, and browser extension versions to `1.0.0`.
 - Expanded Adapter Ecosystem to 9 total adapters (`src/paths.mjs`, `src/adapters/cursor.mjs`, `src/adapters/gemini-cli.mjs`, `src/adapters/index.mjs`, `src/catalog.mjs`, `src/config.mjs`, `extension/`):
