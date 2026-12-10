@@ -3,6 +3,7 @@
 import fs from 'node:fs';
 import { fpPaths } from './paths.mjs';
 import { ensureDir, readJSON, writeJSONAtomic, sleepSync, localDate } from './util.mjs';
+import { ADAPTER_NAMES } from './catalog.mjs';
 
 const LOCK_STALE_MS = 20000;
 
@@ -204,5 +205,76 @@ export function computeStats(records, now = Date.now()) {
     crimeCounts,
     leaderboard,
     best: best && { id: best.id, roast: best.roast, agent: agentKey(best), severity: best.severity, crimes: best.crimes, ts: best.ts },
+  };
+}
+
+export function computeDailyReport(records, { date = localDate(), now = Date.now() } = {}) {
+  const real = (records || []).filter((r) => r && r.source !== 'preview');
+  const dateSet = new Set([localDate(now)]);
+  for (const r of real) {
+    if (r.ts) dateSet.add(localDate(r.ts));
+  }
+  const availableDates = [...dateSet].sort((a, b) => b.localeCompare(a)).slice(0, 30);
+
+  const day = real.filter((r) => r.ts && localDate(r.ts) === date);
+  const judged = day.filter((r) => r.verdict === 'roast' || r.verdict === 'pass');
+  const roasts = judged.filter((r) => r.verdict === 'roast');
+  const delivered = roasts.filter((r) => r.delivered !== false);
+  const passes = judged.length - roasts.length;
+
+  const charsSaved = delivered.reduce((n, r) => n + (r.message || r.roast || '').length, 0);
+  const minutesSaved = Math.round(delivered.reduce((n, r) => n + typingMinutes(r.message || r.roast || ''), 0) * 10) / 10;
+
+  const byAgent = new Map();
+  for (const r of judged) {
+    const name = r.agentName || ADAPTER_NAMES[r.adapter] || r.adapter || 'Unknown';
+    if (!byAgent.has(name)) {
+      byAgent.set(name, { name, adapter: r.adapter || '', roasts: 0, passes: 0, severity: 0, charsSaved: 0, crimes: {} });
+    }
+    const a = byAgent.get(name);
+    if (r.verdict === 'roast') {
+      a.roasts++;
+      a.severity += r.severity || 0;
+      if (r.delivered !== false) a.charsSaved += (r.message || r.roast || '').length;
+      for (const c of r.crimes || []) a.crimes[c] = (a.crimes[c] || 0) + 1;
+    } else {
+      a.passes++;
+    }
+  }
+
+  const totalRoasts = roasts.length;
+  const agents = [...byAgent.values()]
+    .map((a) => ({
+      name: a.name,
+      adapter: a.adapter,
+      roasts: a.roasts,
+      passes: a.passes,
+      severity: a.severity,
+      charsSaved: a.charsSaved,
+      topCrime: Object.entries(a.crimes).sort((x, y) => y[1] - x[1])[0]?.[0] || null,
+      pct: totalRoasts > 0 ? Math.round((a.roasts / totalRoasts) * 100) : 0,
+    }))
+    .sort((a, b) => b.roasts - a.roasts || b.severity - a.severity);
+
+  const best = [...roasts].sort((a, b) => (b.severity || 0) - (a.severity || 0) || b.ts - a.ts)[0] || null;
+
+  return {
+    date,
+    roasts: roasts.length,
+    delivered: delivered.length,
+    passes,
+    judged: judged.length,
+    charsSaved,
+    minutesSaved,
+    agents,
+    bestRoast: best && {
+      id: best.id,
+      roast: best.roast,
+      agent: best.agentName || ADAPTER_NAMES[best.adapter] || best.adapter || 'Unknown',
+      severity: best.severity,
+      crimes: best.crimes || [],
+      ts: best.ts,
+    },
+    availableDates,
   };
 }

@@ -5,11 +5,13 @@ import path from 'node:path';
 import crypto from 'node:crypto';
 import { fpPaths, DASHBOARD_DIR, EXTENSION_DIR } from '../paths.mjs';
 import { loadConfig, saveConfig, getApiKey, saveApiKey, maskKey, detectKeys, detectedKey } from '../config.mjs';
-import { readState, readRecords, computeStats, updateState, updateRecord, todayBucket } from '../store.mjs';
+import { readState, readRecords, computeStats, computeDailyReport, updateState, updateRecord, todayBucket } from '../store.mjs';
 import { adapterStatus, HOOK_ADAPTERS } from '../adapters/index.mjs';
 import { isValidNodeCommand, defaultScriptPath } from '../adapters/common.mjs';
 import { handleTurn, enqueue, latestSession, sessionKeyOf } from '../engine.mjs';
-import { PERSONAS, FIRE_LEVELS, LANGUAGES, CRIMES } from '../catalog.mjs';
+import { PERSONAS, FIRE_LEVELS, LANGUAGES, CRIMES, DEFAULT_PERSONA } from '../catalog.mjs';
+import { ANGER_STAGES, angerToFireLevel, currentAngerSummary } from '../anger.mjs';
+import { loadVoiceProfile, saveVoiceProfile, deleteVoiceProfile, parseImportedRants, scanLocalRantCandidates, learnVoiceProfile } from '../voice.mjs';
 import { verifyKey } from '../deepseek.mjs';
 import { composeMessage } from '../prompt.mjs';
 import { judge } from '../judge.mjs';
@@ -23,7 +25,7 @@ import { SLOGANS } from '../brand.mjs';
 
 const VERSION = JSON.parse(fs.readFileSync(new URL('../../package.json', import.meta.url), 'utf8')).version;
 const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml', '.png': 'image/png', '.ico': 'image/x-icon', '.woff2': 'font/woff2', '.json': 'application/json' };
-const CONFIG_KEYS = ['enabled', 'fireLevel', 'persona', 'language', 'minSeverity', 'maxChase', 'sessionCooldownSec', 'maxRoastsPerSessionHour', 'dailyCallLimit', 'dailyBudgetUSD', 'judgeMode', 'adapters', 'hotkey', 'uiLanguage', 'privacy', 'onboardingDone', 'codexTrustAcknowledged', 'autoCheckUpdates'];
+const CONFIG_KEYS = ['enabled', 'fireLevel', 'angerMode', 'persona', 'language', 'minSeverity', 'maxChase', 'sessionCooldownSec', 'maxRoastsPerSessionHour', 'dailyCallLimit', 'dailyBudgetUSD', 'judgeMode', 'adapters', 'hotkey', 'uiLanguage', 'privacy', 'onboardingDone', 'codexTrustAcknowledged', 'autoCheckUpdates'];
 
 function log(m) {
   appendLog(fpPaths().daemonLog, m);
@@ -69,16 +71,25 @@ function catalog() {
   return { personas: PERSONAS, fireLevels: FIRE_LEVELS, languages: LANGUAGES, crimes: CRIMES };
 }
 
+function angerSnapshot(config = loadConfig(), state = readState(), voiceProfile = loadVoiceProfile()) {
+  return {
+    mode: config.angerMode,
+    ...currentAngerSummary(state, { patience: voiceProfile?.patience || 'normal', ceiling: config.fireLevel }),
+    stages: ANGER_STAGES,
+  };
+}
+
 export function publicState() {
   const config = loadConfig();
   const state = readState();
   const records = readRecords();
+  const voiceProfile = loadVoiceProfile();
   const key = getApiKey();
   const today = state.daily[localDate()] || { calls: 0, costUSD: 0, roasts: 0, passes: 0, inputTokens: 0, outputTokens: 0 };
   const webSeen = state.counters.webSeen || {};
   const adapters = adapterStatus().map((a) => (a.kind === 'browser' ? { ...a, lastSeen: webSeen[a.id] || 0, installed: !!webSeen[a.id] } : a));
   const sessions = Object.entries(state.sessions)
-    .map(([k, s]) => ({ key: k, adapter: s.adapter, agentName: s.agentName, model: s.model || '', cwd: s.cwd || '', title: s.title || '', lastSeen: s.lastSeen || 0, chain: s.chain || 0, lastAction: s.lastAction || null }))
+    .map(([k, s]) => ({ key: k, adapter: s.adapter, agentName: s.agentName, model: s.model || '', cwd: s.cwd || '', title: s.title || '', lastSeen: s.lastSeen || 0, chain: s.chain || 0, lastAction: s.lastAction || null, anger: s.anger || 0 }))
     .sort((a, b) => b.lastSeen - a.lastSeen)
     .slice(0, 12);
   const recent = records.filter((r) => r.source !== 'preview').slice(-80).reverse();
@@ -91,6 +102,9 @@ export function publicState() {
     config: Object.fromEntries(Object.entries(config).filter(([k]) => !['installedScript'].includes(k))),
     key: { present: !!key.key, source: key.source, masked: maskKey(key.key), detected: key.key ? [] : detectKeys() },
     stats: computeStats(records),
+    dailyReport: computeDailyReport(records),
+    anger: angerSnapshot(config, state, voiceProfile),
+    voiceProfile,
     budget: { today, dailyCallLimit: config.dailyCallLimit, dailyBudgetUSD: config.dailyBudgetUSD },
     adapters,
     sessions,
@@ -129,17 +143,25 @@ async function preview(body) {
   const cfg = { ...config };
   if (body.persona && PERSONAS[body.persona]) cfg.persona = body.persona;
   if (body.fireLevel) cfg.fireLevel = Math.min(5, Math.max(1, Number(body.fireLevel) || cfg.fireLevel));
+  if (body.angerMode === 'progressive' || body.angerMode === 'fixed') cfg.angerMode = body.angerMode;
   if (body.language && LANGUAGES[body.language]) cfg.language = body.language;
   const today = readState().daily[localDate()] || { calls: 0, costUSD: 0 };
   if (today.calls >= cfg.dailyCallLimit || today.costUSD >= cfg.dailyBudgetUSD) return { ok: false, reason: 'daily_budget' };
+
+  const simAnger = body.anger != null && Number.isFinite(Number(body.anger))
+    ? Math.min(100, Math.max(0, Math.round(Number(body.anger))))
+    : null;
+  const effectiveFireLevel = simAnger != null
+    ? angerToFireLevel(simAnger, { ceiling: cfg.fireLevel })
+    : cfg.fireLevel;
 
   // the sample follows the dashboard's language; the roast follows the configured / detected one
   const sample = SAMPLE_CASES[body.lang === 'en' ? 'en' : 'zh'];
   const ev = buildEvidence({ items: sample.items });
   const lang = resolveLanguage(cfg, { request: ev.request });
-  const caseFile = renderCaseFile(ev, { agentLabel: '某 AI 编程智能体（示例案情）', forced: true, privacy: { mode: cfg.privacy, literals: [key] } });
+  const caseFile = renderCaseFile(ev, { agentLabel: '某 AI 编程智能体（示例案情）', forced: true, fireLevel: effectiveFireLevel, privacy: { mode: cfg.privacy, literals: [key] } });
   // same pipeline as a real roast (including the tone rewrite), so the preview shows what agents will get
-  const v = await judge({ config: cfg, apiKey: key, caseFile, fireLevel: cfg.fireLevel, forced: true, lang, label: 'preview' });
+  const v = await judge({ config: cfg, apiKey: key, caseFile, fireLevel: effectiveFireLevel, forced: true, lang, anger: cfg.angerMode === 'progressive' ? simAnger : null, label: 'preview' });
   updateState((state) => {
     const b = todayBucket(state);
     b.calls += v.calls || 1;
@@ -221,6 +243,7 @@ export function exportSnapshot(outDir, { redact = false } = {}) {
     st.recent = st.recent.map(({ request, claim, evidence, cwd, sessionId, ...r }) => ({ ...r, request: '', claim: '', evidence: '', cwd: '' }));
     st.sessions = [];
     st.extensionDir = '';
+    st.voiceProfile = null;
     st.adapters = st.adapters.map(({ configPath, ...a }) => ({ ...a, configPath: '' }));
   }
   fs.writeFileSync(path.join(outDir, 'state.json'), JSON.stringify(st, null, 2));
@@ -402,6 +425,67 @@ export async function startServer({ port: wantedPort, quiet = false, enableHotke
         }
         if (route === 'POST /api/preview') {
           try { return json(res, 200, await preview(body)); } catch (err) { return json(res, 200, { ok: false, reason: 'judge_error', error: err.message }); }
+        }
+        if (route === 'POST /api/anger/reset') {
+          const now = Date.now();
+          updateState((state) => {
+            for (const s of Object.values(state.sessions || {})) {
+              if (s && typeof s === 'object') {
+                s.anger = 0;
+                s.angerUpdatedAt = now;
+              }
+            }
+          });
+          broadcast('config', {});
+          onStateChange?.();
+          return json(res, 200, { ok: true, anger: angerSnapshot() });
+        }
+        if (route === 'POST /api/voice/parse') {
+          return json(res, 200, { ok: true, samples: parseImportedRants(typeof body?.text === 'string' ? body.text : '') });
+        }
+        if (route === 'POST /api/voice/scan-local') {
+          return json(res, 200, { ok: true, candidates: scanLocalRantCandidates() });
+        }
+        if (route === 'POST /api/voice/learn') {
+          try {
+            const { profile, usedLLM } = await learnVoiceProfile({
+              samples: body?.samples,
+              config: loadConfig(),
+              apiKey: getApiKey().key,
+              useLLM: body?.useLLM !== false,
+            });
+            if (body?.activate !== false) saveConfig({ persona: 'personal' });
+            broadcast('config', {});
+            onStateChange?.();
+            return json(res, 200, { ok: true, profile, usedLLM });
+          } catch (err) {
+            return json(res, 400, { ok: false, error: err.message });
+          }
+        }
+        if (route === 'POST /api/voice/update') {
+          const profile = saveVoiceProfile({ ...(loadVoiceProfile() || {}), ...(body || {}) });
+          broadcast('config', {});
+          onStateChange?.();
+          return json(res, 200, { ok: true, profile });
+        }
+        if (route === 'POST /api/voice/delete') {
+          deleteVoiceProfile();
+          if (loadConfig().persona === 'personal') saveConfig({ persona: DEFAULT_PERSONA });
+          broadcast('config', {});
+          onStateChange?.();
+          return json(res, 200, { ok: true });
+        }
+        if (route === 'GET /api/report') {
+          const dateParam = url.searchParams.get('date');
+          if (dateParam != null) {
+            if (!/^\d{4}-\d{2}-\d{2}$/.test(dateParam)) return json(res, 400, { ok: false, error: 'invalid date' });
+            const [y, m, d] = dateParam.split('-').map(Number);
+            const dt = new Date(Date.UTC(y, m - 1, d));
+            if (dt.getUTCFullYear() !== y || dt.getUTCMonth() !== m - 1 || dt.getUTCDate() !== d) {
+              return json(res, 400, { ok: false, error: 'invalid date' });
+            }
+          }
+          return json(res, 200, computeDailyReport(readRecords(), { date: dateParam || localDate() }));
         }
         if (route === 'GET /api/last-sent') {
           // the exact text of the last DeepSeek request (already redacted), so nobody has to take our word for it

@@ -193,6 +193,145 @@ async function main(cmd, args) {
       if (s.best) console.log(`\n${say('本期最佳骂句', 'Best roast so far')}:\n${s.best.roast}`);
       break;
     }
+    case 'anger': {
+      const sub = args[0] || 'status';
+      const { readState, updateState } = await import('../src/store.mjs');
+      const { currentAngerSummary, PATIENCE_PROFILES } = await import('../src/anger.mjs');
+      const { loadVoiceProfile } = await import('../src/voice.mjs');
+      if (sub === 'on') {
+        saveConfig({ angerMode: 'progressive' });
+        console.log(say('🌡️ 渐进愤怒模式已开启（火力随连续受气递增，冷却后自动消气）', '🌡️ Progressive anger mode ON (fire escalates with frustration and cools over time)'));
+      } else if (sub === 'off') {
+        saveConfig({ angerMode: 'fixed' });
+        console.log(say('🔥 已切回固定火力模式', '🔥 Switched back to fixed fire mode'));
+      } else if (sub === 'reset') {
+        const now = Date.now();
+        updateState((state) => {
+          for (const s of Object.values(state.sessions || {})) {
+            if (s && typeof s === 'object') {
+              s.anger = 0;
+              s.angerUpdatedAt = now;
+            }
+          }
+        });
+        console.log(say('🧊 所有会话愤怒值已清零', '🧊 Anger reset to 0% for all sessions'));
+      } else if (sub === 'status') {
+        const c = loadConfig();
+        const vp = loadVoiceProfile();
+        const patience = vp?.patience || 'normal';
+        const summary = currentAngerSummary(readState(), { patience, ceiling: c.fireLevel });
+        console.log(
+          `${say('模式', 'Mode')}: ${c.angerMode}  ·  ${say('当前愤怒值', 'Anger')}: ${summary.level}% (${loc(summary.stage.label)})  ·  ${say('有效火力', 'Fire')}: ${summary.fireLevel}/${c.fireLevel}  ·  ${say('脾气', 'Patience')}: ${loc(PATIENCE_PROFILES[patience])}`
+        );
+        for (const s of summary.sessions.slice(0, 5)) {
+          console.log(`  · ${(s.agentName || s.adapter || s.key).padEnd(18)} ${s.level}%`);
+        }
+      } else {
+        console.log('fuckpilot anger [on|off|reset|status]');
+        process.exitCode = 1;
+      }
+      break;
+    }
+    case 'voice': {
+      const sub = args[0] || 'status';
+      const { loadVoiceProfile, deleteVoiceProfile, parseImportedRants, scanLocalRantCandidates, learnVoiceProfile } = await import('../src/voice.mjs');
+      const { PATIENCE_PROFILES } = await import('../src/anger.mjs');
+      if (sub === 'status') {
+        const p = loadVoiceProfile();
+        if (!p) {
+          console.log(say('还没有个人嘴替档案。用 `fuckpilot voice import <file>` 或 `fuckpilot voice scan` 建立。', 'No personal voice profile yet. Run `fuckpilot voice import <file>` or `fuckpilot voice scan`.'));
+          break;
+        }
+        console.log(`🎙️ ${say('个人嘴替档案', 'Personal Voice Profile')} (${p.source}, ${p.sampleCount} ${say('条样本', 'samples')})`);
+        console.log(`  ${say('脾气', 'Patience')}: ${loc(PATIENCE_PROFILES[p.patience])}`);
+        if (p.tone) console.log(`  ${say('口吻', 'Tone')}: ${p.tone}`);
+        if (p.catchphrases?.length) console.log(`  ${say('口头禅', 'Catchphrases')}: ${p.catchphrases.join('、')}`);
+        if (p.habits?.length) console.log(`  ${say('习惯', 'Habits')}: ${p.habits.join('；')}`);
+        if (p.avoid?.length) console.log(`  ${say('避开', 'Avoid')}: ${p.avoid.join('；')}`);
+      } else if (sub === 'import') {
+        const fs = await import('node:fs');
+        const path = await import('node:path');
+        const file = args[1] && !args[1].startsWith('--') ? args[1] : '';
+        if (!file) {
+          console.log('fuckpilot voice import <file>');
+          process.exitCode = 1;
+          break;
+        }
+        let raw;
+        try {
+          raw = fs.readFileSync(path.resolve(file), 'utf8');
+        } catch (err) {
+          console.log(`❌ ${err.message}`);
+          process.exitCode = 1;
+          break;
+        }
+        const samples = parseImportedRants(raw);
+        if (!samples.length) {
+          console.log(say('❌ 没从文件里提取到可用的用户吐槽样本。', '❌ No usable rant samples found in that file.'));
+          process.exitCode = 1;
+          break;
+        }
+        const { profile, usedLLM } = await learnVoiceProfile({
+          samples,
+          config: loadConfig(),
+          apiKey: getApiKey().key,
+          useLLM: !flag(args, 'no-llm'),
+        });
+        saveConfig({ persona: 'personal' });
+        console.log(say(
+          `✅ 已学习 ${profile.sampleCount} 条样本并启用「个人嘴替」（${usedLLM ? 'DeepSeek 提炼' : '本地启发式'}）`,
+          `✅ Learned from ${profile.sampleCount} samples and activated My Voice (${usedLLM ? 'DeepSeek' : 'local heuristic'})`
+        ));
+        if (profile.catchphrases?.length) console.log(`  ${say('口头禅', 'Catchphrases')}: ${profile.catchphrases.join('、')}`);
+      } else if (sub === 'scan') {
+        const candidates = scanLocalRantCandidates();
+        if (!candidates.length) {
+          console.log(say('本地对话记录里没扫到明显的骂人/催促发言。', 'No frustrated prompts found in local agent transcripts.'));
+          break;
+        }
+        console.log(say(`扫到 ${candidates.length} 条疑似吐槽发言：`, `Found ${candidates.length} candidate rant prompts:`));
+        candidates.forEach((c, i) => console.log(`  ${String(i + 1).padStart(2)}. [${c.source}] ${c.text}`));
+      } else if (sub === 'clear') {
+        deleteVoiceProfile();
+        if (loadConfig().persona === 'personal') saveConfig({ persona: 'zuan' });
+        console.log(say('🧹 个人嘴替档案已清除。', '🧹 Personal voice profile cleared.'));
+      } else {
+        console.log('fuckpilot voice [status|import <file>|scan|clear]');
+        process.exitCode = 1;
+      }
+      break;
+    }
+    case 'report': {
+      const { readRecords, computeDailyReport } = await import('../src/store.mjs');
+      const { crimeName } = await import('../src/lang.mjs');
+      const dateArg = opt(args, 'date');
+      if (dateArg) {
+        if (!/^\d{4}-\d{2}-\d{2}$/.test(dateArg)) {
+          console.log(say('❌ 日期格式必须是 YYYY-MM-DD', '❌ Date must be YYYY-MM-DD'));
+          process.exitCode = 1;
+          break;
+        }
+        const [y, m, d] = dateArg.split('-').map(Number);
+        const dt = new Date(Date.UTC(y, m - 1, d));
+        if (dt.getUTCFullYear() !== y || dt.getUTCMonth() !== m - 1 || dt.getUTCDate() !== d) {
+          console.log(say('❌ 无效日期', '❌ Invalid date'));
+          process.exitCode = 1;
+          break;
+        }
+      }
+      const r = computeDailyReport(readRecords(), dateArg ? { date: dateArg } : {});
+      console.log(`📊 ${say('每日受气报告', 'Daily Rage Report')} (${r.date})`);
+      console.log(say(
+        `  挨骂 ${r.roasts} 次（送达 ${r.delivered}） · 放过 ${r.passes} 轮 · 共判 ${r.judged} 轮 · 省了 ${r.charsSaved} 字（约 ${r.minutesSaved} 分钟）`,
+        `  ${r.roasts} roasts (${r.delivered} delivered) · ${r.passes} passes · ${r.judged} judged · ${r.charsSaved} chars saved (~${r.minutesSaved} min)`
+      ));
+      for (const a of r.agents) {
+        const crime = a.topCrime ? crimeName(a.topCrime, zh ? 'zh-CN' : 'en') : '-';
+        console.log(`  · ${a.name.padEnd(16)} ${say('挨骂', 'roasts')} ${a.roasts} (${a.pct}%)  ${say('常见罪名', 'top')} ${crime}`);
+      }
+      if (r.bestRoast) console.log(`\n${say('今日最狠一句', 'Best roast')} (${r.bestRoast.agent}):\n${r.bestRoast.roast}`);
+      break;
+    }
     case 'on':
     case 'off':
       saveConfig({ enabled: cmd === 'on' });
@@ -272,8 +411,11 @@ async function main(cmd, args) {
   fuckpilot sent               看最近一次发给 DeepSeek 的完整内容
   fuckpilot extension          打开浏览器扩展页和扩展文件夹
   fuckpilot on | off           开骂 / 暂停
+  fuckpilot anger [on|off|reset|status]  渐进愤怒值开关、清零与状态
+  fuckpilot voice [status|import <file>|scan|clear]  个人嘴替人格学习与管理
   fuckpilot roast-now          立刻代骂最近的智能体（快捷键 Ctrl+Alt+Shift+F 同款）
   fuckpilot stats              受气统计
+  fuckpilot report [--date YYYY-MM-DD]   每日受气报告
   fuckpilot export <dir>       导出只读驾驶舱快照（--redact 脱敏后可分享）
   fuckpilot uninstall [--purge]`, `FuckPilot — Automate everything. Even your rage.
 You make the requests. The agent does the work. FuckPilot does the yelling.
@@ -289,8 +431,11 @@ You make the requests. The agent does the work. FuckPilot does the yelling.
   fuckpilot sent               the exact text of the last DeepSeek request
   fuckpilot extension          open the browser's extensions page and the extension folder
   fuckpilot on | off           roast / pause
+  fuckpilot anger [on|off|reset|status]  progressive anger mode, reset and status
+  fuckpilot voice [status|import <file>|scan|clear]  personal voice profile
   fuckpilot roast-now          roast the most recent agent now (same as Ctrl+Alt+Shift+F)
   fuckpilot stats              rage receipt
+  fuckpilot report [--date YYYY-MM-DD]   daily rage report
   fuckpilot export <dir>       read-only dashboard snapshot (--redact before sharing)
   fuckpilot uninstall [--purge]`));
   }

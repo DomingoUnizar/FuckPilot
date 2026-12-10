@@ -19,6 +19,7 @@ const LABELS = {
     updateReady: (v) => `发现新版本 v${v}`,
     rescan: '重新检测智能体',
     quit: '退出 FuckPilot',
+    anger: (n) => `愤怒 ${n}%`,
     tooltip: (status) => `FuckPilot — ${status}`,
   },
   en: {
@@ -35,6 +36,7 @@ const LABELS = {
     updateReady: (v) => `Update Ready v${v}`,
     rescan: 'Re-scan Agents',
     quit: 'Quit FuckPilot',
+    anger: (n) => `Anger ${n}%`,
     tooltip: (status) => `FuckPilot — ${status}`,
   },
 };
@@ -108,10 +110,14 @@ export async function createTray({
     const todayRoasts = Number(st.todayRoasts || 0);
     const fireLevel = Number(cfg.fireLevel || 5);
     const autostart = Boolean(getAutostart?.());
+    const angerLevel = Math.min(100, Math.max(0, Math.round(Number(st.anger?.level ?? st.angerLevel) || 0)));
 
     const statusText = !hasKey ? L.noKey : enabled ? L.listening(todayRoasts) : L.paused;
+    const tooltipStatus = hasKey && (angerLevel > 0 || cfg.angerMode === 'progressive')
+      ? `${statusText} · ${L.anger(angerLevel)}`
+      : statusText;
     tray.setImage(makeImage(enabled && hasKey));
-    tray.setToolTip(L.tooltip(statusText));
+    tray.setToolTip(L.tooltip(tooltipStatus));
 
     const fireSubmenu = [1, 2, 3, 4, 5].map((lvl) => ({
       label: L.fireChoice(lvl),

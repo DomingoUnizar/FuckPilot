@@ -3,6 +3,8 @@ import fs from 'node:fs';
 import { fpPaths, BUNDLED_PROMPT } from './paths.mjs';
 import { PERSONAS, FIRE_LEVELS, CRIMES, DEFAULT_PERSONA } from './catalog.mjs';
 import { languageRule, resolveLanguage, chrome } from './lang.mjs';
+import { loadVoiceProfile, formatVoicePromptSection } from './voice.mjs';
+import { angerStageFor } from './anger.mjs';
 
 export function loadPersonaPrompt() {
   const deployed = fpPaths().promptFile;
@@ -17,10 +19,13 @@ export function loadPersonaPrompt() {
 
 /**
  * @param {object} config
- * @param {{ fireLevel?: number, lang?: string }} opts `lang` is the resolved language of this conversation
+ * @param {{ fireLevel?: number, lang?: string, anger?: number | null }} opts `lang` is the resolved language of this conversation
  */
-export function buildSystemPrompt(config, { fireLevel, lang } = {}) {
-  const persona = PERSONAS[config.persona] || PERSONAS[DEFAULT_PERSONA];
+export function buildSystemPrompt(config, { fireLevel, lang, anger } = {}) {
+  const voiceProfile = config.persona === 'personal' ? loadVoiceProfile() : null;
+  const persona = config.persona === 'personal'
+    ? (voiceProfile ? PERSONAS.personal : PERSONAS[DEFAULT_PERSONA])
+    : (PERSONAS[config.persona] || PERSONAS[DEFAULT_PERSONA]);
   const level = Math.min(5, Math.max(1, fireLevel || config.fireLevel || 3));
   const fire = FIRE_LEVELS[level];
   const code = lang || (config.language && config.language !== 'auto' ? config.language : 'zh-CN');
@@ -31,7 +36,11 @@ export function buildSystemPrompt(config, { fireLevel, lang } = {}) {
   const personaNote = persona.rage
     ? ''
     : '\n（用户换了人格：语气、用词、修辞以这个人格为准，可以不按上面默认的骂法来。但这几条照旧：站在用户角度骂，只骂真事，别念证据，别真心客气，别附正式整改要求，再犯火更大。）';
+  const voiceSection = voiceProfile ? `\n\n${formatVoicePromptSection(voiceProfile)}` : '';
   const fireNote = fire.swears ? '' : '\n（火力低于 3 时，脏话的多少以这里为准。）';
+  const angerNote = anger != null && config.angerMode === 'progressive'
+    ? `\n当前愤怒值 ${anger}%（${angerStageFor(anger).label.zh}）：按当前耐心消耗程度自然开口。`
+    : '';
 
   const runtime = `
 ---
@@ -39,10 +48,10 @@ export function buildSystemPrompt(config, { fireLevel, lang } = {}) {
 # 运行时设置（由 FuckPilot 自动附加）
 
 ## 人格
-${persona.name.zh}：${persona.style}${personaNote}
+${persona.name.zh}：${persona.style}${personaNote}${voiceSection}
 
 ## 火力等级
-${fire.rule}${fireNote}
+${fire.rule}${fireNote}${angerNote}
 
 ## 语言
 ${languageRule(code)}

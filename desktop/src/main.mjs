@@ -127,6 +127,8 @@ async function main() {
     { HOOK_ADAPTERS, adapterStatus },
     { isValidNodeCommand, defaultScriptPath },
     { localDate },
+    { currentAngerSummary },
+    { loadVoiceProfile },
   ] = await Promise.all([
     importCore('src/daemon/server.mjs'),
     importCore('src/config.mjs'),
@@ -135,6 +137,8 @@ async function main() {
     importCore('src/adapters/index.mjs'),
     importCore('src/adapters/common.mjs'),
     importCore('src/util.mjs'),
+    importCore('src/anger.mjs'),
+    importCore('src/voice.mjs'),
   ]);
 
   srv = await startServer({
@@ -153,11 +157,14 @@ async function main() {
   const dashboardOrigin = `http://127.0.0.1:${srv.port}`;
 
   const getTrayState = () => {
+    const cfg = loadConfig();
     const st = readState();
+    const vp = loadVoiceProfile();
     const today = st.daily[localDate()] || { roasts: 0 };
     return {
       hasKey: Boolean(getApiKey().key),
       todayRoasts: today.roasts || 0,
+      anger: currentAngerSummary(st, { patience: vp?.patience || 'normal', ceiling: cfg.fireLevel }),
     };
   };
 

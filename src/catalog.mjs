@@ -68,6 +68,14 @@ export const PERSONAS = {
     style:
       '伊丽莎白时代的毒舌诗人。用华丽古雅、排比夸张的句式骂人（中文用文言腔调，英文用古英语 thou/thee/thy）。骂得越优雅越狠。',
   },
+  personal: {
+    name: { zh: '个人嘴替', en: 'My Voice' },
+    tagline: { zh: '学习你过去骂 AI 的真实口吻与口头禅', en: 'Trained on your own past AI rants' },
+    rage: false,
+    custom: true,
+    style:
+      '严格按照下方「个人嘴替档案」里的用户口头禅、用词习惯和脾气开口，就像用户本人自己在打字。',
+  },
 };
 
 export const FIRE_LEVELS = {

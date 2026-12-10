@@ -12,6 +12,8 @@ import { updateState, appendRecord, readRecords, agentKey } from './store.mjs';
 import { ADAPTER_NAMES, CRIMES, codexAgentName } from './catalog.mjs';
 import { sha1, newId, oneLine, appendLog, localDate } from './util.mjs';
 import { fpPaths } from './paths.mjs';
+import { projectTurnAnger, angerToFireLevel } from './anger.mjs';
+import { loadVoiceProfile } from './voice.mjs';
 
 export function sessionKeyOf(adapter, sessionId) {
   return `${adapter}:${sessionId || 'default'}`;
@@ -118,18 +120,38 @@ export async function handleTurn(evt, { fetchImpl, timeoutMs } = {}) {
 
   const gate = updateState((state) => {
     const s = (state.sessions[sessionKey] ||= {});
+    const prevAnger = Number(s.anger) || 0;
+    const prevAt = s.angerUpdatedAt || s.lastSeen || 0;
+    const elapsedMs = prevAt ? Math.max(0, Date.now() - prevAt) : 0;
     Object.assign(s, sessionMeta(evt, { model, agentName }));
     const g = checkGuards({ state, sessionKey, dedupeKey, config, continuation, forced });
-    if (g.ok) reserveCall(state, { sessionKey, dedupeKey });
-    else state.counters[g.reason] = (state.counters[g.reason] || 0) + 1;
+    if (g.ok) {
+      reserveCall(state, { sessionKey, dedupeKey });
+      return { ...g, prevAnger, elapsedMs };
+    }
+    state.counters[g.reason] = (state.counters[g.reason] || 0) + 1;
     return g;
   });
   if (!gate.ok) return { action: 'pass', reason: gate.reason };
 
   const chain = gate.chain;
-  const fireLevel = Math.min(5, config.fireLevel + (chain > 0 ? chain : 0));
+  const voiceProfile = loadVoiceProfile();
+  const patience = voiceProfile?.patience || 'normal';
   const agentLabel = `${agentName}${model ? `（模型 ${model}）` : ''}`;
   const history = recordFor({ agentName, model, adapter, sessionId: evt.sessionId, request: ev.request, chase: chain });
+  const projectedAnger = config.angerMode === 'progressive'
+    ? projectTurnAnger({
+        current: gate.prevAnger,
+        elapsedMs: gate.elapsedMs,
+        chase: chain,
+        priorCount: history.sessionPrior.length,
+        forced,
+        patience,
+      })
+    : null;
+  const fireLevel = config.angerMode === 'progressive'
+    ? angerToFireLevel(projectedAnger, { ceiling: config.fireLevel })
+    : Math.min(5, config.fireLevel + (chain > 0 ? chain : 0));
   // the roast speaks the user's language (configured, or detected from what they wrote)
   const lang = resolveLanguage(config, { request: ev.request, earlier: ev.earlier, final: ev.finalMessage });
   const caseFile = renderCaseFile(ev, {
@@ -146,7 +168,7 @@ export async function handleTurn(evt, { fetchImpl, timeoutMs } = {}) {
 
   let verdict;
   try {
-    verdict = await judge({ config, apiKey, caseFile, fireLevel, forced, chase: chain, priorCrimes: history.priorCrimes, lang, label: agentName, fetchImpl, timeoutMs });
+    verdict = await judge({ config, apiKey, caseFile, fireLevel, forced, chase: chain, priorCrimes: history.priorCrimes, lang, anger: projectedAnger, label: agentName, fetchImpl, timeoutMs });
   } catch (err) {
     appendLog(fpPaths().hookLog, `judge failed for ${sessionKey}: ${err.message}`);
     updateState((state) => {
@@ -200,9 +222,20 @@ export async function handleTurn(evt, { fetchImpl, timeoutMs } = {}) {
     delivered: null,
   };
 
-  updateState((state) => {
-    settleCall(state, { sessionKey, verdict: record.verdict, chain, usage: verdict.usage, costUSD: verdict.costUSD, extraCalls: (verdict.calls || 1) - 1 });
-  });
+  record.anger = updateState((state) =>
+    settleCall(state, {
+      sessionKey,
+      verdict: record.verdict,
+      chain,
+      severity: record.severity,
+      repeat: record.repeatCrimes.length > 0,
+      forced,
+      patience,
+      usage: verdict.usage,
+      costUSD: verdict.costUSD,
+      extraCalls: (verdict.calls || 1) - 1,
+    })
+  );
   appendRecord(record);
 
   if (!roastIt) return { action: 'pass', reason: verdict.verdict === 'roast' ? 'below_min_severity' : 'judge_pass', record };

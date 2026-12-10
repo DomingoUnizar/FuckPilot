@@ -1,6 +1,7 @@
 // Safety valves: no duplicate sends, no endless shouting matches, no runaway API bills.
 import { todayBucket } from './store.mjs';
 import { localDate } from './util.mjs';
+import { nextAnger } from './anger.mjs';
 
 /**
  * Decide whether we may call the judge for this turn. Pure function over state; mutates nothing.
@@ -39,7 +40,7 @@ export function reserveCall(state, { sessionKey, dedupeKey, now = Date.now() }) 
   s.lastJudgedAt = now;
 }
 
-export function settleCall(state, { sessionKey, verdict, chain, usage, costUSD, extraCalls = 0, now = Date.now() }) {
+export function settleCall(state, { sessionKey, verdict, chain, severity = 3, repeat = false, forced = false, patience = 'normal', usage, costUSD, extraCalls = 0, now = Date.now() }) {
   const bucket = todayBucket(state, now);
   // a tone rewrite is a second API call and counts against the daily call cap
   bucket.calls += Math.max(0, extraCalls | 0);
@@ -47,6 +48,18 @@ export function settleCall(state, { sessionKey, verdict, chain, usage, costUSD, 
   bucket.outputTokens += usage?.completion_tokens || 0;
   bucket.costUSD = Math.round((bucket.costUSD + (costUSD || 0)) * 1e6) / 1e6;
   const s = (state.sessions[sessionKey] ||= {});
+  const elapsedMs = s.angerUpdatedAt ? Math.max(0, now - s.angerUpdatedAt) : 0;
+  s.anger = nextAnger({
+    current: s.anger || 0,
+    elapsedMs,
+    verdict,
+    severity,
+    chase: chain,
+    repeat,
+    forced,
+    patience,
+  });
+  s.angerUpdatedAt = now;
   if (verdict === 'roast') {
     bucket.roasts++;
     s.lastAction = 'roast';
@@ -58,4 +71,5 @@ export function settleCall(state, { sessionKey, verdict, chain, usage, costUSD, 
     s.lastAction = 'pass';
     s.chain = 0;
   }
+  return s.anger;
 }

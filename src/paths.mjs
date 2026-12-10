@@ -17,6 +17,7 @@ export function fpPaths() {
     home,
     config: path.join(home, 'config.json'),
     secrets: path.join(home, 'secrets.json'),
+    voiceProfile: path.join(home, 'voice-profile.json'),
     data,
     records: path.join(data, 'roasts.jsonl'),
     state: path.join(data, 'state.json'),

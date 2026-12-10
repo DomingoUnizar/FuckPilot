@@ -7,6 +7,7 @@ export const DEFAULT_CONFIG = {
   enabled: true,
   // full fire from the first offense; repeat offenses get longer and dirtier on top (see rageMultiplier)
   fireLevel: 5,
+  angerMode: 'fixed',
   persona: DEFAULT_PERSONA,
   language: 'auto',
   // Only roast when the judge rates the screw-up at least this bad (1-5).
@@ -83,6 +84,7 @@ export function sanitizeConfig(c) {
   const out = { ...c };
   out.enabled = c.enabled !== false;
   out.fireLevel = clampInt(c.fireLevel, 1, 5, d.fireLevel);
+  out.angerMode = c.angerMode === 'progressive' ? 'progressive' : 'fixed';
   out.persona = PERSONAS[c.persona] ? c.persona : d.persona;
   out.language = LANGUAGES[c.language] ? c.language : d.language;
   out.minSeverity = clampInt(c.minSeverity, 1, 5, d.minSeverity);
