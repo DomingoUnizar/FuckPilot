@@ -16,11 +16,19 @@ const MOOD_PRESETS = {
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 const bleep = (text) => esc(text).replace(SWEAR, (m) => `<span class="bleep">${m}</span>`);
 
-function devilSvg(mood) {
+let isSpeaking = false;
+let speakingTimer = null;
+let lastState = null;
+let activeUtterance = null;
+
+function devilSvg(mood, speaking = false) {
   const m = MOOD_PRESETS[mood] || MOOD_PRESETS.calm;
   const sparks = m.sparks
     ? '<path d="M51 11 L57 6 M54 16 L61 14" stroke="#ff8f3f" stroke-width="2.6" stroke-linecap="round"/>'
     : '';
+  const mouthMarkup = speaking
+    ? '<ellipse class="pet-mouth-speaking" cx="32" cy="43" rx="5.2" ry="3.8" fill="#4a1115"/>'
+    : `<path d="${m.mouth}" stroke="#4a1115" stroke-width="2.4" stroke-linecap="round" fill="none"/>`;
   return `<svg viewBox="0 0 64 64" role="img" aria-hidden="true">
     ${sparks}
     <path d="M19 20 C14 13 13 8 17 6 C21 10 24 14 26 17 Z" fill="#c9353b"/>
@@ -32,7 +40,7 @@ function devilSvg(mood) {
     <circle cx="40.8" cy="${33.2 + m.pupilDy}" r="2.4" fill="#17171a"/>
     <path d="${m.leftBrow}" stroke="#3a0f12" stroke-width="2.6" stroke-linecap="round" fill="none"/>
     <path d="${m.rightBrow}" stroke="#3a0f12" stroke-width="2.6" stroke-linecap="round" fill="none"/>
-    <path d="${m.mouth}" stroke="#4a1115" stroke-width="2.4" stroke-linecap="round" fill="none"/>
+    ${mouthMarkup}
   </svg>`;
 }
 
@@ -70,6 +78,7 @@ function resolveUiLang(state) {
 }
 
 function render(state) {
+  lastState = state;
   const lang = resolveUiLang(state);
   const censor = localStorage.getItem('fp-censor') === '1';
   document.documentElement.lang = lang === 'zh' ? 'zh-CN' : 'en';
@@ -83,8 +92,13 @@ function render(state) {
   const card = document.getElementById('pet-card');
   card.dataset.mood = mood;
   card.classList.toggle('is-draggable', !clickThrough);
+  card.classList.toggle('is-speaking', isSpeaking);
 
-  document.getElementById('pet-mascot').innerHTML = devilSvg(mood);
+  document.getElementById('pet-mascot').innerHTML = devilSvg(mood, isSpeaking);
+  const speakBar = document.getElementById('pet-speaking');
+  const speakText = document.getElementById('pet-speaking-text');
+  if (speakBar) speakBar.hidden = !isSpeaking;
+  if (speakText) speakText.textContent = lang === 'en' ? '🔊 Roasting aloud...' : '🔊 正在语音开喷...';
 
   const agent = pet.watchingAgent || '';
   const watchingEl = document.getElementById('pet-watching');
@@ -129,6 +143,69 @@ async function fetchState() {
   }
 }
 
+function acquireBrowserSpeakLock(text) {
+  try {
+    const key = 'fp-tts-speak-lock';
+    const sig = String(text || '').slice(0, 60);
+    const prev = localStorage.getItem(key);
+    const now = Date.now();
+    if (prev) {
+      const idx = prev.indexOf('|');
+      const ts = idx > 0 ? Number(prev.slice(0, idx)) : 0;
+      const prevSig = idx > 0 ? prev.slice(idx + 1) : '';
+      if (now - ts < 3000 && prevSig === sig) return false;
+    }
+    localStorage.setItem(key, `${now}|${sig}`);
+    return true;
+  } catch {
+    return true;
+  }
+}
+
+function speakBrowser(ev) {
+  if (!window.speechSynthesis || typeof SpeechSynthesisUtterance !== 'function' || !ev?.text) return;
+  if (!acquireBrowserSpeakLock(ev.text)) return;
+  try {
+    activeUtterance = null;
+    window.speechSynthesis.cancel();
+    const u = new SpeechSynthesisUtterance(ev.text);
+    activeUtterance = u;
+    if (ev.lang) u.lang = ev.lang;
+    u.rate = Math.min(2, Math.max(0.5, Number(ev.rate) || 1));
+    u.volume = Math.min(1, Math.max(0, Number(ev.volume ?? 85) / 100));
+    if (ev.voice && ev.voice !== 'auto') {
+      const voices = window.speechSynthesis.getVoices?.() || [];
+      const match = voices.find((v) => v.name === ev.voice || v.voiceURI === ev.voice);
+      if (match) u.voice = match;
+    }
+    u.onend = () => {
+      if (activeUtterance !== u) return;
+      activeUtterance = null;
+      setSpeaking(false);
+    };
+    window.speechSynthesis.speak(u);
+  } catch {}
+}
+
+function setSpeaking(active, ev = null) {
+  clearTimeout(speakingTimer);
+  isSpeaking = Boolean(active);
+  if (isSpeaking) {
+    speakingTimer = setTimeout(() => setSpeaking(false), 16000);
+    if (ev?.text) {
+      const lineEl = document.getElementById('pet-line');
+      if (lineEl) lineEl.innerHTML = bleep(ev.text);
+    }
+    if (ev?.browserSpeak) speakBrowser(ev);
+  } else {
+    activeUtterance = null;
+    if (ev?.browserSpeak && window.speechSynthesis) {
+      try { window.speechSynthesis.cancel(); } catch {}
+    }
+  }
+  render(lastState);
+}
+
 function connectEvents() {
   if (!TOKEN || !window.EventSource) return;
   try {
@@ -136,6 +213,13 @@ function connectEvents() {
     es.addEventListener('hello', () => fetchState());
     es.addEventListener('record', () => fetchState());
     es.addEventListener('config', () => fetchState());
+    es.addEventListener('tts', (e) => {
+      let ev = null;
+      try { ev = JSON.parse(e.data); } catch {}
+      if (!ev) return;
+      if (ev.speaking) setSpeaking(true, ev);
+      else setSpeaking(false, ev);
+    });
   } catch {}
 }
 

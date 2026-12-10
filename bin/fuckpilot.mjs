@@ -515,6 +515,78 @@ async function main(cmd, args) {
       console.log(r.ok ? `🔥 ${r.delivery === 'sent' ? say('已送达', 'delivered') : say('已装填，下一次智能体动作时送达', 'loaded, fires on the agent\'s next move')} → ${r.target}\n\n${r.message}` : `➖ ${r.reason}`);
       break;
     }
+    case 'tts': {
+      const sub = args[0] || 'status';
+      const { detectSystemTts, listVoices, createTtsController } = await import('../src/tts.mjs');
+      const { getTtsApiKey } = await import('../src/config.mjs');
+      const c = loadConfig();
+      const callDaemonTts = async (endpointPath, body = {}) => {
+        const info = installer.daemonInfo();
+        if (!info?.port || !info?.token) return null;
+        try {
+          const res = await fetch(`http://127.0.0.1:${info.port}${endpointPath}`, {
+            method: 'POST',
+            headers: { 'x-fuckpilot-token': info.token, 'Content-Type': 'application/json' },
+            body: JSON.stringify(body),
+          });
+          return await res.json();
+        } catch {
+          return null;
+        }
+      };
+
+      if (sub === 'on') {
+        saveConfig({ tts: { ...(c.tts || {}), enabled: true } });
+        console.log(say('🔊 语音代骂已开启（以后收到新吐槽将自动开口开喷）', '🔊 Voice roast (TTS) ON'));
+      } else if (sub === 'off') {
+        saveConfig({ tts: { ...(c.tts || {}), enabled: false } });
+        await callDaemonTts('/api/tts/stop');
+        console.log(say('🔇 语音代骂已关闭', '🔇 Voice roast (TTS) OFF'));
+      } else if (sub === 'status') {
+        const sys = detectSystemTts();
+        const t = c.tts || {};
+        console.log(
+          `${say('语音代骂', 'Voice Roast (TTS)')}: ${t.enabled ? say('🟢 已开启', '🟢 ON') : say('⚪ 已关闭', '⚪ OFF')}  ·  ${say('引擎', 'Engine')}: ${t.engine || 'system'}  ·  ${say('系统后端', 'System backend')}: ${sys.available ? sys.backend : say('不可用', 'unavailable')}`
+        );
+        console.log(
+          `  ${say('音色', 'Voice')}: ${t.voice || 'auto'}  ·  ${say('语速', 'Rate')}: ${t.rate ?? 1.0}x  ·  ${say('音量', 'Volume')}: ${t.volume ?? 85}%  ·  ${say('最低严重度', 'Min severity')}: ${t.minSeverity ?? 2}/5`
+        );
+        console.log(
+          `  ${say('脏话消音', 'SFW bleep')}: ${t.sfwBleep ? say('开启', 'ON') : say('关闭', 'OFF')}  ·  ${say('勿扰时段', 'Quiet hours')}: ${t.quietHours?.enabled ? `${t.quietHours.start}-${t.quietHours.end}` : say('关闭', 'OFF')}`
+        );
+        if (t.engine === 'custom') {
+          console.log(`  ${say('接口', 'Endpoint')}: ${t.endpoint || say('未设置', 'not set')}  ·  ${say('模型', 'Model')}: ${t.model || 'tts-1'}  ·  API Key: ${getTtsApiKey().key ? say('已设置', 'set') : say('未设置', 'none')}`);
+        }
+      } else if (sub === 'voices') {
+        const voices = await listVoices();
+        const sys = detectSystemTts();
+        console.log(`${say('可用音色', 'Available voices')} (${sys.available ? sys.backend : say('无本地引擎', 'no local backend')}):`);
+        for (const v of voices) {
+          console.log(`  · ${v.id}${v.lang ? ` (${v.lang})` : ''}`);
+        }
+      } else if (sub === 'test') {
+        const sample = zh
+          ? '不是吧，测试都没跑就敢跟我说全过了？长点记性行不行！'
+          : 'Are you kidding me? You skipped the tests again and told me everything passes?';
+        const daemonRes = await callDaemonTts('/api/tts/test', { text: sample, lang: zh ? 'zh-CN' : 'en' });
+        if (daemonRes) {
+          console.log(daemonRes.ok ? say(`🔊 已触发试听：${daemonRes.text || sample}`, `🔊 Speaking: ${daemonRes.text || sample}`) : `❌ ${daemonRes.reason || 'failed'}`);
+          if (!daemonRes.ok) process.exitCode = 1;
+        } else {
+          const ctrl = createTtsController();
+          const res = await ctrl.speak({ text: sample, lang: zh ? 'zh-CN' : 'en', config: c, apiKey: getTtsApiKey().key, force: true });
+          console.log(res.ok ? say(`🔊 本地试听：${res.text || sample}`, `🔊 Speaking: ${res.text || sample}`) : `❌ ${res.reason || 'failed'}`);
+          if (!res.ok) process.exitCode = 1;
+        }
+      } else if (sub === 'stop') {
+        const daemonRes = await callDaemonTts('/api/tts/stop');
+        console.log(daemonRes?.ok ? say('⏹️ 已停止语音朗读', '⏹️ Speech stopped') : say('⚪ 守护进程未运行或当前无朗读', '⚪ Daemon not running or nothing speaking'));
+      } else {
+        console.log('fuckpilot tts [on|off|status|voices|test|stop]');
+        process.exitCode = 1;
+      }
+      break;
+    }
     case 'version':
     case '--version':
     case '-v': {
@@ -540,6 +612,7 @@ async function main(cmd, args) {
   fuckpilot anger [on|off|reset|status]  渐进愤怒值开关、清零与状态
   fuckpilot stubborn [on|off|status]     嘴硬识别开关与命中统计
   fuckpilot voice [status|import <file>|scan|clear|evolve|preview]  个人嘴替学习、进化与预览
+  fuckpilot tts [on|off|status|voices|test|stop]                 语音代骂开关、音色与试听
   fuckpilot roast-now          立刻代骂最近的智能体（快捷键 Ctrl+Alt+Shift+F 同款）
   fuckpilot stats              受气统计
   fuckpilot report [--date YYYY-MM-DD]   每日受气报告
@@ -561,6 +634,7 @@ You make the requests. The agent does the work. FuckPilot does the yelling.
   fuckpilot anger [on|off|reset|status]  progressive anger mode, reset and status
   fuckpilot stubborn [on|off|status]     stubbornness detector toggle and hit stats
   fuckpilot voice [status|import <file>|scan|clear|evolve|preview]  personal voice profile, evolution and preview
+  fuckpilot tts [on|off|status|voices|test|stop]                 voice roast (TTS) toggle, voices and test
   fuckpilot roast-now          roast the most recent agent now (same as Ctrl+Alt+Shift+F)
   fuckpilot stats              rage receipt
   fuckpilot report [--date YYYY-MM-DD]   daily rage report

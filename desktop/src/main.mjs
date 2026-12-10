@@ -276,6 +276,28 @@ async function main() {
         petCtrl?.resetPosition();
         trayCtrl?.refresh();
       },
+      onToggleTts: (enabled) => {
+        const cur = loadConfig();
+        saveConfig({ tts: { ...(cur.tts || {}), enabled: Boolean(enabled) } });
+        if (!enabled) {
+          try { srv?.tts?.stop?.(); } catch {}
+        }
+        trayCtrl?.refresh();
+      },
+      onStopTts: () => {
+        try {
+          if (srv?.tts?.stop) {
+            srv.tts.stop();
+            return;
+          }
+          if (srv?.port && srv?.token) {
+            fetch(`http://127.0.0.1:${srv.port}/api/tts/stop`, {
+              method: 'POST',
+              headers: { 'x-fuckpilot-token': srv.token },
+            }).catch(() => {});
+          }
+        } catch {}
+      },
       onQuit: () => {
         isQuitting = true;
         app.quit();

@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import { fpPaths, DASHBOARD_DIR, EXTENSION_DIR } from '../paths.mjs';
-import { loadConfig, saveConfig, getApiKey, saveApiKey, maskKey, detectKeys, detectedKey } from '../config.mjs';
+import { loadConfig, saveConfig, getApiKey, saveApiKey, getTtsApiKey, saveTtsApiKey, maskKey, detectKeys, detectedKey } from '../config.mjs';
 import { readState, readRecords, computeStats, computeDailyReport, updateState, updateRecord, todayBucket } from '../store.mjs';
 import { adapterStatus, HOOK_ADAPTERS } from '../adapters/index.mjs';
 import { isValidNodeCommand, defaultScriptPath } from '../adapters/common.mjs';
@@ -25,6 +25,7 @@ import { appendLog, readJSON, localDate } from '../util.mjs';
 import { writeDaemonInfo, openExtensionSetup } from '../installer.mjs';
 import { startHotkey } from './hotkey.mjs';
 import { SLOGANS } from '../brand.mjs';
+import { createTtsController, detectSystemTts, listVoices } from '../tts.mjs';
 
 const VERSION = JSON.parse(fs.readFileSync(new URL('../../package.json', import.meta.url), 'utf8')).version;
 const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml', '.png': 'image/png', '.ico': 'image/x-icon', '.woff2': 'font/woff2', '.json': 'application/json' };
@@ -34,6 +35,7 @@ const CONFIG_KEYS = [
   'judgeMode', 'adapters', 'hotkey', 'uiLanguage', 'privacy', 'onboardingDone',
   'codexTrustAcknowledged', 'autoCheckUpdates',
   'stubbornDetector', 'voiceEvolution', 'desktopPet', 'desktopPetClickThrough', 'desktopPetPosition',
+  'tts',
 ];
 
 function log(m) {
@@ -127,12 +129,14 @@ function petSnapshot(config, state, records, anger, latestSession) {
   };
 }
 
-export function publicState() {
+export function publicState({ ttsStatus = null } = {}) {
   const config = loadConfig();
   const state = readState();
   const records = readRecords();
   const voiceProfile = loadVoiceProfile();
   const key = getApiKey();
+  const ttsKey = getTtsApiKey();
+  const sysTts = detectSystemTts();
   const today = state.daily[localDate()] || { calls: 0, costUSD: 0, roasts: 0, passes: 0, inputTokens: 0, outputTokens: 0 };
   const webSeen = state.counters.webSeen || {};
   const adapters = adapterStatus().map((a) => (a.kind === 'browser' ? { ...a, lastSeen: webSeen[a.id] || 0, installed: !!webSeen[a.id] } : a));
@@ -154,6 +158,11 @@ export function publicState() {
     dailyReport: computeDailyReport(records),
     anger,
     pet: petSnapshot(config, state, records, anger, sessions[0]),
+    tts: {
+      ...config.tts,
+      hasApiKey: Boolean(ttsKey.key),
+      status: ttsStatus || { speaking: false, available: sysTts.available, backend: sysTts.backend, lastSpokenAt: 0, lastError: '' },
+    },
     stubborn: {
       enabled: config.stubbornDetector !== false,
       patterns: STUBBORN_PATTERNS,
@@ -384,6 +393,12 @@ export function exportSnapshot(outDir, { redact = false } = {}) {
     if (st.pet?.line) {
       st.pet = { ...st.pet, line: scrubSnapshotText(st.pet.line) };
     }
+    if (st.tts) {
+      st.tts = { ...st.tts, hasApiKey: false, endpoint: st.tts.endpoint ? '[redacted]' : '' };
+    }
+    if (st.config?.tts) {
+      st.config.tts = { ...st.config.tts, endpoint: st.config.tts.endpoint ? '[redacted]' : '' };
+    }
     st.sessions = [];
     st.extensionDir = '';
     st.voiceProfile = null;
@@ -465,17 +480,44 @@ export async function startServer({ port: wantedPort, quiet = false, enableHotke
     }
   }
 
+  const ttsCtrl = createTtsController({
+    onEvent: (ev) => broadcast('tts', ev),
+  });
+
   // watch the verdict log so open dashboards update live
   let lastSize = 0;
+  let lastRecordId = readRecords({ limit: 1 })[0]?.id || null;
   try { lastSize = fs.statSync(fpPaths().records).size; } catch {}
   const watcher = setInterval(() => {
     let size = 0;
     try { size = fs.statSync(fpPaths().records).size; } catch {}
     if (size !== lastSize) {
       lastSize = size;
-      const last = readRecords({ limit: 1 })[0];
-      broadcast('record', last || null);
+      const tail = readRecords({ limit: 10 });
+      const last = tail[tail.length - 1] || null;
+      broadcast('record', last);
       onStateChange?.();
+      if (last && last.id !== lastRecordId) {
+        const prevIdx = lastRecordId ? tail.findIndex((r) => r.id === lastRecordId) : -1;
+        const fresh = prevIdx >= 0 ? tail.slice(prevIdx + 1) : [last];
+        lastRecordId = last.id;
+        const latestRoast = fresh.filter((r) => r && r.source !== 'preview' && r.verdict === 'roast').slice(-1)[0];
+        if (latestRoast) {
+          const cfg = loadConfig();
+          if (cfg.tts?.enabled) {
+            ttsCtrl.speak({
+              text: latestRoast.roast || latestRoast.message,
+              lang: latestRoast.lang || 'zh-CN',
+              severity: latestRoast.severity ?? 3,
+              fireLevel: latestRoast.fireLevel ?? cfg.fireLevel ?? 3,
+              anger: latestRoast.anger ?? 0,
+              agentName: latestRoast.agentName || latestRoast.adapter || '',
+              config: cfg,
+              apiKey: getTtsApiKey().key,
+            }).catch(() => {});
+          }
+        }
+      }
     }
   }, 1200);
   watcher.unref();
@@ -531,13 +573,55 @@ export async function startServer({ port: wantedPort, quiet = false, enableHotke
         if (who === 'extension') return json(res, 403, { error: 'dashboard only' }, extHeaders);
 
         // dashboard-only routes
-        if (route === 'GET /api/state') return json(res, 200, publicState());
+        if (route === 'GET /api/state') return json(res, 200, publicState({ ttsStatus: ttsCtrl.getStatus() }));
         if (route === 'POST /api/config') {
           const patch = Object.fromEntries(Object.entries(body || {}).filter(([k]) => CONFIG_KEYS.includes(k)));
-          saveConfig(patch);
+          const updated = saveConfig(patch);
+          if (patch.tts && updated.tts?.enabled === false) ttsCtrl.stop();
           broadcast('config', {});
           onStateChange?.();
-          return json(res, 200, { ok: true, config: loadConfig() });
+          return json(res, 200, { ok: true, config: updated });
+        }
+        if (route === 'POST /api/tts/test') {
+          const cfg = loadConfig();
+          const records = readRecords();
+          const latestRoast = records.filter((r) => r && r.source !== 'preview' && r.verdict === 'roast' && r.roast).slice(-1)[0];
+          const uiLang = body?.lang === 'en' ? 'en' : body?.lang === 'zh' ? 'zh' : (cfg.uiLanguage === 'en' ? 'en' : 'zh');
+          const sampleText = uiLang === 'en'
+            ? 'Are you kidding me? You skipped the tests again and told me everything passes?'
+            : '不是吧，测试都没跑就敢跟我说全过了？长点记性行不行！';
+          const text = typeof body?.text === 'string' && body.text.trim()
+            ? body.text.trim()
+            : (latestRoast?.roast || sampleText);
+          const testCfg = body?.tts && typeof body.tts === 'object' ? { ...cfg, tts: { ...cfg.tts, ...body.tts } } : cfg;
+          const r = await ttsCtrl.speak({
+            text,
+            lang: latestRoast?.lang || (uiLang === 'en' ? 'en' : 'zh-CN'),
+            severity: latestRoast?.severity ?? 4,
+            fireLevel: latestRoast?.fireLevel ?? cfg.fireLevel ?? 4,
+            anger: latestRoast?.anger ?? 65,
+            agentName: latestRoast?.agentName || 'FuckPilot',
+            config: testCfg,
+            apiKey: getTtsApiKey().key,
+            force: true,
+          });
+          return json(res, 200, r);
+        }
+        if (route === 'POST /api/tts/stop') {
+          ttsCtrl.stop();
+          return json(res, 200, { ok: true, status: ttsCtrl.getStatus() });
+        }
+        if (route === 'GET /api/tts/voices') {
+          const voices = await listVoices();
+          const { backend } = detectSystemTts();
+          return json(res, 200, { ok: true, voices, backend });
+        }
+        if (route === 'POST /api/tts/key') {
+          const apiKey = typeof body?.apiKey === 'string' ? body.apiKey.trim() : '';
+          saveTtsApiKey(apiKey);
+          broadcast('config', {});
+          onStateChange?.();
+          return json(res, 200, { ok: true, hasApiKey: Boolean(apiKey), masked: maskKey(apiKey) });
         }
         if (route === 'POST /api/key') {
           const apiKey = String(body.apiKey || '').trim();
@@ -764,6 +848,7 @@ export async function startServer({ port: wantedPort, quiet = false, enableHotke
   }
 
   const cleanup = () => {
+    try { ttsCtrl.stop(); } catch {}
     try {
       const info = readJSON(fpPaths().daemonInfo, null);
       if (info && info.pid === process.pid) fs.unlinkSync(fpPaths().daemonInfo);
@@ -778,6 +863,7 @@ export async function startServer({ port: wantedPort, quiet = false, enableHotke
   const close = () =>
     new Promise((r) => {
       clearInterval(watcher);
+      try { ttsCtrl.stop(); } catch {}
       process.off('exit', cleanup);
       cleanup();
       for (const c of clients) {
@@ -787,5 +873,5 @@ export async function startServer({ port: wantedPort, quiet = false, enableHotke
       server.close(() => r());
       server.closeAllConnections?.();
     });
-  return { server, port, token, close };
+  return { server, port, token, close, tts: ttsCtrl };
 }

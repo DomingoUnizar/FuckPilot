@@ -49,6 +49,18 @@ export const DEFAULT_CONFIG = {
   desktopPet: false,
   desktopPetClickThrough: true,
   desktopPetPosition: null,
+  tts: {
+    enabled: false,
+    engine: 'system',
+    voice: 'auto',
+    rate: 1.0,
+    volume: 85,
+    minSeverity: 2,
+    sfwBleep: false,
+    quietHours: { enabled: false, start: '23:00', end: '08:00' },
+    endpoint: '',
+    model: 'tts-1',
+  },
 };
 
 /** Migrate stored config (including v0.1.0-alpha without configVersion) without dropping user keys. */
@@ -104,6 +116,40 @@ function sanitizePosition(pos) {
   return { x: Math.round(x), y: Math.round(y) };
 }
 
+function sanitizeTimeHHMM(val, fallback) {
+  if (typeof val !== 'string') return fallback;
+  const m = /^(\d{1,2}):(\d{2})$/.exec(val.trim());
+  if (!m) return fallback;
+  const h = Number(m[1]);
+  const min = Number(m[2]);
+  if (h < 0 || h > 23 || min < 0 || min > 59) return fallback;
+  return `${String(h).padStart(2, '0')}:${String(min).padStart(2, '0')}`;
+}
+
+function sanitizeTts(raw, dflt) {
+  const t = raw && typeof raw === 'object' && !Array.isArray(raw) ? raw : {};
+  const qh = t.quietHours && typeof t.quietHours === 'object' && !Array.isArray(t.quietHours) ? t.quietHours : {};
+  const endpoint = typeof t.endpoint === 'string' && /^https?:\/\/.+/.test(t.endpoint.trim())
+    ? t.endpoint.trim().replace(/\/+$/, '')
+    : '';
+  return {
+    enabled: t.enabled === true,
+    engine: ['system', 'browser', 'custom'].includes(t.engine) ? t.engine : dflt.engine,
+    voice: typeof t.voice === 'string' && t.voice.trim() ? t.voice.trim().slice(0, 120) : dflt.voice,
+    rate: Math.round(clampNum(t.rate, 0.5, 2.0, dflt.rate) * 100) / 100,
+    volume: clampInt(t.volume, 0, 100, dflt.volume),
+    minSeverity: clampInt(t.minSeverity, 1, 5, dflt.minSeverity),
+    sfwBleep: t.sfwBleep === true,
+    quietHours: {
+      enabled: qh.enabled === true,
+      start: sanitizeTimeHHMM(qh.start, dflt.quietHours.start),
+      end: sanitizeTimeHHMM(qh.end, dflt.quietHours.end),
+    },
+    endpoint,
+    model: typeof t.model === 'string' && t.model.trim() ? t.model.trim().slice(0, 120) : dflt.model,
+  };
+}
+
 export function sanitizeConfig(c) {
   const d = DEFAULT_CONFIG;
   const out = { ...c };
@@ -138,6 +184,7 @@ export function sanitizeConfig(c) {
   out.desktopPet = c.desktopPet === true;
   out.desktopPetClickThrough = c.desktopPetClickThrough !== false;
   out.desktopPetPosition = sanitizePosition(c.desktopPetPosition);
+  out.tts = sanitizeTts(c.tts, d.tts);
   if (!FIRE_LEVELS[out.fireLevel]) out.fireLevel = d.fireLevel;
   return out;
 }
@@ -177,6 +224,24 @@ export function saveApiKey(key) {
   const secrets = readJSON(p.secrets, {}) || {};
   if (key) secrets.deepseekApiKey = String(key).trim();
   else delete secrets.deepseekApiKey;
+  writeJSONAtomic(p.secrets, secrets, 0o600);
+  try { fs.chmodSync(p.secrets, 0o600); } catch {}
+}
+
+export function getTtsApiKey() {
+  const p = fpPaths();
+  const secrets = readJSON(p.secrets, {}) || {};
+  if (secrets.ttsApiKey) return { key: String(secrets.ttsApiKey), source: 'fuckpilot' };
+  return { key: '', source: 'none' };
+}
+
+export function saveTtsApiKey(key) {
+  const p = fpPaths();
+  ensureDir(p.home);
+  const secrets = readJSON(p.secrets, {}) || {};
+  const trimmed = key ? String(key).trim() : '';
+  if (trimmed) secrets.ttsApiKey = trimmed;
+  else delete secrets.ttsApiKey;
   writeJSONAtomic(p.secrets, secrets, 0o600);
   try { fs.chmodSync(p.secrets, 0o600); } catch {}
 }

@@ -161,6 +161,7 @@ try {
     await page.waitForSelector('#voice-card');
     await page.waitForSelector('#report-card');
     await page.waitForSelector('#pet-card');
+    await page.waitForSelector('#tts-card');
     await page.waitForSelector('#stubborn-card');
     await page.waitForSelector('#share-card');
     const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
@@ -279,6 +280,18 @@ try {
     await petPage.goto(`${baseUrl}/pet.html`, { waitUntil: 'networkidle' });
     await petPage.waitForSelector('.pet-card.is-draggable');
     assert.match(await petPage.locator('#pet-patience-val').textContent(), /%$/);
+
+    // Trigger a browser-engine TTS test and verify /pet.html enters .is-speaking state cleanly
+    await fetch(`${baseUrl}/api/tts/test`, {
+      method: 'POST',
+      headers: { ...authHeaders, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ text: '喂，测试还没跑就想下班？', tts: { engine: 'browser' } }),
+    });
+    await petPage.waitForSelector('#pet-card.is-speaking');
+    assert.equal(await petPage.locator('#pet-speaking').isVisible(), true);
+    await fetch(`${baseUrl}/api/tts/stop`, { method: 'POST', headers: authHeaders, body: '{}' });
+    await petPage.waitForFunction(() => !document.querySelector('#pet-card')?.classList.contains('is-speaking'));
+
     await petPage.goto(`${baseUrl}/pet.html?demo=1`, { waitUntil: 'networkidle' });
     await petPage.waitForSelector('#pet-card');
     if (process.env.FUCKPILOT_QA_OUT) {
@@ -286,6 +299,40 @@ try {
       await petPage.screenshot({ path: path.join(process.env.FUCKPILOT_QA_OUT, 'pet-widget.png') });
     }
     await petPage.close();
+  });
+
+  await step('TTS card: toggles, custom engine fields, test & stop controls work cleanly', async () => {
+    const ttsEn = page.locator('#tts-enabled');
+    const ttsBleep = page.locator('#tts-sfw-bleep');
+    const ttsQuiet = page.locator('#tts-quiet-enabled');
+    assert.equal(await ttsEn.getAttribute('aria-checked'), 'false');
+    assert.equal(await page.locator('#tts-custom-fields').isVisible(), false);
+
+    await ttsEn.click();
+    await page.waitForFunction(() => document.querySelector('#tts-enabled')?.getAttribute('aria-checked') === 'true');
+    await ttsBleep.click();
+    await page.waitForFunction(() => document.querySelector('#tts-sfw-bleep')?.getAttribute('aria-checked') === 'true');
+    await ttsQuiet.click();
+    await page.waitForFunction(() => document.querySelector('#tts-quiet-enabled')?.getAttribute('aria-checked') === 'true');
+
+    await page.locator('#tts-engine').selectOption('custom');
+    await page.waitForFunction(() => !document.querySelector('#tts-custom-fields')?.hidden);
+    assert.equal(await page.locator('#tts-endpoint').isVisible(), true);
+    assert.equal(await page.locator('#tts-model').isVisible(), true);
+    assert.equal(await page.locator('#tts-api-key').isVisible(), true);
+
+    await page.locator('#tts-engine').selectOption('browser');
+    await page.waitForFunction(() => document.querySelector('#tts-custom-fields')?.hidden === true);
+
+    await page.locator('#tts-test').click();
+    await page.waitForFunction(() => document.querySelector('#tts-status')?.textContent?.includes('正在朗读'));
+    await page.locator('#tts-stop').click();
+    await page.waitForFunction(() => document.querySelector('#tts-status')?.textContent?.includes('待命中'));
+
+    await ttsEn.click();
+    await page.waitForFunction(() => document.querySelector('#tts-enabled')?.getAttribute('aria-checked') === 'false');
+    await ttsBleep.click();
+    await ttsQuiet.click();
   });
 
   await step('Stubborn detector card: 6 pattern rows, hit count, log tag, and switch persist', async () => {
@@ -372,6 +419,9 @@ try {
     assert.equal(await page.locator('#voice-title').textContent(), 'My Personal Voice');
     assert.equal(await page.locator('#report-title').textContent(), 'Daily Rage Report');
     assert.equal(await page.locator('#pet-title').textContent(), 'Desktop Floating Pet');
+    assert.equal(await page.locator('#tts-title').textContent(), 'Voice Roast (TTS)');
+    assert.equal(await page.locator('#tts-test').textContent(), 'Test Voice');
+    assert.equal(await page.locator('#tts-stop').textContent(), 'Stop');
     assert.equal(await page.locator('#stubborn-title').textContent(), 'Stubborn Excuse Detector');
     assert.equal(await page.locator('#share-title').textContent(), 'Social Share Cards');
     const enOverflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
@@ -385,6 +435,7 @@ try {
     const snapJson = JSON.parse(fs.readFileSync(stateFile, 'utf8'));
     delete snapJson.anger;
     delete snapJson.dailyReport;
+    delete snapJson.tts;
     fs.writeFileSync(stateFile, JSON.stringify(snapJson, null, 2));
 
     const mime = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml', '.json': 'application/json' };

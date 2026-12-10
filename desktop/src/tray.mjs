@@ -21,6 +21,8 @@ const LABELS = {
     pet: '桌面嘴替宠物',
     petClickThrough: '宠物鼠标穿透',
     petResetPos: '重置宠物位置',
+    tts: '语音代骂',
+    ttsStop: '停止朗读',
     quit: '退出 FuckPilot',
     anger: (n) => `愤怒 ${n}%`,
     tooltip: (status) => `FuckPilot — ${status}`,
@@ -41,6 +43,8 @@ const LABELS = {
     pet: 'Desktop Floating Pet',
     petClickThrough: 'Pet Click-Through',
     petResetPos: 'Reset Pet Position',
+    tts: 'Voice Roast (TTS)',
+    ttsStop: 'Stop Speaking',
     quit: 'Quit FuckPilot',
     anger: (n) => `Anger ${n}%`,
     tooltip: (status) => `FuckPilot — ${status}`,
@@ -76,6 +80,8 @@ export async function createTray({
   onTogglePet,
   onTogglePetClickThrough,
   onResetPetPosition,
+  onToggleTts,
+  onStopTts,
   onQuit,
 } = {}) {
   let Tray = TrayCtor;
@@ -120,6 +126,7 @@ export async function createTray({
     const fireLevel = Number(cfg.fireLevel || 5);
     const petEnabled = Boolean(cfg.desktopPet);
     const petClickThrough = cfg.desktopPetClickThrough !== false;
+    const ttsEnabled = Boolean(cfg.tts?.enabled);
     const autostart = Boolean(getAutostart?.());
     const angerLevel = Math.min(100, Math.max(0, Math.round(Number(st.anger?.level ?? st.angerLevel) || 0)));
 
@@ -171,6 +178,17 @@ export async function createTray({
       {
         label: L.petResetPos,
         click: () => onResetPetPosition?.(),
+      },
+      { type: 'separator' },
+      {
+        label: L.tts,
+        type: 'checkbox',
+        checked: ttsEnabled,
+        click: () => onToggleTts?.(!ttsEnabled),
+      },
+      {
+        label: L.ttsStop,
+        click: () => onStopTts?.(),
       },
       { type: 'separator' },
       {

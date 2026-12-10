@@ -125,6 +125,35 @@ const I18N = {
     petResetPosOk: '已重置宠物窗口位置',
     petOpenPreview: '独立小窗预览',
     petBrowserHint: '置顶透明桌面悬浮窗在桌面客户端中生效；浏览器端可点击「独立小窗预览」打开 /pet.html。',
+    ttsTitle: '语音代骂',
+    ttsSub: '收到 AI 犯蠢吐槽时自动开口代骂，支持系统语音、浏览器朗读或自定义 TTS 接口。',
+    ttsEnableLabel: '开启语音代骂',
+    ttsEngineLabel: '语音引擎',
+    ttsEngineSystem: '系统本地语音',
+    ttsEngineBrowser: '浏览器语音',
+    ttsEngineCustom: '自定义 TTS API',
+    ttsVoiceLabel: '音色',
+    ttsRateLabel: '语速',
+    ttsVolumeLabel: '音量',
+    ttsMinSeverityLabel: '最低开口严重度',
+    ttsSfwBleepLabel: '脏话语音消音 (哔)',
+    ttsQuietLabel: '勿扰时段静音',
+    ttsQuietStart: '开始',
+    ttsQuietEnd: '结束',
+    ttsEndpointLabel: 'TTS API 地址',
+    ttsModelLabel: '模型',
+    ttsKeyLabel: 'API Key（可选，仅存 secrets.json）',
+    ttsKeySet: '✅ 已存入 secrets.json',
+    ttsKeyUnset: '未设置（本地开源 TTS 可留空）',
+    ttsKeySavedOk: 'TTS API Key 已保存',
+    ttsTest: '试听一句',
+    ttsStop: '停止',
+    ttsStatusOff: '未开启',
+    ttsStatusReady: '待命中',
+    ttsStatusSpeaking: '正在朗读…',
+    ttsStatusUnavailable: '无系统语音',
+    ttsTestFailed: '试听失败：{e}',
+    ttsStoppedOk: '已停止朗读',
     stubbornTitle: '嘴硬识别系统',
     stubbornEnableLabel: '开启嘴硬识别',
     stubbornSub: '专门识别 AI 的官方推脱和敷衍话术，结合真实动作与验证结果判定，绝不误杀。',
@@ -259,6 +288,35 @@ const I18N = {
     petResetPosOk: 'Floating pet position reset',
     petOpenPreview: 'Open Pet Preview',
     petBrowserHint: 'Always-on-top OS overlay runs in the Desktop app; in browser mode open /pet.html via Open Pet Preview.',
+    ttsTitle: 'Voice Roast (TTS)',
+    ttsSub: 'Automatically speaks roasts aloud when agents mess up, via system TTS, browser speech, or a custom API.',
+    ttsEnableLabel: 'Enable Voice Roast',
+    ttsEngineLabel: 'TTS Engine',
+    ttsEngineSystem: 'System TTS',
+    ttsEngineBrowser: 'Browser Speech',
+    ttsEngineCustom: 'Custom TTS API',
+    ttsVoiceLabel: 'Voice',
+    ttsRateLabel: 'Speed',
+    ttsVolumeLabel: 'Volume',
+    ttsMinSeverityLabel: 'Min Severity',
+    ttsSfwBleepLabel: 'SFW Spoken Bleep',
+    ttsQuietLabel: 'Quiet Hours',
+    ttsQuietStart: 'Start',
+    ttsQuietEnd: 'End',
+    ttsEndpointLabel: 'TTS Endpoint URL',
+    ttsModelLabel: 'Model',
+    ttsKeyLabel: 'API Key (optional, stored in secrets.json only)',
+    ttsKeySet: '✅ Saved in secrets.json',
+    ttsKeyUnset: 'Not set (optional for local TTS)',
+    ttsKeySavedOk: 'TTS API Key saved',
+    ttsTest: 'Test Voice',
+    ttsStop: 'Stop',
+    ttsStatusOff: 'Off',
+    ttsStatusReady: 'Ready',
+    ttsStatusSpeaking: 'Speaking…',
+    ttsStatusUnavailable: 'No System TTS',
+    ttsTestFailed: 'Test failed: {e}',
+    ttsStoppedOk: 'Speech stopped',
     stubbornTitle: 'Stubborn Excuse Detector',
     stubbornEnableLabel: 'Enable Detector',
     stubbornSub: 'Catches official-sounding AI excuses and deflection, verified against actual edits and test runs.',
@@ -357,6 +415,11 @@ let reportDate = null;
 let reportCache = null;
 let selectedShareCardId = null;
 let selectedShareCardCache = null;
+let ttsVoices = [{ id: 'auto', name: 'Auto', lang: '' }];
+let ttsVoicesLoaded = false;
+let ttsSpeaking = false;
+let ttsSpeakingTimer = null;
+let ttsActiveUtterance = null;
 
 const $ = (s) => document.querySelector(s);
 const t = (k, vars) => {
@@ -409,6 +472,15 @@ async function load() {
       if (!updateStatus && desktopInfo?.updateState) updateStatus = desktopInfo.updateState;
     } catch {}
   }
+  if (LIVE && !ttsVoicesLoaded) {
+    ttsVoicesLoaded = true;
+    api('/api/tts/voices').then((r) => {
+      if (Array.isArray(r?.voices) && r.voices.length) {
+        ttsVoices = r.voices;
+        if (state) renderTts();
+      }
+    }).catch(() => {});
+  }
   const ui = state?.config?.uiLanguage;
   if (!langPinned && ui && ui !== 'auto') lang = ui;
   render();
@@ -434,6 +506,7 @@ function render(opts = {}) {
   renderVoice();
   renderReport();
   renderPet();
+  renderTts();
   renderStubborn();
   renderShare();
   renderBoard();
@@ -1425,6 +1498,215 @@ async function savePetPatch(patch) {
   await load();
 }
 
+// ---------- voice roast / TTS card ----------
+function ttsConfig() {
+  return state?.tts || state?.config?.tts || {
+    enabled: false,
+    engine: 'system',
+    voice: 'auto',
+    rate: 1.0,
+    volume: 85,
+    minSeverity: 2,
+    sfwBleep: false,
+    quietHours: { enabled: false, start: '23:00', end: '08:00' },
+    endpoint: '',
+    model: 'tts-1',
+    hasApiKey: false,
+    status: { speaking: false, available: true },
+  };
+}
+
+function renderTtsStatusPill() {
+  const pill = $('#tts-status');
+  if (!pill) return;
+  const tts = ttsConfig();
+  const speaking = ttsSpeaking || Boolean(tts.status?.speaking);
+  if (speaking) {
+    pill.className = 'pill warn';
+    pill.textContent = t('ttsStatusSpeaking');
+  } else if (!tts.enabled) {
+    pill.className = 'pill';
+    pill.textContent = t('ttsStatusOff');
+  } else if (tts.engine === 'system' && tts.status && tts.status.available === false) {
+    pill.className = 'pill warn';
+    pill.textContent = t('ttsStatusUnavailable');
+  } else {
+    pill.className = 'pill on';
+    pill.textContent = t('ttsStatusReady');
+  }
+}
+
+function paintTtsSliders(rate, volume) {
+  const rEl = $('#tts-rate');
+  const vEl = $('#tts-volume');
+  if (rEl) rEl.style.setProperty('--fill', `${((rate - 0.5) / 1.5) * 100}%`);
+  if (vEl) vEl.style.setProperty('--fill', `${volume}%`);
+  const rv = $('#tts-rate-val');
+  const vv = $('#tts-volume-val');
+  if (rv) rv.textContent = `${Number(rate).toFixed(2)}x`;
+  if (vv) vv.textContent = `${Math.round(volume)}%`;
+}
+
+function renderTts() {
+  const card = $('#tts-card');
+  if (!card) return;
+  const tts = ttsConfig();
+  const ro = !LIVE;
+  const enabled = Boolean(tts.enabled);
+  const engine = ['system', 'browser', 'custom'].includes(tts.engine) ? tts.engine : 'system';
+  const rate = Number.isFinite(Number(tts.rate)) ? Number(tts.rate) : 1.0;
+  const volume = Number.isFinite(Number(tts.volume)) ? Number(tts.volume) : 85;
+  const minSeverity = Number.isFinite(Number(tts.minSeverity)) ? Number(tts.minSeverity) : 2;
+  const sfwBleep = Boolean(tts.sfwBleep);
+  const qh = tts.quietHours || { enabled: false, start: '23:00', end: '08:00' };
+
+  renderTtsStatusPill();
+
+  const enBtn = $('#tts-enabled');
+  enBtn.setAttribute('aria-checked', String(enabled));
+  enBtn.setAttribute('aria-label', t('ttsEnableLabel'));
+  enBtn.disabled = ro;
+
+  const engSel = $('#tts-engine');
+  if (document.activeElement !== engSel) engSel.value = engine;
+  engSel.disabled = ro;
+  const engOpts = engSel.options;
+  if (engOpts[0]) engOpts[0].textContent = t('ttsEngineSystem');
+  if (engOpts[1]) engOpts[1].textContent = t('ttsEngineBrowser');
+  if (engOpts[2]) engOpts[2].textContent = t('ttsEngineCustom');
+
+  const voiceSel = $('#tts-voice');
+  const curVoice = tts.voice || 'auto';
+  const voiceList = [...ttsVoices];
+  if (curVoice && !voiceList.some((v) => v.id === curVoice)) {
+    voiceList.push({ id: curVoice, name: curVoice, lang: '' });
+  }
+  voiceSel.innerHTML = voiceList
+    .map((v) => `<option value="${esc(v.id)}">${esc(v.name || v.id)}${v.lang ? ` (${esc(v.lang)})` : ''}</option>`)
+    .join('');
+  if (document.activeElement !== voiceSel) voiceSel.value = curVoice;
+  voiceSel.disabled = ro;
+
+  const rEl = $('#tts-rate');
+  if (document.activeElement !== rEl) rEl.value = String(rate);
+  rEl.disabled = ro;
+  const vEl = $('#tts-volume');
+  if (document.activeElement !== vEl) vEl.value = String(volume);
+  vEl.disabled = ro;
+  paintTtsSliders(Number(rEl.value), Number(vEl.value));
+
+  const sevSel = $('#tts-min-severity');
+  if (document.activeElement !== sevSel) sevSel.value = String(minSeverity);
+  sevSel.disabled = ro;
+
+  const bleepBtn = $('#tts-sfw-bleep');
+  bleepBtn.setAttribute('aria-checked', String(sfwBleep));
+  bleepBtn.setAttribute('aria-label', t('ttsSfwBleepLabel'));
+  bleepBtn.disabled = ro;
+
+  const qBtn = $('#tts-quiet-enabled');
+  qBtn.setAttribute('aria-checked', String(Boolean(qh.enabled)));
+  qBtn.setAttribute('aria-label', t('ttsQuietLabel'));
+  qBtn.disabled = ro;
+
+  const qStart = $('#tts-quiet-start');
+  const qEnd = $('#tts-quiet-end');
+  if (document.activeElement !== qStart) qStart.value = qh.start || '23:00';
+  if (document.activeElement !== qEnd) qEnd.value = qh.end || '08:00';
+  qStart.disabled = ro || !qh.enabled;
+  qEnd.disabled = ro || !qh.enabled;
+
+  const customBox = $('#tts-custom-fields');
+  customBox.hidden = engSel.value !== 'custom';
+  const ep = $('#tts-endpoint');
+  const md = $('#tts-model');
+  if (document.activeElement !== ep) ep.value = tts.endpoint || '';
+  if (document.activeElement !== md) md.value = tts.model || 'tts-1';
+  ep.disabled = ro;
+  md.disabled = ro;
+  $('#tts-api-key').disabled = ro;
+  $('#tts-key-save').disabled = ro;
+  $('#tts-key-status').textContent = tts.hasApiKey ? t('ttsKeySet') : t('ttsKeyUnset');
+
+  $('#tts-test').disabled = ro;
+  $('#tts-stop').disabled = ro;
+}
+
+async function saveTtsPatch(patch) {
+  if (!LIVE || !state) return;
+  const cur = ttsConfig();
+  const next = {
+    ...cur,
+    ...patch,
+    quietHours: patch.quietHours ? { ...(cur.quietHours || {}), ...patch.quietHours } : cur.quietHours,
+  };
+  delete next.hasApiKey;
+  delete next.status;
+  await save({ tts: next });
+}
+
+function acquireBrowserTtsLock(text) {
+  try {
+    const key = 'fp-tts-speak-lock';
+    const sig = String(text || '').slice(0, 60);
+    const prev = localStorage.getItem(key);
+    const now = Date.now();
+    if (prev) {
+      const idx = prev.indexOf('|');
+      const ts = idx > 0 ? Number(prev.slice(0, idx)) : 0;
+      const prevSig = idx > 0 ? prev.slice(idx + 1) : '';
+      if (now - ts < 3000 && prevSig === sig) return false;
+    }
+    localStorage.setItem(key, `${now}|${sig}`);
+    return true;
+  } catch {
+    return true;
+  }
+}
+
+function handleTtsEvent(ev) {
+  if (!ev) return;
+  clearTimeout(ttsSpeakingTimer);
+  ttsSpeaking = Boolean(ev.speaking);
+  if (ttsSpeaking) {
+    ttsSpeakingTimer = setTimeout(() => {
+      ttsSpeaking = false;
+      renderTtsStatusPill();
+    }, 16000);
+    if (ev.browserSpeak && window.speechSynthesis && typeof SpeechSynthesisUtterance === 'function' && ev.text) {
+      if (acquireBrowserTtsLock(ev.text)) {
+        try {
+          ttsActiveUtterance = null;
+          window.speechSynthesis.cancel();
+          const u = new SpeechSynthesisUtterance(ev.text);
+          ttsActiveUtterance = u;
+          if (ev.lang) u.lang = ev.lang;
+          u.rate = Math.min(2, Math.max(0.5, Number(ev.rate) || 1));
+          u.volume = Math.min(1, Math.max(0, Number(ev.volume ?? 85) / 100));
+          if (ev.voice && ev.voice !== 'auto') {
+            const voices = window.speechSynthesis.getVoices?.() || [];
+            const match = voices.find((v) => v.name === ev.voice || v.voiceURI === ev.voice);
+            if (match) u.voice = match;
+          }
+          u.onend = () => {
+            if (ttsActiveUtterance !== u) return;
+            ttsActiveUtterance = null;
+            ttsSpeaking = false;
+            renderTtsStatusPill();
+          };
+          window.speechSynthesis.speak(u);
+        } catch {}
+      }
+    }
+  } else {
+    ttsActiveUtterance = null;
+    if (ev.browserSpeak && window.speechSynthesis) {
+      try { window.speechSynthesis.cancel(); } catch {}
+    }
+  }
+  renderTtsStatusPill();
+}
+
 // ---------- stubbornness detector card ----------
 function stubbornPatterns() {
   return state?.stubborn?.patterns?.length ? state.stubborn.patterns : STUBBORN_FALLBACK;
@@ -2001,6 +2283,11 @@ function listen() {
     if (roast) toast(t('toast', { a: agentLabel(rec) }));
   });
   es.addEventListener('config', () => refresh(false));
+  es.addEventListener('tts', (e) => {
+    let ev = null;
+    try { ev = JSON.parse(e.data); } catch {}
+    handleTtsEvent(ev);
+  });
 }
 
 // ---------- static controls ----------
@@ -2058,6 +2345,70 @@ $('#pet-open-preview').addEventListener('click', (e) => {
     e.preventDefault();
     desktop.openPetPreview();
   }
+});
+$('#tts-enabled').addEventListener('click', () => state && saveTtsPatch({ enabled: !ttsConfig().enabled }));
+$('#tts-engine').addEventListener('change', (e) => {
+  if (!state) return;
+  const eng = e.target.value;
+  $('#tts-custom-fields').hidden = eng !== 'custom';
+  saveTtsPatch({ engine: eng });
+});
+$('#tts-voice').addEventListener('change', (e) => state && saveTtsPatch({ voice: e.target.value }));
+$('#tts-rate').addEventListener('input', (e) => paintTtsSliders(Number(e.target.value), Number($('#tts-volume').value)));
+$('#tts-rate').addEventListener('change', (e) => state && saveTtsPatch({ rate: Number(e.target.value) }));
+$('#tts-volume').addEventListener('input', (e) => paintTtsSliders(Number($('#tts-rate').value), Number(e.target.value)));
+$('#tts-volume').addEventListener('change', (e) => state && saveTtsPatch({ volume: Number(e.target.value) }));
+$('#tts-min-severity').addEventListener('change', (e) => state && saveTtsPatch({ minSeverity: Number(e.target.value) }));
+$('#tts-sfw-bleep').addEventListener('click', () => state && saveTtsPatch({ sfwBleep: !ttsConfig().sfwBleep }));
+$('#tts-quiet-enabled').addEventListener('click', () => state && saveTtsPatch({ quietHours: { enabled: !ttsConfig().quietHours?.enabled } }));
+$('#tts-quiet-start').addEventListener('change', (e) => state && saveTtsPatch({ quietHours: { start: e.target.value } }));
+$('#tts-quiet-end').addEventListener('change', (e) => state && saveTtsPatch({ quietHours: { end: e.target.value } }));
+$('#tts-endpoint').addEventListener('change', (e) => state && saveTtsPatch({ endpoint: e.target.value.trim() }));
+$('#tts-model').addEventListener('change', (e) => state && saveTtsPatch({ model: e.target.value.trim() || 'tts-1' }));
+$('#tts-key-save').addEventListener('click', async () => {
+  if (!LIVE || !state) return;
+  const btn = $('#tts-key-save');
+  btn.disabled = true;
+  try {
+    await api('/api/tts/key', { apiKey: $('#tts-api-key').value.trim() });
+    $('#tts-api-key').value = '';
+    toast(t('ttsKeySavedOk'));
+    await load();
+  } finally {
+    btn.disabled = false;
+  }
+});
+$('#tts-test').addEventListener('click', async () => {
+  if (!LIVE || !state) return;
+  const btn = $('#tts-test');
+  btn.disabled = true;
+  try {
+    const cur = ttsConfig();
+    const draft = {
+      ...cur,
+      engine: $('#tts-engine').value,
+      voice: $('#tts-voice').value,
+      rate: Number($('#tts-rate').value),
+      volume: Number($('#tts-volume').value),
+      sfwBleep: $('#tts-sfw-bleep').getAttribute('aria-checked') === 'true',
+      endpoint: $('#tts-endpoint').value.trim(),
+      model: $('#tts-model').value.trim() || 'tts-1',
+    };
+    const r = await api('/api/tts/test', { lang, tts: draft });
+    if (!r?.ok) toast(t('ttsTestFailed', { e: r?.reason || 'error' }));
+  } catch (err) {
+    toast(t('ttsTestFailed', { e: err.message }));
+  } finally {
+    btn.disabled = false;
+  }
+});
+$('#tts-stop').addEventListener('click', async () => {
+  if (!LIVE || !state) return;
+  try { window.speechSynthesis?.cancel?.(); } catch {}
+  await api('/api/tts/stop', {});
+  ttsSpeaking = false;
+  renderTtsStatusPill();
+  toast(t('ttsStoppedOk'));
 });
 $('#stubborn-enabled').addEventListener('click', () => state && save({ stubbornDetector: !(state.config?.stubbornDetector !== false) }));
 $('#share-prev').addEventListener('click', () => {

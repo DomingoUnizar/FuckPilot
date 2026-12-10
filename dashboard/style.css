@@ -119,7 +119,7 @@ a { color: var(--red); }
 .setup-text { margin: 0 0 12px; font-size: 17px; }
 .setup-row { display: flex; gap: 8px; }
 .setup-row input { flex: 1; min-width: 0; }
-input[type="password"], input[type="text"], input[type="number"], select {
+input[type="password"], input[type="text"], input[type="number"], input[type="url"], input[type="time"], select {
   border: 1.5px solid var(--border); background: var(--card); border-radius: 14px; padding: 10px 14px; min-width: 0;
 }
 .btn { border: 0; border-radius: 14px; padding: 10px 20px; font-weight: 700; background: var(--ink); color: var(--on-ink); white-space: nowrap; }
@@ -352,6 +352,26 @@ pre.sent { margin: 8px 0 0; max-height: 360px; overflow: auto; padding: 12px 14p
 .pet-preview-link { text-decoration: none; display: inline-flex; align-items: center; }
 .pet-browser-hint { margin-top: 10px; line-height: 1.5; }
 
+/* ---------- voice roast / TTS card ---------- */
+.tts-switches { display: grid; margin-bottom: 8px; }
+.tts-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin-top: 10px; }
+.tts-field { display: grid; gap: 6px; min-width: 0; }
+.tts-label { font-size: 13px; font-weight: 600; color: var(--muted); }
+.tts-field select, .tts-field input { width: 100%; max-width: 100%; }
+.tts-sliders { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin-top: 12px; }
+.tts-slider-block { display: grid; gap: 2px; min-width: 0; background: var(--soft); border-radius: 16px; padding: 10px 14px 8px; }
+.tts-compact-row { min-height: 32px; }
+.tts-val { font-size: 14px; font-weight: 700; color: var(--text); font-variant-numeric: tabular-nums; }
+.tts-inline-switch { min-height: 44px; background: var(--soft); border-radius: 14px; padding: 8px 14px; align-self: end; }
+.tts-quiet { margin-top: 12px; background: var(--soft); border-radius: 18px; padding: 10px 14px 12px; display: grid; gap: 10px; }
+.tts-quiet-times { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.tts-time-field { display: grid; gap: 4px; min-width: 0; }
+.tts-time-field input { width: 100%; max-width: 100%; }
+.tts-custom { margin-top: 12px; padding: 14px; border-radius: 18px; border: 1.5px solid var(--border); background: var(--soft); display: grid; gap: 10px; }
+.tts-key-row { display: flex; gap: 8px; align-items: center; min-width: 0; }
+.tts-key-row input { flex: 1; min-width: 0; }
+.tts-actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 14px; }
+
 /* ---------- stubborn detector card ---------- */
 .stubborn-head { flex-wrap: wrap; }
 .stubborn-safety {
@@ -487,6 +507,7 @@ body:not(.ready) *, body:not(.ready) *::after { transition: none !important; }
   .stubborn-row { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 56px; gap: 8px; padding: 10px 12px; }
   .share-surface { padding: 16px 14px 14px; }
   .voice-tol-row { grid-template-columns: minmax(70px, 100px) minmax(0, 1fr) auto; }
+  .tts-grid, .tts-sliders, .tts-quiet-times { grid-template-columns: minmax(0, 1fr); }
 }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; }

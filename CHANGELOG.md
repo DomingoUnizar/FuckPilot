@@ -2,6 +2,15 @@
 
 All notable changes to FuckPilot are documented in this file.
 
+## v0.3.0
+
+### Voice Roasting (TTS) & Pet Lip-Sync
+- Bumped package, desktop shell, and browser extension versions to `0.3.0`.
+- Added cross-platform TTS engine (`src/tts.mjs`) supporting OS-native synthesis (`win32` PowerShell `System.Speech` via `FP_TTS_*` env vars, `darwin` `/usr/bin/say`, `linux` `espeak-ng`/`espeak`/`spd-say`/`festival`), browser `speechSynthesis`, and OpenAI-compatible custom HTTP TTS endpoints with guaranteed temp `.wav` cleanup.
+- Added opt-in `tts` config block and secrets-only `getTtsApiKey()` / `saveTtsApiKey()` (`secrets.json`) in `src/config.mjs`, plus quiet hours (`isInQuietHours`), text cleaning & spoken SFW bleeping (`prepareSpeechText`), and anti-overlap `stop()` control.
+- Integrated TTS into `src/daemon/server.mjs` (auto-speak new `roast` records when enabled, `GET /api/tts/voices`, `POST /api/tts/test`, `POST /api/tts/stop`, `POST /api/tts/key`, SSE `'tts'` events, and shutdown cleanup).
+- Added `#tts-card` to the dashboard (`dashboard/index.html`, `dashboard/app.js`, `dashboard/style.css`), SSE `'tts'` lip-sync mouth & equalizer indicator with `localStorage` browser-speech deduplication in `dashboard/pet.{html,js,css}`, bilingual tray toggles in `desktop/src/tray.mjs` / `desktop/src/main.mjs`, and `fuckpilot tts [on|off|status|voices|test|stop]` in `bin/fuckpilot.mjs`.
+
 ## v0.2.0
 
 ### Anger Meter, Personal Voice & Stubbornness Synergy

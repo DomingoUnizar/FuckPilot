@@ -138,6 +138,108 @@
       <p id="pet-browser-hint" class="fine pet-browser-hint" hidden data-i18n="petBrowserHint"></p>
     </section>
 
+    <section id="tts-card" class="card" aria-labelledby="tts-title">
+      <div class="card-head">
+        <h2 id="tts-title" data-i18n="ttsTitle">语音代骂</h2>
+        <span id="tts-status" class="pill"></span>
+      </div>
+      <p class="sub" data-i18n="ttsSub">收到 AI 犯蠢吐槽时自动开口代骂，支持系统语音、浏览器朗读或自定义 TTS 接口。</p>
+      <div class="tts-switches">
+        <div class="row">
+          <span class="row-title pet-switch-title" data-i18n="ttsEnableLabel">开启语音代骂</span>
+          <button id="tts-enabled" class="check" type="button" role="switch" aria-checked="false" aria-label="开启语音代骂"></button>
+        </div>
+      </div>
+      <div class="tts-grid">
+        <label class="tts-field">
+          <span class="tts-label" data-i18n="ttsEngineLabel">语音引擎</span>
+          <select id="tts-engine" aria-label="语音引擎">
+            <option value="system" data-i18n="ttsEngineSystem">系统本地语音</option>
+            <option value="browser" data-i18n="ttsEngineBrowser">浏览器语音</option>
+            <option value="custom" data-i18n="ttsEngineCustom">自定义 TTS API</option>
+          </select>
+        </label>
+        <label class="tts-field">
+          <span class="tts-label" data-i18n="ttsVoiceLabel">音色</span>
+          <select id="tts-voice" aria-label="音色">
+            <option value="auto">Auto</option>
+          </select>
+        </label>
+      </div>
+      <div class="tts-sliders">
+        <div class="tts-slider-block">
+          <div class="row tts-compact-row">
+            <span class="tts-label" data-i18n="ttsRateLabel">语速</span>
+            <span id="tts-rate-val" class="tts-val">1.00x</span>
+          </div>
+          <input id="tts-rate" class="slider" type="range" min="0.5" max="2.0" step="0.05" value="1.0" aria-label="语速">
+        </div>
+        <div class="tts-slider-block">
+          <div class="row tts-compact-row">
+            <span class="tts-label" data-i18n="ttsVolumeLabel">音量</span>
+            <span id="tts-volume-val" class="tts-val">85%</span>
+          </div>
+          <input id="tts-volume" class="slider" type="range" min="0" max="100" step="1" value="85" aria-label="音量">
+        </div>
+      </div>
+      <div class="tts-grid">
+        <label class="tts-field">
+          <span class="tts-label" data-i18n="ttsMinSeverityLabel">最低开口严重度</span>
+          <select id="tts-min-severity" aria-label="最低开口严重度">
+            <option value="1">1</option>
+            <option value="2">2</option>
+            <option value="3">3</option>
+            <option value="4">4</option>
+            <option value="5">5</option>
+          </select>
+        </label>
+        <div class="row tts-inline-switch">
+          <span class="tts-label" data-i18n="ttsSfwBleepLabel">脏话语音消音 (哔)</span>
+          <button id="tts-sfw-bleep" class="check" type="button" role="switch" aria-checked="false" aria-label="脏话语音消音"></button>
+        </div>
+      </div>
+      <div class="tts-quiet">
+        <div class="row tts-compact-row">
+          <span class="row-title pet-switch-title" data-i18n="ttsQuietLabel">勿扰时段静音</span>
+          <button id="tts-quiet-enabled" class="check" type="button" role="switch" aria-checked="false" aria-label="勿扰时段静音"></button>
+        </div>
+        <div id="tts-quiet-times" class="tts-quiet-times">
+          <label class="tts-time-field">
+            <span class="tts-label" data-i18n="ttsQuietStart">开始</span>
+            <input id="tts-quiet-start" type="time" value="23:00" aria-label="勿扰开始时间">
+          </label>
+          <label class="tts-time-field">
+            <span class="tts-label" data-i18n="ttsQuietEnd">结束</span>
+            <input id="tts-quiet-end" type="time" value="08:00" aria-label="勿扰结束时间">
+          </label>
+        </div>
+      </div>
+      <div id="tts-custom-fields" class="tts-custom" hidden>
+        <label class="tts-field">
+          <span class="tts-label" data-i18n="ttsEndpointLabel">TTS API 地址</span>
+          <input id="tts-endpoint" type="url" autocomplete="off" spellcheck="false" placeholder="http://127.0.0.1:9880/v1/audio/speech">
+        </label>
+        <div class="tts-grid">
+          <label class="tts-field">
+            <span class="tts-label" data-i18n="ttsModelLabel">模型</span>
+            <input id="tts-model" type="text" autocomplete="off" spellcheck="false" placeholder="tts-1">
+          </label>
+          <label class="tts-field">
+            <span class="tts-label" data-i18n="ttsKeyLabel">API Key（可选，仅存 secrets.json）</span>
+            <div class="tts-key-row">
+              <input id="tts-api-key" type="password" autocomplete="off" spellcheck="false" placeholder="sk-…">
+              <button id="tts-key-save" class="btn small ghost" type="button" data-i18n="save">保存</button>
+            </div>
+            <span id="tts-key-status" class="fine"></span>
+          </label>
+        </div>
+      </div>
+      <div class="tts-actions">
+        <button id="tts-test" class="btn small" type="button" data-i18n="ttsTest">试听一句</button>
+        <button id="tts-stop" class="btn small ghost" type="button" data-i18n="ttsStop">停止</button>
+      </div>
+    </section>
+
     <section id="stubborn-card" class="card" aria-labelledby="stubborn-title">
       <div class="card-head stubborn-head">
         <h2 id="stubborn-title" data-i18n="stubbornTitle">嘴硬识别系统</h2>

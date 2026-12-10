@@ -205,7 +205,8 @@ test('cli: stubborn, voice evolve, voice preview, version, and help work in isol
     encoding: 'utf8',
   });
 
-  assert.equal(runCli(['--version']).trim(), '0.2.0');
+  const pkgVersion = JSON.parse(fs.readFileSync('package.json', 'utf8')).version;
+  assert.equal(runCli(['--version']).trim(), pkgVersion);
   assert.match(runCli(['help'], 'zh-CN'), /fuckpilot stubborn/);
   assert.match(runCli(['help'], 'zh-CN'), /evolve\|preview/);
   assert.match(runCli(['help'], 'en'), /stubbornness detector/);
