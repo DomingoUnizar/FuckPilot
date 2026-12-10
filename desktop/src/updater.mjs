@@ -5,6 +5,7 @@ import path from 'node:path';
 import { spawn } from 'node:child_process';
 import { pipeline } from 'node:stream/promises';
 import { Readable } from 'node:stream';
+import { desktopT } from './i18n.mjs';
 
 const DEFAULT_FEED_URL = 'https://api.github.com/repos/DomingoUnizar/FuckPilot/releases/latest';
 const DEFAULT_RELEASES_URL = 'https://api.github.com/repos/DomingoUnizar/FuckPilot/releases?per_page=10';
@@ -120,8 +121,9 @@ export function selectReleaseAsset(
 
 async function fetchWithValidatedRedirects(
   url,
-  { allowLocalhost = false, headers = {}, timeoutMs = 0, retries = 1 } = {}
+  { allowLocalhost = false, headers = {}, timeoutMs = 0, retries = 1, locale = 'en' } = {}
 ) {
+  const t = desktopT(locale);
   const maxAttempts = Math.max(1, (Number(retries) || 0) + 1);
   let lastErr = null;
   for (let attempt = 0; attempt < maxAttempts; attempt++) {
@@ -139,7 +141,7 @@ async function fetchWithValidatedRedirects(
         }
         return res;
       }
-      throw Object.assign(new Error('Too many redirects while fetching update'), { noRetry: true });
+      throw Object.assign(new Error(t('updater.tooManyRedirects')), { noRetry: true });
     } catch (err) {
       if (err?.noRetry || /^Invalid URL:|^Untrusted /.test(err?.message || '')) throw err;
       lastErr = err;
@@ -173,7 +175,9 @@ export async function checkForUpdates({
   platform = process.platform,
   arch = process.arch,
   isAppImage = !!process.env.APPIMAGE,
+  locale = 'en',
 } = {}) {
+  const t = desktopT(locale);
   const allowLocalhost = Boolean(process.env.FUCKPILOT_UPDATE_FEED_URL);
   const headers = {
     Accept: 'application/vnd.github+json',
@@ -185,6 +189,7 @@ export async function checkForUpdates({
       headers,
       timeoutMs: METADATA_TIMEOUT_MS,
       retries: 1,
+      locale,
     });
     let payload;
     if (feedUrl === DEFAULT_FEED_URL && (res.status === 404 || String(currentVersion || '').includes('-'))) {
@@ -193,13 +198,14 @@ export async function checkForUpdates({
         headers,
         timeoutMs: METADATA_TIMEOUT_MS,
         retries: 1,
+        locale,
       });
       if (!listRes.ok) {
-        throw new Error(`HTTP ${listRes.status} checking updates`);
+        throw new Error(t('updater.checkFailed', { status: listRes.status }));
       }
       payload = await listRes.json();
     } else if (!res.ok) {
-      throw new Error(`HTTP ${res.status} checking updates`);
+      throw new Error(t('updater.checkFailed', { status: res.status }));
     } else {
       payload = await res.json();
     }
@@ -303,10 +309,12 @@ export async function downloadAndApplyUpdate({
   spawnFn = spawn,
   shellOpenFn,
   requireSha256 = true,
+  locale = 'en',
 } = {}) {
+  const t = desktopT(locale);
   const asset = updateInfo?.asset;
   if (!asset?.browser_download_url || !asset?.name) {
-    throw new Error('No update asset available to download');
+    throw new Error(t('updater.noAsset'));
   }
 
   const allowLocalhost = Boolean(process.env.FUCKPILOT_UPDATE_FEED_URL);
@@ -314,7 +322,7 @@ export async function downloadAndApplyUpdate({
 
   const expectedSha = updateInfo.sha256 ? String(updateInfo.sha256).trim().toLowerCase() : '';
   if (requireSha256 !== false && !expectedSha) {
-    throw new Error('Missing expected SHA-256 checksum for update');
+    throw new Error(t('updater.missingSha256'));
   }
 
   const appImagePath = platform === 'linux' ? process.env.APPIMAGE : '';
@@ -337,9 +345,10 @@ export async function downloadAndApplyUpdate({
   const res = await fetchWithValidatedRedirects(url, {
     allowLocalhost,
     headers: { 'User-Agent': 'FuckPilot-Desktop' },
+    locale,
   });
   if (!res.ok || !res.body) {
-    throw new Error(`Download failed: HTTP ${res.status}`);
+    throw new Error(t('updater.downloadFailed', { status: res.status }));
   }
 
   const total = Number(res.headers.get('content-length')) || asset.size || 0;
@@ -398,7 +407,7 @@ export async function downloadAndApplyUpdate({
   const actualSha = hash.digest('hex').toLowerCase();
   if (expectedSha && actualSha !== expectedSha) {
     fs.rmSync(partPath, { force: true, maxRetries: 10, retryDelay: 150 });
-    throw new Error(`SHA-256 mismatch: expected ${expectedSha}, got ${actualSha}`);
+    throw new Error(t('updater.sha256Mismatch', { expected: expectedSha, actual: actualSha }));
   }
 
   fs.rmSync(dest, { force: true, maxRetries: 10, retryDelay: 150 });

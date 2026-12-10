@@ -4,6 +4,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { validateWebhookUrl } from './webhook.mjs';
+import { normalizeUiLocale, slangFromTags } from './i18n/index.mjs';
 
 const DEFAULT_MAX_LEN = 280;
 const VOICE_LIST_TIMEOUT_MS = 3000;
@@ -29,17 +30,79 @@ const DEADPAN_PERSONAS = new Set([
 ]);
 
 const LANG_TABLE = {
-  'zh-CN': { lang: 'zh-CN', winCulture: 'zh-CN', ssmlLang: 'zh-CN', macVoice: 'Tingting', espeakVoice: 'cmn' },
-  'zh-TW': { lang: 'zh-TW', winCulture: 'zh-TW', ssmlLang: 'zh-TW', macVoice: 'Meijia', espeakVoice: 'cmn' },
-  yue: { lang: 'yue', winCulture: 'zh-HK', ssmlLang: 'zh-HK', macVoice: 'Sinji', espeakVoice: 'yue' },
-  'en-US': { lang: 'en-US', winCulture: 'en', ssmlLang: 'en-US', macVoice: 'Samantha', espeakVoice: 'en' },
-  'ja-JP': { lang: 'ja-JP', winCulture: 'ja', ssmlLang: 'ja-JP', macVoice: 'Kyoko', espeakVoice: 'ja' },
-  'ko-KR': { lang: 'ko-KR', winCulture: 'ko', ssmlLang: 'ko-KR', macVoice: 'Yuna', espeakVoice: 'ko' },
-  'es-ES': { lang: 'es-ES', winCulture: 'es', ssmlLang: 'es-ES', macVoice: 'Monica', espeakVoice: 'es' },
-  'fr-FR': { lang: 'fr-FR', winCulture: 'fr', ssmlLang: 'fr-FR', macVoice: 'Thomas', espeakVoice: 'fr' },
-  'de-DE': { lang: 'de-DE', winCulture: 'de', ssmlLang: 'de-DE', macVoice: 'Anna', espeakVoice: 'de' },
-  'ru-RU': { lang: 'ru-RU', winCulture: 'ru', ssmlLang: 'ru-RU', macVoice: 'Milena', espeakVoice: 'ru' },
-  'pt-BR': { lang: 'pt-BR', winCulture: 'pt', ssmlLang: 'pt-BR', macVoice: 'Luciana', espeakVoice: 'pt' },
+  'zh-CN': { lang: 'zh-CN', winCultures: ['zh-CN'], winCulture: 'zh-CN', ssmlLang: 'zh-CN', macVoice: 'Tingting', espeakVoice: 'cmn' },
+  'zh-TW': { lang: 'zh-TW', winCultures: ['zh-TW'], winCulture: 'zh-TW', ssmlLang: 'zh-TW', macVoice: 'Meijia', espeakVoice: 'cmn' },
+  yue: { lang: 'yue', winCultures: ['zh-HK'], winCulture: 'zh-HK', ssmlLang: 'zh-HK', macVoice: 'Sinji', espeakVoice: 'yue' },
+  'en-US': { lang: 'en-US', winCultures: ['en'], winCulture: 'en', ssmlLang: 'en-US', macVoice: 'Samantha', espeakVoice: 'en' },
+  'ja-JP': { lang: 'ja-JP', winCultures: ['ja'], winCulture: 'ja', ssmlLang: 'ja-JP', macVoice: 'Kyoko', espeakVoice: 'ja' },
+  'ko-KR': { lang: 'ko-KR', winCultures: ['ko'], winCulture: 'ko', ssmlLang: 'ko-KR', macVoice: 'Yuna', espeakVoice: 'ko' },
+  'es-ES': {
+    lang: 'es-ES',
+    winCultures: ['es-ES', 'es'],
+    winCulture: 'es-ES',
+    ssmlLang: 'es-ES',
+    macVoice: 'Monica',
+    macFallbacks: ['Jorge'],
+    espeakVoice: 'es',
+    cloudAccent: 'español de España, acento peninsular',
+  },
+  'es-419': {
+    lang: 'es-419',
+    winCultures: ['es-MX', 'es-US', 'es-419', 'es'],
+    winCulture: 'es-MX',
+    ssmlLang: 'es-MX',
+    macVoice: 'Paulina',
+    macFallbacks: ['Juan'],
+    espeakVoice: 'es-419',
+    cloudAccent: 'español latinoamericano neutro',
+  },
+  'fr-FR': { lang: 'fr-FR', winCultures: ['fr'], winCulture: 'fr', ssmlLang: 'fr-FR', macVoice: 'Thomas', espeakVoice: 'fr' },
+  'de-DE': { lang: 'de-DE', winCultures: ['de'], winCulture: 'de', ssmlLang: 'de-DE', macVoice: 'Anna', espeakVoice: 'de' },
+  'ru-RU': { lang: 'ru-RU', winCultures: ['ru'], winCulture: 'ru', ssmlLang: 'ru-RU', macVoice: 'Milena', espeakVoice: 'ru' },
+  'pt-BR': { lang: 'pt-BR', winCultures: ['pt'], winCulture: 'pt', ssmlLang: 'pt-BR', macVoice: 'Luciana', espeakVoice: 'pt' },
+};
+
+const ES_419_SLANG_TABLE = {
+  MX: {
+    winCultures: ['es-MX', 'es-US', 'es-419', 'es'],
+    winCulture: 'es-MX',
+    ssmlLang: 'es-MX',
+    macVoices: ['Paulina', 'Juan'],
+    regionLangs: ['es-mx'],
+    cloudAccent: 'español mexicano',
+  },
+  AR: {
+    winCultures: ['es-AR', 'es-UY', 'es-MX', 'es-US', 'es-419', 'es'],
+    winCulture: 'es-AR',
+    ssmlLang: 'es-AR',
+    macVoices: ['Diego'],
+    regionLangs: ['es-ar', 'es-uy'],
+    cloudAccent: 'español rioplatense',
+  },
+  CO: {
+    winCultures: ['es-CO', 'es-MX', 'es-US', 'es-419', 'es'],
+    winCulture: 'es-CO',
+    ssmlLang: 'es-CO',
+    macVoices: ['Soledad'],
+    regionLangs: ['es-co'],
+    cloudAccent: 'español colombiano (paisa/bogotano neutro)',
+  },
+  CL: {
+    winCultures: ['es-CL', 'es-MX', 'es-US', 'es-419', 'es'],
+    winCulture: 'es-CL',
+    ssmlLang: 'es-CL',
+    macVoices: ['Francisca'],
+    regionLangs: ['es-cl'],
+    cloudAccent: 'español chileno',
+  },
+  neutral: {
+    winCultures: ['es-MX', 'es-US', 'es-419', 'es'],
+    winCulture: 'es-MX',
+    ssmlLang: 'es-MX',
+    macVoices: ['Paulina'],
+    regionLangs: [],
+    cloudAccent: 'español latinoamericano neutro',
+  },
 };
 
 const LANG_PREFIX_MAP = [
@@ -49,15 +112,20 @@ const LANG_PREFIX_MAP = [
   [/^en\b/, 'en-US'],
   [/^ja\b/, 'ja-JP'],
   [/^ko\b/, 'ko-KR'],
-  [/^es\b/, 'es-ES'],
   [/^fr\b/, 'fr-FR'],
   [/^de\b/, 'de-DE'],
   [/^ru\b/, 'ru-RU'],
   [/^pt\b/, 'pt-BR'],
 ];
 
-const SWEAR_FOR_SPEECH =
-  /(他妈的|他妈|他娘|他媽的|他媽|他娘|妈的|媽的|妈逼|媽逼|我操|卧槽|臥槽|我靠|操你|操(?![作控心练場场纵縱守劳勞盘盤])|肏|特么|tmd|尼玛|去你|傻逼|傻[bB比屄]|煞笔|沙比|(?<![a-z])sb(?![a-z])|废物|廢物|狗东西|狗東西|狗屁|狗日|放屁|滚(?!动)|滾(?!動)|垃圾(?!回收)|智障|扯淡|混蛋|王八|白痴|白癡|饭桶|飯桶|扑街|撲街|仆街|屌|撚|閪|戇鳩|收皮|廢柴|靠北|北七|機掰|雞掰|鸡巴|二逼|屎|幹(?![嘛活部])|\bf+u+c+k\w*|\bshit\w*|bullshit|motherf\w*|asshole|\bbitch\w*|\bdamn\w*|goddamn|\bwtf\b|\bcrap\b|\bidiot\b|\bmoron\b|\bstupid\b|\bdumbass\b|\bbastard\b|\bpiss\w*)/gi;
+const SWEAR_ZH_SRC = '(?:他妈的|他妈|他娘|他媽的|他媽|他娘|妈的|媽的|妈逼|媽逼|我操|卧槽|臥槽|我靠|操你|操(?![作控心练場场纵縱守劳勞盘盤])|肏|特么|tmd|尼玛|去你|傻逼|傻[bB比屄]|煞笔|沙比|(?<![a-z])sb(?![a-z])|废物|廢物|狗东西|狗東西|狗屁|狗日|放屁|滚(?!动)|滾(?!動)|垃圾(?!回收)|智障|扯淡|混蛋|王八|白痴|白癡|饭桶|飯桶|扑街|撲街|仆街|屌|撚|閪|戇鳩|收皮|廢柴|靠北|北七|機掰|雞掰|鸡巴|二逼|屎|幹(?![嘛活部]))';
+const SWEAR_ES_BODY_SRC = '(?:hijueputas?|hij[oa]s?\\s+de\\s+puta|hijoputas?|conchetumares?|conchatumadres?|concha\\s+tu\\s+madre|no\\s+mames|no\\s+mamen|joder|jodid[oa]s?|hostias?|coños?|gilipollas|capull[oa]s?|cabr[oó]n(?:es|as?)?|pendej(?:[oa]s?|adas?)|g[uü]ey(?:es)?|bolud[oa]s?|pelotud[oa]s?|mierdas?|carajos?|put[oa]s?|malparid[oa]s?|gonorreas?|we[oó]n(?:es|as?)?|huev?[oó]n(?:es|as?)?|culia[od][oa]?s?|ching[aoó][A-Za-zÀ-ÿ]*|vergas?|mam[oó]n(?:es|as?)?|cag[oaó][A-Za-zÀ-ÿ]*)';
+const SWEAR_ES_SRC = `(?<![A-Za-z0-9_À-ÿ])${SWEAR_ES_BODY_SRC}(?![A-Za-z0-9_À-ÿ])`;
+const SWEAR_EN_SRC = '(?<![A-Za-z0-9_À-ÿ])(?:f+u+c+k[A-Za-z0-9_]*|shit[A-Za-z0-9_]*|bullshit|motherf[A-Za-z0-9_]*|asshole|bitch[A-Za-z0-9_]*|damn[A-Za-z0-9_]*|goddamn|wtf|crap|idiot|moron|stupid|dumbass|bastard|piss[A-Za-z0-9_]*)(?![A-Za-z0-9_À-ÿ])';
+
+const SWEAR_ZH_TEST_RE = new RegExp(`^(?:${SWEAR_ZH_SRC})$`, 'i');
+const SWEAR_ES_TEST_RE = new RegExp(`^${SWEAR_ES_BODY_SRC}$`, 'i');
+const SWEAR_FOR_SPEECH = new RegExp(`(${SWEAR_ZH_SRC}|${SWEAR_ES_SRC}|${SWEAR_EN_SRC})`, 'gi');
 
 const PS_SPEAK_SCRIPT = [
   'Add-Type -AssemblyName System.Speech',
@@ -66,7 +134,7 @@ const PS_SPEAK_SCRIPT = [
   'if ([int]::TryParse($env:FP_TTS_RATE, [ref]$rate)) { $s.Rate = [Math]::Max(-10, [Math]::Min(10, $rate)) }',
   '$vol = 85',
   'if ([int]::TryParse($env:FP_TTS_VOLUME, [ref]$vol)) { $s.Volume = [Math]::Max(0, [Math]::Min(100, $vol)) }',
-  'if ($env:FP_TTS_VOICE -and $env:FP_TTS_VOICE -ne "auto") { try { $s.SelectVoice($env:FP_TTS_VOICE) } catch {} } elseif ($env:FP_TTS_LANG) { try { $v = $s.GetInstalledVoices() | Where-Object { $_.Enabled -and $_.VoiceInfo.Culture.Name.StartsWith($env:FP_TTS_LANG, [StringComparison]::OrdinalIgnoreCase) } | Select-Object -First 1; if ($v) { $s.SelectVoice($v.VoiceInfo.Name) } } catch {} }',
+  'if ($env:FP_TTS_VOICE -and $env:FP_TTS_VOICE -ne "auto") { try { $s.SelectVoice($env:FP_TTS_VOICE) } catch {} } elseif ($env:FP_TTS_LANG) { try { $voices = @($s.GetInstalledVoices() | Where-Object { $_.Enabled }); $targets = @($env:FP_TTS_LANG -split ";" | ForEach-Object { $_.Trim() } | Where-Object { $_ }); $picked = $null; foreach ($c in $targets) { $picked = $voices | Where-Object { $_.VoiceInfo.Culture.Name -ieq $c } | Select-Object -First 1; if ($picked) { break } }; if (-not $picked) { foreach ($c in $targets) { $picked = $voices | Where-Object { $_.VoiceInfo.Culture.Name -like "$c*" -or $_.VoiceInfo.Culture.TwoLetterISOLanguageName -ieq $c } | Select-Object -First 1; if ($picked) { break } } }; if ($picked) { $s.SelectVoice($picked.VoiceInfo.Name) } } catch {} }',
   '$spoke = $false',
   'if ($env:FP_TTS_SSML) { try { $s.SpeakSsml($env:FP_TTS_SSML); $spoke = $true } catch {} }',
   'if (-not $spoke -and $env:FP_TTS_TEXT) { $s.Speak($env:FP_TTS_TEXT) }',
@@ -102,7 +170,21 @@ export function isInQuietHours(quietHours, nowDate = new Date()) {
   return cur >= start || cur < end;
 }
 
-export function prepareSpeechText(text, { sfwBleep = false, maxLen = DEFAULT_MAX_LEN } = {}) {
+function isSpanishLangTag(rawLang) {
+  const norm = normalizeLangTag(rawLang);
+  return norm === 'es-ES' || norm === 'es-419';
+}
+
+function bleepSpeechText(text, lang = '') {
+  const preferSpanish = Boolean(lang) && isSpanishLangTag(lang);
+  return String(text ?? '').replace(SWEAR_FOR_SPEECH, (m) => {
+    if (SWEAR_ZH_TEST_RE.test(m)) return '哔';
+    if (SWEAR_ES_TEST_RE.test(m) || preferSpanish) return 'piii';
+    return 'beep';
+  });
+}
+
+export function prepareSpeechText(text, { sfwBleep = false, maxLen = DEFAULT_MAX_LEN, lang = '' } = {}) {
   let s = String(text ?? '');
   if (!s.trim()) return '';
 
@@ -117,7 +199,7 @@ export function prepareSpeechText(text, { sfwBleep = false, maxLen = DEFAULT_MAX
     .replace(/[*_]/g, '');
 
   if (sfwBleep) {
-    s = s.replace(SWEAR_FOR_SPEECH, (m) => (/[\u3400-\u9fff]|^(?:sb|tmd)$/i.test(m) ? '哔' : 'beep'));
+    s = bleepSpeechText(s, lang);
   }
 
   s = s.replace(/\s+/g, ' ').trim();
@@ -159,13 +241,56 @@ function defaultWhich(cmd) {
   }
 }
 
-function normalizeLangTag(rawLang) {
-  const raw = String(rawLang || '').trim().toLowerCase().replace(/_/g, '-');
+export function normalizeLangTag(rawLang) {
+  const raw = String(rawLang || '').trim().split(/[.@]/)[0].toLowerCase().replace(/_/g, '-');
   if (!raw || raw === 'auto') return 'zh-CN';
+  const uiNorm = normalizeUiLocale(rawLang);
+  if (uiNorm === 'es-ES' || uiNorm === 'es-419') return uiNorm;
   for (const [re, canonical] of LANG_PREFIX_MAP) {
     if (re.test(raw)) return canonical;
   }
   return 'zh-CN';
+}
+
+function normalizeSlang(slang, rawLang = '') {
+  const s = String(slang || '').trim();
+  if (s && s.toLowerCase() !== 'auto') {
+    const upper = s.toUpperCase();
+    if (upper === 'NEUTRAL') return 'neutral';
+    if (Object.prototype.hasOwnProperty.call(ES_419_SLANG_TABLE, upper)) return upper;
+  }
+  return rawLang ? slangFromTags([rawLang]) : 'neutral';
+}
+
+function resolveLangSpec(lang = 'zh-CN', slang) {
+  const normLang = normalizeLangTag(lang);
+  const base = LANG_TABLE[normLang] || LANG_TABLE['zh-CN'];
+  if (normLang !== 'es-419') {
+    return {
+      ...base,
+      slang: null,
+      winCultures: base.winCultures || [base.winCulture],
+      macVoices: base.macVoice ? [base.macVoice, ...(base.macFallbacks || [])] : [],
+      regionLangs: [],
+    };
+  }
+  const effectiveSlang = normalizeSlang(slang, lang);
+  const slangSpec = ES_419_SLANG_TABLE[effectiveSlang] || ES_419_SLANG_TABLE.neutral;
+  const macFallbacks = [base.macVoice, ...(base.macFallbacks || [])].filter(
+    (name) => name && !slangSpec.macVoices.includes(name)
+  );
+  return {
+    ...base,
+    slang: effectiveSlang,
+    winCultures: slangSpec.winCultures,
+    winCulture: slangSpec.winCulture,
+    ssmlLang: slangSpec.ssmlLang,
+    macVoice: slangSpec.macVoices[0] || base.macVoice,
+    macVoices: slangSpec.macVoices,
+    macFallbacks,
+    regionLangs: slangSpec.regionLangs,
+    cloudAccent: slangSpec.cloudAccent,
+  };
 }
 
 function escapeXml(str) {
@@ -254,45 +379,129 @@ export function computeProsody({ persona = 'zuan', anger = 0, fireLevel = 3, sev
   };
 }
 
-export function resolveAutoVoice({ platform = process.platform, backend = '', lang = 'zh-CN', installedVoices = null } = {}) {
+function normalizeVoiceList(installedVoices) {
+  if (!Array.isArray(installedVoices)) return [];
+  return installedVoices
+    .map((v) => {
+      const id = typeof v === 'string' ? v.trim() : String(v?.id || v?.name || '').trim();
+      const lang = typeof v === 'string' ? '' : String(v?.lang || '').trim().replace(/_/g, '-').toLowerCase();
+      return { id, lang };
+    })
+    .filter((v) => v.id && v.id.toLowerCase() !== 'auto');
+}
+
+function matchMacVoice(installedVoices, spec) {
+  const entries = normalizeVoiceList(installedVoices);
+  if (entries.length === 0) return null;
+
+  const findByName = (names) => {
+    for (const candidate of names) {
+      const lower = candidate.toLowerCase();
+      const hit = entries.find((v) => v.id.toLowerCase() === lower);
+      if (hit) return hit.id;
+    }
+    return null;
+  };
+
+  const primary = findByName(spec.macVoices || []);
+  if (primary) return primary;
+
+  if (spec.lang === 'es-419') {
+    for (const rLang of spec.regionLangs || []) {
+      const hit = entries.find((v) => v.lang === rLang);
+      if (hit) return hit.id;
+    }
+    const fallbackNamed = findByName(spec.macFallbacks || []);
+    if (fallbackNamed) return fallbackNamed;
+    const mxHit = entries.find((v) => v.lang === 'es-mx');
+    if (mxHit) return mxHit.id;
+    const latamHit = entries.find((v) => v.lang.startsWith('es-') && v.lang !== 'es-es');
+    if (latamHit) return latamHit.id;
+    const bareEs = entries.find((v) => v.lang === 'es');
+    if (bareEs) return bareEs.id;
+    const esEs = entries.find((v) => v.lang === 'es-es');
+    if (esEs) return esEs.id;
+  }
+
+  if (spec.lang === 'es-ES') {
+    const esEs = entries.find((v) => v.lang === 'es-es');
+    if (esEs) return esEs.id;
+    const bareEs = entries.find((v) => v.lang === 'es');
+    if (bareEs) return bareEs.id;
+    const anyEs = entries.find((v) => v.lang.startsWith('es-'));
+    if (anyEs) return anyEs.id;
+  }
+
+  return null;
+}
+
+export function hasVoiceForVariant(voices, { lang = 'zh-CN', slang } = {}) {
+  const entries = normalizeVoiceList(voices);
+  if (entries.length === 0) return false;
+
   const normLang = normalizeLangTag(lang);
-  const spec = LANG_TABLE[normLang] || LANG_TABLE['zh-CN'];
+  if (normLang === 'es-ES') {
+    return entries.some((v) => v.lang === 'es-es' || v.lang === 'es');
+  }
+  if (normLang === 'es-419') {
+    const effectiveSlang = normalizeSlang(slang, lang);
+    const slangLangs = ES_419_SLANG_TABLE[effectiveSlang]?.regionLangs || [];
+    if (slangLangs.some((t) => entries.some((v) => v.lang === t))) return true;
+    if (entries.some((v) => v.lang.startsWith('es-') && v.lang !== 'es-es')) return true;
+    return entries.some((v) => v.lang === 'es');
+  }
+  if (normLang === 'zh-CN') {
+    return entries.some((v) => v.lang === 'zh-cn' || v.lang === 'zh-hans' || v.lang === 'zh' || v.lang === 'cmn');
+  }
+  if (normLang === 'zh-TW') {
+    return entries.some((v) => v.lang === 'zh-tw' || v.lang === 'zh-hant' || v.lang === 'zh-mo' || v.lang === 'zh' || v.lang === 'cmn');
+  }
+  if (normLang === 'yue') {
+    return entries.some((v) => v.lang === 'yue' || v.lang === 'zh-hk' || v.lang === 'zh-yue');
+  }
+  const spec = LANG_TABLE[normLang];
+  const prefix = (spec?.winCulture || normLang.split('-')[0]).toLowerCase();
+  return entries.some((v) => v.lang === prefix || v.lang.startsWith(`${prefix}-`));
+}
+
+export function resolveAutoVoice({ platform = process.platform, backend = '', lang = 'zh-CN', slang, installedVoices = null } = {}) {
+  const spec = resolveLangSpec(lang, slang);
+  const baseMeta = {
+    lang: spec.lang,
+    slang: spec.slang,
+    culturePrefix: spec.winCulture,
+    cultures: spec.winCultures,
+    ssmlLang: spec.ssmlLang,
+    cloudAccent: spec.cloudAccent || null,
+  };
 
   if (platform === 'win32') {
-    return { lang: spec.lang, culturePrefix: spec.winCulture, voice: null, preferredVoice: null };
+    return { ...baseMeta, voice: null, preferredVoice: null };
   }
 
   if (platform === 'darwin') {
-    let matched = null;
-    if (Array.isArray(installedVoices) && installedVoices.length > 0 && spec.macVoice) {
-      const targetLower = spec.macVoice.toLowerCase();
-      const found = installedVoices.find((v) => {
-        const name = typeof v === 'string' ? v : (v?.id || v?.name || '');
-        return name.trim().toLowerCase() === targetLower;
-      });
-      if (found) matched = typeof found === 'string' ? found.trim() : (found.id || found.name);
-    }
-    return { lang: spec.lang, culturePrefix: spec.winCulture, voice: matched, preferredVoice: spec.macVoice };
+    const matched = matchMacVoice(installedVoices, spec);
+    return { ...baseMeta, voice: matched, preferredVoice: spec.macVoice };
   }
 
   if (platform === 'linux') {
     const voice = (backend === 'spd-say' || backend === 'festival') ? null : spec.espeakVoice;
-    return { lang: spec.lang, culturePrefix: spec.winCulture, voice, preferredVoice: null };
+    return { ...baseMeta, voice, preferredVoice: null };
   }
 
-  return { lang: spec.lang, culturePrefix: spec.winCulture, voice: null, preferredVoice: null };
+  return { ...baseMeta, voice: null, preferredVoice: null };
 }
 
-export function buildWindowsSsml(text, { lang = 'zh-CN', prosody, sfwBleep = false } = {}) {
+export function buildWindowsSsml(text, { lang = 'zh-CN', slang, prosody, sfwBleep = false } = {}) {
   let clean = String(text ?? '').replace(/\s+/g, ' ').trim();
   if (!clean) return '';
   if (sfwBleep) {
-    clean = clean.replace(SWEAR_FOR_SPEECH, (m) => (/[\u3400-\u9fff]|^(?:sb|tmd)$/i.test(m) ? '哔' : 'beep'));
+    clean = bleepSpeechText(clean, lang);
   }
 
   const p = prosody || computeProsody({ persona: 'personal', anger: 0, fireLevel: 3, severity: 3 });
-  const normLang = normalizeLangTag(lang);
-  const xmlLang = (LANG_TABLE[normLang] || LANG_TABLE['zh-CN']).ssmlLang;
+  const spec = resolveLangSpec(lang, slang);
+  const xmlLang = spec.ssmlLang;
   const ratePct = Math.round((clampNum(p.rate, 0.5, 2.0, 1.0) - 1) * 100);
   const rateAttr = `${ratePct >= 0 ? '+' : ''}${ratePct}%`;
   const pitchAttr = typeof p.pitchPct === 'string' && /^[+-]?\d+%$/.test(p.pitchPct) ? p.pitchPct : '0%';
@@ -302,7 +511,7 @@ export function buildWindowsSsml(text, { lang = 'zh-CN', prosody, sfwBleep = fal
 
   const formatBody = (raw) => {
     if (!sfwBleep) return escapeXml(raw);
-    return raw.split(/(哔|\bbeep\b)/gi).map((part, idx) => {
+    return raw.split(/(哔|\bbeep\b|\bpiii\b)/gi).map((part, idx) => {
       if (!part) return '';
       if (idx % 2 === 1) return `<break time="40ms"/>${escapeXml(part)}<break time="40ms"/>`;
       return escapeXml(part);
@@ -440,7 +649,7 @@ function buildSystemCommand({ platform, backend, bin, text, ssml = '', autoVoice
         ...process.env,
         FP_TTS_TEXT: text,
         FP_TTS_SSML: ssml,
-        FP_TTS_LANG: autoVoice?.culturePrefix || 'zh-CN',
+        FP_TTS_LANG: (Array.isArray(autoVoice?.cultures) && autoVoice.cultures.length ? autoVoice.cultures.join(';') : autoVoice?.culturePrefix) || 'zh-CN',
         FP_TTS_RATE: String(sapiRate),
         FP_TTS_VOLUME: String(volume),
         FP_TTS_VOICE: voice,
@@ -535,7 +744,7 @@ function buildWavPlayerCommand({ platform, wavPath, whichImpl }) {
   return null;
 }
 
-export function createTtsController({ execFileImpl, spawnImpl, fetchImpl, platform = process.platform, whichImpl, onEvent } = {}) {
+export function createTtsController({ execFileImpl, spawnImpl, fetchImpl, platform = process.platform, whichImpl, onEvent, slang: defaultSlang } = {}) {
   const spawnFn = spawnImpl || spawn;
   const fetchFn = fetchImpl || globalThis.fetch;
 
@@ -641,6 +850,7 @@ export function createTtsController({ execFileImpl, spawnImpl, fetchImpl, platfo
   async function speak({
     text,
     lang = 'zh-CN',
+    slang,
     severity = 3,
     fireLevel = 3,
     anger = 0,
@@ -658,7 +868,7 @@ export function createTtsController({ execFileImpl, spawnImpl, fetchImpl, platfo
       if (isInQuietHours(ttsCfg.quietHours)) return { ok: false, skipped: 'quiet_hours' };
     }
 
-    const spokenText = prepareSpeechText(text, { sfwBleep: Boolean(ttsCfg.sfwBleep) });
+    const spokenText = prepareSpeechText(text, { sfwBleep: Boolean(ttsCfg.sfwBleep), lang });
     if (!spokenText) return { ok: false, skipped: 'empty' };
 
     const engine = ['system', 'browser', 'custom'].includes(ttsCfg.engine) ? ttsCfg.engine : 'system';
@@ -676,7 +886,13 @@ export function createTtsController({ execFileImpl, spawnImpl, fetchImpl, platfo
       baseVolume,
     });
     const voice = typeof ttsCfg.voice === 'string' && ttsCfg.voice.trim() ? ttsCfg.voice.trim() : 'auto';
-    const baseAutoVoice = resolveAutoVoice({ platform, lang });
+    const rawSlang = (typeof slang === 'string' && slang.trim() && slang.trim().toLowerCase() !== 'auto')
+      ? slang
+      : (typeof config?.spanishSlang === 'string' && config.spanishSlang.trim() && config.spanishSlang.trim().toLowerCase() !== 'auto')
+        ? config.spanishSlang
+        : defaultSlang;
+    const baseAutoVoice = resolveAutoVoice({ platform, lang, slang: rawSlang });
+    const browserLang = baseAutoVoice.ssmlLang || baseAutoVoice.lang;
 
     stop();
     const seq = ++speakSeq;
@@ -689,7 +905,10 @@ export function createTtsController({ execFileImpl, spawnImpl, fetchImpl, platfo
       speaking: true,
       browserSpeak: engine === 'browser',
       text: spokenText,
-      lang: baseAutoVoice.lang,
+      lang: browserLang,
+      langVariant: baseAutoVoice.lang,
+      ...(baseAutoVoice.slang ? { slang: baseAutoVoice.slang } : {}),
+      langHints: baseAutoVoice.cultures,
       rate: prosody.rate,
       pitch: prosody.browserPitch,
       styleHint: prosody.styleHint,
@@ -703,7 +922,19 @@ export function createTtsController({ execFileImpl, spawnImpl, fetchImpl, platfo
       const durationMs = Math.min(15000, Math.max(2500, Math.round((spokenText.length * 180) / prosody.rate)));
       activeTimer = setTimeout(() => finishUtterance(seq), durationMs);
       activeTimer.unref?.();
-      return { ok: true, engine, browserSpeak: true, text: spokenText, rate: prosody.rate, pitch: prosody.browserPitch, styleHint: prosody.styleHint };
+      return {
+        ok: true,
+        engine,
+        browserSpeak: true,
+        text: spokenText,
+        lang: browserLang,
+        langVariant: baseAutoVoice.lang,
+        ...(baseAutoVoice.slang ? { slang: baseAutoVoice.slang } : {}),
+        langHints: baseAutoVoice.cultures,
+        rate: prosody.rate,
+        pitch: prosody.browserPitch,
+        styleHint: prosody.styleHint,
+      };
     }
 
     if (engine === 'system') {
@@ -717,9 +948,9 @@ export function createTtsController({ execFileImpl, spawnImpl, fetchImpl, platfo
         installedVoices = await getCachedInstalledVoices();
         if (seq !== speakSeq) return { ok: false, skipped: 'stopped' };
       }
-      const autoVoice = resolveAutoVoice({ platform, backend: sys.backend, lang, installedVoices });
+      const autoVoice = resolveAutoVoice({ platform, backend: sys.backend, lang, slang: rawSlang, installedVoices });
       const ssml = platform === 'win32'
-        ? buildWindowsSsml(spokenText, { lang: autoVoice.lang, prosody, sfwBleep: Boolean(ttsCfg.sfwBleep) })
+        ? buildWindowsSsml(spokenText, { lang, slang: rawSlang, prosody, sfwBleep: Boolean(ttsCfg.sfwBleep) })
         : '';
       const cmd = buildSystemCommand({
         platform,
@@ -772,6 +1003,9 @@ export function createTtsController({ execFileImpl, spawnImpl, fetchImpl, platfo
     try {
       const headers = { 'Content-Type': 'application/json' };
       if (apiKey) headers.Authorization = `Bearer ${apiKey}`;
+      const cloudInstructions = baseAutoVoice.cloudAccent
+        ? `${prosody.styleHint}; ${baseAutoVoice.cloudAccent}`
+        : prosody.styleHint;
       const res = await fetchFn(urlCheck.url, {
         method: 'POST',
         headers,
@@ -781,7 +1015,7 @@ export function createTtsController({ execFileImpl, spawnImpl, fetchImpl, platfo
           input: spokenText,
           response_format: 'wav',
           speed: prosody.rate,
-          instructions: prosody.styleHint,
+          instructions: cloudInstructions,
         }),
         signal,
       });

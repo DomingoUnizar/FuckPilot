@@ -3,6 +3,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { desktopT, initDesktopI18n, resolveDesktopLocale } from './i18n.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const DESKTOP_ROOT = path.resolve(__dirname, '..');
@@ -33,7 +34,7 @@ export function resolveCoreDir(app) {
   return REPO_ROOT;
 }
 
-export function resolveBundledNode(app) {
+export function resolveBundledNode(app, { locale } = {}) {
   const bin = exeName();
   if (app?.isPackaged) {
     return path.join(process.resourcesPath, 'runtime', bin);
@@ -48,8 +49,9 @@ export function resolveBundledNode(app) {
   if (!process.versions?.electron) {
     return process.execPath;
   }
+  const resolvedLocale = locale || resolveDesktopLocale({}, app?.getPreferredSystemLanguages?.());
   throw new Error(
-    `Bundled Node runtime not found (${candidates.join(', ')}). Run "node desktop/scripts/fetch-runtime.mjs" first.`
+    desktopT(resolvedLocale)('bootstrap.runtimeMissing', { paths: candidates.join(', ') })
   );
 }
 
@@ -217,9 +219,12 @@ export async function setAutostart(
 export async function bootstrapDesktop({
   app,
   coreDir = resolveCoreDir(app),
-  bundledNode = resolveBundledNode(app),
+  bundledNode,
   desktopExecutable = resolveDesktopExecutable(),
+  locale,
 } = {}) {
+  await initDesktopI18n(coreDir);
+  const resolvedNode = bundledNode || resolveBundledNode(app, { locale });
   const { loadConfig } = await importCore(coreDir, 'src/config.mjs');
   const installer = await importCore(coreDir, 'src/installer.mjs');
 
@@ -228,7 +233,7 @@ export async function bootstrapDesktop({
 
   const summary = await installer.install({
     sourceRoot: coreDir,
-    runtimeNodeSrc: bundledNode,
+    runtimeNodeSrc: resolvedNode,
     preferBundledNode: true,
     autostart: false,
     start: false,

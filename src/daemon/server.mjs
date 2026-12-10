@@ -13,6 +13,7 @@ import { appendLog, readJSON } from '../util.mjs';
 import { writeDaemonInfo } from '../installer.mjs';
 import { startHotkey } from './hotkey.mjs';
 import { createTtsController } from '../tts.mjs';
+import { resolveSpanish, resolveUiLocale } from '../i18n/index.mjs';
 import { VERSION, publicState, exportSnapshot, redactVoiceProfile } from './snapshot.mjs';
 import { handleApiRequest } from './routes.mjs';
 
@@ -198,13 +199,15 @@ export async function startServer({ port: wantedPort, quiet = false, enableHotke
         const latestRoast = fresh.filter((r) => r && r.source !== 'preview' && r.verdict === 'roast').slice(-1)[0];
         if (latestRoast) {
           const cfg = loadConfig();
+          const uiLocale = resolveUiLocale(cfg);
           if (Array.isArray(cfg.webhooks) && cfg.webhooks.length) {
-            dispatchWebhooks(latestRoast, { config: cfg }).catch(() => {});
+            dispatchWebhooks(latestRoast, { config: cfg, locale: uiLocale }).catch(() => {});
           }
           if (cfg.tts?.enabled) {
             ttsCtrl.speak({
               text: latestRoast.roast || latestRoast.message,
               lang: latestRoast.lang || 'zh-CN',
+              slang: latestRoast.slang || resolveSpanish(cfg, { uiLocale }).slang,
               severity: latestRoast.severity ?? 3,
               fireLevel: latestRoast.fireLevel ?? cfg.fireLevel ?? 3,
               anger: latestRoast.anger ?? 0,

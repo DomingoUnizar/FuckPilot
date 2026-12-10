@@ -1,0 +1,16 @@
+{
+  "appName": { "message": "FuckPilot" },
+  "appDesc": { "message": "Putea en automático a ChatGPT, Claude, Gemini y DeepSeek cuando la cagan. Solo habla con el servicio de FuckPilot en 127.0.0.1." },
+  "cmdRoastNow": { "message": "Putear al instante a la IA de esta pestaña" },
+  "slogan": { "message": "Deja que la IA putee a la IA." },
+  "statBrowserRoasts": { "message": "Puteadas aquí" },
+  "statDaemon": { "message": "Servicio" },
+  "daemonOffline": { "message": "Sin ejecutar" },
+  "pillDisconnected": { "message": "Desconectado" },
+  "pillNoKey": { "message": "Sin munición" },
+  "pillListening": { "message": "Escuchando" },
+  "pillPaused": { "message": "En pausa" },
+  "latestRoast": { "message": "Última puteada" },
+  "openDashboard": { "message": "Abrir FuckPilot" },
+  "shortcutHint": { "message": "Alt+Shift+F: putea al instante a la IA de esta pestaña. Solo a la IA, nunca a personas." }
+}

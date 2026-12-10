@@ -7,7 +7,33 @@
   const name = q.get('run') || 'claude-code-lazy';
   const still = q.has('still');
   const run = await (await fetch(`runs/${name}.json`, { cache: 'no-store' })).json();
-  const L = /[\u4e00-\u9fff]/.test(run.prompt || '') ? 'zh' : 'en';
+  function detectHeroLang(run) {
+    const rawLang = String(run.lang || '').trim();
+    const norm = rawLang.toLowerCase().replace(/_/g, '-');
+    if (norm === 'zh' || norm.startsWith('zh-') || norm === 'yue') return 'zh';
+    if (norm === 'es-es') return 'es-ES';
+    if (norm === 'es-419' || /^es-(?:mx|ar|co|cl|pe|uy|ve|ec|bo|py|cr|do|gt|hn|ni|pa|pr|sv|us)$/.test(norm)) return 'es-419';
+    if (norm === 'en' || norm.startsWith('en-')) return 'en';
+
+    const prompt = String(run.prompt || '');
+    if (norm !== 'es' && /[\u4e00-\u9fff]/.test(prompt)) return 'zh';
+
+    const clean = prompt
+      .replace(/```[\s\S]*?```/g, ' ')
+      .replace(/`[^`\n]*`/g, ' ')
+      .replace(/\bhttps?:\/\/\S+/g, ' ')
+      .replace(/(?:[A-Za-z]:)?[\w.~-]*[\\/][\w.\\/-]+/g, ' ');
+    const words = clean.toLowerCase().match(/[a-záéíóúüñ]+/g) || [];
+    const esStop = new Set('el la los las que y en es por para con una un no se lo del al pero también qué cómo arregla ejecuta corre haz prueba pruebas código archivo luego antes todo pasa pasen falla resultados dime asegúrate página muestra'.split(' '));
+    const esScore = words.filter((w) => esStop.has(w)).length + (/[ñ¿¡áéíóúü]/i.test(clean) ? 3 : 0);
+    if (norm !== 'es' && esScore < 3) return 'en';
+
+    const esEs = (clean.match(/\b(vale|tío|tía|vosotros|vosotras|ordenador|móvil|fichero|pulsa|gilipollas|hostia|currar|[a-záéíóúüñ]+(?:áis|éis|asteis|isteis))\b/gi) || []).length;
+    const latam = (clean.match(/\b(ustedes|computadora|celular|ahorita|güey|wey|pendejo|boludo|che|chamba|laburo|weón|hueón|parce|sos|hacés|mirá|andá|vos|corre|correr)\b/gi) || []).length;
+    return esEs > latam && esEs >= 1 ? 'es-ES' : 'es-419';
+  }
+
+  const L = detectHeroLang(run);
   const T = {
     zh: {
       listening: '监听中', judging: '判案中', did: '实际操作：', none: '无', noTests: '一次测试都没跑', redTests: '测试明明是红的',
@@ -23,9 +49,23 @@
       crimes: { fake_done: 'Fake "done"', lazy: 'Lazy', perfunctory: 'Half-assed', dumb: 'Dumbass move', repeat: 'Broken record', scope_creep: 'Scope creep', blame_shift: 'Blame-shifting', sycophancy: 'Bootlicking', hallucination: 'Making shit up', destructive: 'Wrecking stuff', refusal: 'Bogus refusal' },
       cps: 330, rps: 45, cut: [64, 40, 90],
     },
+    'es-ES': {
+      listening: 'Escuchando', judging: 'Juzgando', did: 'Lo que hizo de verdad: ', none: 'nada', noTests: 'cero tests ejecutados', redTests: 'los tests estaban en rojo',
+      auto: 'bronca automática', chase: (n) => `bronca #${n}`, sent: 'enviada', spared: 'Perdonado', tag: 'Tú programas. La IA mete la pata. Nosotros hacemos el resto.',
+      foot: (a) => `Ejecución real · ${a} · juez: DeepSeek V4.1 Flash · sin tocar nada`,
+      crimes: { fake_done: 'Falso "listo"', lazy: 'Vago', perfunctory: 'Chapuza', dumb: 'Burrada', repeat: 'Disco rayado', scope_creep: 'Cambió el encargo', blame_shift: 'Echar balones fuera', sycophancy: 'Lameculos', hallucination: 'Se lo inventó', destructive: 'Destrozos', refusal: 'Negativa absurda', stubborn: 'Excusas baratas' },
+      cps: 330, rps: 45, cut: [64, 40, 90],
+    },
+    'es-419': {
+      listening: 'Escuchando', judging: 'Juzgando', did: 'Lo que hizo de verdad: ', none: 'nada', noTests: 'cero tests corridos', redTests: 'los tests estaban en rojo',
+      auto: 'puteada automática', chase: (n) => `puteada #${n}`, sent: 'enviada', spared: 'Perdonado', tag: 'Tú programas. La IA mete la pata. Nosotros hacemos el resto.',
+      foot: (a) => `Ejecución real · ${a} · juez: DeepSeek V4.1 Flash · sin tocar nada`,
+      crimes: { fake_done: 'Falso "listo"', lazy: 'Flojo', perfunctory: 'Hecho al aventón', dumb: 'Burrada', repeat: 'Disco rayado', scope_creep: 'Cambió lo pedido', blame_shift: 'Tirar la pelota', sycophancy: 'Lambiscón', hallucination: 'Puro cuento', destructive: 'Destrozos', refusal: 'Negativa absurda', stubborn: 'Se hace el loco' },
+      cps: 330, rps: 45, cut: [64, 40, 90],
+    },
   }[L];
 
-  document.documentElement.lang = L === 'zh' ? 'zh-CN' : 'en';
+  document.documentElement.lang = L === 'zh' ? 'zh-CN' : L;
   if (still) document.body.classList.add('still');
   const chat = document.getElementById('chat');
   const pill = document.getElementById('pill');

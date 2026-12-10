@@ -34,21 +34,44 @@ async function ask(question) {
   }
 }
 
-const yes = (a, dflt) => (a === '' ? dflt : /^(y|yes|是|好|要)$/i.test(a));
+const yes = (a, dflt) => {
+  const v = String(a ?? '').trim();
+  return v === '' ? dflt : /^(y|yes|s|si|sí|vale|dale|va|claro|是|好|要)$/i.test(v);
+};
 
 async function main(cmd, args) {
   const installer = await import('../src/installer.mjs');
   const { loadConfig, saveConfig, getApiKey, saveApiKey, maskKey } = await import('../src/config.mjs');
   const { verifyKey } = await import('../src/deepseek.mjs');
   const { LANGUAGES, FIRE_LEVELS, allPersonas, resolvePersona } = await import('../src/catalog.mjs');
-  const { systemLanguage } = await import('../src/lang.mjs');
-  const zh = systemLanguage() === 'zh';
-  const say = (z, e) => (zh ? z : e);
-  const loc = (o) => (o ? (zh ? o.zh : o.en) || o.zh || o.en : '');
+  const {
+    resolveUiLocale,
+    systemUiLocale,
+    localize,
+    formatNumber,
+    formatUSD,
+    formatDate,
+    UI_LOCALES,
+    UI_LOCALE_NAMES,
+    SLANGS,
+    resolveSpanish,
+  } = await import('../src/i18n/index.mjs');
+  const { createCliT } = await import('../src/i18n/cli.mjs');
+
+  const getLocale = () => {
+    try {
+      return resolveUiLocale(loadConfig());
+    } catch {
+      return systemUiLocale();
+    }
+  };
+  let locale = getLocale();
+  let t = createCliT(locale);
+  const loc = (o) => localize(o, locale);
 
   switch (cmd) {
     case 'install': {
-      console.log(say('🔥 FuckPilot — 让 AI 去骂 AI。\n   安装中…\n', '🔥 FuckPilot — Let AI insult AI.\n   Installing…\n'));
+      console.log(t('installHeader'));
       const keyArg = opt(args, 'key') || '';
       const adapters = opt(args, 'adapters');
       const firstInstall = !loadConfig().installedAt;
@@ -62,11 +85,11 @@ async function main(cmd, args) {
       });
       console.log('');
       for (const a of summary.adapters) {
-        const state = a.installed ? say('已接管', 'wired') : a.error ? a.error : say('没装', 'not found');
+        const state = a.installed ? t('adapterWired') : a.error ? a.error : t('adapterNotFound');
         console.log(`  ${a.installed ? '✅' : a.error ? '❌' : '➖'} ${a.name.padEnd(12)} ${state}`);
       }
       const url = summary.daemon?.port ? `http://127.0.0.1:${summary.daemon.port}/` : '';
-      if (url) console.log(`\n  🛩️  ${say('驾驶舱', 'Dashboard')}: ${url}`);
+      if (url) console.log(`\n  🛩️  ${t('dashboardLabel')}: ${url}`);
       for (const n of summary.notes) console.log(`\n  ⚠️  ${n}`);
 
       const interactive = process.stdin.isTTY && !flag(args, 'no-key-prompt');
@@ -75,50 +98,53 @@ async function main(cmd, args) {
         // a DeepSeek key may already be on this machine (e.g. set up for Codex); offer it, never take it silently
         const { detectKeys, detectedKey } = await import('../src/config.mjs');
         for (const d of detectKeys()) {
-          if (yes((await ask(say(`\n这台电脑上已经有一把 DeepSeek Key：${d.source}（${d.masked}）。就用它？[Y/n] `, `\nFound a DeepSeek key on this machine: ${d.source} (${d.masked}). Use it? [Y/n] `))).toLowerCase(), true)) {
+          if (yes(await ask(t('installFoundKey', { source: d.source, masked: d.masked })), true)) {
             key = detectedKey(d.source);
             break;
           }
         }
         if (!key) {
-          console.log(say('\n只差一步：一把 DeepSeek API Key。', '\nOne last thing: a DeepSeek API key.'));
-          key = await ask(say('粘贴 Key 回车；直接回车，我帮你打开 DeepSeek 拿 Key 的网页：', 'Paste it and press Enter, or just press Enter and I will open the page where you get one: '));
+          console.log(t('installNeedKey'));
+          key = await ask(t('installPasteOrOpen'));
           if (!key) {
             await openUrl('https://platform.deepseek.com/api_keys');
-            key = await ask(say('拿到了就粘贴到这里（回车跳过，之后在驾驶舱里填也行）：', 'Paste the key here (Enter to skip; you can also do it in the dashboard): '));
+            key = await ask(t('installPasteAfterOpen'));
           }
         }
       }
       if (key) await setKey(key);
 
       if (interactive && !flag(args, 'no-extension-prompt')) {
-        const want = yes((await ask(say('\n也在浏览器里骂 ChatGPT / Claude 网页版吗？[y/N] ', '\nRoast ChatGPT / Claude in the browser too? [y/N] '))).toLowerCase(), false);
+        const want = yes(await ask(t('installBrowserPrompt')), false);
         if (want) extensionHelp(installer.openExtensionSetup());
       }
 
       if (!getApiKey().key) {
-        console.log(say(`\n  🔑 还没有 API Key。在驾驶舱里粘贴一下就能开骂：${url || 'fuckpilot open'}`, `\n  🔑 No API key yet. Paste one in the dashboard and the roasting starts: ${url || 'fuckpilot open'}`));
+        console.log(t('installNoKeyYet', { target: url || 'fuckpilot open' }));
         if (url && interactive && !flag(args, 'no-open')) await openUrl(url);
       } else if (firstInstall && url && interactive && !flag(args, 'no-open')) {
         await openUrl(url);
       }
-      console.log(say(
-        '\n🔥 搞定。从现在起全自动：开机自己启动，挂了自己爬起来，更新也不用重新授权。\n   去干活吧，骂人的事交给我。',
-        '\n🔥 Done. From now on it runs by itself: starts at login, gets back up if it dies, updates keep every approval.\n   Go build; the cussing is on me.'
-      ));
+      console.log(t('installDone'));
       break;
     }
     case 'extension': {
       // the browser extension cannot be installed silently; open everything needed for the two clicks
       const r = flag(args, 'print') ? installer.openExtensionSetup({ dryRun: true }) : installer.openExtensionSetup();
-      if (!r.ok) { console.log(say('❌ 没找到扩展文件，先运行 fuckpilot install', '❌ Extension files not found; run fuckpilot install first')); process.exitCode = 1; break; }
+      if (!r.ok) {
+        console.log(t('extensionMissing'));
+        process.exitCode = 1;
+        break;
+      }
       extensionHelp(r);
       break;
     }
     case 'uninstall': {
       const r = await installer.uninstall({ purge: flag(args, 'purge'), desktop: flag(args, 'desktop') });
-      for (const a of r.adapters) console.log(`  ${a.changed ? '🧹' : '➖'} ${a.id}${a.file ? `  ${a.file}` : ''}${a.error ? `  ${a.error}` : ''}`);
-      console.log(r.purged ? say('已彻底删除 ~/.fuckpilot。', 'Removed ~/.fuckpilot completely.') : say('钩子已拆除，数据保留在 ~/.fuckpilot（加 --purge 一起删）。', 'Hooks removed. Your data stays in ~/.fuckpilot (add --purge to delete it).'));
+      for (const a of r.adapters) {
+        console.log(`  ${a.changed ? '🧹' : '➖'} ${a.id}${a.file ? `  ${a.file}` : ''}${a.error ? `  ${a.error}` : ''}`);
+      }
+      console.log(r.purged ? t('uninstallPurged') : t('uninstallKept'));
       break;
     }
     case 'key':
@@ -130,10 +156,14 @@ async function main(cmd, args) {
         const found = detectKeys();
         const source = opt(args, 'detected') || found[0]?.source;
         key = source ? detectedKey(source) : '';
-        if (!key) { console.log(say('没找到可用的 DeepSeek Key 环境变量', 'No DeepSeek key found in the environment')); process.exitCode = 1; break; }
-        console.log(`  ${say('使用', 'using')} ${source}`);
+        if (!key) {
+          console.log(t('keyNotFoundEnv'));
+          process.exitCode = 1;
+          break;
+        }
+        console.log(`  ${t('keyUsingSource', { source })}`);
       }
-      if (!key) key = await ask('DeepSeek API Key: ');
+      if (!key) key = await ask(t('keyPrompt'));
       await setKey(key);
       break;
     }
@@ -144,7 +174,7 @@ async function main(cmd, args) {
     }
     case 'stop': {
       const r = await installer.stopDaemon({ forGood: true });
-      console.log(r.stopped ? say('已停止。运行 fuckpilot start 再开。', 'Stopped. Run fuckpilot start to bring it back.') : say('没在运行', 'Not running'));
+      console.log(r.stopped ? t('daemonStopped') : t('daemonNotRunning'));
       break;
     }
     case 'restart': {
@@ -171,12 +201,22 @@ async function main(cmd, args) {
       const c = loadConfig();
       const k = getApiKey();
       const info = installer.daemonInfo();
-      console.log(`FuckPilot ${c.enabled ? say('🟢 开骂中', '🟢 roasting') : say('⚪ 已暂停', '⚪ paused')}  ${say('火力', 'fire')} ${c.fireLevel}/5  ${say('人格', 'persona')} ${loc(resolvePersona(c.persona).name)}  ${say('语言', 'language')} ${c.language}  ${say('隐私', 'privacy')} ${c.privacy}  ${say('审查', 'judge')} ${c.judgeMode}`);
-      console.log(`API Key: ${k.key ? `${maskKey(k.key)} (${k.source})` : say('❌ 未设置', '❌ missing')}`);
-      console.log(`Daemon : ${info ? `http://127.0.0.1:${info.port}/ (pid ${info.pid})` : '⚪ not running'}`);
+      console.log(
+        `FuckPilot ${c.enabled ? t('stateRoasting') : t('statePaused')}  ${t('labelFire')} ${formatNumber(c.fireLevel, locale)}/${formatNumber(5, locale)}  ${t('labelPersona')} ${loc(resolvePersona(c.persona).name)}  ${t('labelLanguage')} ${c.language}  ${t('labelUi')} ${c.uiLanguage}  ${t('labelPrivacy')} ${c.privacy}  ${t('labelJudge')} ${c.judgeMode}  ${t('labelBudget')} ${formatUSD(c.dailyBudgetUSD, locale)}`
+      );
+      if (c.installedAt) {
+        console.log(`${t('labelInstalledAt')}: ${formatDate(c.installedAt, locale, { dateStyle: 'medium' })}`);
+      }
+      console.log(`${t('labelApiKey')}: ${k.key ? `${maskKey(k.key)} (${k.source})` : t('apiKeyMissing')}`);
+      console.log(`${t('labelDaemon')}: ${info ? `http://127.0.0.1:${info.port}/ (pid ${info.pid})` : t('daemonNotRunningBadge')}`);
       for (const a of adapterStatus()) {
         if (a.kind === 'browser') continue;
-        console.log(`  ${a.installed ? '✅' : a.present ? '⚠️ ' : '➖'} ${a.name.padEnd(12)} ${a.installed ? say('已接管', 'wired') : a.present ? say('检测到但未接管 (fuckpilot install)', 'found, not wired (fuckpilot install)') : say('未安装', 'not installed')}  ${a.configPath}`);
+        const state = a.installed
+          ? t('adapterWired')
+          : a.present
+            ? t('adapterFoundNotWired')
+            : t('adapterNotInstalled');
+        console.log(`  ${a.installed ? '✅' : a.present ? '⚠️ ' : '➖'} ${a.name.padEnd(12)} ${state}  ${a.configPath}`);
       }
       break;
     }
@@ -191,21 +231,47 @@ async function main(cmd, args) {
       }
       const c = loadConfig();
       const k = getApiKey();
-      console.log(`FuckPilot v${report.version}  Node ${report.nodeVersion}  Config v${report.configVersion ?? 'invalid'}`);
-      console.log(`${c.enabled ? say('🟢 开骂中', '🟢 roasting') : say('⚪ 已暂停', '⚪ paused')}  ${say('火力', 'fire')} ${c.fireLevel}/5  ${say('人格', 'persona')} ${loc(resolvePersona(c.persona).name)}  ${say('语言', 'language')} ${c.language}  ${say('隐私', 'privacy')} ${c.privacy}`);
-      console.log(`API Key: ${k.key ? `${maskKey(k.key)} (${k.source})` : say('❌ 未设置', '❌ missing')}`);
-      console.log(`Daemon : ${report.daemon.running ? `http://127.0.0.1:${report.daemon.port}/ (pid ${report.daemon.pid})` : '⚪ not running'}`);
-      console.log(`Runtime: ${report.bundledRuntime.present ? report.bundledRuntime.path : say('system node', 'system node')}`);
-      console.log(`TTS    : ${report.tts?.available ? `${report.tts.backend} (${report.tts.enabled ? 'on' : 'off'})` : say('无系统语音后端', 'no system TTS')}`);
-      console.log(`Workshop: ${report.workshop?.installedCount ?? 0} ${say('个已安装人格包', 'installed pack(s)')}  ·  Webhooks: ${report.webhooks?.enabled ?? 0}/${report.webhooks?.total ?? 0}  ·  Redaction: ${report.redactionSelfTest?.ok ? '✅' : '❌'}`);
+      console.log(
+        t('doctorHeader', {
+          version: report.version,
+          nodeVersion: report.nodeVersion,
+          configVersion: report.configVersion ?? t('configInvalidLabel'),
+        })
+      );
+      console.log(
+        `${c.enabled ? t('stateRoasting') : t('statePaused')}  ${t('labelFire')} ${formatNumber(c.fireLevel, locale)}/${formatNumber(5, locale)}  ${t('labelPersona')} ${loc(resolvePersona(c.persona).name)}  ${t('labelLanguage')} ${c.language}  ${t('labelUi')} ${c.uiLanguage}  ${t('labelPrivacy')} ${c.privacy}  ${t('labelBudget')} ${formatUSD(c.dailyBudgetUSD, locale)}`
+      );
+      if (c.installedAt) {
+        console.log(`${t('labelInstalledAt')}: ${formatDate(c.installedAt, locale, { dateStyle: 'medium' })}`);
+      }
+      console.log(`${t('labelApiKey')}: ${k.key ? `${maskKey(k.key)} (${k.source})` : t('apiKeyMissing')}`);
+      console.log(
+        `${t('labelDaemon')}: ${report.daemon.running ? `http://127.0.0.1:${report.daemon.port}/ (pid ${report.daemon.pid})` : t('daemonNotRunningBadge')}`
+      );
+      console.log(
+        `${t('doctorRuntimeLabel')}: ${report.bundledRuntime.present ? report.bundledRuntime.path : t('systemNodeLabel')}`
+      );
+      console.log(
+        `${t('doctorTtsLabel')}: ${report.tts?.available ? `${report.tts.backend} (${report.tts.enabled ? t('ttsOn') : t('ttsOff')})` : t('noSystemTts')}`
+      );
+      console.log(
+        t('doctorWorkshopSummary', {
+          packs: formatNumber(report.workshop?.installedCount ?? 0, locale),
+          enabled: formatNumber(report.webhooks?.enabled ?? 0, locale),
+          total: formatNumber(report.webhooks?.total ?? 0, locale),
+          redaction: report.redactionSelfTest?.ok ? '✅' : '❌',
+        })
+      );
       for (const a of report.adapters) {
         if (a.kind === 'browser') continue;
         const badge = a.installed ? (a.valid === false ? '❌' : '✅') : a.present ? '⚠️ ' : '➖';
         const state = a.installed
-          ? (a.valid === false ? say('Hook 异常', 'invalid hook') : say('已接管', 'wired'))
+          ? a.valid === false
+            ? t('adapterInvalidHook')
+            : t('adapterWired')
           : a.present
-            ? say('检测到但未接管 (fuckpilot install)', 'found, not wired (fuckpilot install)')
-            : say('未安装', 'not installed');
+            ? t('adapterFoundNotWired')
+            : t('adapterNotInstalled');
         console.log(`  ${badge} ${a.name.padEnd(12)} ${state}  ${a.configPath}`);
       }
       for (const issue of report.issues) {
@@ -217,9 +283,20 @@ async function main(cmd, args) {
     case 'stats': {
       const { readRecords, computeStats } = await import('../src/store.mjs');
       const s = computeStats(readRecords());
-      console.log(say(`代骂 ${s.totals.delivered} 次 · 判了 ${s.totals.judged} 轮 · 替你打了 ${s.totals.charsSaved} 字（约 ${s.totals.minutesSaved} 分钟）`, `${s.totals.delivered} roasts sent · ${s.totals.judged} turns judged · ${s.totals.charsSaved} characters typed for you (~${s.totals.minutesSaved} min)`));
-      s.leaderboard.slice(0, 5).forEach((b, i) => console.log(`  #${i + 1} ${b.agent}  ${say('挨骂', 'roasted')} ${b.roasts}  ${say('欠骂率', 'dumb rate')} ${Math.round(b.dumbRate * 100)}%`));
-      if (s.best) console.log(`\n${say('本期最佳骂句', 'Best roast so far')}:\n${s.best.roast}`);
+      console.log(
+        t('statsSummary', {
+          delivered: formatNumber(s.totals.delivered, locale),
+          judged: formatNumber(s.totals.judged, locale),
+          chars: formatNumber(s.totals.charsSaved, locale),
+          minutes: formatNumber(s.totals.minutesSaved, locale),
+        })
+      );
+      s.leaderboard.slice(0, 5).forEach((b, i) => {
+        console.log(
+          `  #${i + 1} ${b.agent}  ${t('labelRoastedCount')} ${formatNumber(b.roasts, locale)}  ${t('labelDumbRate')} ${formatNumber(Math.round(b.dumbRate * 100), locale)}%`
+        );
+      });
+      if (s.best) console.log(`\n${t('bestRoastSoFar')}:\n${s.best.roast}`);
       break;
     }
     case 'anger': {
@@ -229,10 +306,10 @@ async function main(cmd, args) {
       const { loadVoiceProfile } = await import('../src/voice.mjs');
       if (sub === 'on') {
         saveConfig({ angerMode: 'progressive' });
-        console.log(say('🌡️ 渐进愤怒模式已开启（火力随连续受气递增，冷却后自动消气）', '🌡️ Progressive anger mode ON (fire escalates with frustration and cools over time)'));
+        console.log(t('angerOn'));
       } else if (sub === 'off') {
         saveConfig({ angerMode: 'fixed' });
-        console.log(say('🔥 已切回固定火力模式', '🔥 Switched back to fixed fire mode'));
+        console.log(t('angerOff'));
       } else if (sub === 'reset') {
         const now = Date.now();
         updateState((state) => {
@@ -243,17 +320,24 @@ async function main(cmd, args) {
             }
           }
         });
-        console.log(say('🧊 所有会话愤怒值已清零', '🧊 Anger reset to 0% for all sessions'));
+        console.log(t('angerReset'));
       } else if (sub === 'status') {
         const c = loadConfig();
         const vp = loadVoiceProfile();
         const patience = vp?.patience || 'normal';
         const summary = currentAngerSummary(readState(), { patience, ceiling: c.fireLevel });
         console.log(
-          `${say('模式', 'Mode')}: ${c.angerMode}  ·  ${say('当前愤怒值', 'Anger')}: ${summary.level}% (${loc(summary.stage.label)})  ·  ${say('有效火力', 'Fire')}: ${summary.fireLevel}/${c.fireLevel}  ·  ${say('脾气', 'Patience')}: ${loc(PATIENCE_PROFILES[patience])}`
+          t('angerStatus', {
+            mode: c.angerMode,
+            level: formatNumber(summary.level, locale),
+            stage: loc(summary.stage.label),
+            fire: formatNumber(summary.fireLevel, locale),
+            ceiling: formatNumber(c.fireLevel, locale),
+            patience: loc(PATIENCE_PROFILES[patience]),
+          })
         );
         for (const s of summary.sessions.slice(0, 5)) {
-          console.log(`  · ${(s.agentName || s.adapter || s.key).padEnd(18)} ${s.level}%`);
+          console.log(`  · ${(s.agentName || s.adapter || s.key).padEnd(18)} ${formatNumber(s.level, locale)}%`);
         }
       } else {
         console.log('fuckpilot anger [on|off|reset|status]');
@@ -267,19 +351,22 @@ async function main(cmd, args) {
       const { STUBBORN_PATTERNS, stubbornStats } = await import('../src/stubborn.mjs');
       if (sub === 'on') {
         saveConfig({ stubbornDetector: true });
-        console.log(say('🛡️ 嘴硬识别已开启（结合实际改动与验证上下文，不误杀）', '🛡️ Stubbornness detector ON (context-verified against edits and tests)'));
+        console.log(t('stubbornOn'));
       } else if (sub === 'off') {
         saveConfig({ stubbornDetector: false });
-        console.log(say('⚪ 嘴硬识别已关闭', '⚪ Stubbornness detector OFF'));
+        console.log(t('stubbornOff'));
       } else if (sub === 'status') {
         const c = loadConfig();
         const stats = stubbornStats(readRecords());
         console.log(
-          `${say('嘴硬识别', 'Stubbornness detector')}: ${c.stubbornDetector !== false ? say('🟢 已开启', '🟢 ON') : say('⚪ 已关闭', '⚪ OFF')}  ·  ${say('累计命中', 'Total hits')}: ${stats.totalHits}`
+          t('stubbornStatus', {
+            state: c.stubbornDetector !== false ? t('toggleOn') : t('toggleOff'),
+            hits: formatNumber(stats.totalHits, locale),
+          })
         );
         for (const p of STUBBORN_PATTERNS) {
           const hits = stats.byPattern[p.id] || 0;
-          console.log(`  · ${p.id.padEnd(20)} ${loc(p.name)}  (${hits})`);
+          console.log(`  · ${p.id.padEnd(20)} ${loc(p.name)}  (${formatNumber(hits, locale)})`);
         }
       } else {
         console.log('fuckpilot stubborn [on|off|status]');
@@ -303,15 +390,15 @@ async function main(cmd, args) {
       if (sub === 'status') {
         const p = loadVoiceProfile();
         if (!p) {
-          console.log(say('还没有个人嘴替档案。用 `fuckpilot voice import <file>` 或 `fuckpilot voice scan` 建立。', 'No personal voice profile yet. Run `fuckpilot voice import <file>` or `fuckpilot voice scan`.'));
+          console.log(t('voiceNone'));
           break;
         }
-        console.log(`🎙️ ${say('个人嘴替档案', 'Personal Voice Profile')} (${p.source}, ${p.sampleCount} ${say('条样本', 'samples')})`);
-        console.log(`  ${say('脾气', 'Patience')}: ${loc(PATIENCE_PROFILES[p.patience])}`);
-        if (p.tone) console.log(`  ${say('口吻', 'Tone')}: ${p.tone}`);
-        if (p.catchphrases?.length) console.log(`  ${say('口头禅', 'Catchphrases')}: ${p.catchphrases.join('、')}`);
-        if (p.habits?.length) console.log(`  ${say('习惯', 'Habits')}: ${p.habits.join('；')}`);
-        if (p.avoid?.length) console.log(`  ${say('避开', 'Avoid')}: ${p.avoid.join('；')}`);
+        console.log(t('voiceProfileHeader', { source: p.source, count: formatNumber(p.sampleCount, locale) }));
+        console.log(`  ${t('labelPatience')}: ${loc(PATIENCE_PROFILES[p.patience])}`);
+        if (p.tone) console.log(`  ${t('labelTone')}: ${p.tone}`);
+        if (p.catchphrases?.length) console.log(`  ${t('labelCatchphrases')}: ${p.catchphrases.join('、')}`);
+        if (p.habits?.length) console.log(`  ${t('labelHabits')}: ${p.habits.join('；')}`);
+        if (p.avoid?.length) console.log(`  ${t('labelAvoid')}: ${p.avoid.join('；')}`);
       } else if (sub === 'import') {
         const fs = await import('node:fs');
         const path = await import('node:path');
@@ -331,7 +418,7 @@ async function main(cmd, args) {
         }
         const samples = parseImportedRants(raw);
         if (!samples.length) {
-          console.log(say('❌ 没从文件里提取到可用的用户吐槽样本。', '❌ No usable rant samples found in that file.'));
+          console.log(t('voiceNoSamples'));
           process.exitCode = 1;
           break;
         }
@@ -342,75 +429,96 @@ async function main(cmd, args) {
           useLLM: !flag(args, 'no-llm'),
         });
         saveConfig({ persona: 'personal' });
-        console.log(say(
-          `✅ 已学习 ${profile.sampleCount} 条样本并启用「个人嘴替」（${usedLLM ? 'DeepSeek 提炼' : '本地启发式'}）`,
-          `✅ Learned from ${profile.sampleCount} samples and activated My Voice (${usedLLM ? 'DeepSeek' : 'local heuristic'})`
-        ));
-        if (profile.catchphrases?.length) console.log(`  ${say('口头禅', 'Catchphrases')}: ${profile.catchphrases.join('、')}`);
+        console.log(
+          t('voiceLearned', {
+            count: formatNumber(profile.sampleCount, locale),
+            method: usedLLM ? t('voiceMethodLlm') : t('voiceMethodHeuristic'),
+          })
+        );
+        if (profile.catchphrases?.length) console.log(`  ${t('labelCatchphrases')}: ${profile.catchphrases.join('、')}`);
       } else if (sub === 'scan') {
         const candidates = scanLocalRantCandidates();
         if (!candidates.length) {
-          console.log(say('本地对话记录里没扫到明显的骂人/催促发言。', 'No frustrated prompts found in local agent transcripts.'));
+          console.log(t('voiceScanNone'));
           break;
         }
-        console.log(say(`扫到 ${candidates.length} 条疑似吐槽发言：`, `Found ${candidates.length} candidate rant prompts:`));
+        console.log(t('voiceScanFound', { count: formatNumber(candidates.length, locale) }));
         candidates.forEach((c, i) => console.log(`  ${String(i + 1).padStart(2)}. [${c.source}] ${c.text}`));
       } else if (sub === 'clear') {
         const { DEFAULT_PERSONA } = await import('../src/catalog.mjs');
         deleteVoiceProfile();
         if (loadConfig().persona === 'personal') saveConfig({ persona: DEFAULT_PERSONA });
-        console.log(say('🧹 个人嘴替档案已清除。', '🧹 Personal voice profile cleared.'));
+        console.log(t('voiceCleared'));
       } else if (sub === 'evolve') {
         const evoSub = args[1] || 'status';
         if (evoSub === 'on') {
           saveConfig({ voiceEvolution: true });
-          console.log(say('🧬 个人嘴替持续进化已开启（本地静默学习吐槽风格与触发点）', '🧬 Personal voice evolution ON (learns rant style and triggers locally)'));
+          console.log(t('voiceEvolveOn'));
         } else if (evoSub === 'off') {
           saveConfig({ voiceEvolution: false });
-          console.log(say('⚪ 个人嘴替持续进化已关闭', '⚪ Personal voice evolution OFF'));
+          console.log(t('voiceEvolveOff'));
         } else if (evoSub === 'reset') {
           const { DEFAULT_PERSONA } = await import('../src/catalog.mjs');
           const res = resetVoiceEvolution();
           if (!loadVoiceProfile() && loadConfig().persona === 'personal') saveConfig({ persona: DEFAULT_PERSONA });
           if (res.reset) {
-            console.log(res.deleted
-              ? say('🧹 进化学习档案已重置并清除。', '🧹 Evolved voice profile reset and cleared.')
-              : say('🧹 进化学习记录已重置（保留已导入样本）。', '🧹 Voice evolution stats reset (imported samples preserved).'));
+            console.log(res.deleted ? t('voiceEvolveResetDeleted') : t('voiceEvolveResetPreserved'));
           } else {
-            console.log(say('还没有进化学习记录可重置。', 'No voice evolution data to reset.'));
+            console.log(t('voiceEvolveResetEmpty'));
           }
         } else if (evoSub === 'status') {
           const c = loadConfig();
           const p = loadVoiceProfile();
           const evo = p?.evolution;
           console.log(
-            `${say('持续进化', 'Voice Evolution')}: ${c.voiceEvolution === true ? say('🟢 已开启', '🟢 ON') : say('⚪ 已关闭', '⚪ OFF')}` +
-            (evo ? `  ·  Lv.${evo.stage} (${say('观察', 'observed')} ${evo.observedPrompts} / ${say('吐槽', 'rants')} ${evo.observedRants})` : '')
+            t('voiceEvolveHeader', { state: c.voiceEvolution === true ? t('toggleOn') : t('toggleOff') }) +
+              (evo
+                ? t('voiceEvolveStage', {
+                    stage: formatNumber(evo.stage, locale),
+                    observed: formatNumber(evo.observedPrompts, locale),
+                    rants: formatNumber(evo.observedRants, locale),
+                  })
+                : '')
           );
           if (!evo || evo.observedPrompts === 0) {
-            console.log(say('  暂无学习数据。运行 `fuckpilot voice evolve on` 开启本地学习。', '  No evolution data yet. Run `fuckpilot voice evolve on` to start learning locally.'));
+            console.log(t('voiceEvolveEmpty'));
           } else {
             const swears = Object.entries(evo.swears || {}).slice(0, 6).map(([k, n]) => `${k}(${n})`);
             const catches = Object.entries(evo.catchphrases || {}).slice(0, 6).map(([k, n]) => `${k}(${n})`);
-            const triggers = Object.entries(evo.triggers || {}).slice(0, 6).map(([k, n]) => `${loc(TRIGGER_LABELS[k]) || k}(${n})`);
-            console.log(`  ${say('常用狠词', 'Swears')}: ${swears.length ? swears.join('、') : '-'}`);
-            console.log(`  ${say('口头禅', 'Catchphrases')}: ${catches.length ? catches.join('、') : '-'}`);
-            console.log(`  ${say('高敏触发点', 'Triggers')}: ${triggers.length ? triggers.join('、') : '-'}`);
-            console.log(`  ${say('篇幅风格', 'Length style')}: ${evo.lengthStats?.style || 'short'} (${say('均长', 'avg')} ${evo.lengthStats?.avgChars || 0})`);
+            const triggers = Object.entries(evo.triggers || {})
+              .slice(0, 6)
+              .map(([k, n]) => `${loc(TRIGGER_LABELS[k]) || k}(${n})`);
+            console.log(`  ${t('labelSwears')}: ${swears.length ? swears.join(', ') : '-'}`);
+            console.log(`  ${t('labelCatchphrases')}: ${catches.length ? catches.join(', ') : '-'}`);
+            console.log(`  ${t('labelTriggers')}: ${triggers.length ? triggers.join(', ') : '-'}`);
+            console.log(
+              `  ${t('labelLengthStyle')}: ${evo.lengthStats?.style || 'short'} (${t('labelAvg')} ${formatNumber(evo.lengthStats?.avgChars || 0, locale)})`
+            );
             const agents = Object.entries(evo.agentTolerance || {});
             if (agents.length) {
-              console.log(`  ${say('各智能体耐受度', 'Per-agent tolerance')}:`);
+              console.log(`  ${t('labelPerAgentTolerance')}:`);
               for (const [ag, tol] of agents) {
-                console.log(`    · ${ag}: ${loc(PATIENCE_PROFILES[tol.patience]) || tol.patience} (${say('轮次', 'turns')} ${tol.turns}, ${say('吐槽', 'rants')} ${tol.rants}, ${say('弃用', 'abandons')} ${tol.abandons})`);
+                console.log(
+                  t('voiceAgentToleranceRow', {
+                    agent: ag,
+                    patience: loc(PATIENCE_PROFILES[tol.patience]) || tol.patience,
+                    turns: formatNumber(tol.turns, locale),
+                    rants: formatNumber(tol.rants, locale),
+                    abandons: formatNumber(tol.abandons, locale),
+                  })
+                );
               }
             } else {
-              console.log(`  ${say('各智能体耐受度', 'Per-agent tolerance')}: -`);
+              console.log(`  ${t('labelPerAgentTolerance')}: -`);
             }
             console.log(
-              `  ${say('弃用临界点', 'Abandonment threshold')}: ` +
-              (evo.abandonment?.events > 0
-                ? say(`平均 ${evo.abandonment.avgTurnsBeforeQuit} 轮放弃（共 ${evo.abandonment.events} 次）`, `avg ${evo.abandonment.avgTurnsBeforeQuit} turns before quit (${evo.abandonment.events} events)`)
-                : say('暂无弃用记录', 'none yet'))
+              `  ${t('labelAbandonmentThreshold')}: ` +
+                (evo.abandonment?.events > 0
+                  ? t('voiceAbandonStats', {
+                      avg: formatNumber(evo.abandonment.avgTurnsBeforeQuit, locale),
+                      events: formatNumber(evo.abandonment.events, locale),
+                    })
+                  : t('voiceAbandonNone'))
             );
           }
         } else {
@@ -421,7 +529,7 @@ async function main(cmd, args) {
         const p = loadVoiceProfile();
         const section = formatVoicePromptSection(p);
         if (!section) {
-          console.log(say('还没有个人嘴替档案。用 `fuckpilot voice import <file>` 建立或开启 `fuckpilot voice evolve on`。', 'No personal voice profile yet. Run `fuckpilot voice import <file>` or enable `fuckpilot voice evolve on`.'));
+          console.log(t('voicePreviewNone'));
         } else {
           console.log(section);
         }
@@ -437,47 +545,65 @@ async function main(cmd, args) {
       const dateArg = opt(args, 'date');
       if (dateArg) {
         if (!/^\d{4}-\d{2}-\d{2}$/.test(dateArg)) {
-          console.log(say('❌ 日期格式必须是 YYYY-MM-DD', '❌ Date must be YYYY-MM-DD'));
+          console.log(t('reportBadDateFormat'));
           process.exitCode = 1;
           break;
         }
         const [y, m, d] = dateArg.split('-').map(Number);
         const dt = new Date(Date.UTC(y, m - 1, d));
         if (dt.getUTCFullYear() !== y || dt.getUTCMonth() !== m - 1 || dt.getUTCDate() !== d) {
-          console.log(say('❌ 无效日期', '❌ Invalid date'));
+          console.log(t('reportInvalidDate'));
           process.exitCode = 1;
           break;
         }
       }
       const r = computeDailyReport(readRecords(), dateArg ? { date: dateArg } : {});
-      console.log(`📊 ${say('每日受气报告', 'Daily Rage Report')} (${r.date})`);
-      console.log(say(
-        `  挨骂 ${r.roasts} 次（送达 ${r.delivered}） · 放过 ${r.passes} 轮 · 共判 ${r.judged} 轮 · 省了 ${r.charsSaved} 字（约 ${r.minutesSaved} 分钟）`,
-        `  ${r.roasts} roasts (${r.delivered} delivered) · ${r.passes} passes · ${r.judged} judged · ${r.charsSaved} chars saved (~${r.minutesSaved} min)`
-      ));
+      console.log(t('reportHeader', { date: r.date }));
+      console.log(
+        t('reportSummary', {
+          roasts: formatNumber(r.roasts, locale),
+          delivered: formatNumber(r.delivered, locale),
+          passes: formatNumber(r.passes, locale),
+          judged: formatNumber(r.judged, locale),
+          chars: formatNumber(r.charsSaved, locale),
+          minutes: formatNumber(r.minutesSaved, locale),
+        })
+      );
       for (const a of r.agents) {
-        const crime = a.topCrime ? crimeName(a.topCrime, zh ? 'zh-CN' : 'en') : '-';
-        console.log(`  · ${a.name.padEnd(16)} ${say('挨骂', 'roasts')} ${a.roasts} (${a.pct}%)  ${say('常见罪名', 'top')} ${crime}`);
+        const crime = a.topCrime ? crimeName(a.topCrime, t('crimeLangCode')) : '-';
+        console.log(
+          t('reportAgentRow', {
+            name: a.name.padEnd(16),
+            roasts: formatNumber(a.roasts, locale),
+            pct: formatNumber(a.pct, locale),
+            crime,
+          })
+        );
       }
-      if (r.bestRoast) console.log(`\n${say('今日最狠一句', 'Best roast')} (${r.bestRoast.agent}):\n${r.bestRoast.roast}`);
+      if (r.bestRoast) console.log(`${t('reportBestRoast', { agent: r.bestRoast.agent })}\n${r.bestRoast.roast}`);
       break;
     }
     case 'on':
     case 'off':
       saveConfig({ enabled: cmd === 'on' });
-      console.log(cmd === 'on' ? say('🟢 开骂', '🟢 roasting') : say('⚪ 暂停', '⚪ paused'));
+      console.log(cmd === 'on' ? t('statusOn') : t('statusOff'));
       break;
     case 'fire': {
       const n = Number(args[0]);
-      if (!FIRE_LEVELS[n]) { console.log('fuckpilot fire <1-5>'); break; }
+      if (!FIRE_LEVELS[n]) {
+        console.log('fuckpilot fire <1-5>');
+        break;
+      }
       saveConfig({ fireLevel: n });
-      console.log(`🔥 ${say('火力', 'fire')} ${n}/5 ${loc(FIRE_LEVELS[n].name)}`);
+      console.log(`🔥 ${t('labelFire')} ${formatNumber(n, locale)}/${formatNumber(5, locale)} ${loc(FIRE_LEVELS[n].name)}`);
       break;
     }
     case 'persona': {
       const personas = allPersonas();
       if (!personas[args[0]]) {
-        for (const [id, p] of Object.entries(personas)) console.log(`  ${id.padEnd(22)} ${loc(p.name)} — ${loc(p.tagline)}`);
+        for (const [id, p] of Object.entries(personas)) {
+          console.log(`  ${id.padEnd(22)} ${loc(p.name)} — ${loc(p.tagline)}`);
+        }
         break;
       }
       saveConfig({ persona: args[0] });
@@ -493,11 +619,11 @@ async function main(cmd, args) {
       const filter = ['all', 'pinned', 'stubborn'].includes(rawFilter) ? rawFilter : 'all';
       const cards = buildShareCards(readRecords(), { limit, pinnedIds: readState().pinnedMoments, filter });
       if (flag(args, 'md')) {
-        console.log(renderMomentsMarkdown(cards, { lang: zh ? 'zh' : 'en' }).trimEnd());
+        console.log(renderMomentsMarkdown(cards, { lang: t('momentsMarkdownLang') }).trimEnd());
         break;
       }
       if (!cards.length) {
-        console.log(say('还没有可分享的名场面记录。', 'No roast moments yet.'));
+        console.log(t('momentsNone'));
         break;
       }
       for (const c of cards) {
@@ -523,16 +649,17 @@ async function main(cmd, args) {
       if (sub === 'list') {
         const installed = listInstalledPersonas();
         const installedIds = new Set(installed.map((p) => p.id));
-        console.log(say('🧩 社区人格工坊 · 精选包：', '🧩 Community Persona Workshop · Curated Packs:'));
+        console.log(t('workshopHeader'));
+        const badge = t('workshopInstalledBadge');
         for (const p of WORKSHOP_CATALOG) {
-          const mark = installedIds.has(p.id) ? say('[已安装]', '[installed]') : '[ ]';
+          const mark = installedIds.has(p.id) ? badge : '[ ]';
           console.log(`  ${mark.padEnd(11)} ${p.id.padEnd(22)} ${loc(p.name)} — ${loc(p.tagline)}`);
         }
         const custom = installed.filter((p) => !WORKSHOP_CATALOG.some((c) => c.id === p.id));
         if (custom.length) {
-          console.log(say('\n已安装的自定义人格：', '\nInstalled custom personas:'));
+          console.log(t('workshopCustomHeader'));
           for (const p of custom) {
-            console.log(`  ${say('[已安装]', '[installed]').padEnd(11)} ${p.id.padEnd(22)} ${loc(p.name)} — ${loc(p.tagline)}`);
+            console.log(`  ${badge.padEnd(11)} ${p.id.padEnd(22)} ${loc(p.name)} — ${loc(p.tagline)}`);
           }
         }
       } else if (sub === 'install') {
@@ -551,7 +678,7 @@ async function main(cmd, args) {
         }
         try {
           const { pack } = installPersonaPack(input);
-          console.log(say(`✅ 已安装人格：${loc(pack.name)} (${pack.id})`, `✅ Installed persona: ${loc(pack.name)} (${pack.id})`));
+          console.log(t('workshopInstalledMsg', { name: loc(pack.name), id: pack.id }));
         } catch (err) {
           console.log(`❌ ${err.message}`);
           process.exitCode = 1;
@@ -565,9 +692,11 @@ async function main(cmd, args) {
         }
         try {
           const r = uninstallPersonaPack(id);
-          console.log(r.removed
-            ? say(`🧹 已卸载人格 ${id}${r.resetPersona ? '（已恢复默认人格）' : ''}`, `🧹 Uninstalled persona ${id}${r.resetPersona ? ' (reset to default persona)' : ''}`)
-            : say(`➖ 未找到已安装的人格 ${id}`, `➖ Persona ${id} is not installed`));
+          console.log(
+            r.removed
+              ? t('workshopUninstalledMsg', { id }) + (r.resetPersona ? t('workshopUninstalledResetSuffix') : '')
+              : t('workshopNotInstalledMsg', { id })
+          );
         } catch (err) {
           console.log(`❌ ${err.message}`);
           process.exitCode = 1;
@@ -594,18 +723,84 @@ async function main(cmd, args) {
       break;
     }
     case 'lang': {
-      if (!LANGUAGES[args[0]]) { console.log(Object.keys(LANGUAGES).join(' ')); break; }
-      saveConfig({ language: args[0] });
-      console.log(`🌐 ${loc(LANGUAGES[args[0]].name)}`);
+      const options = Object.keys(LANGUAGES).join(' ');
+      const arg = args[0] && !args[0].startsWith('--') ? args[0].trim() : '';
+      if (!arg) {
+        const c = loadConfig();
+        console.log(t('langCurrent', { current: c.language, options }));
+        break;
+      }
+      if (!LANGUAGES[arg]) {
+        console.log(t('langUnknown', { code: arg, options }));
+        process.exitCode = 1;
+        break;
+      }
+      saveConfig({ language: arg });
+      console.log(t('langUpdated', { code: arg, name: loc(LANGUAGES[arg].name) }));
+      break;
+    }
+    case 'ui': {
+      const valid = ['auto', ...UI_LOCALES];
+      const raw = args[0] && !args[0].startsWith('--') ? args[0].trim() : '';
+      if (!raw) {
+        const c = loadConfig();
+        console.log(t('uiCurrent', { current: c.uiLanguage, options: valid.join(' | ') }));
+        break;
+      }
+      const aliasMap = new Map([
+        ['auto', 'auto'],
+        ['zh', 'zh'],
+        ['zh-cn', 'zh'],
+        ['en', 'en'],
+        ['es', 'es-ES'],
+        ['es-es', 'es-ES'],
+        ['es-419', 'es-419'],
+      ]);
+      const picked = aliasMap.get(raw.toLowerCase());
+      if (!picked) {
+        console.log(t('uiUsage'));
+        process.exitCode = 1;
+        break;
+      }
+      saveConfig({ uiLanguage: picked });
+      locale = getLocale();
+      t = createCliT(locale);
+      const displayName = picked === 'auto' ? `${locale} (${UI_LOCALE_NAMES[locale] || locale})` : UI_LOCALE_NAMES[picked] || picked;
+      console.log(t('uiUpdated', { value: picked, name: displayName }));
+      break;
+    }
+    case 'slang': {
+      const valid = ['auto', ...SLANGS];
+      const raw = args[0] && !args[0].startsWith('--') ? args[0].trim() : '';
+      if (!raw) {
+        const c = loadConfig();
+        const effective = resolveSpanish(c, { uiLocale: locale }).slang;
+        console.log(t('slangCurrent', { current: c.spanishSlang, effective, options: valid.join(' | ') }));
+        break;
+      }
+      const aliasMap = new Map([
+        ['auto', 'auto'],
+        ['neutral', 'neutral'],
+        ['mx', 'MX'],
+        ['ar', 'AR'],
+        ['co', 'CO'],
+        ['cl', 'CL'],
+      ]);
+      const picked = aliasMap.get(raw.toLowerCase());
+      if (!picked) {
+        console.log(t('slangUsage'));
+        process.exitCode = 1;
+        break;
+      }
+      saveConfig({ spanishSlang: picked });
+      console.log(t('slangUpdated', { value: picked }));
       break;
     }
     case 'privacy': {
       if (args[0] === 'standard' || args[0] === 'strict') saveConfig({ privacy: args[0] });
       const mode = loadConfig().privacy;
       console.log(`🔒 ${mode}`);
-      console.log(mode === 'strict'
-        ? say('严格模式：不发送任何代码。改动只报「改了哪个文件、几行、有没有 TODO」，命令输出只留测试结果那几行。', 'Strict: no code leaves this machine. Edits are reported as "file, lines changed, adds a TODO?", command output only as its test-result lines.')
-        : say('标准模式：发送截短的命令和输出片段（已打码）。读到的文件内容、密钥、你的用户路径不发送。fuckpilot privacy strict 换成严格模式。', 'Standard: short, redacted snippets of commands and output. File contents, keys and your home path are never sent. fuckpilot privacy strict sends no code at all.'));
+      console.log(mode === 'strict' ? t('privacyStrict') : t('privacyStandard'));
       break;
     }
     case 'mode':
@@ -621,9 +816,9 @@ async function main(cmd, args) {
       }
       const mode = loadConfig().judgeMode;
       const labels = {
-        every_turn: say('every_turn（每轮都审）', 'every_turn (every turn)'),
-        smart: say('smart（智能省钱推荐）', 'smart (skip clean verified turns)'),
-        suspicious: say('suspicious（只审可疑的）', 'suspicious (signals only)'),
+        every_turn: t('judgeEveryTurn'),
+        smart: t('judgeSmart'),
+        suspicious: t('judgeSuspicious'),
       };
       console.log(`⚖️ ${labels[mode] || mode}`);
       break;
@@ -632,7 +827,11 @@ async function main(cmd, args) {
       // exactly what the last DeepSeek request contained
       const fs = await import('node:fs');
       const { fpPaths } = await import('../src/paths.mjs');
-      try { process.stdout.write(fs.readFileSync(fpPaths().lastSent, 'utf8')); } catch { console.log(say('还没发过任何东西。', 'Nothing has been sent yet.')); }
+      try {
+        process.stdout.write(fs.readFileSync(fpPaths().lastSent, 'utf8'));
+      } catch {
+        console.log(t('sentNothing'));
+      }
       break;
     }
     case 'export': {
@@ -640,7 +839,13 @@ async function main(cmd, args) {
       const { exportSnapshot } = await import('../src/daemon/server.mjs');
       const out = path.resolve(args.find((a) => !a.startsWith('--')) || 'fuckpilot-snapshot');
       const r = exportSnapshot(out, { redact: flag(args, 'redact') });
-      console.log(`📦 ${r.records} ${say('条记录', 'records')} → ${r.dir}${flag(args, 'redact') ? say('（已脱敏）', ' (redacted)') : ''}`);
+      console.log(
+        t('exportSummary', {
+          records: formatNumber(r.records, locale),
+          dir: r.dir,
+          redacted: flag(args, 'redact') ? t('exportRedactedSuffix') : '',
+        })
+      );
       break;
     }
     case 'backup': {
@@ -656,7 +861,7 @@ async function main(cmd, args) {
         } else {
           const out = path.resolve(fileArg || 'fuckpilot-bundle.json');
           fs.writeFileSync(out, JSON.stringify(bundle, null, 2));
-          console.log(`📦 ${say('已导出便携备份（不含 API Key）', 'Exported portable bundle (no API keys)')} → ${out}`);
+          console.log(t('backupExported', { out }));
         }
       } else if (sub === 'import') {
         const fileArg = args.slice(1).find((a) => !a.startsWith('--'));
@@ -668,10 +873,13 @@ async function main(cmd, args) {
         try {
           const parsed = JSON.parse(fs.readFileSync(path.resolve(fileArg), 'utf8'));
           const r = importPortableBundle(parsed, { merge: !flag(args, 'replace') });
-          console.log(say(
-            `✅ 已恢复便携备份：人格包 ${r.personasInstalled.length} 个 · 个人嘴替 ${r.voiceRestored ? '已恢复' : '未包含'} · 收藏 ${r.pinnedCount} 条`,
-            `✅ Imported portable bundle: ${r.personasInstalled.length} persona(s) · voice ${r.voiceRestored ? 'restored' : 'unchanged'} · ${r.pinnedCount} pinned`
-          ));
+          console.log(
+            t('backupImported', {
+              personas: formatNumber(r.personasInstalled.length, locale),
+              voice: r.voiceRestored ? t('backupVoiceRestored') : t('backupVoiceUnchanged'),
+              pinned: formatNumber(r.pinnedCount, locale),
+            })
+          );
         } catch (err) {
           console.log(`❌ ${err.message}`);
           process.exitCode = 1;
@@ -685,7 +893,11 @@ async function main(cmd, args) {
     case 'roast-now': {
       const { roastNow } = await import('../src/daemon/server.mjs');
       const r = await roastNow();
-      console.log(r.ok ? `🔥 ${r.delivery === 'sent' ? say('已送达', 'delivered') : say('已装填，下一次智能体动作时送达', 'loaded, fires on the agent\'s next move')} → ${r.target}\n\n${r.message}` : `➖ ${r.reason}`);
+      console.log(
+        r.ok
+          ? `🔥 ${r.delivery === 'sent' ? t('roastNowDelivered') : t('roastNowLoaded')} → ${r.target}\n\n${r.message}`
+          : `➖ ${r.reason}`
+      );
       break;
     }
     case 'tts': {
@@ -710,50 +922,74 @@ async function main(cmd, args) {
 
       if (sub === 'on') {
         saveConfig({ tts: { ...(c.tts || {}), enabled: true } });
-        console.log(say('🔊 语音代骂已开启（以后收到新吐槽将自动开口开喷）', '🔊 Voice roast (TTS) ON'));
+        console.log(t('ttsOnMsg'));
       } else if (sub === 'off') {
         saveConfig({ tts: { ...(c.tts || {}), enabled: false } });
         await callDaemonTts('/api/tts/stop');
-        console.log(say('🔇 语音代骂已关闭', '🔇 Voice roast (TTS) OFF'));
+        console.log(t('ttsOffMsg'));
       } else if (sub === 'status') {
         const sys = detectSystemTts();
-        const t = c.tts || {};
+        const tt = c.tts || {};
         console.log(
-          `${say('语音代骂', 'Voice Roast (TTS)')}: ${t.enabled ? say('🟢 已开启', '🟢 ON') : say('⚪ 已关闭', '⚪ OFF')}  ·  ${say('引擎', 'Engine')}: ${t.engine || 'system'}  ·  ${say('系统后端', 'System backend')}: ${sys.available ? sys.backend : say('不可用', 'unavailable')}`
+          t('ttsStatusLine', {
+            state: tt.enabled ? t('toggleOn') : t('toggleOff'),
+            engine: tt.engine || 'system',
+            backend: sys.available ? sys.backend : t('ttsUnavailable'),
+          })
         );
         console.log(
-          `  ${say('音色', 'Voice')}: ${t.voice || 'auto'}  ·  ${say('语速', 'Rate')}: ${t.rate ?? 1.0}x  ·  ${say('音量', 'Volume')}: ${t.volume ?? 85}%  ·  ${say('最低严重度', 'Min severity')}: ${t.minSeverity ?? 2}/5`
+          t('ttsDetailsLine', {
+            voice: tt.voice || 'auto',
+            rate: formatNumber(tt.rate ?? 1.0, locale),
+            volume: formatNumber(tt.volume ?? 85, locale),
+            minSeverity: formatNumber(tt.minSeverity ?? 2, locale),
+          })
         );
         console.log(
-          `  ${say('脏话消音', 'SFW bleep')}: ${t.sfwBleep ? say('开启', 'ON') : say('关闭', 'OFF')}  ·  ${say('勿扰时段', 'Quiet hours')}: ${t.quietHours?.enabled ? `${t.quietHours.start}-${t.quietHours.end}` : say('关闭', 'OFF')}`
+          t('ttsPolicyLine', {
+            sfw: tt.sfwBleep ? t('ttsFlagOn') : t('ttsFlagOff'),
+            quiet: tt.quietHours?.enabled ? `${tt.quietHours.start}-${tt.quietHours.end}` : t('ttsFlagOff'),
+          })
         );
-        if (t.engine === 'custom') {
-          console.log(`  ${say('接口', 'Endpoint')}: ${t.endpoint || say('未设置', 'not set')}  ·  ${say('模型', 'Model')}: ${t.model || 'tts-1'}  ·  API Key: ${getTtsApiKey().key ? say('已设置', 'set') : say('未设置', 'none')}`);
+        if (tt.engine === 'custom') {
+          console.log(
+            t('ttsCustomLine', {
+              endpoint: tt.endpoint || t('ttsEndpointUnset'),
+              model: tt.model || 'tts-1',
+              keyState: getTtsApiKey().key ? t('ttsKeySet') : t('ttsKeyNone'),
+            })
+          );
         }
       } else if (sub === 'voices') {
         const voices = await listVoices();
         const sys = detectSystemTts();
-        console.log(`${say('可用音色', 'Available voices')} (${sys.available ? sys.backend : say('无本地引擎', 'no local backend')}):`);
+        console.log(t('ttsVoicesHeader', { backend: sys.available ? sys.backend : t('ttsNoLocalBackend') }));
         for (const v of voices) {
           console.log(`  · ${v.id}${v.lang ? ` (${v.lang})` : ''}`);
         }
       } else if (sub === 'test') {
-        const sample = zh
-          ? '不是吧，测试都没跑就敢跟我说全过了？长点记性行不行！'
-          : 'Are you kidding me? You skipped the tests again and told me everything passes?';
-        const daemonRes = await callDaemonTts('/api/tts/test', { text: sample, lang: zh ? 'zh-CN' : 'en' });
+        const sample = t('ttsSampleText');
+        const sampleLang = t('ttsLangCode');
+        const daemonRes = await callDaemonTts('/api/tts/test', { text: sample, lang: sampleLang });
         if (daemonRes) {
-          console.log(daemonRes.ok ? say(`🔊 已触发试听：${daemonRes.text || sample}`, `🔊 Speaking: ${daemonRes.text || sample}`) : `❌ ${daemonRes.reason || 'failed'}`);
+          console.log(daemonRes.ok ? t('ttsDaemonSpoke', { text: daemonRes.text || sample }) : `❌ ${daemonRes.reason || 'failed'}`);
           if (!daemonRes.ok) process.exitCode = 1;
         } else {
           const ctrl = createTtsController();
-          const res = await ctrl.speak({ text: sample, lang: zh ? 'zh-CN' : 'en', config: c, apiKey: getTtsApiKey().key, force: true });
-          console.log(res.ok ? say(`🔊 本地试听：${res.text || sample}`, `🔊 Speaking: ${res.text || sample}`) : `❌ ${res.reason || 'failed'}`);
+          const res = await ctrl.speak({
+            text: sample,
+            lang: sampleLang,
+            slang: resolveSpanish(c, { uiLocale: locale }).slang,
+            config: c,
+            apiKey: getTtsApiKey().key,
+            force: true,
+          });
+          console.log(res.ok ? t('ttsLocalSpoke', { text: res.text || sample }) : `❌ ${res.reason || 'failed'}`);
           if (!res.ok) process.exitCode = 1;
         }
       } else if (sub === 'stop') {
         const daemonRes = await callDaemonTts('/api/tts/stop');
-        console.log(daemonRes?.ok ? say('⏹️ 已停止语音朗读', '⏹️ Speech stopped') : say('⚪ 守护进程未运行或当前无朗读', '⚪ Daemon not running or nothing speaking'));
+        console.log(daemonRes?.ok ? t('ttsStopped') : t('ttsNothingSpeaking'));
       } else {
         console.log('fuckpilot tts [on|off|status|voices|test|stop]');
         process.exitCode = 1;
@@ -768,71 +1004,16 @@ async function main(cmd, args) {
       break;
     }
     default:
-      console.log(say(`FuckPilot — 自动化一切，包括你的愤怒。
-你负责提需求，智能体负责干活，FuckPilot 负责骂智能体。
-
-  fuckpilot install            接管本机所有 AI 智能体并启动
-  fuckpilot key [sk-…]         设置 DeepSeek API Key
-  fuckpilot status | doctor    看状态 / 体检
-  fuckpilot open               打开驾驶舱
-  fuckpilot fire <1-5>         火力等级
-  fuckpilot persona [id]       人格
-  fuckpilot lang <code>        骂人语言（默认 auto：跟着你说的语言走）
-  fuckpilot privacy [mode]     standard 或 strict（不发送任何代码）
-  fuckpilot mode [mode]        审查方式：every_turn | smart | suspicious
-  fuckpilot sent               看最近一次发给 DeepSeek 的完整内容
-  fuckpilot extension          打开浏览器扩展页和扩展文件夹
-  fuckpilot on | off           开骂 / 暂停
-  fuckpilot anger [on|off|reset|status]  渐进愤怒值开关、清零与状态
-  fuckpilot stubborn [on|off|status]     嘴硬识别开关与命中统计
-  fuckpilot voice [status|import <file>|scan|clear|evolve|preview]  个人嘴替学习、进化与预览
-  fuckpilot workshop [list|install|uninstall|export]             社区人格工坊管理与分享码
-  fuckpilot moments [--limit 5] [--md]                           查看或导出脱敏名场面合集
-  fuckpilot tts [on|off|status|voices|test|stop]                 语音代骂开关、音色与试听
-  fuckpilot roast-now          立刻代骂最近的智能体（快捷键 Ctrl+Alt+Shift+F 同款）
-  fuckpilot stats              受气统计
-  fuckpilot report [--date YYYY-MM-DD]   每日受气报告
-  fuckpilot export <dir>       导出只读驾驶舱快照（--redact 脱敏后可分享）
-  fuckpilot backup [export [file]|import <file>]                 导出/恢复便携配置备份（不含 API Key）
-  fuckpilot uninstall [--purge]`, `FuckPilot — Automate everything. Even your rage.
-You make the requests. The agent does the work. FuckPilot does the yelling.
-
-  fuckpilot install            wire every AI agent on this machine and start
-  fuckpilot key [sk-…]         set the DeepSeek API key
-  fuckpilot status | doctor    state / health check
-  fuckpilot open               open the dashboard
-  fuckpilot fire <1-5>         fire level
-  fuckpilot persona [id]       persona
-  fuckpilot lang <code>        roast language (auto = whatever you speak)
-  fuckpilot privacy [mode]     standard, or strict (no code leaves the machine)
-  fuckpilot mode [mode]        judge mode: every_turn | smart | suspicious
-  fuckpilot sent               the exact text of the last DeepSeek request
-  fuckpilot extension          open the browser's extensions page and the extension folder
-  fuckpilot on | off           roast / pause
-  fuckpilot anger [on|off|reset|status]  progressive anger mode, reset and status
-  fuckpilot stubborn [on|off|status]     stubbornness detector toggle and hit stats
-  fuckpilot voice [status|import <file>|scan|clear|evolve|preview]  personal voice profile, evolution and preview
-  fuckpilot workshop [list|install|uninstall|export]             community persona workshop & share codes
-  fuckpilot moments [--limit 5] [--md]                           view or export redacted roast moments
-  fuckpilot tts [on|off|status|voices|test|stop]                 voice roast (TTS) toggle, voices and test
-  fuckpilot roast-now          roast the most recent agent now (same as Ctrl+Alt+Shift+F)
-  fuckpilot stats              rage receipt
-  fuckpilot report [--date YYYY-MM-DD]   daily rage report
-  fuckpilot export <dir>       read-only dashboard snapshot (--redact before sharing)
-  fuckpilot backup [export [file]|import <file>]                 export/restore portable bundle (no API keys)
-  fuckpilot uninstall [--purge]`));
+      console.log(t('helpText'));
   }
 
   function extensionHelp(r) {
-    console.log(say(
-      `\n  🧩 扩展页${r.opened?.length ? '和扩展文件夹已经打开了' : '：打开 Chrome 或 Edge 的扩展程序页面'}。\n     1. 打开页面右上角的「开发者模式」\n     2. 把扩展文件夹拖进页面（或点「加载已解压的扩展程序」选它）\n     扩展文件夹：${r.dir}`,
-      `\n  🧩 ${r.opened?.length ? 'The extensions page and the extension folder are open.' : 'Open the extensions page of Chrome or Edge.'}\n     1. Switch on "Developer mode" (top right)\n     2. Drag the extension folder into the page (or click "Load unpacked" and pick it)\n     Extension folder: ${r.dir}`
-    ));
+    console.log(t(r.opened?.length ? 'extensionHelpOpened' : 'extensionHelpClosed', { dir: r.dir }));
   }
 
   async function setKey(key) {
     const c = loadConfig();
-    process.stdout.write(say('  验钥匙中… ', '  checking the key… '));
+    process.stdout.write(t('keyChecking'));
     const v = await verifyKey({ apiKey: key, baseUrl: c.baseUrl, model: c.model });
     if (!v.ok) {
       console.log(`❌ ${v.reason}${v.status ? ` (HTTP ${v.status})` : ''}`);
@@ -840,7 +1021,7 @@ You make the requests. The agent does the work. FuckPilot does the yelling.
       return;
     }
     saveApiKey(key);
-    console.log(`✅ ${maskKey(key)} — ${say('弹药已上膛', 'ammo loaded')}`);
+    console.log(`✅ ${maskKey(key)} — ${t('keyAmmoLoaded')}`);
   }
 
   function currentScript() {

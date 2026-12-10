@@ -33,6 +33,7 @@ nsis:
   installerLanguages:
     - zh_CN
     - en_US
+    - es_ES
   language: "2052"
   include: build/installer.nsh
 mac:

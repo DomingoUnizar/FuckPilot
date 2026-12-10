@@ -4,6 +4,8 @@ import path from 'node:path';
 import { scrub } from './privacy.mjs';
 import { redactForSocial } from './share.mjs';
 import { ADAPTER_NAMES, CRIMES } from './catalog.mjs';
+import { localize, normalizeUiLocale } from './i18n/index.mjs';
+import { serverT } from './i18n/server.mjs';
 import { newId } from './util.mjs';
 
 export const WEBHOOK_FORMATS = ['generic', 'discord', 'slack', 'feishu', 'dingtalk'];
@@ -117,22 +119,24 @@ function scrubField(text, project = '') {
   return redactForSocial(scrub(String(text ?? '')), { project }).text.trim();
 }
 
-export function formatWebhookPayload(webhook, record = {}) {
+export function formatWebhookPayload(webhook, record = {}, { locale = null } = {}) {
+  const loc = normalizeUiLocale(locale || record.locale || record.lang) || 'en';
+  const t = serverT(loc);
   const project = record.cwd ? path.basename(String(record.cwd).replace(/[\\/]+$/, '')) : '';
   const agentName = scrubField(record.agentName || ADAPTER_NAMES[record.adapter] || record.adapter || 'AI', project) || 'AI';
   const agentQuote = scrubField(record.claim || record.evidence || record.summary || '', project);
   const roast = scrubField(record.roast || record.message || '', project);
   const whyMad = scrubField(record.whyMad || '', project);
   const severity = clampSeverity(record.severity, 3);
-  const crimes = Array.isArray(record.crimes) ? record.crimes.map((c) => CRIMES[c]?.zh || String(c)) : [];
+  const crimes = Array.isArray(record.crimes) ? record.crimes.map((c) => localize(CRIMES[c], loc) || String(c)) : [];
   const format = WEBHOOK_FORMATS.includes(webhook?.format) ? webhook.format : 'generic';
   const title = `🔥 FuckPilot · ${agentName} (${severity}/5)`;
 
   if (format === 'discord') {
     const fields = [];
-    if (crimes.length) fields.push({ name: '罪名', value: crimes.join(' · '), inline: true });
-    if (agentQuote) fields.push({ name: 'AI 原话', value: agentQuote.slice(0, 1000) });
-    if (whyMad) fields.push({ name: '火点', value: whyMad.slice(0, 1000) });
+    if (crimes.length) fields.push({ name: t('webhookFieldCrimes'), value: crimes.join(' · '), inline: true });
+    if (agentQuote) fields.push({ name: t('webhookFieldAiQuote'), value: agentQuote.slice(0, 1000) });
+    if (whyMad) fields.push({ name: t('webhookFieldWhyMad'), value: whyMad.slice(0, 1000) });
     return {
       username: 'FuckPilot',
       content: `${title}\n${roast}`,
@@ -142,7 +146,7 @@ export function formatWebhookPayload(webhook, record = {}) {
           description: roast.slice(0, 2000),
           color: 0xe5484d,
           fields,
-          footer: { text: 'FuckPilot · Redacted Webhook' },
+          footer: { text: t('webhookFooter') },
         },
       ],
     };
@@ -151,10 +155,10 @@ export function formatWebhookPayload(webhook, record = {}) {
   if (format === 'slack') {
     const lines = [
       `*${title}*`,
-      crimes.length ? `*罪名:* ${crimes.join(' · ')}` : '',
+      crimes.length ? `*${t('webhookFieldCrimes')}:* ${crimes.join(' · ')}` : '',
       agentQuote ? `*AI:* > ${agentQuote}` : '',
       `*FuckPilot:* ${roast}`,
-      whyMad ? `_原因: ${whyMad}_` : '',
+      whyMad ? `_${t('webhookFieldWhyMad')}: ${whyMad}_` : '',
     ].filter(Boolean);
     return {
       text: lines.join('\n'),
@@ -169,10 +173,10 @@ export function formatWebhookPayload(webhook, record = {}) {
 
   if (format === 'feishu') {
     const mdLines = [
-      crimes.length ? `**罪名：** ${crimes.join(' · ')}` : '',
-      agentQuote ? `**AI 原话：** ${agentQuote}` : '',
+      crimes.length ? `**${t('webhookFieldCrimes')}：** ${crimes.join(' · ')}` : '',
+      agentQuote ? `**${t('webhookFieldAiQuote')}：** ${agentQuote}` : '',
       `**FuckPilot：** ${roast}`,
-      whyMad ? `**原因：** ${whyMad}` : '',
+      whyMad ? `**${t('webhookFieldWhyMad')}：** ${whyMad}` : '',
     ].filter(Boolean);
     return {
       msg_type: 'interactive',
@@ -194,10 +198,10 @@ export function formatWebhookPayload(webhook, record = {}) {
   if (format === 'dingtalk') {
     const mdLines = [
       `### ${title}`,
-      crimes.length ? `- **罪名**：${crimes.join(' · ')}` : '',
-      agentQuote ? `- **AI 原话**：${agentQuote}` : '',
+      crimes.length ? `- **${t('webhookFieldCrimes')}**：${crimes.join(' · ')}` : '',
+      agentQuote ? `- **${t('webhookFieldAiQuote')}**：${agentQuote}` : '',
       `- **FuckPilot**：${roast}`,
-      whyMad ? `- **原因**：${whyMad}` : '',
+      whyMad ? `- **${t('webhookFieldWhyMad')}**：${whyMad}` : '',
     ].filter(Boolean);
     return {
       msgtype: 'markdown',
@@ -221,7 +225,7 @@ export function formatWebhookPayload(webhook, record = {}) {
   };
 }
 
-export async function sendWebhook(webhook, record, { fetchImpl = fetch, timeoutMs = 5000 } = {}) {
+export async function sendWebhook(webhook, record, { fetchImpl = fetch, timeoutMs = 5000, locale = null } = {}) {
   const check = validateWebhookUrl(webhook?.url);
   const id = webhook?.id || '';
   const name = webhook?.name || '';
@@ -229,7 +233,7 @@ export async function sendWebhook(webhook, record, { fetchImpl = fetch, timeoutM
   if (!check.ok) {
     return { ok: false, status: 0, error: check.error, id, name, format };
   }
-  const payload = formatWebhookPayload({ ...webhook, format }, record);
+  const payload = formatWebhookPayload({ ...webhook, format }, record, { locale });
   try {
     const res = await fetchImpl(check.url, {
       method: 'POST',
@@ -259,13 +263,13 @@ export async function sendWebhook(webhook, record, { fetchImpl = fetch, timeoutM
   }
 }
 
-export async function dispatchWebhooks(record, { config = {}, fetchImpl = fetch, timeoutMs = 5000 } = {}) {
+export async function dispatchWebhooks(record, { config = {}, fetchImpl = fetch, timeoutMs = 5000, locale = null } = {}) {
   if (!record || record.source === 'preview' || record.verdict !== 'roast') return [];
   const hooks = Array.isArray(config?.webhooks) ? config.webhooks : [];
   if (!hooks.length) return [];
   const sev = Number(record.severity) || 0;
   const targets = hooks.filter((w) => w && w.enabled !== false && sev >= clampSeverity(w.minSeverity, 2));
   if (!targets.length) return [];
-  const settled = await Promise.allSettled(targets.map((w) => sendWebhook(w, record, { fetchImpl, timeoutMs })));
+  const settled = await Promise.allSettled(targets.map((w) => sendWebhook(w, record, { fetchImpl, timeoutMs, locale })));
   return settled.map((r) => (r.status === 'fulfilled' ? r.value : { ok: false, status: 0, error: String(r.reason) }));
 }

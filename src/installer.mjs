@@ -10,6 +10,8 @@ import { ensureDir, readJSON, writeJSONAtomic, isPidAlive, appendLog, sleepSync 
 import { HOOK_ADAPTERS } from './adapters/index.mjs';
 import { isValidNodeCommand } from './adapters/common.mjs';
 import { saveConfig, saveApiKey, loadConfig } from './config.mjs';
+import { resolveUiLocale } from './i18n/index.mjs';
+import { createCliT } from './i18n/cli.mjs';
 
 const APP_ENTRIES = ['bin', 'src', 'prompts', 'dashboard', 'extension', 'package.json', 'README.md', 'README.zh-CN.md', 'LICENSE'];
 
@@ -282,7 +284,8 @@ export async function startDaemon(script = appScript(), { waitMs = 6000, nodePat
     const info = daemonInfo();
     if (info && (await ping(info.port))) return { started: true, ...info };
   }
-  return { started: false, error: 'daemon did not come up; see ' + fpPaths().daemonLog };
+  const t = createCliT(resolveUiLocale(loadConfig()));
+  return { started: false, error: t('installerDaemonStartFailed', { log: fpPaths().daemonLog }) };
 }
 
 /** @param {{ forGood?: boolean }} o forGood: the user asked for it, so hooks must not bring it back */
@@ -332,20 +335,21 @@ export async function install({
   ensureDir(p.logs);
   const summary = { app: null, runtime: null, prompt: null, adapters: [], autostart: null, daemon: null, notes: [] };
 
+  const t = createCliT(resolveUiLocale(loadConfig()));
   const app = dev ? { copied: false, app: PACKAGE_ROOT } : copyApp({ sourceRoot });
   summary.app = app.app;
   const script = dev ? path.join(PACKAGE_ROOT, 'bin', 'fuckpilot.mjs') : appScript();
-  log(`app: ${app.app}`);
+  log(t('installerLogApp', { path: app.app }));
 
   let resolvedNodePath = nodePath || process.execPath;
   if (runtimeNodeSrc) {
     summary.runtime = syncRuntime(runtimeNodeSrc);
     if (!nodePath) resolvedNodePath = summary.runtime.nodeBin;
-    log(`runtime: ${summary.runtime.nodeBin}`);
+    log(t('installerLogRuntime', { path: summary.runtime.nodeBin }));
   }
 
   summary.prompt = deployPrompt(sourceRoot);
-  log(`破甲提示词: ${summary.prompt.file}${summary.prompt.backup ? ` (old copy saved to ${summary.prompt.backup})` : ''}`);
+  log(t('installerLogPrompt', { file: summary.prompt.file }) + (summary.prompt.backup ? t('installerLogPromptBackup', { backup: summary.prompt.backup }) : ''));
 
   if (!fs.existsSync(p.config)) saveConfig({});
   if (apiKey) saveApiKey(apiKey);
@@ -353,7 +357,7 @@ export async function install({
   for (const a of Object.values(HOOK_ADAPTERS)) {
     const wanted = adapters ? adapters.includes(a.id) : a.detect().present;
     if (!wanted) {
-      summary.adapters.push({ id: a.id, name: a.name, installed: false, skipped: 'not found on this machine' });
+      summary.adapters.push({ id: a.id, name: a.name, installed: false, skipped: t('installerAdapterSkipped') });
       continue;
     }
     try {
@@ -366,12 +370,13 @@ export async function install({
         }
       }
       const r = a.install(adapterOpts);
-      summary.adapters.push({ id: a.id, name: a.name, installed: true, file: r.file, backup: r.backup, note: r.note });
-      if (r.note) summary.notes.push(r.note);
-      log(`${a.name}: hooks written to ${r.file}`);
+      const note = a.id === 'codex' && r.note ? t('installerCodexTrustNote') : r.note;
+      summary.adapters.push({ id: a.id, name: a.name, installed: true, file: r.file, backup: r.backup, note });
+      if (note) summary.notes.push(note);
+      log(t('installerLogAdapterWired', { name: a.name, file: r.file }));
     } catch (err) {
       summary.adapters.push({ id: a.id, name: a.name, installed: false, error: err.message });
-      log(`${a.name}: FAILED ${err.message}`);
+      log(t('installerLogAdapterFailed', { name: a.name, error: err.message }));
     }
   }
 

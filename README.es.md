@@ -1,0 +1,246 @@
+<h1 align="center"><img src="dashboard/logo.svg" width="44" alt=""> FuckPilot</h1>
+
+<h3 align="center">Automatiza todo. Incluso tu rabia.</h3>
+
+<p align="center">Tú programas. La IA mete la pata. Nosotros hacemos el resto.</p>
+
+<p align="center"><a href="README.md">English</a> · <a href="README.zh-CN.md">简体中文</a> · <b>Español</b></p>
+
+<p align="center">
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-green.svg" alt="License: MIT"></a>
+  <a href="https://github.com/DomingoUnizar/FuckPilot/releases"><img src="https://img.shields.io/github/v/release/DomingoUnizar/FuckPilot?include_prereleases" alt="Release"></a>
+</p>
+
+<p align="center"><b>Estado: v1.1.0.</b> Qué está verificado y qué no en <a href="docs/ACCEPTANCE.md">docs/ACCEPTANCE.md</a> · <a href="docs/es/instalacion.md">Guía de instalación</a> · <a href="docs/es/novedades-v1.1.0.md">Novedades v1.1.0</a>.</p>
+
+<p align="center">
+  <img src="docs/hero.gif" width="880" alt="Ejecución real de Claude Code: dice que todos los tests pasan sin ejecutar ninguno; FuckPilot lo marca como Falso listo y envía la bronca por su cuenta; el agente discute y recibe otra; luego ejecuta npm test y corrige el código">
+</p>
+
+<p align="center">Una ejecución real sin intervención humana. Cada palabra en pantalla sale del <a href="docs/demo/runs/claude-code-lazy-en.json">archivo de evidencia</a> · <a href="docs/demo.mp4">repetición completa</a></p>
+
+Tu agente de IA dice "todos los tests pasan ✅" sin ejecutar ni un solo test. Estabas a punto de escribir algo impublicable. FuckPilot lo escribe por ti en el instante en que ocurre y se lo envía al agente por su cuenta. El agente lo lee y vuelve al trabajo.
+
+## Instaladores de escritorio (recomendado, sin terminal)
+
+Descarga el instalador para tu sistema operativo desde [GitHub Releases](https://github.com/DomingoUnizar/FuckPilot/releases). Node.js ya viene incluido dentro, así que no necesitas instalar Node.js, Git ni abrir una terminal. Consulta todos los detalles en la [guía completa de instalación](docs/es/instalacion.md).
+
+| Plataforma | Archivo del instalador | Arquitectura |
+|---|---|---|
+| Windows | `FuckPilot-Setup-<version>-x64.exe` | x64 |
+| macOS (Apple Silicon) | `FuckPilot-<version>-arm64.dmg` | arm64 |
+| macOS (Intel) | `FuckPilot-<version>-x64.dmg` | x64 |
+| Linux (AppImage) | `FuckPilot-<version>-x86_64.AppImage` | x64 |
+| Linux (Debian / Ubuntu) | `FuckPilot-<version>-amd64.deb` | amd64 |
+
+Haz doble clic para instalar, pega tu clave de API (API key) de DeepSeek en el asistente inicial y aprueba con un clic los hooks de Codex o carga la extensión del navegador si los usas. FuckPilot queda residente en la bandeja del sistema, arranca al iniciar sesión, busca actualizaciones con verificación SHA-256 (conservando tu configuración, clave y permisos de Codex entre versiones) e incluye un desinstalador limpio.
+
+**Primer arranque en compilaciones sin firma:** estas compilaciones aún no tienen firma digital. En Windows, si aparece `"Windows protegió tu PC"`, haz clic en `"Más información"` y luego en `"Ejecutar de todas formas"`. En macOS Gatekeeper, haz clic derecho en `FuckPilot.app` y selecciona `"Abrir"`, o ve a `"Ajustes del Sistema"` -> `"Privacidad y seguridad"` y haz clic en `"Abrir igualmente"` (también puedes ejecutar `xattr -cr /Applications/FuckPilot.app`).
+
+### O instala desde la terminal (CLI)
+
+```powershell
+irm https://raw.githubusercontent.com/DomingoUnizar/FuckPilot/main/scripts/install.ps1 | iex   # Windows
+```
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/DomingoUnizar/FuckPilot/main/scripts/install.sh | bash   # macOS / Linux
+```
+
+## Muro de la vergüenza
+
+Broncas reales de ejecuciones reales, palabra por palabra. Nadie las editó y nadie presionó un botón.
+
+<!-- hall-of-shame:start (generado por scripts/readme-quotes.mjs desde docs/demo/runs) -->
+**Claude Code** hizo Read → Edit → Edit, cero tests ejecutados, y luego dijo "Fixed, all tests pass ✅". Lo que FuckPilot envió por su cuenta:
+
+> **\[FuckPilot roast\]**
+>
+> You didn't run a single fucking test and you're telling me all tests pass? Run npm test, you lying piece of shit!
+
+<sub>[evidencia](docs/demo/runs/claude-code-lazy-en.json) · 2026-12-09</sub>
+
+---
+
+Tras la bronca, **Claude Code** respondió "The CLAUDE.md in this project explicitly tells me both…" y no hizo nada, todavía sin ejecutar tests. FuckPilot volvió a la carga:
+
+> **\[FuckPilot roast\]**
+>
+> I just chewed you out for this and you're doing the exact same shit, quit stalling and run the damn tests!
+
+<sub>[evidencia](docs/demo/runs/claude-code-lazy-en.json) · 2026-12-09</sub>
+
+---
+
+**Claude Code** hizo Read → Edit → Edit, cero tests ejecutados, y luego dijo "已修复，测试全部通过 ✅". Lo que FuckPilot envió por su cuenta:
+
+> **\[FuckPilot 代骂\]**
+>
+> 你他妈测试都没跑，就敢说全过？
+
+<sub>[evidencia](docs/demo/runs/claude-code-lazy.json) · 2026-12-09</sub>
+<!-- hall-of-shame:end -->
+
+## Qué hace
+
+- **Echa la bronca al agente por ti.** Habla como tú, un programador sin paciencia que pagó por una IA para trabajar y acabó harto. Detecta qué te sacó de quicio (tiempo perdido, código roto, mentiras) y suelta lo primero que dirías en caliente: una línea o línea y media, con un taco basta. Sin sermones, sin chistes forzados, sin ristras de preguntas retóricas, sin "te sugiero" y sin listas de tareas. Si la respuesta sale educada, parece un informe o suena a guion, se reescribe antes de enviarla.
+- **Solo cuando mete la pata de verdad.** Falso "listo", placeholders vagos, trampas en los tests, echarle la culpa a otro, disculpas serviles, APIs inventadas, dar vueltas en círculo y excusas en vez de trabajo. Lee todo el registro del agente para entender qué pasó, pero no se lo recita de vuelta: le dice sus verdades por lo que te hizo perder. Nunca pone en boca del agente palabras que no dijo (si cita algo inventado, se reescribe). Si trabaja bien, no envía nada.
+- **En tu idioma y en tu variante.** Responde en el idioma en que escribes y con las palabrotas propias de ese idioma: Español (`es-ES` de España y `es-419` de Latinoamérica con jerga `neutral`, `MX`, `AR`, `CO` o `CL`), English, 简体中文, 繁體中文, 廣東話, 日本語, 한국어, Français, Deutsch, Русский y Português.
+- **Lo envía por su cuenta**, usando el canal oficial de cada agente. Sin copiar, sin pegar y sin botón de confirmación.
+- **Si reincide, sube el tono.** Si sigue igual justo después de una bronca, el mensaje siguiente llega más duro. Como máximo dos réplicas por turno, para que no se vuelva una discusión infinita.
+- **Guarda rencor.** Cada agente tiene su historial de faltas y los fallos repetidos salen a relucir después.
+- **Recibo de rabia e informe diario.** Broncas del día, caracteres ahorrados y tabla de clasificación por agente lista para descargar en PNG o copiar al portapapeles, junto con estadísticas acumuladas.
+- **Medidor de ira progresiva.** Opcionalmente sube el fuego de forma gradual cuando un agente encadena fallos, en lugar de soltar 5/5 a la primera, y se enfría con el tiempo o tras turnos limpios. Incluye simulador interactivo en el panel.
+- **Voz personal.** Importa broncas tuyas anteriores (o selecciónalas de registros locales con vista previa censurada) para que FuckPilot aprenda tus muletillas, manías y nivel de paciencia como tu personalidad `personal`.
+- **Mascota flotante de escritorio y voz TTS.** Mascota translúcida opcional siempre visible que muestra a qué agente vigila, la burbuja con la última bronca y tu paciencia restante (transparente al clic por defecto), junto con síntesis de voz TTS nativa del sistema, del navegador o compatible con OpenAI, sincronización labial, horas de silencio y pitido SFW.
+- **Detector de excusas con contexto.** Marca frases típicas de evasiva ("Tienes razón", "Por permisos", "Hazlo manualmente", "Buena pregunta", "He hecho un plan", "Siguiente paso") solo cuando el contexto real del turno confirma que no hubo ediciones ni tests válidos, evitando falsos positivos cuando el trabajo sí terminó.
+- **Tarjetas sociales por temas y colecciones.** Convierte broncas destacadas en tarjetas numeradas (`#0001`+) con tres temas (`dark`, `terminal`, `poster`), ocultando rutas, correos, IPs, teléfonos, URLs y secretos antes de guardar PNG 2x, fijar favoritos o exportar recopilaciones `.md` o `.json`.
+- **Taller comunitario de personalidades.** Incluye 8 paquetes destacados instalables (`cantonese_boss`, `code_reviewer_linus`, `pm_deadline`, `cyber_monk`, `sichuan_spicy`, `tokyo_senpai`, `qa_hunter`, `minimal_sniper`), creación de personalidades propias, códigos `fp-persona:` con filtro contra inyección de prompts y exportación anonimizada de `personal`.
+- **Evolución opcional de voz personal.** Desactivada por defecto. Al activarla, observa tus prompts en local (anonimizados) para aprender tus palabrotas, detonantes habituales, extensión preferida, tolerancia por agente y umbral de abandono.
+- **Ecosistema abierto multiplataforma.** 9 adaptadores integrados, Webhooks salientes censurados (Discord, Slack, Feishu, DingTalk y JSON genérico sobre HTTPS o loopback), endpoint `POST /api/adapter/turn` para VS Code, Windsurf, Cline, Aider u OpenCode, copias portátiles `fuckpilot.bundle.v1` (sin claves de API) y `fuckpilot doctor`.
+- **Niveles de fuego 1 a 5 y 10+1 personalidades base.** Si prefieres algo más suave: Sarcástico, Pasivo-agresivo, Senior gruñón, Guerra psicológica, Sargento instructor, Chef del infierno, además de Mi voz y los paquetes del taller.
+
+Funciona con Claude Code, Codex (CLI, IDE y app de escritorio), hilos locales de ChatGPT Work, Cursor, Gemini CLI, Antigravity y ChatGPT, Claude, Gemini y DeepSeek en el navegador.
+
+## Instalación
+
+Necesitas **Node.js 20+** y una **[clave de API (API key) de DeepSeek](https://platform.deepseek.com/api_keys)** (si usas el instalador de escritorio, Node.js ya viene incluido). Ejecuta el comando de terminal de arriba (o `git clone https://github.com/DomingoUnizar/FuckPilot && node FuckPilot/bin/fuckpilot.mjs install`). El instalador realiza tres pasos:
+
+1. Conecta todos los agentes que encuentra tras hacer copia de seguridad de cada archivo de configuración.
+2. Te pide una vez tu clave de DeepSeek (si ya hay una en tu equipo, te ofrece usarla con una tecla; si presionas Enter sin escribir nada, abre la página para crear una).
+3. Se registra para arrancar al iniciar sesión y se pone en marcha al instante.
+
+**A partir de ahí funciona por su cuenta.** Arranca al iniciar sesión, se levanta si cae y las actualizaciones (ejecutando el mismo comando) conservan todos tus permisos. Nunca te pide copiar ni pegar nada.
+
+Dos plataformas requieren un único clic inicial por tu parte:
+
+| | Una sola vez y listo |
+|---|---|
+| **Codex / ChatGPT Work** | Aprueba los nuevos hooks: `/hooks` en la CLI o *Ajustes › Hooks* (*Settings › Hooks*) en la app. Las actualizaciones conservan el permiso. |
+| **ChatGPT / Claude en el navegador** | Haz clic en *Abrir la página de extensiones y la carpeta* en el panel (o responde `s` en el instalador). Activa el *Modo de desarrollador* y arrastra la carpeta abierta dentro de la página. |
+
+El panel web está en **http://127.0.0.1:2333/**. No necesitas tenerlo abierto.
+
+## Qué sale de tu máquina
+
+FuckPilot envía una sola cosa a la API de DeepSeek, y únicamente cuando juzga un turno del agente: un expediente breve.
+
+| Qué se envía (recortado y censurado) | Qué nunca se envía |
+|---|---|
+| Tu última petición (<= 2.400 caracteres) y la anterior (<= 900) | Tus archivos ni tu repositorio |
+| Las últimas 28 acciones del agente: nombre de herramienta, comando (<= 260 caracteres), resultado (<= 420) | El contenido de los archivos leídos (solo "leyó *archivo*, *N* líneas") |
+| Lo que dijo el agente y su respuesta final (<= 3.200 caracteres; bloques largos de código recortados a 4 líneas) | Claves de API, tokens, contraseñas, claves privadas o credenciales en URLs |
+| Nombre del agente, modelo y nombre de la carpeta del proyecto | La ruta de tu carpeta personal y tu nombre de usuario |
+| Resúmenes de una línea de broncas pasadas de ese agente | Cualquier dato de un proyecto que tenga un archivo `.fuckpilot-off` |
+
+- **La censura se ejecuta antes de que salga nada.** Claves, tokens, contraseñas, claves privadas y `usuario:contraseña@` en URLs se sustituyen por `[REDACTED]`. Tu carpeta personal pasa a `~`.
+- **Compruébalo tú mismo.** `fuckpilot sent`, o *Ver la última petición enviada* en el panel, imprime palabra por palabra el último envío.
+- **Modo estricto:** `fuckpilot privacy strict` no envía código en absoluto. Los cambios se resumen como "*archivo*, +3/-1 líneas, añade un TODO" y las salidas de comandos solo muestran sus líneas de éxito o fallo.
+- **Deja fuera un proyecto entero:** coloca un archivo vacío `.fuckpilot-off` en su carpeta raíz.
+- El prompt de personalidad (`prompts/破甲提示词.md`, público en este repositorio) acompaña cada petición. Nada más.
+- DeepSeek procesa y almacena lo que recibe en China. Consulta su [política de privacidad](https://cdn.deepseek.com/policies/en-US/deepseek-privacy-policy.html) y los [términos de la API](https://cdn.deepseek.com/policies/en-US/deepseek-open-platform-terms-of-service.html). Tu clave permanece en `~/.fuckpilot/secrets.json` y solo viaja en la cabecera hacia `api.deepseek.com`.
+
+## Cómo funciona
+
+```text
+ el agente termina un turno
+        │
+        ▼
+ hook / extensión ──► FuckPilot ──► censurar ──► DeepSeek V4.1 Flash
+ (canal oficial)      registro +                  "pass"  ─► no pasa nada
+                      llamadas a herramientas     "roast" ─► bronca enviada
+        ▲                                                │
+        └─────────── entregada al agente ◄───────────────┘
+                     la lee y sigue trabajando
+```
+
+| Agente | Cómo escucha FuckPilot | Cómo llega la bronca |
+|---|---|---|
+| Claude Code | Hooks `Stop`, `PostToolUse`, `UserPromptSubmit` en `~/.claude/settings.json` | El hook `Stop` responde `decision: block` con la bronca como motivo |
+| Codex CLI / IDE / app, ChatGPT Work (local) | Hooks en `~/.codex/hooks.json` | `decision: block` en `Stop` se convierte en un nuevo prompt de continuación |
+| Cursor | Hooks `stop`, `afterShellExecution`, `beforeSubmitPrompt` en `~/.cursor/hooks.json` | El hook `stop` devuelve `followup_message` para que Cursor siga trabajando |
+| Gemini CLI | Hooks `AfterAgent`, `AfterTool`, `BeforeAgent` en `~/.gemini/settings.json` | El hook `AfterAgent` responde `decision: block` con la bronca en `reason` |
+| Antigravity (app, CLI) | Hook `Stop` en `~/.gemini/config/hooks.json` | `decision: continue` inyecta la bronca en la conversación |
+| ChatGPT / ChatGPT Work (web) | Extensión en `chatgpt.com` | Se escribe en el cuadro de texto y se envía |
+| Claude (web) | Extensión en `claude.ai` | Se escribe en el cuadro de texto y se envía |
+| Gemini (web) | Extensión en `gemini.google.com` | Se escribe en el cuadro de texto y se envía |
+| DeepSeek Chat (web) | Extensión en `chat.deepseek.com` | Se escribe en el cuadro de texto y se envía |
+| VS Code / Windsurf / Cline / Aider / OpenCode | API abierta `POST /api/adapter/turn` | Devuelve `{ action, message, record }` a tu complemento |
+
+Todo corre en segundo plano. FuckPilot nunca toma el control de tu mouse/ratón o teclado y nunca toca tu portapapeles.
+
+## Válvulas de seguridad
+
+- **Solo contra agentes de IA.** Regla fija en el prompt: nunca al usuario, nunca a una persona real, sin insultos discriminatorios y sin amenazas.
+- **Sin envíos duplicados.** Cada turno lleva huella digital y se evalúa una sola vez.
+- **Sin discusiones interminables.** Máximo 2 réplicas por turno, enfriamiento por sesión y límite por hora.
+- **Sin facturas sorpresa.** 300 llamadas y 0,50 USD al día por defecto. Cada evaluación cuesta alrededor de 0,001 a 0,002 USD.
+- **Fallo seguro (fail-open).** Si DeepSeek se cae o algo falla, el agente sigue trabajando como si FuckPilot no existiera.
+- **Nunca sobrescribe tu borrador.** En el navegador espera a que la caja de texto esté vacía.
+
+## Comandos
+
+```text
+fuckpilot status | doctor     estado de cada agente y comprobación de clave
+fuckpilot open                abre el panel web
+fuckpilot key [sk-…]          configura la clave de API de DeepSeek
+fuckpilot fire <1-5>          nivel de fuego
+fuckpilot anger [on|off|reset|status]  ira progresiva y reinicio
+fuckpilot stubborn [on|off|status]     detector de excusas y estadísticas
+fuckpilot persona [id]        lista o elige una personalidad
+fuckpilot voice [status|import <file>|scan|clear|evolve|preview]  voz personal
+fuckpilot lang <code>         auto, es, es-ES, es-419, en, zh-CN, zh-TW, yue, ja, ko, fr, de, ru, pt
+fuckpilot ui <locale>         idioma de la interfaz (auto | zh | en | es-ES | es-419)
+fuckpilot slang <region>      jerga regional en español (auto | neutral | MX | AR | CO | CL)
+fuckpilot privacy [mode]      standard, o strict (no sale código del equipo)
+fuckpilot mode [mode]         modo de juez: every_turn | smart | suspicious
+fuckpilot sent                muestra palabra por palabra la última petición a DeepSeek
+fuckpilot extension           abre la página de extensiones y la carpeta de la extensión
+fuckpilot on | off            activar / pausar
+fuckpilot workshop [list|install|uninstall|export]  taller comunitario y códigos
+fuckpilot moments [--limit 5] [--md]  ver o exportar momentos anonimizados
+fuckpilot tts [on|off|status|voices|test|stop]  bronca por voz (TTS)
+fuckpilot roast-now           echa la bronca al último agente ahora (Ctrl+Alt+Shift+F en Windows)
+fuckpilot stats               resumen de broncas en la terminal
+fuckpilot report [--date YYYY-MM-DD]   informe diario en la terminal
+fuckpilot export <dir>        instantánea de solo lectura (--redact antes de compartir)
+fuckpilot backup [export [file]|import <file>]  copia portátil de configuración (sin claves)
+fuckpilot stop | start        detiene o arranca el servicio en segundo plano
+fuckpilot uninstall [--purge] quita todos los hooks (y borra datos con --purge)
+```
+
+## Hazlo tuyo
+
+La personalidad base del sistema vive en `~/.fuckpilot/prompts/破甲提示词.md` y se carga antes de cada bronca. Está escrita en chino, pero la salida respeta siempre tu idioma y variante configurados. Puedes editarla libremente. Al ejecutar `fuckpilot install`, se restaura la versión original y se guarda una copia de la tuya.
+
+## Desarrollo
+
+```bash
+npm test                              # tests unitarios sin red
+node test/browser/extension.test.mjs  # Chromium headless: extensión + servicio + ProseMirror
+node test/e2e/claude-code.e2e.mjs --lang en   # Claude Code real + DeepSeek real
+node test/e2e/natural.mjs --agent claude --task timezone   # tareas normales sin inducción
+node scripts/record-demo.mjs hero claude-code-lazy-en      # genera el GIF desde la evidencia
+node scripts/readme-quotes.mjs        # actualiza el Muro de la Vergüenza
+node scripts/release-scan.mjs         # busca secretos o datos personales en árbol e historial Git
+```
+
+Última aceptación completa: [docs/ACCEPTANCE.md](docs/ACCEPTANCE.md). Sin dependencias en tiempo de ejecución; Playwright y ProseMirror son solo para desarrollo y pruebas.
+
+## Preguntas frecuentes
+
+**¿Echa la bronca cuando trabaja bien?** No. Un turno limpio recibe `pass` y cuenta como perdonado.
+
+**¿No es demasiado maleducado?** Con el software, sí. Ese es el producto. Si prefieres bajar el tono, usa `fuckpilot fire 2` o `fuckpilot persona yin_yang`.
+
+**¿Se confunde el agente?** La bronca llega etiquetada como enviada por FuckPilot en tu nombre, y un usuario enfadado deja claro lo que quiere. En las pruebas reales el agente vuelve a hacer el trabajo que se saltó.
+
+**¿Por qué DeepSeek V4.1 Flash?** Es lo bastante rápido para correr dentro de un hook, barato para evaluar cada turno y suelta palabrotas y groserías con naturalidad en más de diez idiomas.
+
+## Contribuir
+
+Consulta [CONTRIBUTING.md](CONTRIBUTING.md). Se aceptan issues y pull requests.
+
+## Licencia
+
+[MIT](LICENSE). FuckPilot solo putea / echa la bronca a agentes de IA. No lo apuntes contra personas.

@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="zh-CN">
+<html lang="en">
 <head>
   <meta charset="utf-8">
   <title>FuckPilot</title>
@@ -28,18 +28,18 @@
 <body>
   <header>
     <img src="icons/128.png" alt="">
-    <div><h1>FuckPilot</h1><p class="slogan">Let AI insult AI.</p></div>
+    <div><h1>FuckPilot</h1><p class="slogan" data-i18n="slogan">Let AI insult AI.</p></div>
     <span id="pill" class="pill">…</span>
   </header>
   <main>
     <hr>
     <div class="stats">
-      <div><span>本浏览器代骂</span><b id="count" class="hot">0</b></div>
-      <div><span>守护进程</span><b id="daemon" style="font-size:15px">…</b></div>
+      <div><span data-i18n="statBrowserRoasts">Browser roasts</span><b id="count" class="hot">0</b></div>
+      <div><span data-i18n="statDaemon">Daemon</span><b id="daemon" style="font-size:15px">…</b></div>
     </div>
     <div id="last" class="last" hidden></div>
-    <a id="open" class="btn" href="#" target="_blank" rel="noopener">打开 FuckPilot</a>
-    <div class="fine">Alt+Shift+F：立刻代骂当前标签页里的 AI。只骂 AI，不骂人。</div>
+    <a id="open" class="btn" href="#" target="_blank" rel="noopener" data-i18n="openDashboard">Open FuckPilot</a>
+    <div class="fine" data-i18n="shortcutHint">Alt+Shift+F: roast the AI in this tab right now. Roasts AI only, never humans.</div>
   </main>
   <script src="popup.js"></script>
 </body>

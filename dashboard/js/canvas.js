@@ -1,10 +1,15 @@
+import { localize } from '../i18n/core.js';
 import { SWEAR } from './i18n.js';
 
 export const SHARE_THEMES = {
-  dark: { zh: '暗黑', en: 'Dark' },
-  terminal: { zh: '终端', en: 'Terminal' },
-  poster: { zh: '海报', en: 'Poster' },
+  dark: { zh: '暗黑', en: 'Dark', es: 'Oscuro', 'es-ES': 'Oscuro', 'es-419': 'Oscuro' },
+  terminal: { zh: '终端', en: 'Terminal', es: 'Terminal', 'es-ES': 'Terminal', 'es-419': 'Terminal' },
+  poster: { zh: '海报', en: 'Poster', es: 'Póster', 'es-ES': 'Póster', 'es-419': 'Póster' },
 };
+
+export function shareThemeLabel(themeName, locale) {
+  return localize(SHARE_THEMES[themeName] || SHARE_THEMES.dark, locale);
+}
 
 export const SHARE_CANVAS_THEMES = {
   dark: {
@@ -120,7 +125,61 @@ function drawFlameMark(ctx, x, y, scale, strokeColor) {
   ctx.restore();
 }
 
-export function renderDailyReportCanvas(report, { state, t, num, localDateStr }) {
+export function wrapCanvasText(ctx, text, maxW, maxLines = 5) {
+  const out = [];
+  const paragraphs = String(text || '').split(/\r?\n/);
+  for (const para of paragraphs) {
+    if (out.length >= maxLines) break;
+    if (!para) {
+      out.push('');
+      continue;
+    }
+    let cur = '';
+    for (const part of para.split(/(\s+)/)) {
+      if (!part) continue;
+      if (/^\s+$/.test(part)) {
+        if (cur) {
+          if (ctx.measureText(cur + ' ').width <= maxW) cur += ' ';
+          else {
+            out.push(cur.trimEnd());
+            cur = '';
+            if (out.length >= maxLines) break;
+          }
+        }
+        continue;
+      }
+      if (ctx.measureText(cur + part).width <= maxW) {
+        cur += part;
+      } else if (ctx.measureText(part).width <= maxW) {
+        if (cur.trimEnd()) {
+          out.push(cur.trimEnd());
+          if (out.length >= maxLines) { cur = ''; break; }
+        }
+        cur = part;
+      } else {
+        for (const ch of part) {
+          if (cur && ctx.measureText(cur + ch).width > maxW) {
+            out.push(cur.trimEnd());
+            cur = ch;
+            if (out.length >= maxLines) { cur = ''; break; }
+          } else {
+            cur += ch;
+          }
+        }
+        if (out.length >= maxLines) break;
+      }
+    }
+    if (cur.trimEnd() && out.length < maxLines) out.push(cur.trimEnd());
+  }
+  return out.length ? out.slice(0, maxLines) : ['—'];
+}
+
+function parseYmdDate(ymd) {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(ymd || ''));
+  return m ? new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]), 12, 0, 0) : new Date(ymd);
+}
+
+export function renderDailyReportCanvas(report, { state, t, num, formatDate, localDateStr }) {
   const W = 1040;
   const agents = (Array.isArray(report.agents) ? report.agents : []).slice(0, 10);
   const rowH = 54;
@@ -150,8 +209,9 @@ export function renderDailyReportCanvas(report, { state, t, num, localDateStr })
 
   const todayStr = state?.dailyReport?.date || localDateStr(state?.now);
   const isToday = report.date === todayStr;
-  const heading = isToday ? t('reportHeadingToday') : t('reportHeadingDate', { d: report.date });
-  const sub = report.roasts > 0 ? `${report.date} · ${t('reportRealStats')}` : `${report.date} · ${t('reportEmptySub')}`;
+  const displayDate = formatDate ? formatDate(parseYmdDate(report.date), { dateStyle: 'medium' }) : report.date;
+  const heading = isToday ? t('reportHeadingToday') : t('reportHeadingDate', { d: displayDate });
+  const sub = report.roasts > 0 ? `${displayDate} · ${t('reportRealStats')}` : `${displayDate} · ${t('reportEmptySub')}`;
 
   ctx.fillStyle = '#f2f2f3';
   ctx.font = font(800, 38);
@@ -206,7 +266,7 @@ export function renderDailyReportCanvas(report, { state, t, num, localDateStr })
       ctx.fillStyle = '#f2f2f3';
       ctx.font = font(700, 24);
       ctx.textAlign = 'right';
-      ctx.fillText(String(count), W - 96, ry + 24);
+      ctx.fillText(num(count), W - 96, ry + 24);
     });
     ctx.textAlign = 'left';
   } else {
@@ -234,7 +294,7 @@ export function renderDailyReportCanvas(report, { state, t, num, localDateStr })
   return c;
 }
 
-export function renderShareCardCanvas(card, themeName, { lang, censor, t, pick }) {
+export function renderShareCardCanvas(card, themeName, { censor, t, pick, num }) {
   const th = SHARE_CANVAS_THEMES[themeName] || SHARE_CANVAS_THEMES.dark;
   const W = 1040;
   const c = document.createElement('canvas');
@@ -245,22 +305,10 @@ export function renderShareCardCanvas(card, themeName, { lang, censor, t, pick }
   const font = (w, px) => `${w} ${px}px ${family}`;
   const wrap = (text, maxW, px, weight = 500, maxLines = 5) => {
     ctx.font = font(weight, px);
-    const out = [];
-    let cur = '';
-    for (const ch of String(text || '')) {
-      if (ch === '\n' || ctx.measureText(cur + ch).width > maxW) {
-        out.push(cur);
-        cur = ch === '\n' ? '' : ch;
-        if (out.length >= maxLines) break;
-      } else {
-        cur += ch;
-      }
-    }
-    if (cur && out.length < maxLines) out.push(cur);
-    return out.length ? out : ['—'];
+    return wrapCanvasText(ctx, text, maxW, maxLines);
   };
 
-  const agentLines = wrap(maskCanvasText(card.agentQuote || (lang === 'en' ? '(No quote captured)' : '（未抓取到原话）'), censor), W - 240, 26, 500, 4);
+  const agentLines = wrap(maskCanvasText(card.agentQuote || t('shareNoQuote'), censor), W - 240, 26, 500, 4);
   const roastLines = wrap(maskCanvasText(card.roast || '', censor), W - 240, 28, 700, 5);
   const agentBoxH = 68 + agentLines.length * 38;
   const roastBoxH = 68 + roastLines.length * 40;
@@ -321,7 +369,7 @@ export function renderShareCardCanvas(card, themeName, { lang, censor, t, pick }
   roastLines.forEach((line, i) => ctx.fillText(line, 120, roastY + 74 + i * 40));
 
   const boxW = (W - 204) / 2;
-  const wasted = card.wastedLabel ? pick(card.wastedLabel) : (lang === 'en' ? `${card.wastedMinutes || 1} min` : `${card.wastedMinutes || 1} 分钟`);
+  const wasted = card.wastedLabel ? pick(card.wastedLabel) : t('shareWastedMinutes', { n: num(card.wastedMinutes || 1) });
   roundRect(92, metricsY, boxW, 102, 18, th.metricBg, th.metricBorder, 1.5);
   ctx.fillStyle = th.metricLabel;
   ctx.font = font(500, 18);
@@ -347,7 +395,7 @@ export function renderShareCardCanvas(card, themeName, { lang, censor, t, pick }
 
   ctx.fillStyle = th.footLeft;
   ctx.font = font(600, 19);
-  ctx.fillText('Automate everything. Even your rage.', 92, H - 68);
+  ctx.fillText(t('shareFooterSlogan'), 92, H - 68);
   ctx.textAlign = 'right';
   ctx.fillStyle = th.footRight;
   ctx.font = font(500, 18);
@@ -357,7 +405,7 @@ export function renderShareCardCanvas(card, themeName, { lang, censor, t, pick }
   return c;
 }
 
-export function renderBoardShareCanvas(state, { lang, t, num, crimeName, slogan }) {
+export function renderBoardShareCanvas(state, { t, num, crimeName, slogan }) {
   const s = state.stats;
   const best = s.best;
   const W = 900;
@@ -366,13 +414,7 @@ export function renderBoardShareCanvas(state, { lang, t, num, crimeName, slogan 
   const font = (w, px) => `${w} ${px}px -apple-system, "Segoe UI", "PingFang SC", "Microsoft YaHei UI", sans-serif`;
   const wrap = (text, max, px) => {
     ctx.font = font(500, px);
-    const out = [];
-    let cur = '';
-    for (const ch of String(text)) {
-      if (ch === '\n' || ctx.measureText(cur + ch).width > max) { out.push(cur); cur = ch === '\n' ? '' : ch; } else cur += ch;
-    }
-    if (cur) out.push(cur);
-    return out.slice(0, 7);
+    return wrapCanvasText(ctx, text, max, 7);
   };
   const quote = best?.roast ? wrap(best.roast, W - 200, 32) : [];
   const H = 640 + quote.length * 48;
@@ -389,17 +431,17 @@ export function renderBoardShareCanvas(state, { lang, t, num, crimeName, slogan 
   ctx.fillText('FuckPilot', 170, 140);
   ctx.fillStyle = '#8a8a90';
   ctx.font = font(500, 24);
-  ctx.fillText(slogan || 'Automate everything. Even your rage.', 172, 180);
+  ctx.fillText(slogan || t('shareFooterSlogan'), 172, 180);
   const stats = [
     [t('statToday'), num(s.today.delivered), '#e5484d'],
-    [lang === 'zh' ? '累计代骂' : 'Roasts sent', num(s.totals.delivered), '#111113'],
+    [t('boardTotalRoasts'), num(s.totals.delivered), '#111113'],
     [t('statTyped'), num(s.totals.charsSaved), '#111113'],
   ];
   stats.forEach(([label, value, color], i) => {
     const x = 100 + i * 250;
     ctx.fillStyle = '#8a8a90';
     ctx.font = font(500, 24);
-    ctx.fillText(label, x, 270);
+    ctx.fillText(label, x, 270, 235);
     ctx.fillStyle = color;
     ctx.font = font(800, 64);
     ctx.fillText(value, x, 345);
@@ -415,13 +457,7 @@ export function renderBoardShareCanvas(state, { lang, t, num, crimeName, slogan 
   }
   ctx.fillStyle = '#8a8a90';
   ctx.font = font(500, 22);
-  ctx.fillText(
-    lang === 'zh'
-      ? '只骂 AI，不骂人。· github.com/DomingoUnizar/FuckPilot'
-      : 'Only roasts AIs. Never humans. · github.com/DomingoUnizar/FuckPilot',
-    100,
-    H - 80
-  );
+  ctx.fillText(`${t('footer')} · github.com/DomingoUnizar/FuckPilot`, 100, H - 80);
   return c;
 }
 

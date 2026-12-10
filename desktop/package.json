@@ -1,6 +1,6 @@
 {
   "name": "fuckpilot-desktop",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "private": true,
   "description": "Desktop installer and system tray shell for FuckPilot",
   "homepage": "https://github.com/DomingoUnizar/FuckPilot",

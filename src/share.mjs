@@ -3,11 +3,13 @@ import path from 'node:path';
 import { scrub } from './privacy.mjs';
 import { ADAPTER_NAMES, CRIMES } from './catalog.mjs';
 import { SLOGANS } from './brand.mjs';
+import { localize, normalizeUiLocale } from './i18n/index.mjs';
+import { serverT } from './i18n/server.mjs';
 
 export const SHARE_THEMES = {
-  dark: { id: 'dark', name: { zh: '暗黑经典', en: 'Classic Dark' } },
-  terminal: { id: 'terminal', name: { zh: '终端极客', en: 'Terminal Geek' } },
-  poster: { id: 'poster', name: { zh: '烈焰海报', en: 'Flame Poster' } },
+  dark: { id: 'dark', name: { zh: '暗黑经典', en: 'Classic Dark', es: 'Oscuro clásico' } },
+  terminal: { id: 'terminal', name: { zh: '终端极客', en: 'Terminal Geek', es: 'Terminal hacker' } },
+  poster: { id: 'poster', name: { zh: '烈焰海报', en: 'Flame Poster', es: 'Póster en llamas' } },
 };
 
 const REPO_URL_RE = /^https?:\/\/(?:www\.)?github\.com\/DomingoUnizar\/FuckPilot\b/i;
@@ -20,7 +22,42 @@ const POSIX_ABS_PATH_RE = /(?:~|\/(?:Users|home|var|etc|opt|srv|root|tmp|mnt|Vol
 
 const escapeRe = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
-export function redactForSocial(text, { literals = [], project = '', home } = {}) {
+function redactionTags(locale) {
+  const loc = String(locale || '').trim().toLowerCase();
+  if (loc.startsWith('es')) {
+    return {
+      url: '[enlace censurado]',
+      email: '[correo censurado]',
+      ip: '[IP censurada]',
+      phone: '[teléfono censurado]',
+      path: '[ruta censurada]',
+      project: '[proyecto]',
+    };
+  }
+  if (loc.startsWith('en')) {
+    return {
+      url: '[redacted link]',
+      email: '[redacted email]',
+      ip: '[redacted IP]',
+      phone: '[redacted phone]',
+      path: '[redacted path]',
+      project: '[project]',
+    };
+  }
+  return {
+    url: '[链接已脱敏]',
+    email: '[邮箱已脱敏]',
+    ip: '[IP已脱敏]',
+    phone: '[号码已脱敏]',
+    path: '[路径已脱敏]',
+    project: '[项目]',
+  };
+}
+
+export function redactForSocial(text, optsOrLocale = {}) {
+  const opts = typeof optsOrLocale === 'string' ? { locale: optsOrLocale } : (optsOrLocale || {});
+  const { literals = [], project = '', home, locale } = opts;
+  const tags = redactionTags(locale);
   const raw = String(text ?? '');
   let redactedCount = 0;
 
@@ -36,32 +73,32 @@ export function redactForSocial(text, { literals = [], project = '', home } = {}
   s = s.replace(URL_RE, (m) => {
     if (REPO_URL_RE.test(m)) return m;
     redactedCount++;
-    return '[链接已脱敏]';
+    return tags.url;
   });
 
   s = s.replace(EMAIL_RE, () => {
     redactedCount++;
-    return '[邮箱已脱敏]';
+    return tags.email;
   });
 
   s = s.replace(IPV4_RE, () => {
     redactedCount++;
-    return '[IP已脱敏]';
+    return tags.ip;
   });
 
   s = s.replace(PHONE_RE, () => {
     redactedCount++;
-    return '[号码已脱敏]';
+    return tags.phone;
   });
 
   s = s.replace(WIN_ABS_PATH_RE, () => {
     redactedCount++;
-    return '[路径已脱敏]';
+    return tags.path;
   });
 
   s = s.replace(POSIX_ABS_PATH_RE, () => {
     redactedCount++;
-    return '[路径已脱敏]';
+    return tags.path;
   });
 
   const proj = String(project || '').trim();
@@ -69,7 +106,7 @@ export function redactForSocial(text, { literals = [], project = '', home } = {}
     const projRe = new RegExp(escapeRe(proj), 'gi');
     s = s.replace(projRe, () => {
       redactedCount++;
-      return '[项目]';
+      return tags.project;
     });
   }
 
@@ -102,23 +139,24 @@ export function formatWastedMinutes(record) {
   return { minutes, exactSec: null, estimated: true };
 }
 
-function buildCard(r, serial, { pinnedSet } = {}) {
+function buildCard(r, serial, { pinnedSet, lang } = {}) {
   const tag = '#' + String(serial).padStart(4, '0');
   const project = r.cwd ? path.basename(String(r.cwd).replace(/[\\/]+$/, '')) : '';
   const rawQuote = r.claim || r.evidence || r.summary || '';
-  const q = redactForSocial(rawQuote, { project });
-  const rst = redactForSocial(r.roast, { project });
+  const redactOpts = lang ? { project, locale: lang } : { project };
+  const q = redactForSocial(rawQuote, redactOpts);
+  const rst = redactForSocial(r.roast, redactOpts);
   const wasted = formatWastedMinutes(r);
   const m = wasted.minutes;
-  const wastedLabel = { zh: `${m} 分钟`, en: `${m} min` };
+  const wastedLabel = { zh: `${m} 分钟`, en: `${m} min`, es: `${m} min` };
   const agentName = r.agentName || ADAPTER_NAMES[r.adapter] || r.adapter || 'AI';
   const crimes = Array.isArray(r.crimes) ? r.crimes : [];
   const stubbornness = Array.isArray(r.stubbornness)
     ? r.stubbornness.map((item) => {
         if (!item || typeof item !== 'object') return item;
         const next = { ...item };
-        if (next.matchedPhrase != null) next.matchedPhrase = redactForSocial(next.matchedPhrase, { project }).text;
-        if (next.contextReason != null) next.contextReason = redactForSocial(next.contextReason, { project }).text;
+        if (next.matchedPhrase != null) next.matchedPhrase = redactForSocial(next.matchedPhrase, redactOpts).text;
+        if (next.contextReason != null) next.contextReason = redactForSocial(next.contextReason, redactOpts).text;
         return next;
       })
     : [];
@@ -126,8 +164,20 @@ function buildCard(r, serial, { pinnedSet } = {}) {
   const pinned = pinnedSet ? pinnedSet.has(r.id) : false;
   const redactedCount = q.redactedCount + rst.redactedCount;
   const slogan = SLOGANS[0]?.en || 'Automate everything. Even your rage.';
+  const sloganEs = SLOGANS[0]?.es || slogan;
   const crimeTextZh = crimes.map((c) => CRIMES[c]?.zh || c).join(' · ');
   const crimeTextEn = crimes.map((c) => CRIMES[c]?.en || c).join(' · ');
+  const crimeTextEsES = crimes.map((c) => localize(CRIMES[c], 'es-ES') || c).join(' · ');
+  const crimeTextEs419 = crimes.map((c) => localize(CRIMES[c], 'es-419') || c).join(' · ');
+
+  const esCard = (titlePrefix, crimeText, timeLine) => [
+    `${titlePrefix} ${tag} · ${agentName}${crimeText ? ` [${crimeText}]` : ''}`,
+    q.text ? `🤖 IA: "${q.text}"` : '',
+    `🔥 FuckPilot: "${rst.text}"`,
+    timeLine,
+    sloganEs,
+    'github.com/DomingoUnizar/FuckPilot',
+  ].filter(Boolean).join('\n');
 
   const shareText = {
     zh: [
@@ -146,6 +196,9 @@ function buildCard(r, serial, { pinnedSet } = {}) {
       slogan,
       'github.com/DomingoUnizar/FuckPilot',
     ].filter(Boolean).join('\n'),
+    es: esCard('Registro de broncas', crimeTextEsES, `⏱️ Te ha hecho perder ${m} min | ⌨️ Has escrito 0 caracteres`),
+    'es-ES': esCard('Registro de broncas', crimeTextEsES, `⏱️ Te ha hecho perder ${m} min | ⌨️ Has escrito 0 caracteres`),
+    'es-419': esCard('Registro de puteadas', crimeTextEs419, `⏱️ Te hizo perder ${m} min | ⌨️ Escribiste 0 caracteres`),
   };
 
   return {
@@ -173,69 +226,68 @@ function buildCard(r, serial, { pinnedSet } = {}) {
   };
 }
 
-function chronologicalRoasts(records = [], { pinnedIds = [] } = {}) {
+function chronologicalRoasts(records = [], { pinnedIds = [], lang } = {}) {
   const pinnedSet = new Set(Array.isArray(pinnedIds) ? pinnedIds.map((id) => String(id || '').trim()).filter(Boolean) : []);
   return (records || [])
     .filter((r) => r && r.verdict === 'roast' && r.source !== 'preview' && r.roast)
     .map((r, idx) => ({ r, idx }))
     .sort((a, b) => (a.r.ts || 0) - (b.r.ts || 0) || a.idx - b.idx)
-    .map(({ r }, i) => buildCard(r, i + 1, { pinnedSet }));
+    .map(({ r }, i) => buildCard(r, i + 1, { pinnedSet, lang }));
 }
 
-export function buildShareCards(records = [], { limit = 12, pinnedIds = [], filter = 'all' } = {}) {
-  let cards = chronologicalRoasts(records, { pinnedIds });
+export function buildShareCards(records = [], { limit = 12, pinnedIds = [], filter = 'all', lang } = {}) {
+  let cards = chronologicalRoasts(records, { pinnedIds, lang });
   if (filter === 'pinned') cards = cards.filter((c) => c.pinned);
   else if (filter === 'stubborn') cards = cards.filter((c) => c.hasStubborn);
   cards.sort((a, b) => (b.ts || 0) - (a.ts || 0) || (b.severity || 0) - (a.severity || 0));
   return limit > 0 ? cards.slice(0, limit) : cards;
 }
 
-export function buildShareCardForRecord(records = [], recordId, { pinnedIds = [] } = {}) {
+export function buildShareCardForRecord(records = [], recordId, { pinnedIds = [], lang } = {}) {
   if (!recordId) return null;
-  return chronologicalRoasts(records, { pinnedIds }).find((c) => c.id === recordId) || null;
+  return chronologicalRoasts(records, { pinnedIds, lang }).find((c) => c.id === recordId) || null;
 }
 
 export function renderMomentsMarkdown(cards = [], { lang = 'zh' } = {}) {
-  const isEn = String(lang || 'zh').toLowerCase().startsWith('en');
+  const loc = normalizeUiLocale(lang) || 'zh';
+  const t = serverT(loc);
   const list = Array.isArray(cards) ? cards : [];
   const lines = [
-    isEn ? '# FuckPilot · AI Dumb Moments Compilation' : '# FuckPilot · AI 犯蠢名场面合集',
+    t('shareMomentsTitle'),
     '',
-    isEn
-      ? `> ${list.length} redacted moment(s) · Paths, emails, IPs, and secrets stripped automatically.`
-      : `> 共 ${list.length} 条已脱敏名场面 · 路径、邮箱、IP 与密钥已自动打码。`,
+    t('shareMomentsSubtitle', { count: list.length }),
     '',
   ];
 
   if (!list.length) {
-    lines.push(isEn ? '_No matching moments yet._' : '_暂无符合条件的名场面记录。_');
+    lines.push(t('shareMomentsEmpty'));
     return lines.join('\n') + '\n';
   }
 
   for (const card of list) {
     const tag = card.tag || `#${String(card.serial || 0).padStart(4, '0')}`;
-    const agent = redactForSocial(card.agentName || 'AI').text;
-    const pinBadge = card.pinned ? (isEn ? ' · ⭐ Pinned' : ' · ⭐ 已收藏') : '';
+    const agent = redactForSocial(card.agentName || 'AI', loc).text;
+    const pinBadge = card.pinned ? t('shareMomentsPinnedBadge') : '';
     const crimes = Array.isArray(card.crimes) && card.crimes.length
-      ? card.crimes.map((c) => (isEn ? CRIMES[c]?.en : CRIMES[c]?.zh) || c).join(' · ')
+      ? card.crimes.map((c) => localize(CRIMES[c], loc) || c).join(' · ')
       : '';
     const wasted = card.wastedLabel
-      ? (isEn ? card.wastedLabel.en : card.wastedLabel.zh)
-      : (isEn ? `${card.wastedMinutes || 1} min` : `${card.wastedMinutes || 1} 分钟`);
+      ? (localize(card.wastedLabel, loc) || t('shareWastedMin', { m: card.wastedMinutes || 1 }))
+      : t('shareWastedMin', { m: card.wastedMinutes || 1 });
     const when = card.ts ? new Date(card.ts).toISOString().slice(0, 16).replace('T', ' ') : '';
-    const quote = card.agentQuote ? redactForSocial(card.agentQuote).text : '';
-    const roast = redactForSocial(card.roast || '').text;
+    const quote = card.agentQuote ? redactForSocial(card.agentQuote, loc).text : '';
+    const roast = redactForSocial(card.roast || '', loc).text;
 
     lines.push(`## ${tag} · ${agent}${pinBadge}`);
     const meta = [
-      when ? (isEn ? `Time: ${when}` : `时间：${when}`) : '',
-      crimes ? (isEn ? `Crimes: ${crimes}` : `罪名：${crimes}`) : '',
-      card.hasStubborn ? (isEn ? 'Stubbornness detected' : '命中嘴硬话术') : '',
-      isEn ? `Wasted: ${wasted}` : `浪费：${wasted}`,
+      when ? t('shareMomentsTimeLabel', { when }) : '',
+      crimes ? t('shareMomentsCrimesLabel', { crimes }) : '',
+      card.hasStubborn ? t('shareMomentsStubbornBadge') : '',
+      t('shareMomentsWastedLabel', { wasted }),
     ].filter(Boolean);
     lines.push(`- ${meta.join(' | ')}`);
-    if (quote) lines.push(isEn ? `- **AI said:** "${quote}"` : `- **AI 原话：**「${quote}」`);
-    lines.push(isEn ? `- **FuckPilot:** "${roast}"` : `- **FuckPilot 开喷：**「${roast}」`);
+    if (quote) lines.push(t('shareMomentsAiSaidLabel', { quote }));
+    lines.push(t('shareMomentsRoastLabel', { roast }));
     lines.push('');
   }
 

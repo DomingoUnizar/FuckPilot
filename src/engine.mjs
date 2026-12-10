@@ -6,6 +6,7 @@ import { buildEvidence, renderCaseFile } from './evidence.mjs';
 import { judge } from './judge.mjs';
 import { composeMessage } from './prompt.mjs';
 import { resolveLanguage } from './lang.mjs';
+import { resolveSpanish } from './i18n/index.mjs';
 import { optedOut } from './privacy.mjs';
 import { checkGuards, reserveCall, settleCall } from './guard.mjs';
 import { updateState, appendRecord, readRecords, agentKey } from './store.mjs';
@@ -208,6 +209,9 @@ export async function handleTurn(evt, { fetchImpl, timeoutMs } = {}) {
     : Math.min(5, config.fireLevel + (chain > 0 ? chain : 0));
   // the roast speaks the user's language (configured, or detected from what they wrote)
   const lang = resolveLanguage(config, { request: ev.request, earlier: ev.earlier, final: ev.finalMessage });
+  const slang = (lang === 'es' || lang === 'es-ES' || lang === 'es-419')
+    ? resolveSpanish(config, { text: `${ev.request}\n${ev.earlier}\n${ev.finalMessage}` }).slang
+    : 'neutral';
   const turnVoiceContext = formatTurnVoiceContext(voiceProfile, agentName);
   const lengthPreference = config.persona === 'personal' && voiceProfile?.evolution?.observedRants > 0
     ? (voiceProfile.evolution.lengthStats?.style || 'medium')
@@ -228,7 +232,7 @@ export async function handleTurn(evt, { fetchImpl, timeoutMs } = {}) {
 
   let verdict;
   try {
-    verdict = await judge({ config, apiKey, caseFile, fireLevel, effectiveFireLevel: fireLevel, lengthPreference, forced, chase: chain, priorCrimes: history.priorCrimes, lang, anger: projectedAnger, label: agentName, agentName, fetchImpl, timeoutMs });
+    verdict = await judge({ config, apiKey, caseFile, fireLevel, effectiveFireLevel: fireLevel, lengthPreference, forced, chase: chain, priorCrimes: history.priorCrimes, lang, slang, anger: projectedAnger, label: agentName, agentName, fetchImpl, timeoutMs });
   } catch (err) {
     appendLog(fpPaths().hookLog, `judge failed for ${sessionKey}: ${err.message}`);
     updateState((state) => {
@@ -272,6 +276,7 @@ export async function handleTurn(evt, { fetchImpl, timeoutMs } = {}) {
     persona: config.persona,
     language: config.language,
     lang,
+    ...(lang === 'es-ES' || lang === 'es-419' ? { slang } : {}),
     request: oneLine(ev.request, 300),
     claim: oneLine(ev.finalMessage, 300),
     signals: ev.signals.map((s) => s.id),

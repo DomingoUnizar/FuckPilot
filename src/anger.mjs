@@ -2,47 +2,82 @@
 // and on clean turns, and maps current anger (0-100) to a fire level (1-5).
 
 export const PATIENCE_PROFILES = {
-  impatient: { gainMul: 1.35, coolMul: 0.7, zh: '急脾气', en: 'Short fuse' },
-  normal: { gainMul: 1.0, coolMul: 1.0, zh: '普通', en: 'Normal' },
-  patient: { gainMul: 0.7, coolMul: 1.3, zh: '好脾气', en: 'Patient' },
+  impatient: { gainMul: 1.35, coolMul: 0.7, zh: '急脾气', en: 'Short fuse', es: 'Mecha corta' },
+  normal: { gainMul: 1.0, coolMul: 1.0, zh: '普通', en: 'Normal', es: 'Normal' },
+  patient: { gainMul: 0.7, coolMul: 1.3, zh: '好脾气', en: 'Patient', es: 'Paciente' },
 };
 
 export const ANGER_STAGES = [
   {
     min: 0,
     fireLevel: 1,
-    label: { zh: '心平气和', en: 'Calm' },
-    sample: { zh: '目前风平浪静，智能体还没惹毛你。', en: 'All quiet. The agent has not ticked you off yet.' },
+    label: { zh: '心平气和', en: 'Calm', es: 'Tranquilo' },
+    sample: {
+      zh: '目前风平浪静，智能体还没惹毛你。',
+      en: 'All quiet. The agent has not ticked you off yet.',
+      es: 'Todo en calma. El agente todavía no te ha sacado de quicio.',
+      'es-419': 'Todo en calma. El agente todavía no te sacó de quicio.',
+    },
   },
   {
     min: 20,
     fireLevel: 1,
-    label: { zh: '有点皱眉', en: 'Mildly Annoyed' },
-    sample: { zh: '嗯？测试跑了没就说好了？', en: 'Wait, did you even run the tests before calling it done?' },
+    label: { zh: '有点皱眉', en: 'Mildly Annoyed', es: 'Algo molesto' },
+    sample: {
+      zh: '嗯？测试跑了没就说好了？',
+      en: 'Wait, did you even run the tests before calling it done?',
+      es: '¿Perdona? ¿Ya ejecutaste los tests antes de darlo por listo?',
+      'es-ES': '¿Perdona? ¿Has pasado los tests antes de darlo por listo?',
+      'es-419': 'Espera, ¿corriste los tests antes de decir que ya quedó?',
+    },
   },
   {
     min: 40,
     fireLevel: 2,
-    label: { zh: '失去耐心', en: 'Losing Patience' },
-    sample: { zh: '又跳过测试直接交差，能不能长点心？', en: 'Skipping the tests again? Come on.' },
+    label: { zh: '失去耐心', en: 'Losing Patience', es: 'Sin paciencia' },
+    sample: {
+      zh: '又跳过测试直接交差，能不能长点心？',
+      en: 'Skipping the tests again? Come on.',
+      es: '¿Otra vez saltándote los tests? No me fastidies.',
+      'es-ES': '¿Otra vez saltándote los tests? No me jodas.',
+      'es-419': '¿Otra vez saltándote los tests? No manches.',
+    },
   },
   {
     min: 60,
     fireLevel: 3,
-    label: { zh: '火上来了', en: 'Pissed Off' },
-    sample: { zh: '你他妈怎么还没跑测试？', en: 'Why the hell have you still not run the tests?' },
+    label: { zh: '火上来了', en: 'Pissed Off', es: 'Cabreado', 'es-419': 'Encabronado' },
+    sample: {
+      zh: '你他妈怎么还没跑测试？',
+      en: 'Why the hell have you still not run the tests?',
+      es: '¿Cómo es posible que todavía no hayas ejecutado los tests?',
+      'es-ES': '¿Pero cómo coño no has pasado todavía los tests?',
+      'es-419': '¿Cómo mierda todavía no corriste los tests?',
+    },
   },
   {
     min: 80,
     fireLevel: 4,
-    label: { zh: '暴走边缘', en: 'Furious' },
-    sample: { zh: '刚说完你还是不跑测试，你他妈耳朵长着出气的？', en: 'I just told you and you still skipped the damn tests?' },
+    label: { zh: '暴走边缘', en: 'Furious', es: 'Furioso' },
+    sample: {
+      zh: '刚说完你还是不跑测试，你他妈耳朵长着出气的？',
+      en: 'I just told you and you still skipped the damn tests?',
+      es: 'Te lo acabo de decir y sigues pasando de los malditos tests.',
+      'es-ES': 'Te lo acabo de decir y te pasas los putos tests por el forro.',
+      'es-419': 'Te lo acabo de decir y te volviste a saltar los putos tests.',
+    },
   },
   {
     min: 100,
     fireLevel: 5,
-    label: { zh: '彻底破防', en: 'Full Meltdown' },
-    sample: { zh: '操，三次了测试一眼不看就敢喊全过，滚回去把测试跑绿再说话！', en: 'Fuck, three times in a row without running a single test — run them now!' },
+    label: { zh: '彻底破防', en: 'Full Meltdown', es: 'Desatado' },
+    sample: {
+      zh: '操，三次了测试一眼不看就敢喊全过，滚回去把测试跑绿再说话！',
+      en: 'Fuck, three times in a row without running a single test — run them now!',
+      es: 'Tres veces seguidas sin ejecutar ni un test y diciendo que todo pasa. ¡Ejecútalos ya!',
+      'es-ES': '¡Joder, tres veces seguidas sin pasar ni un puto test y dices que está todo en verde! ¡Pásalos ya!',
+      'es-419': '¡Carajo, tres veces seguidas sin correr ni un puto test y dices que todo pasa! ¡Córrelos ya!',
+    },
   },
 ];
 

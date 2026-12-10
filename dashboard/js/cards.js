@@ -1,7 +1,14 @@
 import { MASCOT_MOODS, renderMascotSvg } from './mascot.js';
-import { ANGER_STAGES_FALLBACK, STUBBORN_FALLBACK, DEMO_SHARE_CARD } from './i18n.js';
+import {
+  ANGER_STAGES_FALLBACK,
+  STUBBORN_FALLBACK,
+  DEMO_SHARE_CARD,
+  pickBrowserVoice,
+  hasSpanishBrowserVoice,
+} from './i18n.js';
 import {
   SHARE_CANVAS_THEMES,
+  shareThemeLabel,
   renderDailyReportCanvas,
   renderShareCardCanvas,
   renderBoardShareCanvas,
@@ -184,7 +191,7 @@ export function renderDesktopApp(ctx) {
       </div>
       ${updateLine ? `<div>${esc(updateLine)}</div>` : ''}
       ${store.updateStatus?.status === 'available' && store.updateStatus.notes ? `<div class="sub" style="margin:0">${esc(String(store.updateStatus.notes).slice(0, 300))}</div>` : ''}
-      ${store.updateDownloading ? `<div class="sub" style="margin:0">${esc(t('dtDownloading'))} ${pct ? `${pct}%` : ''}${speed ? ` · ${esc(speed)}` : ''}</div><div class="gauge"><i style="width:${pct}%"></i></div>` : ''}
+      ${store.updateDownloading ? `<div class="sub" style="margin:0">${esc(t('dtDownloading'))} ${pct ? esc(i18n.formatPercent(pct)) : ''}${speed ? ` · ${esc(speed)}` : ''}</div><div class="gauge"><i style="width:${pct}%"></i></div>` : ''}
       ${store.updateStatus?.status === 'available' ? `<div><button id="dt-download-update" class="btn small" type="button" ${store.updateDownloading ? 'disabled' : ''}>${esc(t('dtDownloadUpdate'))}</button></div>` : ''}
     </div>
     <div class="desktop-actions">
@@ -283,7 +290,7 @@ export async function tryOne(ctx) {
 
 export function renderMain(ctx, flash) {
   const { store, i18n, api, load, save, toast, navigateTo, LIVE, $ } = ctx;
-  const { t, esc, pick, num, bleep, ago } = i18n;
+  const { t, esc, pick, bleep, ago, formatNumber, formatPercent } = i18n;
   const state = store.state;
   const c = state.config;
   const cat = state.catalog;
@@ -296,16 +303,18 @@ export function renderMain(ctx, flash) {
   else { pill.className = 'pill'; pill.textContent = t('paused'); }
 
   const today = state.stats.today;
-  $('#s-today').textContent = num(today.delivered);
-  $('#s-typed').textContent = num(today.charsSaved);
-  $('#s-anger').textContent = today.angerIndex == null ? '—' : `${today.angerIndex}%`;
+  $('#s-today').textContent = formatNumber(today.delivered);
+  $('#s-typed').textContent = formatNumber(today.charsSaved);
+  $('#s-anger').textContent = today.angerIndex == null ? '—' : formatPercent(today.angerIndex);
 
   const m = $('#master');
   m.setAttribute('aria-checked', String(!!c.enabled));
+  m.setAttribute('aria-label', t('auto'));
   m.disabled = ro;
 
   const fire = $('#fire');
   if (document.activeElement !== fire) fire.value = String(c.fireLevel);
+  fire.setAttribute('aria-label', t('fire'));
   fire.disabled = ro;
   paintFire(ctx, Number(fire.value));
   $('#fire-min').textContent = pick(cat.fireLevels[1].name);
@@ -379,7 +388,7 @@ function angerStageFor(state, pct) {
 
 export function updateAngerMeter(ctx) {
   const { store, i18n, LIVE, $ } = ctx;
-  const { t, pick, bleep } = i18n;
+  const { t, pick, bleep, formatPercent } = i18n;
   const state = store.state;
   if (!state) return;
   const liveLevel = Math.min(100, Math.max(0, Number(state.anger?.level) || 0));
@@ -390,10 +399,11 @@ export function updateAngerMeter(ctx) {
   const fireMeta = state.catalog?.fireLevels?.[fireLevel];
   const fireName = fireMeta ? pick(fireMeta.name) : `${fireLevel}/5`;
 
-  $('#anger-pct').textContent = `${pct}%`;
+  $('#anger-pct').textContent = formatPercent(pct);
   $('#anger-bar-fill').style.width = `${pct}%`;
   const sim = $('#anger-sim');
   if (document.activeElement !== sim) sim.value = String(pct);
+  sim.setAttribute('aria-label', t('angerSimHint'));
   sim.style.setProperty('--fill', `${pct}%`);
   $('#anger-sim-live').hidden = !isSim;
   $('#anger-sim-status').textContent = isSim ? t('angerSimMode') : (LIVE ? t('angerLiveMode') : '');
@@ -473,7 +483,7 @@ function renderVoiceCandidates(ctx) {
 
 export function renderVoiceEvolution(ctx) {
   const { store, i18n, api, load, save, toast, LIVE, $ } = ctx;
-  const { t, esc, pick, bleep } = i18n;
+  const { t, esc, pick, bleep, formatNumber, formatPercent } = i18n;
   const host = $('#voice-evolution');
   const state = store.state;
   if (!host || !state) return;
@@ -499,17 +509,17 @@ export function renderVoiceEvolution(ctx) {
       const swearChips = Object.entries(evo.swears || {})
         .sort((a, b) => b[1] - a[1])
         .slice(0, 8)
-        .map(([w, n]) => `<span class="voice-chip">${bleep(w)} <em>×${n}</em></span>`);
+        .map(([w, n]) => `<span class="voice-chip">${bleep(w)} <em>×${esc(formatNumber(n))}</em></span>`);
       const catchChips = Object.entries(evo.catchphrases || {})
         .sort((a, b) => b[1] - a[1])
         .slice(0, 8)
-        .map(([w, n]) => `<span class="voice-chip">${esc(w)} <em>×${n}</em></span>`);
+        .map(([w, n]) => `<span class="voice-chip">${esc(w)} <em>×${esc(formatNumber(n))}</em></span>`);
       const allChips = [...swearChips, ...catchChips].slice(0, 12).join('');
 
       const triggerTags = Object.entries(evo.triggers || {})
         .sort((a, b) => b[1] - a[1])
         .slice(0, 6)
-        .map(([k, n]) => `<span class="tag">${esc(triggerLabel(k))} · ${n}</span>`)
+        .map(([k, n]) => `<span class="tag">${esc(triggerLabel(k))} · ${esc(formatNumber(n))}</span>`)
         .join('');
 
       const lenStyle = evo.lengthStats?.style || 'short';
@@ -527,7 +537,7 @@ export function renderVoiceEvolution(ctx) {
                 return `<div class="voice-tol-row">
                   <span class="voice-tol-agent" title="${esc(agent)}">${esc(agent)}</span>
                   <span class="voice-tol-track"><i class="${cls}" style="width:${pct}%"></i></span>
-                  <span class="voice-tol-score"><span class="tag grey">${esc(voicePatienceLabel(t, info.patience))}</span><span>${pct}%</span></span>
+                  <span class="voice-tol-score"><span class="tag grey">${esc(voicePatienceLabel(t, info.patience))}</span><span>${esc(formatPercent(pct))}</span></span>
                 </div>`;
               }).join('')}
             </div>
@@ -543,19 +553,19 @@ export function renderVoiceEvolution(ctx) {
         <div class="voice-evo-panel">
           <div class="voice-evo-meta">
             <span id="voice-evolve-stage" class="tag">${esc(stages[stageIdx])}</span>
-            <span>${esc(t('voiceEvolveObserved', { p: observedPrompts, r: observedRants }))}</span>
+            <span>${esc(t('voiceEvolveObserved', { p: formatNumber(observedPrompts), r: formatNumber(observedRants) }))}</span>
           </div>
           ${allChips ? `<div class="voice-evo-block"><span class="voice-evo-label">${esc(t('voiceEvolveSwears'))}</span><div class="voice-chips">${allChips}</div></div>` : ''}
           ${triggerTags ? `<div class="voice-evo-block"><span class="voice-evo-label">${esc(t('voiceEvolveTriggers'))}</span><div class="voice-chips">${triggerTags}</div></div>` : ''}
           <div class="voice-evo-block">
             <span class="voice-evo-label">${esc(t('voiceEvolveLength'))}</span>
-            <span class="voice-evo-val">${esc(t(lenKey, { n: avgChars }))}</span>
+            <span class="voice-evo-val">${esc(t(lenKey, { n: formatNumber(avgChars) }))}</span>
           </div>
           ${tolHtml}
           ${ab.events > 0 ? `
             <div class="voice-evo-block">
               <span class="voice-evo-label">${esc(t('voiceEvolveAbandon'))}</span>
-              <span class="voice-evo-val">${esc(t('voiceEvolveAbandonVal', { n: ab.avgTurnsBeforeQuit || 0, e: ab.events }))}</span>
+              <span class="voice-evo-val">${esc(t('voiceEvolveAbandonVal', { n: formatNumber(ab.avgTurnsBeforeQuit || 0), e: formatNumber(ab.events) }))}</span>
               ${cuesHtml}
             </div>` : ''}
           ${LIVE ? `<div><button id="voice-evolve-reset" class="btn small ghost" type="button">${esc(t('voiceEvolveReset'))}</button></div>` : ''}
@@ -593,13 +603,13 @@ export function renderVoiceEvolution(ctx) {
 
 export function renderVoice(ctx) {
   const { store, i18n, api, load, save, toast, LIVE, $ } = ctx;
-  const { t, esc, bleep } = i18n;
+  const { t, esc, bleep, formatNumber } = i18n;
   renderVoiceEvolution(ctx);
   const state = store.state;
   const vp = state.voiceProfile || null;
   const status = $('#voice-status');
   status.className = `pill${vp ? ' on' : ''}`;
-  status.textContent = vp ? t('voiceTrainedPill', { n: vp.sampleCount || vp.samples?.length || 0 }) : t('voiceUntrainedPill');
+  status.textContent = vp ? t('voiceTrainedPill', { n: formatNumber(vp.sampleCount || vp.samples?.length || 0) }) : t('voiceUntrainedPill');
 
   const body = $('#voice-body');
   const ro = !LIVE;
@@ -621,7 +631,7 @@ export function renderVoice(ctx) {
         ${chips ? `<div class="voice-chips">${chips}</div>` : ''}
         ${habits ? `<ul class="voice-list" aria-label="${esc(t('voiceHabits'))}">${habits}</ul>` : ''}
         ${avoid ? `<ul class="voice-list" aria-label="${esc(t('voiceAvoid'))}">${avoid}</ul>` : ''}
-        ${samples ? `<details class="voice-samples"><summary>${esc(t('voiceSamplesSummary', { n: vp.samples.length }))}</summary><ul>${samples}</ul></details>` : ''}
+        ${samples ? `<details class="voice-samples"><summary>${esc(t('voiceSamplesSummary', { n: formatNumber(vp.samples.length) }))}</summary><ul>${samples}</ul></details>` : ''}
         ${LIVE ? `
           <div class="voice-actions">
             <button id="voice-activate" class="btn small" type="button" ${isPersonal ? 'disabled' : ''}>${esc(isPersonal ? t('voiceActive') : t('voiceUse'))}</button>
@@ -785,15 +795,55 @@ function workshopItems(state) {
   return merged;
 }
 
+export function buildWorkshopLocalized(fields, lang, existing = null) {
+  const baseKey = String(lang || 'en').startsWith('es') ? 'es' : (lang || 'en');
+  const out = existing && typeof existing === 'object' ? { ...existing } : {};
+  for (const [k, v] of Object.entries(fields || {})) {
+    const trimmed = String(v || '').trim();
+    if (trimmed) out[k] = trimmed;
+  }
+  const primary = [baseKey, 'es', 'en', 'zh']
+    .map((k) => String(fields?.[k] || '').trim())
+    .find(Boolean) || '';
+  if (primary && !out[baseKey]) out[baseKey] = primary;
+  if (primary && !out.zh && !out.en) out.en = primary;
+  return out;
+}
+
+export function buildWorkshopPackPayload(ctx, existingPack = null) {
+  const { store, $ } = ctx;
+  const lang = store.lang || 'en';
+  return {
+    id: $('#ws-id').value.trim(),
+    author: $('#ws-author').value.trim() || 'community',
+    name: buildWorkshopLocalized({
+      zh: $('#ws-name-zh')?.value,
+      en: $('#ws-name-en')?.value,
+      es: $('#ws-name-es')?.value,
+    }, lang, existingPack?.name),
+    tagline: buildWorkshopLocalized({
+      zh: $('#ws-tag-zh')?.value,
+      en: $('#ws-tag-en')?.value,
+      es: $('#ws-tag-es')?.value,
+    }, lang, existingPack?.tagline),
+    tags: splitListInput($('#ws-tags').value),
+    style: $('#ws-style').value.trim(),
+    catchphrases: splitListInput($('#ws-catchphrases').value),
+    examples: String($('#ws-examples').value || '').split(/\r?\n/).map((s) => s.trim()).filter(Boolean),
+    avoid: splitListInput($('#ws-avoid').value),
+    rage: $('#ws-rage').getAttribute('aria-checked') === 'true',
+  };
+}
+
 export function renderWorkshop(ctx) {
   const { store, i18n, api, load, save, toast, LIVE, $ } = ctx;
-  const { t, esc, pick } = i18n;
+  const { t, esc, pick, formatNumber } = i18n;
   const card = $('#workshop-card');
   if (!card) return;
   const ro = !LIVE;
   const items = workshopItems(store.state);
   const installedCount = items.filter((p) => p.installed).length;
-  $('#workshop-count').textContent = t('workshopInstalledCount', { n: installedCount });
+  $('#workshop-count').textContent = t('workshopInstalledCount', { n: formatNumber(installedCount) });
 
   const tabCurated = $('#workshop-tab-curated');
   const tabCreate = $('#workshop-tab-create');
@@ -812,6 +862,7 @@ export function renderWorkshop(ctx) {
   const searchEl = $('#workshop-search');
   if (searchEl) {
     searchEl.placeholder = t('workshopSearchPlaceholder');
+    searchEl.setAttribute('aria-label', t('workshopSearchPlaceholder'));
     if (document.activeElement !== searchEl && searchEl.value !== store.workshopSearch) searchEl.value = store.workshopSearch;
   }
   const importInput = $('#workshop-import-input');
@@ -835,7 +886,7 @@ export function renderWorkshop(ctx) {
   const filtered = items.filter((p) => {
     if (store.workshopTag !== 'all' && !(p.tags || []).includes(store.workshopTag)) return false;
     if (!q) return true;
-    const hay = [p.id, p.author, p.name?.zh, p.name?.en, p.tagline?.zh, p.tagline?.en, ...(p.tags || [])]
+    const hay = [p.id, p.author, ...Object.values(p.name || {}), ...Object.values(p.tagline || {}), ...(p.tags || [])]
       .filter(Boolean).join(' ').toLowerCase();
     return hay.includes(q);
   });
@@ -960,23 +1011,34 @@ export function currentReport(store) {
   };
 }
 
+function formatReportDate(i18n, ymd) {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(ymd || ''));
+  if (!m) return String(ymd || '');
+  return i18n.formatDate(new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]), 12, 0, 0), { dateStyle: 'medium' });
+}
+
 export function renderReport(ctx) {
   const { store, i18n, LIVE, $ } = ctx;
-  const { t, esc, num } = i18n;
+  const { t, esc, formatNumber } = i18n;
   const report = currentReport(store);
   const todayStr = store.state?.dailyReport?.date || localDateStr(store.state?.now);
   const dates = store.state?.dailyReport?.availableDates?.length ? store.state.dailyReport.availableDates : [report.date];
   const opts = dates.includes(report.date) ? dates : [report.date, ...dates];
 
   const sel = $('#report-date');
+  sel.setAttribute('aria-label', t('reportTitle'));
   sel.innerHTML = opts
-    .map((d) => `<option value="${esc(d)}" ${d === report.date ? 'selected' : ''}>${esc(d === todayStr ? `${d} · ${t('reportToday')}` : d)}</option>`)
+    .map((d) => {
+      const label = formatReportDate(i18n, d);
+      return `<option value="${esc(d)}" ${d === report.date ? 'selected' : ''}>${esc(d === todayStr ? `${label} · ${t('reportToday')}` : label)}</option>`;
+    })
     .join('');
   sel.disabled = !LIVE;
 
   const isToday = report.date === todayStr;
-  const heading = isToday ? t('reportHeadingToday') : t('reportHeadingDate', { d: report.date });
-  const sub = report.roasts > 0 ? `${report.date} · ${t('reportRealStats')}` : `${report.date} · ${t('reportEmptySub')}`;
+  const displayDate = formatReportDate(i18n, report.date);
+  const heading = isToday ? t('reportHeadingToday') : t('reportHeadingDate', { d: displayDate });
+  const sub = report.roasts > 0 ? `${displayDate} · ${t('reportRealStats')}` : `${displayDate} · ${t('reportEmptySub')}`;
   const agents = Array.isArray(report.agents) ? report.agents : [];
   const maxRoasts = Math.max(1, ...agents.map((a) => Number(a.roasts) || 0));
   const barsHtml = agents.length
@@ -986,7 +1048,7 @@ export function renderReport(ctx) {
         return `<div class="report-bar-row">
           <span class="report-bar-name" title="${esc(a.name)}">${esc(a.name)}</span>
           <span class="report-bar-track"><i style="width:${pct}%"></i></span>
-          <span class="report-bar-count">${count}</span>
+          <span class="report-bar-count">${esc(formatNumber(count))}</span>
         </div>`;
       }).join('')
     : `<p class="report-empty">${esc(t('reportEmptyAgents'))}</p>`;
@@ -999,11 +1061,11 @@ export function renderReport(ctx) {
     <div class="report-hero">
       <div class="report-stat">
         <span class="report-stat-label">${esc(t('reportRoastsLabel'))}</span>
-        <b id="report-roasts-val" class="report-stat-value hot">${esc(t('reportRoastsVal', { n: num(report.roasts) }))}</b>
+        <b id="report-roasts-val" class="report-stat-value hot">${esc(t('reportRoastsVal', { n: formatNumber(report.roasts) }))}</b>
       </div>
       <div class="report-stat">
         <span class="report-stat-label">${esc(t('reportCharsLabel'))}</span>
-        <b id="report-chars-val" class="report-stat-value">${esc(t('reportCharsVal', { c: num(report.charsSaved) }))}</b>
+        <b id="report-chars-val" class="report-stat-value">${esc(t('reportCharsVal', { c: formatNumber(report.charsSaved) }))}</b>
       </div>
     </div>
     <hr class="report-divider">
@@ -1015,14 +1077,26 @@ export function renderReport(ctx) {
 export function saveReportImage(ctx) {
   const { store, i18n } = ctx;
   const report = currentReport(store);
-  const canvas = renderDailyReportCanvas(report, { state: store.state, t: i18n.t, num: i18n.num, localDateStr });
+  const canvas = renderDailyReportCanvas(report, {
+    state: store.state,
+    t: i18n.t,
+    num: i18n.num,
+    formatDate: i18n.formatDate,
+    localDateStr,
+  });
   downloadCanvasPng(canvas, `fuckpilot-daily-report-${report.date}.png`);
 }
 
 export async function copyReportImage(ctx) {
   const { store, i18n, toast } = ctx;
   const report = currentReport(store);
-  const canvas = renderDailyReportCanvas(report, { state: store.state, t: i18n.t, num: i18n.num, localDateStr });
+  const canvas = renderDailyReportCanvas(report, {
+    state: store.state,
+    t: i18n.t,
+    num: i18n.num,
+    formatDate: i18n.formatDate,
+    localDateStr,
+  });
   const ok = await copyCanvasPng(canvas);
   toast(i18n.t(ok ? 'reportCopied' : 'reportCopyFail'), ok ? 'ok' : 'err');
 }
@@ -1030,17 +1104,16 @@ export async function copyReportImage(ctx) {
 // ---------- floating pet card ----------
 export function renderPetCard(ctx) {
   const { store, i18n, LIVE, DESKTOP, $ } = ctx;
-  const { t, esc, bleep } = i18n;
+  const { t, esc, bleep, formatNumber, formatPercent } = i18n;
   const state = store.state;
-  const lang = store.lang;
   const pet = state?.pet || {
     enabled: state?.config?.desktopPet === true,
     clickThrough: state?.config?.desktopPetClickThrough !== false,
     watchingAgent: '',
     patience: Math.max(0, 100 - (Number(state?.anger?.level) || 0)),
     mood: state?.config?.enabled === false ? 'paused' : 'calm',
-    line: lang === 'en' ? 'Watching closely. Do not slack off.' : '盯梢中，敢糊弄就开喷。',
-    subline: lang === 'en' ? 'Waiting for agent activity · 0 roasts today' : '等待智能体开工 · 今日已喷 0 次',
+    line: t('petDefaultLine'),
+    subline: t('petDefaultSubline', { n: formatNumber(0) }),
   };
 
   const enabled = Boolean(pet.enabled);
@@ -1064,7 +1137,7 @@ export function renderPetCard(ctx) {
             <span class="pet-widget-watching">${esc(watching)}</span>
             <span class="pet-widget-pill${clickThrough ? ' is-locked' : ''}">${esc(clickThrough ? t('petClickThroughPill') : t('petDraggablePill'))}</span>
           </div>
-          <p class="pet-widget-line">${bleep(pet.line || (lang === 'en' ? 'Watching closely.' : '盯梢中，敢糊弄就开喷。'))}</p>
+          <p class="pet-widget-line">${bleep(pet.line || t('petDefaultLine'))}</p>
           <p class="pet-widget-subline">${esc(pet.subline || '')}</p>
         </div>
       </div>
@@ -1072,7 +1145,7 @@ export function renderPetCard(ctx) {
       <div class="pet-widget-patience">
         <div class="pet-widget-patience-row">
           <span class="pet-widget-patience-label">${esc(t('petPatience'))}</span>
-          <span class="pet-widget-patience-val${patience <= 40 ? ' is-low' : ''}">${patience}%</span>
+          <span class="pet-widget-patience-val${patience <= 40 ? ' is-low' : ''}">${esc(formatPercent(patience))}</span>
         </div>
         <div class="pet-widget-track" aria-hidden="true"><i style="width:${patience}%"></i></div>
       </div>
@@ -1152,15 +1225,15 @@ export function renderTtsStatusPill(ctx) {
 }
 
 export function paintTtsSliders(ctx, rate, volume) {
-  const { $ } = ctx;
+  const { i18n, $ } = ctx;
   const rEl = $('#tts-rate');
   const vEl = $('#tts-volume');
   if (rEl) rEl.style.setProperty('--fill', `${((rate - 0.5) / 1.5) * 100}%`);
   if (vEl) vEl.style.setProperty('--fill', `${volume}%`);
   const rv = $('#tts-rate-val');
   const vv = $('#tts-volume-val');
-  if (rv) rv.textContent = `${Number(rate).toFixed(2)}x`;
-  if (vv) vv.textContent = `${Math.round(volume)}%`;
+  if (rv) rv.textContent = `${i18n.formatNumber(Number(rate), { minimumFractionDigits: 2, maximumFractionDigits: 2 })}x`;
+  if (vv) vv.textContent = i18n.formatPercent(Math.round(volume));
 }
 
 export function renderTts(ctx) {
@@ -1187,6 +1260,7 @@ export function renderTts(ctx) {
 
   const engSel = $('#tts-engine');
   if (document.activeElement !== engSel) engSel.value = engine;
+  engSel.setAttribute('aria-label', t('ttsEngineLabel'));
   engSel.disabled = ro;
   const engOpts = engSel.options;
   if (engOpts[0]) engOpts[0].textContent = t('ttsEngineSystem');
@@ -1194,6 +1268,7 @@ export function renderTts(ctx) {
   if (engOpts[2]) engOpts[2].textContent = t('ttsEngineCustom');
 
   const voiceSel = $('#tts-voice');
+  voiceSel.setAttribute('aria-label', t('ttsVoiceLabel'));
   const curVoice = tts.voice || 'auto';
   const voiceList = [...store.ttsVoices];
   if (curVoice && !voiceList.some((v) => v.id === curVoice)) {
@@ -1207,14 +1282,17 @@ export function renderTts(ctx) {
 
   const rEl = $('#tts-rate');
   if (document.activeElement !== rEl) rEl.value = String(rate);
+  rEl.setAttribute('aria-label', t('ttsRateLabel'));
   rEl.disabled = ro;
   const vEl = $('#tts-volume');
   if (document.activeElement !== vEl) vEl.value = String(volume);
+  vEl.setAttribute('aria-label', t('ttsVolumeLabel'));
   vEl.disabled = ro;
   paintTtsSliders(ctx, Number(rEl.value), Number(vEl.value));
 
   const sevSel = $('#tts-min-severity');
   if (document.activeElement !== sevSel) sevSel.value = String(minSeverity);
+  sevSel.setAttribute('aria-label', t('ttsMinSeverityLabel'));
   sevSel.disabled = ro;
 
   const bleepBtn = $('#tts-sfw-bleep');
@@ -1231,6 +1309,8 @@ export function renderTts(ctx) {
   const qEnd = $('#tts-quiet-end');
   if (document.activeElement !== qStart) qStart.value = qh.start || '23:00';
   if (document.activeElement !== qEnd) qEnd.value = qh.end || '08:00';
+  qStart.setAttribute('aria-label', t('ttsQuietStart'));
+  qEnd.setAttribute('aria-label', t('ttsQuietEnd'));
   qStart.disabled = ro || !qh.enabled;
   qEnd.disabled = ro || !qh.enabled;
 
@@ -1244,6 +1324,22 @@ export function renderTts(ctx) {
   $('#tts-api-key').disabled = ro;
   $('#tts-key-save').disabled = ro;
   $('#tts-key-status').textContent = tts.hasApiKey ? t('ttsKeySet') : t('ttsKeyUnset');
+
+  const hintEl = $('#tts-variant-hint');
+  if (hintEl) {
+    const isSpanishActive =
+      String(store.lang || '').startsWith('es') ||
+      String(store.state?.config?.language || '').startsWith('es');
+    let showHint = false;
+    if (engSel.value === 'system' && isSpanishActive && store.ttsVoiceForVariant === false) {
+      showHint = true;
+    } else if (engSel.value === 'browser' && isSpanishActive && typeof window !== 'undefined' && window.speechSynthesis) {
+      const bVoices = window.speechSynthesis.getVoices?.() || [];
+      if (!hasSpanishBrowserVoice(bVoices)) showHint = true;
+    }
+    hintEl.hidden = !showHint;
+    hintEl.textContent = showHint ? t('ttsSpanishVoiceMissing') : '';
+  }
 
   $('#tts-test').disabled = ro;
   $('#tts-stop').disabled = ro;
@@ -1303,10 +1399,21 @@ export function handleTtsEvent(ctx, ev) {
           if (ev.lang) u.lang = ev.lang;
           u.rate = Math.min(2, Math.max(0.5, Number(ev.rate) || 1));
           u.volume = Math.min(1, Math.max(0, Number(ev.volume ?? 85) / 100));
+          const voices = window.speechSynthesis.getVoices?.() || [];
           if (ev.voice && ev.voice !== 'auto') {
-            const voices = window.speechSynthesis.getVoices?.() || [];
             const match = voices.find((v) => v.name === ev.voice || v.voiceURI === ev.voice);
             if (match) u.voice = match;
+          } else if (voices.length) {
+            const picked = pickBrowserVoice(voices, {
+              targetLang: ev.lang,
+              uiLocale: store.lang,
+              spanishVariant: store.state?.config?.spanishVariant,
+              spanishSlang: store.state?.config?.spanishSlang,
+            });
+            if (picked) {
+              u.voice = picked;
+              if (!u.lang && picked.lang) u.lang = picked.lang;
+            }
           }
           u.onend = () => {
             if (store.ttsActiveUtterance !== u) return;
@@ -1343,7 +1450,7 @@ function stubbornPatternLabel(i18n, state, item) {
 
 export function renderStubborn(ctx) {
   const { store, i18n, LIVE, $ } = ctx;
-  const { t, esc, pick, bleep } = i18n;
+  const { t, esc, pick, bleep, formatNumber } = i18n;
   const state = store.state;
   const enabled = state?.stubborn?.enabled ?? (state?.config?.stubbornDetector !== false);
   const btn = $('#stubborn-enabled');
@@ -1369,7 +1476,7 @@ export function renderStubborn(ctx) {
           <span class="stubborn-ex">“${esc(pick(p.agentExample))}”</span>
         </div>
         <span class="stubborn-roast">${bleep(pick(p.roastStyle))}</span>
-        <span class="stubborn-hits${hits > 0 ? ' is-nonzero' : ''}">${hits}</span>
+        <span class="stubborn-hits${hits > 0 ? ' is-nonzero' : ''}">${esc(formatNumber(hits))}</span>
       </div>`;
     }).join('')}`;
 }
@@ -1405,21 +1512,21 @@ export function activeShareCard(store) {
 
 export function renderShare(ctx) {
   const { store, i18n, LIVE, $ } = ctx;
-  const { t, esc, pick, bleep } = i18n;
-  const lang = store.lang;
+  const { t, esc, pick, bleep, formatNumber } = i18n;
   const theme = activeShareTheme(store);
   for (const btn of document.querySelectorAll('[data-share-filter]')) {
     btn.setAttribute('aria-pressed', String(btn.dataset.shareFilter === store.shareFilter));
   }
   for (const btn of document.querySelectorAll('[data-share-theme]')) {
     btn.setAttribute('aria-checked', String(btn.dataset.shareTheme === theme));
+    btn.title = shareThemeLabel(btn.dataset.shareTheme, store.lang);
   }
 
   const previewEl = $('#share-preview');
   if (previewEl) previewEl.className = `share-surface theme-${theme}`;
 
   const { card, idx, total } = activeShareCard(store);
-  $('#share-index').textContent = total ? `${idx + 1} / ${total}` : '0 / 0';
+  $('#share-index').textContent = total ? `${formatNumber(idx + 1)} / ${formatNumber(total)}` : `${formatNumber(0)} / ${formatNumber(0)}`;
   $('#share-prev').disabled = total <= 1;
   $('#share-next').disabled = total <= 1;
 
@@ -1440,8 +1547,8 @@ export function renderShare(ctx) {
     return;
   }
 
-  const wasted = card.wastedLabel ? pick(card.wastedLabel) : (lang === 'en' ? `${card.wastedMinutes || 1} min` : `${card.wastedMinutes || 1} 分钟`);
-  const quoteText = card.agentQuote || (lang === 'en' ? '(No quote captured)' : '（未抓取到原话）');
+  const wasted = card.wastedLabel ? pick(card.wastedLabel) : t('shareWastedMinutes', { n: formatNumber(card.wastedMinutes || 1) });
+  const quoteText = card.agentQuote || t('shareNoQuote');
   const brandPrefix = theme === 'terminal' ? '> FuckPilot' : 'FuckPilot';
 
   previewEl.innerHTML = `
@@ -1478,7 +1585,7 @@ export function renderShare(ctx) {
       </div>
     </div>
     <div class="share-footer">
-      <span>Automate everything. Even your rage.</span>
+      <span>${esc(t('shareFooterSlogan'))}</span>
       <span>github.com/DomingoUnizar/FuckPilot</span>
     </div>`;
 }
@@ -1488,10 +1595,10 @@ export function saveShareImage(ctx) {
   const { card } = activeShareCard(store);
   if (!card) return;
   const canvas = renderShareCardCanvas(card, activeShareTheme(store), {
-    lang: store.lang,
     censor: store.censor,
     t: i18n.t,
     pick: i18n.pick,
+    num: i18n.num,
   });
   downloadCanvasPng(canvas, `fuckpilot-moment-${String(card.serial || 'demo').padStart(4, '0')}.png`);
 }
@@ -1501,10 +1608,10 @@ export async function copyShareImage(ctx) {
   const { card } = activeShareCard(store);
   if (!card) return;
   const canvas = renderShareCardCanvas(card, activeShareTheme(store), {
-    lang: store.lang,
     censor: store.censor,
     t: i18n.t,
     pick: i18n.pick,
+    num: i18n.num,
   });
   const ok = await copyCanvasPng(canvas);
   toast(i18n.t(ok ? 'shareCopiedImg' : 'shareCopyImgFail'), ok ? 'ok' : 'err');
@@ -1514,7 +1621,7 @@ export async function copyShareText(ctx) {
   const { store, i18n, toast } = ctx;
   const { card } = activeShareCard(store);
   if (!card) return;
-  const text = card.shareText?.[store.lang] || card.shareText?.zh || card.shareText?.en || '';
+  const text = i18n.pick(card.shareText);
   const ok = await copyTextToClipboard(text);
   toast(i18n.t(ok ? 'shareCopiedText' : 'shareCopyTextFail'), ok ? 'ok' : 'err');
 }
@@ -1524,7 +1631,7 @@ export async function exportShareMarkdown(ctx) {
   let mdText = '';
   if (LIVE) {
     const res = await fetch(`/api/share-cards/export?format=md&filter=${encodeURIComponent(store.shareFilter)}&limit=50&lang=${encodeURIComponent(store.lang)}`, {
-      headers: { 'x-fuckpilot-token': TOKEN },
+      headers: { 'x-fuckpilot-token': TOKEN, 'x-fuckpilot-locale': i18n.intlTag() },
     });
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
     mdText = await res.text();
@@ -1560,9 +1667,14 @@ export async function openShareForRecord(ctx, recordId) {
 // ---------- leaderboard ----------
 export function renderBoard(ctx) {
   const { store, i18n, $ } = ctx;
-  const { t, esc, num, crimeName } = i18n;
+  const { t, esc, formatNumber, formatPercent, crimeName } = i18n;
   const s = store.state.stats;
-  $('#totals').textContent = t('totals', { n: num(s.totals.delivered), c: num(s.totals.charsSaved), m: s.totals.minutesSaved, p: num(s.totals.passes) });
+  $('#totals').textContent = t('totals', {
+    n: formatNumber(s.totals.delivered),
+    c: formatNumber(s.totals.charsSaved),
+    m: formatNumber(s.totals.minutesSaved),
+    p: formatNumber(s.totals.passes),
+  });
   const list = (s.leaderboard || []).filter((b) => b.roasts + b.passes > 0).slice(0, 6);
   const el = $('#board');
   if (!list.length) {
@@ -1570,21 +1682,20 @@ export function renderBoard(ctx) {
     return;
   }
   el.innerHTML = list
-    .map((b, i) => `<li><span class="rank">${i + 1}</span>
+    .map((b, i) => `<li><span class="rank">${esc(formatNumber(i + 1))}</span>
       <div style="min-width:0"><div class="who">${esc(b.agentName || b.adapter)}</div><div class="model">${esc(b.model || t('noModel'))}${b.topCrime ? ` · ${esc(crimeName(b.topCrime))}` : ''}</div>
         <div class="bar" title="${esc(t('dumbRate'))}"><i style="width:${Math.round(b.dumbRate * 100)}%"></i></div></div>
-      <div class="count"><b>${b.roasts}</b><span>${esc(t('roasted'))} · ${Math.round(b.dumbRate * 100)}%</span></div></li>`)
+      <div class="count"><b>${esc(formatNumber(b.roasts))}</b><span>${esc(t('roasted'))} · ${esc(formatPercent(Math.round(b.dumbRate * 100)))}</span></div></li>`)
     .join('');
 }
 
 export function shareBoardImage(ctx) {
   const { store, i18n, slogans } = ctx;
   const canvas = renderBoardShareCanvas(store.state, {
-    lang: store.lang,
     t: i18n.t,
     num: i18n.num,
     crimeName: i18n.crimeName,
-    slogan: slogans()[0]?.en,
+    slogan: i18n.pick(slogans()[0]),
   });
   downloadCanvasPng(canvas, `fuckpilot-${Date.now()}.png`);
 }
@@ -1592,7 +1703,7 @@ export function shareBoardImage(ctx) {
 // ---------- log ----------
 export function renderLog(ctx) {
   const { store, i18n, $ } = ctx;
-  const { t, esc, pick, bleep, ago, crimeName, agentLabel } = i18n;
+  const { t, esc, pick, bleep, ago, crimeName, agentLabel, formatNumber, formatUSD } = i18n;
   const state = store.state;
   const agents = [...new Set(state.recent.map((r) => r.agentName || r.adapter))];
   const chips = [['all', t('all')], ['roast', t('onlyRoasts')], ['pass', t('onlyPasses')], ...agents.map((a) => [`agent:${a}`, a])];
@@ -1628,7 +1739,7 @@ export function renderLog(ctx) {
           ${r.signals?.length ? `<dt>${esc(t('signals'))}</dt><dd>${esc(r.signals.join(', '))}</dd>` : ''}
           <dt>${esc(t('severity'))}</dt><dd>${r.severity ?? 0}/5 · ${esc(t('fire'))} ${r.fireLevel}/5 · ${esc(pick(state.catalog.personas[r.persona]?.name) || '')}</dd>
           ${roast ? `<dt>${esc(t('delivery'))}</dt><dd>${esc(delivery)}</dd>` : ''}
-          <dt>${esc(t('cost'))}</dt><dd>$${(r.costUSD || 0).toFixed(5)} · ${r.latencyMs ? (r.latencyMs / 1000).toFixed(1) + 's' : '—'} · ${esc(agentLabel(r))}</dd>
+          <dt>${esc(t('cost'))}</dt><dd>${esc(formatUSD(r.costUSD || 0))} · ${r.latencyMs ? `${esc(formatNumber(r.latencyMs / 1000, { minimumFractionDigits: 1, maximumFractionDigits: 1 }))}s` : '—'} · ${esc(agentLabel(r))}</dd>
         </dl></details></li>`;
     })
     .join('');
@@ -1681,16 +1792,16 @@ export function renderAgents(ctx) {
 // ---------- ammo & valves ----------
 export function renderAmmo(ctx) {
   const { store, i18n, api, save, toast, navigateTo, LIVE, $ } = ctx;
-  const { t, esc, num, ago } = i18n;
+  const { t, esc, ago, formatNumber, formatUSD } = i18n;
   const state = store.state;
   const b = state.budget;
   const pct = Math.min(100, Math.round(((b.today.costUSD || 0) / b.dailyBudgetUSD) * 100));
   $('#ammo').innerHTML = `
     <div class="kv">
       <span>${esc(t('keyRow'))}</span><span class="mono">${esc(state.key.present ? state.key.masked || '••••' : t('keyMissing'))} ${LIVE && state.key.present ? `<button id="key-replace" class="link-btn" type="button">${esc(t('replace'))}</button>` : ''}</span>
-      <span>${esc(t('calls'))}</span><span>${b.today.calls || 0} / ${b.dailyCallLimit}</span>
-      <span>${esc(t('spend'))}</span><span>$${(b.today.costUSD || 0).toFixed(4)} / $${b.dailyBudgetUSD}</span>
-      <span>${esc(t('tokens'))}</span><span>${num(b.today.inputTokens)} / ${num(b.today.outputTokens)}</span>
+      <span>${esc(t('calls'))}</span><span>${esc(formatNumber(b.today.calls || 0))} / ${esc(formatNumber(b.dailyCallLimit))}</span>
+      <span>${esc(t('spend'))}</span><span>${esc(formatUSD(b.today.costUSD || 0))} / ${esc(formatUSD(b.dailyBudgetUSD))}</span>
+      <span>${esc(t('tokens'))}</span><span>${esc(formatNumber(b.today.inputTokens))} / ${esc(formatNumber(b.today.outputTokens))}</span>
       ${state.counters?.lastError ? `<span>${esc(t('lastError'))}</span><span>${esc(ago(state.counters.lastError.at))} · ${esc(state.counters.lastError.message)}</span>` : ''}
       <span>${esc(t('privacy'))}</span><span><select id="privacy" ${LIVE ? '' : 'disabled'}><option value="standard" ${state.config.privacy !== 'strict' ? 'selected' : ''}>${esc(t('privacyStandard'))}</option><option value="strict" ${state.config.privacy === 'strict' ? 'selected' : ''}>${esc(t('privacyStrict'))}</option></select></span>
     </div>
@@ -1748,15 +1859,39 @@ export function ecoApiSnippet(LIVE) {
 
 export function renderEcosystem(ctx) {
   const { store, i18n, api, save, toast, LIVE, $ } = ctx;
-  const { t, esc } = i18n;
+  const { t, esc, formatNumber } = i18n;
   const state = store.state;
   const card = $('#ecosystem-card');
   if (!card || !state) return;
   const ro = !LIVE;
 
+  const cfg = state.config || {};
+  const uiLangSel = $('#cfg-ui-lang');
+  const esVarSel = $('#cfg-es-variant');
+  const esSlangSel = $('#cfg-es-slang');
+  const esSlangWrap = $('#cfg-es-slang-wrap');
+  if (uiLangSel) {
+    if (document.activeElement !== uiLangSel) uiLangSel.value = cfg.uiLanguage || 'auto';
+    uiLangSel.disabled = ro;
+    uiLangSel.setAttribute('aria-label', t('ecoUiLangLabel'));
+  }
+  if (esVarSel) {
+    if (document.activeElement !== esVarSel) esVarSel.value = cfg.spanishVariant || 'auto';
+    esVarSel.disabled = ro;
+    esVarSel.setAttribute('aria-label', t('ecoEsVariantLabel'));
+  }
+  if (esSlangSel) {
+    if (document.activeElement !== esSlangSel) esSlangSel.value = cfg.spanishSlang || 'auto';
+    esSlangSel.disabled = ro;
+    esSlangSel.setAttribute('aria-label', t('ecoEsSlangLabel'));
+  }
+  if (esSlangWrap) {
+    esSlangWrap.hidden = cfg.spanishVariant === 'es-ES';
+  }
+
   const adapterCount = Array.isArray(state.adapters) ? state.adapters.length : 9;
   const countPill = $('#eco-adapter-count');
-  if (countPill) countPill.textContent = t('ecoAdaptersCount', { n: adapterCount });
+  if (countPill) countPill.textContent = t('ecoAdaptersCount', { n: formatNumber(adapterCount) });
 
   const webhooks = Array.isArray(state.config?.webhooks) ? state.config.webhooks : [];
   const whList = $('#webhook-list');
@@ -1862,10 +1997,10 @@ export function renderEcosystem(ctx) {
           <span class="tag ${r.ok ? 'pass' : ''}">${esc(r.ok ? t('ecoDoctorOk') : t('ecoDoctorWarn'))}</span>
         </div>
         <div class="eco-doctor-grid">
-          <span>${esc(t('ecoDoctorAdapters'))}: <b>${wiredCount} / ${totalAdapters}</b></span>
+          <span>${esc(t('ecoDoctorAdapters'))}: <b>${esc(formatNumber(wiredCount))} / ${esc(formatNumber(totalAdapters))}</b></span>
           <span>${esc(t('ecoDoctorTts'))}: <b>${esc(r.tts?.available ? r.tts.backend : 'none')}</b></span>
-          <span>${esc(t('ecoDoctorWorkshop'))}: <b>${Number(r.workshop?.installedCount || 0)}</b></span>
-          <span>${esc(t('ecoDoctorWebhooks'))}: <b>${Number(r.webhooks?.enabled || 0)} / ${Number(r.webhooks?.total || 0)}</b></span>
+          <span>${esc(t('ecoDoctorWorkshop'))}: <b>${esc(formatNumber(r.workshop?.installedCount || 0))}</b></span>
+          <span>${esc(t('ecoDoctorWebhooks'))}: <b>${esc(formatNumber(r.webhooks?.enabled || 0))} / ${esc(formatNumber(r.webhooks?.total || 0))}</b></span>
           <span>${esc(t('ecoDoctorRedaction'))}: <b>${esc(r.redactionSelfTest?.ok ? t('ecoDoctorPass') : t('ecoDoctorFail'))}</b></span>
           <span>Config: <b>v${esc(r.configVersion ?? '?')}</b></span>
         </div>

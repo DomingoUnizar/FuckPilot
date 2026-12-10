@@ -2,6 +2,21 @@
 
 All notable changes to FuckPilot are documented in this file.
 
+## v1.1.0
+
+### Full Spanish Localization (`es-ES` & `es-419`)
+- Bumped package, desktop shell, and browser extension versions to `1.1.0` (release notes in [`docs/es/novedades-v1.1.0.md`](docs/es/novedades-v1.1.0.md)).
+- **Unified i18n Architecture (`dashboard/i18n/`, `src/i18n/`, `desktop/src/i18n.mjs`)**:
+  - Consolidated locale resolution (`auto | zh | en | es-ES | es-419`), fallback chains (`es-419 -> es -> en`, `es-ES -> es -> en`, zero Chinese fallback for Spanish), `Intl` number/percent/currency/date/relative-time formatting, and country slang mapping (`neutral | MX | AR | CO | CL`) into a single shared `dashboard/i18n/core.js` consumed by dashboard, pet, daemon, CLI, and Electron shell.
+  - Added header `#ui-lang-select` and Settings `#cfg-ui-lang` / `#cfg-es-variant` / `#cfg-es-slang` controls with live config persistence, `x-fuckpilot-locale` localized API/error responses, `:lang(es)` typography, and Latin canvas text wrapping for share cards and daily reports.
+- **Native Regional Spanish Roasting & Persona Workshop**:
+  - Added Spain (`es-ES`) and Latin America (`es-419` + `MX`, `AR` with voseo, `CO`, `CL`) roast rules, tone checks (swear, polite, scripted, dialect-leak, slur, and non-Spanish guards), stubbornness triggers, localized persona styles (`styleByLang`), catchphrase learning, and locale-aware social redaction tags.
+- **Regional Spanish TTS, CLI, Installers, Desktop Shell & Extension**:
+  - Added `es-ES` and `es-419` (country-aware) voice matching across Windows SAPI (`System.Speech`), macOS `say`, Linux `espeak-ng`/`espeak`, browser `speechSynthesis` (with missing-voice hint), cloud TTS accent instructions, and Spanish `"piii"` SFW bleeping.
+  - Localized CLI (`bin/fuckpilot.mjs`, `src/doctor.mjs`, `src/installer.mjs`, `src/hooks.mjs`, new `fuckpilot ui` / `fuckpilot slang` commands), shell installers (`scripts/install.ps1` UTF-8 BOM, `scripts/install.sh`), Electron tray/updater/bootstrap/uninstall dialogs, Windows NSIS (`es_ES` installer language + localized purge prompt), and Chrome/Edge extension `_locales/{en,zh_CN,es,es_419}`.
+- **Spanish Documentation & Promo Assets**:
+  - Added [`README.es.md`](README.es.md), [`docs/es/instalacion.md`](docs/es/instalacion.md), [`docs/es/novedades-v1.1.0.md`](docs/es/novedades-v1.1.0.md), and [`docs/es/promo/`](docs/es/promo/publicaciones.md), plus language switcher links in `README.md` and `README.zh-CN.md`.
+
 ## v1.0.0
 
 ### Commercial Quality & Architecture Optimization

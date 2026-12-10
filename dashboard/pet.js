@@ -1,11 +1,18 @@
+import {
+  normalizeUiLocale,
+  localeFromList,
+  createT,
+  intlTag,
+  formatPercent,
+} from './i18n/core.js';
+import { CATALOGS } from './i18n/index.js';
+import { SWEAR, pickBrowserVoice } from './js/i18n.js';
 import { MASCOT_MOODS, renderMascotSvg } from './js/mascot.js';
 
 const tokenMeta = document.querySelector('meta[name="fp-token"]');
 const TOKEN = tokenMeta && !tokenMeta.content.startsWith('__') ? tokenMeta.content : '';
 const params = new URLSearchParams(location.search);
 const IS_DEMO = params.get('demo') === '1' || !TOKEN;
-
-const SWEAR = /(他妈的|他妈|妈的|我操|卧槽|操你|操(?![作控心练场纵守劳盘])|傻逼|傻[Bb]|煞笔|狗屁|狗日的|鸡巴|尼玛|特么|妈逼|二逼|屌|\bf+u+c+k\w*|\bshit\w*|bullshit|motherf\w*|asshole|\bbitch\w*|\bdamn\w*|\bwtf\b|\bcrap\b)/gi;
 
 const SSE_BACKOFF_MS = [1000, 2000, 5000, 15000];
 const POLL_CONNECTED_MS = 30000;
@@ -17,6 +24,7 @@ const bleep = (text) => esc(text).replace(SWEAR, (m) => `<span class="bleep">${m
 let isSpeaking = false;
 let speakingTimer = null;
 let lastState = null;
+let activeLang = resolveUiLang(null);
 let activeUtterance = null;
 let lastMascotKey = '';
 let lastSpokenLine = '';
@@ -29,19 +37,27 @@ let sseReconnectTimer = null;
 let pollTimer = null;
 let eventSource = null;
 
-function demoPet(lang) {
-  if (lang === 'en') {
-    return {
-      enabled: true,
-      clickThrough: false,
-      watchingAgent: 'Claude Code',
-      patience: 28,
-      anger: 72,
-      mood: 'furious',
-      line: 'Wait, why the hell is this idiot still reading files?',
-      subline: 'Auto-roasting in progress...',
-    };
+const t = createT(CATALOGS, () => activeLang);
+
+function resolveBrowserLocale() {
+  const list = Array.isArray(navigator.languages) && navigator.languages.length
+    ? navigator.languages
+    : [navigator.language].filter(Boolean);
+  return localeFromList(list);
+}
+
+function resolveUiLang(state) {
+  const q = normalizeUiLocale(params.get('lang'));
+  if (q) return q;
+  const cfg = state?.config?.uiLanguage;
+  if (cfg && cfg !== 'auto') {
+    const norm = normalizeUiLocale(cfg);
+    if (norm) return norm;
   }
+  return resolveBrowserLocale();
+}
+
+function demoPet() {
   return {
     enabled: true,
     clickThrough: false,
@@ -49,27 +65,19 @@ function demoPet(lang) {
     patience: 28,
     anger: 72,
     mood: 'furious',
-    line: '不是，这傻逼怎么还在读文件？',
-    subline: '正在自动发送代骂......',
+    line: t('petDemoLine'),
+    subline: t('petDemoSubline'),
   };
-}
-
-function resolveUiLang(state) {
-  const q = params.get('lang');
-  if (q === 'en' || q === 'zh') return q;
-  const cfg = state?.config?.uiLanguage;
-  if (cfg === 'en' || cfg === 'zh') return cfg;
-  return (navigator.language || 'zh').toLowerCase().startsWith('zh') ? 'zh' : 'en';
 }
 
 function render(state) {
   lastState = state;
-  const lang = resolveUiLang(state);
+  activeLang = resolveUiLang(state);
   const censor = localStorage.getItem('fp-censor') === '1';
-  document.documentElement.lang = lang === 'zh' ? 'zh-CN' : 'en';
+  document.documentElement.lang = intlTag(activeLang);
   document.body.classList.toggle('censor', censor);
 
-  const pet = state?.pet || demoPet(lang);
+  const pet = state?.pet || demoPet();
   const mood = MASCOT_MOODS[pet.mood] ? pet.mood : 'calm';
   const patience = Math.max(0, Math.min(100, Math.round(Number(pet.patience ?? 100))));
   const clickThrough = pet.clickThrough !== false;
@@ -88,26 +96,26 @@ function render(state) {
   const speakBar = document.getElementById('pet-speaking');
   const speakText = document.getElementById('pet-speaking-text');
   if (speakBar) speakBar.hidden = !isSpeaking;
-  if (speakText) speakText.textContent = lang === 'en' ? '🔊 Roasting aloud...' : '🔊 正在语音开喷...';
+  if (speakText) {
+    speakText.textContent = t('petSpeakingAloud');
+    speakText.title = speakText.textContent;
+  }
 
   const agent = pet.watchingAgent || '';
   const watchingEl = document.getElementById('pet-watching');
-  if (lang === 'en') {
-    watchingEl.textContent = agent ? `FuckPilot · Watching ${agent}` : 'FuckPilot · Standby';
-  } else {
-    watchingEl.textContent = agent ? `FuckPilot · 正在围观 ${agent}` : 'FuckPilot · 盯梢待命中';
-  }
+  watchingEl.textContent = agent ? t('petWatching', { a: agent }) : t('petStandby');
+  watchingEl.title = watchingEl.textContent;
 
   const dragPill = document.getElementById('pet-drag-pill');
-  dragPill.textContent = clickThrough ? (lang === 'en' ? 'Click-through' : '穿透中') : (lang === 'en' ? 'Draggable' : '可拖动');
+  dragPill.textContent = clickThrough ? t('petClickThroughPill') : t('petDraggablePill');
+  dragPill.title = dragPill.textContent;
   dragPill.classList.toggle('is-locked', clickThrough);
 
-  const fallbackLine = IS_DEMO
-    ? demoPet(lang).line
-    : (lang === 'en' ? 'Watching closely. Do not slack off.' : '盯梢中，敢糊弄就开喷。');
+  const fallbackLine = IS_DEMO ? t('petDemoLine') : t('petDefaultLine');
   const nextLine = (isSpeaking && spokenOverrideText) ? spokenOverrideText : (pet.line || fallbackLine);
   const nextLineKey = `${censor ? '1' : '0'}|${nextLine}`;
   const lineEl = document.getElementById('pet-line');
+  lineEl.title = nextLine;
   if (nextLineKey !== lastLineKey) {
     lastLineKey = nextLineKey;
     lineEl.innerHTML = bleep(nextLine);
@@ -122,13 +130,17 @@ function render(state) {
   }
 
   const subEl = document.getElementById('pet-subline');
-  subEl.textContent = pet.subline || (IS_DEMO ? demoPet(lang).subline : '');
+  subEl.textContent = pet.subline || (IS_DEMO ? t('petDemoSubline') : '');
+  subEl.title = subEl.textContent;
 
-  document.getElementById('pet-patience-label').textContent = lang === 'en' ? 'Patience left' : '耐心剩余';
+  const patienceLabelEl = document.getElementById('pet-patience-label');
+  patienceLabelEl.textContent = t('petPatience');
+  patienceLabelEl.title = patienceLabelEl.textContent;
   const valEl = document.getElementById('pet-patience-val');
-  valEl.textContent = `${patience}%`;
+  valEl.textContent = formatPercent(patience, activeLang);
   valEl.classList.toggle('is-low', patience <= 40);
   document.getElementById('pet-bar').style.width = `${patience}%`;
+  requestAnimationFrame(() => document.body.classList.add('ready'));
 }
 
 async function fetchState() {
@@ -137,7 +149,13 @@ async function fetchState() {
     return;
   }
   try {
-    const res = await fetch('/api/state', { headers: { 'X-FuckPilot-Token': TOKEN }, cache: 'no-store' });
+    const res = await fetch('/api/state', {
+      headers: {
+        'X-FuckPilot-Token': TOKEN,
+        'x-fuckpilot-locale': intlTag(activeLang),
+      },
+      cache: 'no-store',
+    });
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
     const data = await res.json();
     render(data);
@@ -193,15 +211,17 @@ function speakBrowser(ev) {
     if (ev.voice && ev.voice !== 'auto') {
       const match = voices.find((v) => v.name === ev.voice || v.voiceURI === ev.voice);
       if (match) u.voice = match;
-    } else if (ev.lang && voices.length) {
-      const target = String(ev.lang).toLowerCase().replace('_', '-');
-      const prefix = target.split('-')[0];
-      const match = voices.find((v) => String(v.lang || '').toLowerCase().replace('_', '-') === target)
-        || voices.find((v) => {
-          const vl = String(v.lang || '').toLowerCase().replace('_', '-');
-          return vl === prefix || vl.startsWith(`${prefix}-`);
-        });
-      if (match) u.voice = match;
+    } else if (voices.length) {
+      const match = pickBrowserVoice(voices, {
+        targetLang: ev.lang,
+        uiLocale: activeLang,
+        spanishVariant: lastState?.config?.spanishVariant,
+        spanishSlang: lastState?.config?.spanishSlang,
+      });
+      if (match) {
+        u.voice = match;
+        if (!u.lang && match.lang) u.lang = match.lang;
+      }
     }
     u.onend = () => {
       if (activeUtterance !== u) return;

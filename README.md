@@ -4,14 +4,14 @@
 
 <p align="center">You code. AI fucks up. We handle the rest.</p>
 
-<p align="center"><b>English</b> · <a href="README.zh-CN.md">简体中文</a></p>
+<p align="center"><b>English</b> · <a href="README.zh-CN.md">简体中文</a> · <a href="README.es.md">Español</a></p>
 
 <p align="center">
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-green.svg" alt="License: MIT"></a>
   <a href="https://github.com/DomingoUnizar/FuckPilot/releases"><img src="https://img.shields.io/github/v/release/DomingoUnizar/FuckPilot?include_prereleases" alt="Release"></a>
 </p>
 
-<p align="center"><b>Status: v1.0.0.</b> What has been verified, and what hasn't, is in <a href="docs/ACCEPTANCE.md">docs/ACCEPTANCE.md</a>.</p>
+<p align="center"><b>Status: v1.1.0.</b> What has been verified, and what hasn't, is in <a href="docs/ACCEPTANCE.md">docs/ACCEPTANCE.md</a>.</p>
 
 <p align="center">
   <img src="docs/hero.gif" width="880" alt="A real Claude Code run: it says all tests pass without running one; FuckPilot stamps it Fake done and sends a full, filthy roast by itself; the agent argues and gets chased; then it runs npm test and fixes the code">

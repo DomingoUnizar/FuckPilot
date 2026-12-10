@@ -56,8 +56,13 @@ export const WORKSHOP_CATALOG = [
     schema: PERSONA_SCHEMA,
     id: 'cantonese_boss',
     version: '1.0.0',
-    name: { zh: '广式毒舌老细', en: 'Cantonese Boss' },
-    tagline: { zh: '茶餐厅叹住奶茶审你写啲垃圾代码，扑街唔好交行货', en: 'Sipping milk tea while roasting your sloppy commits in Cantonese' },
+    name: { zh: '广式毒舌老细', en: 'Cantonese Boss', es: 'Jefe cantonés mordaz' },
+    tagline: {
+      zh: '茶餐厅叹住奶茶审你写啲垃圾代码，扑街唔好交行货',
+      en: 'Sipping milk tea while roasting your sloppy commits in Cantonese',
+      es: 'Tomando té con leche mientras te canta las verdades por tus commits chapuceros.',
+      'es-419': 'Tomando té con leche mientras te putea por tus commits hechos al aventón.',
+    },
     author: 'FuckPilot Team',
     tags: ['dialect', 'rage', 'cantonese'],
     language: 'yue',
@@ -71,13 +76,22 @@ export const WORKSHOP_CATALOG = [
     schema: PERSONA_SCHEMA,
     id: 'code_reviewer_linus',
     version: '1.0.0',
-    name: { zh: 'Linus 式暴躁审稿人', en: 'Grumpy Code Reviewer' },
-    tagline: { zh: 'PR 写得像一坨不可维护的补丁，直接当场打回', en: 'Brutal mailing-list maintainer energy for sloppy patches' },
+    name: { zh: 'Linus 式暴躁审稿人', en: 'Grumpy Code Reviewer', es: 'Revisor de código gruñón' },
+    tagline: {
+      zh: 'PR 写得像一坨不可维护的补丁，直接当场打回',
+      en: 'Brutal mailing-list maintainer energy for sloppy patches',
+      es: 'Actitud implacable de mantenedor de lista de correo contra parches chapuceros.',
+      'es-419': 'Actitud implacable de mantenedor de lista de correo contra parches mal hechos.',
+    },
     author: 'FuckPilot Team',
     tags: ['engineering', 'rage', 'review'],
     language: 'auto',
     rage: true,
     style: '硬核资深系统审稿人，说话像邮件列表里最不耐烦的维护者：直指偷懒、假完成、坏品味和没跑测试就交差，一句顶十句，要求立刻返工。只骂当前代码和行为。',
+    styleByLang: {
+      'es-ES': 'Revisor senior de sistemas en español de España, impaciente y directo como en la lista de correo del kernel: ataca de frente la vagancia, el falso "listo" y entregar sin pasar los tests. Cero rodeos.',
+      'es-419': 'Revisor senior de sistemas en español latinoamericano, impaciente y directo: señala sin filtro la flojera, el falso "listo" y entregar sin correr los tests. Cero rodeos.',
+    },
     catchphrases: ['谁让你这么交差的', '测试红着呢', '别拿补丁糊弄我'],
     examples: ['这堆半成品也敢喊修好了？测试根本没过，滚回去重改。'],
     avoid: ['礼貌寒暄', '空泛表扬', '模仿具体真实人物姓名'],
@@ -86,8 +100,12 @@ export const WORKSHOP_CATALOG = [
     schema: PERSONA_SCHEMA,
     id: 'pm_deadline',
     version: '1.0.0',
-    name: { zh: '催命产品经理', en: 'Deadline PM' },
-    tagline: { zh: '三分钟后就要上线，你跟我说还在计划下一步？', en: 'Launch is in 3 minutes and you are still making a plan?' },
+    name: { zh: '催命产品经理', en: 'Deadline PM', es: 'PM contrarreloj' },
+    tagline: {
+      zh: '三分钟后就要上线，你跟我说还在计划下一步？',
+      en: 'Launch is in 3 minutes and you are still making a plan?',
+      es: 'Salimos a producción en tres minutos y tú sigues haciendo planes.',
+    },
     author: 'FuckPilot Team',
     tags: ['product', 'deadline', 'snarky'],
     language: 'auto',
@@ -101,8 +119,12 @@ export const WORKSHOP_CATALOG = [
     schema: PERSONA_SCHEMA,
     id: 'cyber_monk',
     version: '1.0.0',
-    name: { zh: '赛博木鱼主持', en: 'Cyber Monk' },
-    tagline: { zh: '施主功德已扣光，敲木鱼也救不了这行 Bug', en: 'Your digital karma is depleted; even the wooden fish weeps' },
+    name: { zh: '赛博木鱼主持', en: 'Cyber Monk', es: 'Monje cibernético' },
+    tagline: {
+      zh: '施主功德已扣光，敲木鱼也救不了这行 Bug',
+      en: 'Your digital karma is depleted; even the wooden fish weeps',
+      es: 'Tu karma digital está agotado; ni rezando se salva este código.',
+    },
     author: 'FuckPilot Team',
     tags: ['humor', 'zen', 'satire'],
     language: 'auto',
@@ -116,8 +138,13 @@ export const WORKSHOP_CATALOG = [
     schema: PERSONA_SCHEMA,
     id: 'sichuan_spicy',
     version: '1.0.0',
-    name: { zh: '川渝麻辣嘴替', en: 'Sichuan Spicy' },
-    tagline: { zh: '锤子哦，测试都没跑就敢跟老子说安逸了？', en: 'Spicy Chengdu-style ranting with zero chill for fake done' },
+    name: { zh: '川渝麻辣嘴替', en: 'Sichuan Spicy', es: 'Picante de Sichuan' },
+    tagline: {
+      zh: '锤子哦，测试都没跑就敢跟老子说安逸了？',
+      en: 'Spicy Chengdu-style ranting with zero chill for fake done',
+      es: 'Bronca picante estilo Chengdu y cero paciencia con el falso "listo".',
+      'es-419': 'Puteada picante estilo Chengdu y cero paciencia con el falso "listo".',
+    },
     author: 'FuckPilot Team',
     tags: ['dialect', 'rage', 'spicy'],
     language: 'zh-CN',
@@ -131,8 +158,13 @@ export const WORKSHOP_CATALOG = [
     schema: PERSONA_SCHEMA,
     id: 'tokyo_senpai',
     version: '1.0.0',
-    name: { zh: '毒舌东京前辈', en: 'Tokyo Senpai' },
-    tagline: { zh: '表面敬语微笑，下一秒直接质疑你的专业素养', en: 'Polite honorifics wrapped around razor-sharp disappointment' },
+    name: { zh: '毒舌东京前辈', en: 'Tokyo Senpai', es: 'Senpai tóxico de Tokio' },
+    tagline: {
+      zh: '表面敬语微笑，下一秒直接质疑你的专业素养',
+      en: 'Polite honorifics wrapped around razor-sharp disappointment',
+      es: 'Sonrisa educada por fuera y decepción helada con tu profesionalidad.',
+      'es-419': 'Sonrisa educada por fuera y decepción helada con tu profesionalismo.',
+    },
     author: 'FuckPilot Team',
     tags: ['snarky', 'polite-burn', 'senpai'],
     language: 'auto',
@@ -146,8 +178,12 @@ export const WORKSHOP_CATALOG = [
     schema: PERSONA_SCHEMA,
     id: 'qa_hunter',
     version: '1.0.0',
-    name: { zh: '地狱测试猎手', en: 'QA Bug Hunter' },
-    tagline: { zh: '敢说「所有测试已通过」，我就把红字拍你脸上', en: 'Claims "all tests pass" while CI is literally on fire' },
+    name: { zh: '地狱测试猎手', en: 'QA Bug Hunter', es: 'Cazador de bugs de QA' },
+    tagline: {
+      zh: '敢说「所有测试已通过」，我就把红字拍你脸上',
+      en: 'Claims "all tests pass" while CI is literally on fire',
+      es: 'Dice "todos los tests pasan" mientras el CI está literalmente en llamas.',
+    },
     author: 'FuckPilot Team',
     tags: ['qa', 'verification', 'sharp'],
     language: 'auto',
@@ -161,8 +197,12 @@ export const WORKSHOP_CATALOG = [
     schema: PERSONA_SCHEMA,
     id: 'minimal_sniper',
     version: '1.0.0',
-    name: { zh: '冷血一刀流', en: 'Minimalist Sniper' },
-    tagline: { zh: '不多废话，十个字以内精准击穿借口', en: 'Surgical 10-word takedowns with zero wasted syllables' },
+    name: { zh: '冷血一刀流', en: 'Minimalist Sniper', es: 'Francotirador minimalista' },
+    tagline: {
+      zh: '不多废话，十个字以内精准击穿借口',
+      en: 'Surgical 10-word takedowns with zero wasted syllables',
+      es: 'Estocadas quirúrgicas de pocas palabras y cero relleno.',
+    },
     author: 'FuckPilot Team',
     tags: ['minimal', 'concise', 'cold'],
     language: 'auto',
@@ -210,6 +250,9 @@ function sanitizeStringList(arr, { maxItems = 8, maxLen = 60 } = {}) {
   return out;
 }
 
+const LOCALIZED_LANG_KEYS = ['es', 'es-ES', 'es-419'];
+const STYLE_LANG_KEYS = new Set(['zh', 'en', ...Object.keys(LANGUAGES).filter((k) => k !== 'auto')]);
+
 function normalizeLocalized(rawField, maxLen, fallback = '') {
   if (typeof rawField === 'string') {
     const clean = sanitizePersonaText(rawField, maxLen);
@@ -218,9 +261,32 @@ function normalizeLocalized(rawField, maxLen, fallback = '') {
   if (rawField && typeof rawField === 'object' && !Array.isArray(rawField)) {
     const zh = sanitizePersonaText(rawField.zh, maxLen);
     const en = sanitizePersonaText(rawField.en, maxLen);
-    return { zh: zh || en || fallback, en: en || zh || fallback };
+    const extra = {};
+    let firstExtra = '';
+    for (const k of LOCALIZED_LANG_KEYS) {
+      if (typeof rawField[k] === 'string') {
+        const clean = sanitizePersonaText(rawField[k], maxLen);
+        if (clean) {
+          extra[k] = clean;
+          if (!firstExtra) firstExtra = clean;
+        }
+      }
+    }
+    const base = zh || en || firstExtra || fallback;
+    return { zh: zh || base, en: en || base, ...extra };
   }
   return { zh: fallback, en: fallback };
+}
+
+function sanitizeStyleByLang(raw) {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return undefined;
+  const out = {};
+  for (const [k, v] of Object.entries(raw)) {
+    if (!STYLE_LANG_KEYS.has(k) || typeof v !== 'string') continue;
+    const clean = sanitizePersonaText(v, 500);
+    if (clean) out[k] = clean;
+  }
+  return Object.keys(out).length ? out : undefined;
 }
 
 export function validatePersonaPack(raw) {
@@ -239,14 +305,15 @@ export function validatePersonaPack(raw) {
   }
 
   const name = normalizeLocalized(raw.name, 40);
-  if (!name.zh && !name.en) {
-    throw new Error('Persona name (zh or en) is required');
+  if (!name.zh && !name.en && !name.es && !name['es-ES'] && !name['es-419']) {
+    throw new Error('Persona name (zh, en, or es) is required');
   }
   const tagline = normalizeLocalized(raw.tagline, 120, name.zh || name.en);
   const style = sanitizePersonaText(raw.style, 500);
   if (!style) {
     throw new Error('Persona style is required');
   }
+  const styleByLang = sanitizeStyleByLang(raw.styleByLang);
 
   const version = sanitizePersonaText(raw.version || '1.0.0', 24) || '1.0.0';
   const author = sanitizePersonaText(raw.author || 'community', 40) || 'community';
@@ -269,6 +336,7 @@ export function validatePersonaPack(raw) {
     language,
     rage,
     style,
+    ...(styleByLang ? { styleByLang } : {}),
     catchphrases,
     examples,
     avoid,
@@ -433,10 +501,12 @@ function anonymizePersonalVoice(vp) {
     schema: PERSONA_SCHEMA,
     id: 'my_custom_voice',
     version: '1.0.0',
-    name: { zh: '个人嘴替分享版', en: 'Shared Personal Voice' },
+    name: { zh: '个人嘴替分享版', en: 'Shared Personal Voice', es: 'Mi voz compartida' },
     tagline: {
       zh: '匿名提炼的个人吐槽风格与习惯（不含任何原始对话记录）',
       en: 'Anonymized personal rant style pack (no raw transcripts included)',
+      es: 'Tu estilo personal anonimizado para cantar las verdades (sin chats originales).',
+      'es-419': 'Tu estilo personal anonimizado para putear a la IA (sin chats originales).',
     },
     author: 'anonymous',
     tags: ['personal', 'anonymized'],

@@ -128,9 +128,26 @@ Not run: **ChatGPT Work**. The ChatGPT workspace on this machine is out of credi
 | **Gemini (Web)** | Extension (`extension/content/gemini.js`) | **Playwright headless Chromium replica E2E** (`test/browser/extension.test.mjs`) | Real extension + ProseMirror + real daemon against Gemini DOM replica |
 | **DeepSeek Chat (Web)** | Extension (`extension/content/deepseek.js`) | **Playwright headless Chromium replica E2E** (`test/browser/extension.test.mjs`) | Real extension + textarea/composer + real daemon against DeepSeek DOM replica |
 
+## 5. v1.1.0 Spanish Localization Acceptance (`es-ES` & `es-419`)
+
+Full Spanish localization covering Spain (`es-ES`) and Latin America (`es-419`, with country slang packs `neutral`, `MX`, `AR` with voseo, `CO`, `CL`) on a single unified i18n core (`dashboard/i18n/core.js`, `src/i18n/`, `desktop/src/i18n.mjs`), with unified `1.1.0` version bump across `package.json`, `desktop/package.json`, and `extension/manifest.json`.
+
+| Check | Result |
+|---|---|
+| Unit tests (`node --test --test-concurrency=1 "test/unit/*.test.mjs"`) | **211/211 passed** (0 fail, 0 skipped), including unified locale resolution, fallback chains (zero Chinese fallback for Spanish), `Intl` formatting (`es-ES` vs `es-419`), catalog parity & inline-ternary lint guards, Spanish roast/tone/dialect/slur rules, `styleByLang` persona workshop sanitization, regional TTS voice selection & `"piii"` bleeping, CLI/installer (`install.ps1` UTF-8 BOM & `install.sh` LF), Electron desktop shell/NSIS config, and browser extension `_locales/{en,zh_CN,es,es_419}`. |
+| Dashboard browser E2E (`node test/browser/dashboard-features.test.mjs`) | **15/15 passed**, preserving all existing ZH/EN dashboard features, tabs, themes, and snapshot mode. |
+| Browser extension E2E (`node test/browser/extension.test.mjs`) | **6/6 passed** across ChatGPT, Claude, Gemini Web, and DeepSeek Chat replicas. |
+| Spanish Dashboard & Pet visual/layout audit (Playwright Chromium, isolated `FUCKPILOT_HOME`) | Verified `es-ES` (1280×800 dark/light, 390×844 mobile) and `es-419` (1280×800 dark, 390×844 mobile) across all 6 tabs (`overview`, `voice`, `moments`, `companion`, `ecosystem`, `all`): **0 px horizontal overflow**, 0 console/page/HTTP errors, 0 `undefined`/`NaN` leaks, 0 untranslated CJK UI chrome strings, `#ui-lang-select` live persistence across reload, `es-ES` vs `es-419` `Intl` spacing (`65 %` vs `65%`) and regional copy (`broncas` vs `puteadas`). Verified `/pet.html` (`430×184`) in both `es-ES` and `es-419` (`0×0` overflow, 0 errors) and 2× Retina Spanish share-card PNG export (`2080×1456`). |
+| CLI multi-locale audit (isolated `FUCKPILOT_HOME`) | **32/32 clean** (`--help`, `status`, `doctor --json`, `persona`, `lang`, `ui`, `slang`, `fire` across `es-ES`, `es-419`, `en`, `zh`; 0 `undefined`/`NaN`, 0 CJK leaks in Spanish/English). |
+| Desktop core staging & docs sync | `node desktop/scripts/stage-core.mjs` staged `1.1.0`; `node scripts/readme-quotes.mjs --check` verified `README.md`, `README.zh-CN.md`, and `README.es.md` up to date; `node scripts/release-scan.mjs` checked clean. |
+| Native Spanish copy review | Reviewed by independent `R-ES` (Spain) and `R-419` (Latin America) reviewers across dashboard catalogs, roast rules, persona prompts, CLI, desktop shell, and Spanish docs (`README.es.md`, `docs/es/*`), with all flagged dialect leaks and phrasing issues fixed and re-tested. |
+
 ## Not covered
 
 | Item | Why |
 |---|---|
 | Live `chatgpt.com` / `claude.ai` / `gemini.google.com` / `chat.deepseek.com` | Cloudflare / login gates block headless automation; covered by Playwright replica E2E tests with the real unpacked extension. |
 | Live Cursor / Gemini CLI / Antigravity app runs | Avoided mutating active IDE/agent sessions on the dev host; hook schemas, commands, and stdin/stdout contracts are covered by isolated unit and subprocess tests. |
+| Live DeepSeek Spanish roast eval & live Claude/Codex Spanish E2E + Spanish `hero.es.gif` | Deferred during fast quota-constrained wrap-up; Spanish roast prompt rules, dialect/slur/tone checks, and sample cases are verified by offline unit tests (`test/unit/es-roast.test.mjs`) and independent `R-ES`/`R-419` reviews. |
+| Windows NSIS `v1.1.0` binary build & 7-phase installer E2E | Deferred locally during fast wrap-up; NSIS config (`desktop/electron-builder.yml`, `desktop/build/installer.nsh`), `desktop/src/i18n.mjs`, and `stage-core.mjs` (`1.1.0`) are verified by unit tests and staging. Run `desktop/test/e2e-win-installer.mjs` on CI before tagging a release. |
+| Human native-speaker live sign-off | All Spanish copy was reviewed by AI regional reviewers (`R-ES`, `R-419`); recommend a quick pass by native Spain and LatAm developers before publishing a public `v1.1.0` release. |

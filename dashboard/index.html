@@ -22,6 +22,13 @@
           <span id="top-status" class="pill top-pill">…</span>
           <span id="top-anger" class="pill top-anger-pill">愤怒 0%</span>
           <button id="quick-roast" class="btn small top-roast-btn" type="button" data-i18n="quickRoast">立即代骂</button>
+          <select id="ui-lang-select" class="btn small ghost top-lang-select" aria-label="界面语言">
+            <option value="auto" data-i18n="uiLangAuto">Auto / 自动 / Automático</option>
+            <option value="zh">简体中文</option>
+            <option value="en">English</option>
+            <option value="es-ES">Español (España)</option>
+            <option value="es-419">Español (Latinoamérica)</option>
+          </select>
           <button id="theme-toggle" class="btn small ghost top-theme-btn" type="button" aria-label="切换主题">
             <span id="theme-icon" aria-hidden="true">◐</span>
             <span id="theme-label" class="top-theme-label">系统主题</span>
@@ -181,10 +188,12 @@
             <div class="workshop-form-grid">
               <label><span data-i18n="workshopFieldId">人格 ID (slug)</span><input id="ws-id" type="text" required pattern="[a-z0-9][a-z0-9_\-]{1,31}" placeholder="my_roaster"></label>
               <label><span data-i18n="workshopFieldAuthor">作者</span><input id="ws-author" type="text" placeholder="community"></label>
-              <label><span data-i18n="workshopFieldNameZh">中文名称</span><input id="ws-name-zh" type="text" required placeholder="毒舌架构师"></label>
+              <label><span data-i18n="workshopFieldNameZh">中文名称</span><input id="ws-name-zh" type="text" placeholder="毒舌架构师"></label>
               <label><span data-i18n="workshopFieldNameEn">英文名称</span><input id="ws-name-en" type="text" placeholder="Snarky Architect"></label>
+              <label><span data-i18n="workshopFieldNameEs">西班牙语名称（可选）</span><input id="ws-name-es" type="text" placeholder="Arquitecto Mordaz"></label>
               <label><span data-i18n="workshopFieldTagZh">中文简介</span><input id="ws-tag-zh" type="text" placeholder="一句话说明骂风"></label>
               <label><span data-i18n="workshopFieldTagEn">英文简介</span><input id="ws-tag-en" type="text" placeholder="One-line tagline"></label>
+              <label><span data-i18n="workshopFieldTagEs">西班牙语简介（可选）</span><input id="ws-tag-es" type="text" placeholder="Descripción breve"></label>
             </div>
             <label class="workshop-field"><span data-i18n="workshopFieldTags">标签（逗号分隔）</span><input id="ws-tags" type="text" placeholder="engineering, sharp"></label>
             <label class="workshop-field"><span data-i18n="workshopFieldStyle">核心说话风格（Prompt 指令）</span><textarea id="ws-style" class="voice-textarea" required placeholder="描述人格的语气、口吻和吐槽重点…"></textarea></label>
@@ -380,6 +389,7 @@
           </label>
         </div>
       </div>
+      <p id="tts-variant-hint" class="fine tts-variant-hint" hidden></p>
       <div class="tts-actions">
         <button id="tts-test" class="btn small" type="button" data-i18n="ttsTest">试听一句</button>
         <button id="tts-stop" class="btn small ghost" type="button" data-i18n="ttsStop">停止</button>
@@ -410,6 +420,43 @@
         <span id="eco-adapter-count" class="pill">9</span>
       </div>
       <p class="sub" data-i18n="ecoSub">支持 9 大智能体通道、脱敏 Webhook 推送、便携配置迁移与开放 Adapter API。</p>
+
+      <div class="eco-section">
+        <div class="eco-section-head">
+          <h3 data-i18n="ecoLangTitle">语言与区域设置</h3>
+        </div>
+        <div class="eco-lang-grid">
+          <label>
+            <span data-i18n="ecoUiLangLabel">界面语言</span>
+            <select id="cfg-ui-lang">
+              <option value="auto" data-i18n="uiLangAuto">Auto / 自动 / Automático</option>
+              <option value="zh">简体中文</option>
+              <option value="en">English</option>
+              <option value="es-ES">Español (España)</option>
+              <option value="es-419">Español (Latinoamérica)</option>
+            </select>
+          </label>
+          <label>
+            <span data-i18n="ecoEsVariantLabel">西班牙语开喷地区</span>
+            <select id="cfg-es-variant">
+              <option value="auto" data-i18n="ecoEsVariantAuto">自动检测（按界面/输入语言）</option>
+              <option value="es-ES" data-i18n="ecoEsVariantEsES">西班牙 (es-ES)</option>
+              <option value="es-419" data-i18n="ecoEsVariantEs419">拉丁美洲 (es-419)</option>
+            </select>
+          </label>
+          <label id="cfg-es-slang-wrap">
+            <span data-i18n="ecoEsSlangLabel">拉美西语俚语风格</span>
+            <select id="cfg-es-slang">
+              <option value="auto" data-i18n="ecoEsSlangAuto">自动检测</option>
+              <option value="neutral" data-i18n="ecoEsSlangNeutral">中性拉美西语</option>
+              <option value="MX" data-i18n="ecoEsSlangMX">墨西哥 (MX)</option>
+              <option value="AR" data-i18n="ecoEsSlangAR">阿根廷 (AR)</option>
+              <option value="CO" data-i18n="ecoEsSlangCO">哥伦比亚 (CO)</option>
+              <option value="CL" data-i18n="ecoEsSlangCL">智利 (CL)</option>
+            </select>
+          </label>
+        </div>
+      </div>
 
       <div class="eco-section">
         <div class="eco-section-head">

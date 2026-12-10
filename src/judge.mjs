@@ -6,6 +6,7 @@ import { chatJSON } from './deepseek.mjs';
 import { buildSystemPrompt } from './prompt.mjs';
 import { CRIMES, FIRE_LEVELS, rageMultiplier, resolvePersona } from './catalog.mjs';
 import { LANG_INFO, fitsLanguage } from './lang.mjs';
+import { resolveSpanish } from './i18n/index.mjs';
 import { toneCheck, softScore, madeUpQuotes } from './tone.mjs';
 import { fpPaths } from './paths.mjs';
 import { writeFileAtomic } from './util.mjs';
@@ -83,11 +84,20 @@ export function wantsRage(config) {
   return !!resolvePersona(config.persona).rage;
 }
 
-function rewriteNote(v, problems, { rage, lang, header }) {
+function rewriteNote(v, problems, { rage, lang, slang = 'neutral', header }) {
   const language = LANG_INFO[lang]?.zh || '用户的语言';
+  let dialectHint = '';
+  if (lang === 'es-ES') {
+    dialectHint = '必须用纯正西班牙本土口语（tío、vale、joder、hostia、coño、ordenador、móvil），严禁拉美用词、身份歧视词、客服客套话（lamento/disculpa/te sugiero/por favor/gracias）和表演式台词（¡bravo!/de manual/obra maestra）。';
+  } else if (lang === 'es-419') {
+    const slangNote = slang && slang !== 'neutral' ? `（地区俚语：${slang}，自然带一两个即可，别堆砌）` : '';
+    dialectHint = `必须用拉美西语${slangNote}（computadora、celular、carajo、mierda、la puta madre），严禁西班牙本土用词（tío、vale 作好吧、vosotros/-áis/-éis、ordenador、móvil、gilipollas、hostia、coño、coger），严禁身份歧视词、客服客套话和表演式台词。`;
+  } else if (lang === 'es') {
+    dialectHint = '严禁身份歧视词、客服客套话（lamento/disculpa/te sugiero/por favor/gracias）和表演式台词。';
+  }
   const voice = rage
-    ? '重写 roast：就写你看到这一幕时下意识冲口而出的那句，就一句，憋不住再补半句。只冲一件事，大白话，不修辞，不抖机灵，不连环反问，不用省略号和破折号，不收金句；别念数字、文件名、命令、报错和罪名，别复述它干了什么，别客气，别下整改通知。'
-    : '重写 roast：意思和语气不变，只改掉上面说的毛病。';
+    ? `重写 roast：就写你看到这一幕时下意识冲口而出的那句，就一句，憋不住再补半句。只冲一件事，大白话，不修辞，不抖机灵，不连环反问，不用省略号和破折号，不收金句；别念数字、文件名、命令、报错和罪名，别复述它干了什么，别客气，别下整改通知。${dialectHint}`
+    : `重写 roast：意思和语气不变，只改掉上面说的毛病。${dialectHint}`;
   return [
     `## 返工：${header}`,
     `上一版 roast：「${v.roast}」`,
@@ -122,9 +132,10 @@ function recordSent({ config, payloads, label }) {
   }
 }
 
-export async function judge({ config, apiKey, caseFile, fireLevel, effectiveFireLevel, lengthPreference = 'medium', forced = false, chase = 0, priorCrimes = [], lang = 'zh-CN', anger = null, label = '', agentName = '', fetchImpl, timeoutMs }) {
+export async function judge({ config, apiKey, caseFile, fireLevel, effectiveFireLevel, lengthPreference = 'medium', forced = false, chase = 0, priorCrimes = [], lang = 'zh-CN', slang, anger = null, label = '', agentName = '', fetchImpl, timeoutMs }) {
   const level = effectiveFireLevel || fireLevel || config.fireLevel;
-  const system = buildSystemPrompt(config, { fireLevel: level, lang, anger, agentName: agentName || label });
+  const resolvedSlang = slang || ((lang === 'es' || lang === 'es-ES' || lang === 'es-419') ? resolveSpanish(config, { text: caseFile }).slang : 'neutral');
+  const system = buildSystemPrompt(config, { fireLevel: level, lang, slang: resolvedSlang, anger, agentName: agentName || label });
   const started = Date.now();
   const payloads = [];
   const maxTokens = chase > 0 || lengthPreference === 'long' ? 780 : 550;
@@ -164,12 +175,16 @@ export async function judge({ config, apiKey, caseFile, fireLevel, effectiveFire
       ...(fakeQuotes.length ? [`引号里的「${fakeQuotes.join('」「')}」它根本没说过，这是编的。要引就照它的原话引，不然别加引号`] : []),
       ...(tone?.soft ? tone.problems : []),
     ];
-    // a wrong language or words put in its mouth must be fixed; a soft rant is only made better
-    const mustFix = wrongLanguage || fakeQuotes.length > 0;
-    const header = tone?.soft ? '上一版不像人话' : wrongLanguage ? '上一版语言写错了' : '上一版编了它没说过的话';
+    const header = wrongLanguage
+      ? '上一版语言写错了'
+      : fakeQuotes.length
+        ? '上一版编了它没说过的话'
+        : tone?.dialect?.length
+          ? '上一版方言用词越界或踩了禁区'
+          : '上一版不像人话';
     if (problems.length && Date.now() - started < REWRITE_BUDGET_MS) {
       try {
-        const res2 = await ask(`${caseFile}\n\n${rewriteNote(verdict, problems, { rage: rage && !!tone?.soft, lang, header })}`, 0);
+        const res2 = await ask(`${caseFile}\n\n${rewriteNote(verdict, problems, { rage: rage && !!tone?.soft, lang, slang: resolvedSlang, header })}`, 0);
         calls++;
         usage = addUsage(usage, res2.usage);
         costUSD += res2.costUSD || 0;
@@ -180,7 +195,9 @@ export async function judge({ config, apiKey, caseFile, fireLevel, effectiveFire
         );
         // a rewrite in the wrong language or with made-up quotes never wins; a clean one beats a broken first try
         const clean = v2.roast && fitsLanguage(v2.roast, lang) && madeUpQuotes(v2.roast, caseFile).length === 0;
-        const better = clean && (mustFix || !tone || softScore(check(v2.roast)) <= softScore(tone));
+        const v2Tone = rage ? check(v2.roast) : null;
+        const dialectClean = !v2Tone || v2Tone.dialect.length === 0 || (tone?.dialect?.length ? v2Tone.dialect.length < tone.dialect.length : false);
+        const better = clean && dialectClean && (wrongLanguage || fakeQuotes.length > 0 || !tone || softScore(v2Tone) <= softScore(tone));
         if (better) {
           const whyMad = v2.whyMad && fitsLanguage(v2.whyMad, lang) ? v2.whyMad : verdict.whyMad;
           verdict = { ...verdict, roast: v2.roast, whyMad };

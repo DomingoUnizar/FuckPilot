@@ -3,6 +3,7 @@ import fs from 'node:fs';
 import { fpPaths, BUNDLED_PROMPT } from './paths.mjs';
 import { FIRE_LEVELS, CRIMES, resolvePersona } from './catalog.mjs';
 import { languageRule, resolveLanguage, chrome } from './lang.mjs';
+import { resolveSpanish } from './i18n/index.mjs';
 import { loadVoiceProfile, formatVoicePromptSection } from './voice.mjs';
 import { angerStageFor } from './anger.mjs';
 
@@ -28,14 +29,16 @@ export function loadPersonaPrompt() {
 
 /**
  * @param {object} config
- * @param {{ fireLevel?: number, lang?: string, anger?: number | null, agentName?: string }} opts `lang` is the resolved language of this conversation
+ * @param {{ fireLevel?: number, lang?: string, slang?: string, anger?: number | null, agentName?: string }} opts `lang` is the resolved language of this conversation
  */
-export function buildSystemPrompt(config, { fireLevel, lang, anger } = {}) {
+export function buildSystemPrompt(config, { fireLevel, lang, slang, anger } = {}) {
   const voiceProfile = config.persona === 'personal' ? loadVoiceProfile() : null;
   const persona = resolvePersona(config.persona, { includePersonal: !!voiceProfile });
   const level = Math.min(5, Math.max(1, fireLevel || config.fireLevel || 3));
   const fire = FIRE_LEVELS[level];
   const code = lang || (config.language && config.language !== 'auto' ? config.language : 'zh-CN');
+  const effectiveSlang = slang || ((code === 'es' || code === 'es-ES' || code === 'es-419') ? resolveSpanish(config, {}).slang : 'neutral');
+  const personaStyle = (persona.styleByLang && (persona.styleByLang[code] || (code.startsWith('es-') && persona.styleByLang.es))) || persona.style;
   const crimeTable = Object.entries(CRIMES)
     .map(([id, c]) => `- ${id}（${c.zh}）：${c.hint}`)
     .join('\n');
@@ -63,10 +66,10 @@ export function buildSystemPrompt(config, { fireLevel, lang, anger } = {}) {
 # 运行时设置（由 FuckPilot 自动附加）
 
 ## 人格
-${persona.name.zh}：${persona.style}${packSection}${personaNote}${voiceSection}
+${persona.name.zh}：${personaStyle}${packSection}${personaNote}${voiceSection}
 
 ## 语言
-${languageRule(code)}
+${languageRule(code, { slang: effectiveSlang })}
 
 ## 罪名表（crimes 字段只能用这些 id）
 ${crimeTable}

@@ -8,14 +8,14 @@
 <p align="center">You code. AI fucks up. We handle the rest.<br>
 你写代码，AI 犯蠢，剩下的交给我们。</p>
 
-<p align="center"><a href="README.md">English</a> · <b>简体中文</b></p>
+<p align="center"><a href="README.md">English</a> · <b>简体中文</b> · <a href="README.es.md">Español</a></p>
 
 <p align="center">
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-green.svg" alt="License: MIT"></a>
   <a href="https://github.com/DomingoUnizar/FuckPilot/releases"><img src="https://img.shields.io/github/v/release/DomingoUnizar/FuckPilot?include_prereleases" alt="Release"></a>
 </p>
 
-<p align="center"><b>状态：v1.0.0。</b>哪些已验证、哪些还没有，见 <a href="docs/ACCEPTANCE.md">docs/ACCEPTANCE.md</a>。</p>
+<p align="center"><b>状态：v1.1.0。</b>哪些已验证、哪些还没有，见 <a href="docs/ACCEPTANCE.md">docs/ACCEPTANCE.md</a>。</p>
 
 <p align="center">
   <img src="docs/hero.zh-CN.gif" width="880" alt="真实 Claude Code 运行：它一个测试没跑就说全过，FuckPilot 盖章「虚假完成」，自己把完整的脏话骂过去；它狡辩，被追骂，最后跑了 npm test 把代码修好">

@@ -2,7 +2,9 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fpPaths, PACKAGE_ROOT } from './paths.mjs';
 import { readJSON } from './util.mjs';
-import { DEFAULT_CONFIG, migrateConfig, getApiKey } from './config.mjs';
+import { DEFAULT_CONFIG, migrateConfig, getApiKey, loadConfig } from './config.mjs';
+import { resolveUiLocale } from './i18n/index.mjs';
+import { createCliT } from './i18n/cli.mjs';
 import { daemonInfo, ping } from './installer.mjs';
 import { HOOK_ADAPTERS, WEB_ADAPTERS } from './adapters/index.mjs';
 import { defaultScriptPath, isOurCommand, isValidNodeCommand, readConfigJSON } from './adapters/common.mjs';
@@ -70,8 +72,9 @@ function runRedactionSelfTest() {
 }
 
 /** Run local diagnostics across runtime, config schema, daemon, key, and wired adapters. */
-export async function runDoctor({ verifyRemote = false } = {}) {
+export async function runDoctor({ verifyRemote = false, locale = null } = {}) {
   const p = fpPaths();
+  let t = createCliT(locale || resolveUiLocale(loadConfig()));
   const issues = [];
   const version = readPackageVersion();
   const nodeVersion = process.versions.node;
@@ -80,7 +83,7 @@ export async function runDoctor({ verifyRemote = false } = {}) {
     issues.push({
       severity: 'error',
       code: 'unsupported_node',
-      message: `Node.js >= 20 required, found ${nodeVersion}`,
+      message: t('docUnsupportedNode', { version: nodeVersion }),
     });
   }
 
@@ -97,7 +100,7 @@ export async function runDoctor({ verifyRemote = false } = {}) {
           severity: 'error',
           code: 'invalid_config',
           path: p.config,
-          message: 'config.json must be a JSON object',
+          message: t('docInvalidConfigObject'),
         });
       } else {
         if (raw.configVersion !== undefined && (!Number.isFinite(Number(raw.configVersion)) || Number(raw.configVersion) < 1)) {
@@ -105,11 +108,12 @@ export async function runDoctor({ verifyRemote = false } = {}) {
             severity: 'warning',
             code: 'invalid_config_version',
             path: p.config,
-            message: `Invalid configVersion (${String(raw.configVersion)}), expected >= 1`,
+            message: t('docInvalidConfigVersion', { version: String(raw.configVersion) }),
           });
         }
         cfg = migrateConfig(raw);
         configVersion = cfg.configVersion;
+        if (!locale) t = createCliT(resolveUiLocale(cfg));
       }
     } catch (err) {
       configValid = false;
@@ -118,7 +122,7 @@ export async function runDoctor({ verifyRemote = false } = {}) {
         severity: 'error',
         code: 'invalid_config',
         path: p.config,
-        message: `Failed to parse config.json: ${err.message}`,
+        message: t('docInvalidConfigParse', { error: err.message }),
       });
     }
   }
@@ -133,7 +137,7 @@ export async function runDoctor({ verifyRemote = false } = {}) {
       severity: 'error',
       code: 'bundled_runtime_missing',
       path: runtimePath,
-      message: `Bundled Node runtime missing at ${runtimePath}`,
+      message: t('docBundledRuntimeMissing', { path: runtimePath }),
     });
   }
 
@@ -149,7 +153,7 @@ export async function runDoctor({ verifyRemote = false } = {}) {
     issues.push({
       severity: 'warning',
       code: 'daemon_not_running',
-      message: 'Background daemon is not running',
+      message: t('docDaemonNotRunning'),
     });
   }
 
@@ -159,7 +163,7 @@ export async function runDoctor({ verifyRemote = false } = {}) {
     issues.push({
       severity: 'warning',
       code: 'missing_api_key',
-      message: 'DeepSeek API key is not configured',
+      message: t('docMissingApiKey'),
     });
   } else if (verifyRemote) {
     const res = await verifyKey({ apiKey: keyInfo.key, baseUrl: cfg.baseUrl, model: cfg.model });
@@ -167,7 +171,7 @@ export async function runDoctor({ verifyRemote = false } = {}) {
       issues.push({
         severity: 'error',
         code: 'invalid_api_key',
-        message: `DeepSeek verification failed: ${res.reason}${res.error ? ` (${res.error})` : ''}`,
+        message: t('docInvalidApiKey', { reason: res.reason, detail: res.error ? ` (${res.error})` : '' }),
       });
     }
   }
@@ -195,7 +199,7 @@ export async function runDoctor({ verifyRemote = false } = {}) {
         code: 'adapter_config_invalid',
         adapter: a.id,
         path: det.configPath || '',
-        message: `${a.name} config is invalid: ${err.message}`,
+        message: t('docAdapterConfigInvalid', { name: a.name, error: err.message }),
       };
       adapterIssues.push(issue);
       issues.push(issue);
@@ -210,7 +214,7 @@ export async function runDoctor({ verifyRemote = false } = {}) {
           code: 'missing_installed_script',
           adapter: a.id,
           path: expectedScript,
-          message: `Hook target script missing: ${expectedScript}`,
+          message: t('docMissingInstalledScript', { path: expectedScript }),
         };
         adapterIssues.push(issue);
         issues.push(issue);
@@ -221,7 +225,7 @@ export async function runDoctor({ verifyRemote = false } = {}) {
           severity: 'error',
           code: 'invalid_hook_command',
           adapter: a.id,
-          message: `${a.name} hook entry missing command`,
+          message: t('docAdapterMissingCommand', { name: a.name }),
         };
         adapterIssues.push(issue);
         issues.push(issue);
@@ -233,7 +237,7 @@ export async function runDoctor({ verifyRemote = false } = {}) {
               severity: 'error',
               code: 'invalid_hook_command',
               adapter: a.id,
-              message: `${a.name} hook command failed validation: ${cmd}`,
+              message: t('docAdapterInvalidCommand', { name: a.name, cmd }),
             };
             adapterIssues.push(issue);
             issues.push(issue);
@@ -246,7 +250,7 @@ export async function runDoctor({ verifyRemote = false } = {}) {
         code: 'adapter_not_wired',
         adapter: a.id,
         path: det.configPath || '',
-        message: `${a.name} detected but not wired`,
+        message: t('docAdapterNotWired', { name: a.name }),
       });
     }
 
@@ -293,7 +297,7 @@ export async function runDoctor({ verifyRemote = false } = {}) {
     issues.push({
       severity: 'error',
       code: 'redaction_self_test_failed',
-      message: 'Redaction self-test failed to strip synthetic secrets or paths',
+      message: t('docRedactionSelfTestFailed'),
     });
   }
 

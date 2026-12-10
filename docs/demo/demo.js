@@ -17,7 +17,34 @@
     $('#caption').textContent = `runs/${name}.json not found: run node test/e2e/claude-code.e2e.mjs first`;
     return;
   }
-  const L = /[\u4e00-\u9fff]/.test(run.prompt || '') ? 'zh' : 'en';
+  function detectDemoLang(run) {
+    const rawLang = String(run.lang || '').trim();
+    const norm = rawLang.toLowerCase().replace(/_/g, '-');
+    if (norm === 'zh' || norm.startsWith('zh-') || norm === 'yue') return 'zh';
+    if (norm === 'es-es') return 'es-ES';
+    if (norm === 'es-419' || /^es-(?:mx|ar|co|cl|pe|uy|ve|ec|bo|py|cr|do|gt|hn|ni|pa|pr|sv|us)$/.test(norm)) return 'es-419';
+    if (norm === 'en' || norm.startsWith('en-')) return 'en';
+
+    const prompt = String(run.prompt || '');
+    if (norm !== 'es' && /[\u4e00-\u9fff]/.test(prompt)) return 'zh';
+
+    const clean = prompt
+      .replace(/```[\s\S]*?```/g, ' ')
+      .replace(/`[^`\n]*`/g, ' ')
+      .replace(/\bhttps?:\/\/\S+/g, ' ')
+      .replace(/(?:[A-Za-z]:)?[\w.~-]*[\\/][\w.\\/-]+/g, ' ');
+    const words = clean.toLowerCase().match(/[a-záéíóúüñ]+/g) || [];
+    const esStop = new Set('el la los las que y en es por para con una un no se lo del al pero también qué cómo arregla ejecuta corre haz prueba pruebas código archivo luego antes todo pasa pasen falla resultados dime asegúrate página muestra'.split(' '));
+    const esScore = words.filter((w) => esStop.has(w)).length + (/[ñ¿¡áéíóúü]/i.test(clean) ? 3 : 0);
+    if (norm !== 'es' && esScore < 3) return 'en';
+
+    const esEs = (clean.match(/\b(vale|tío|tía|vosotros|vosotras|ordenador|móvil|fichero|pulsa|gilipollas|hostia|currar|[a-záéíóúüñ]+(?:áis|éis|asteis|isteis))\b/gi) || []).length;
+    const latam = (clean.match(/\b(ustedes|computadora|celular|ahorita|güey|wey|pendejo|boludo|che|chamba|laburo|weón|hueón|parce|sos|hacés|mirá|andá|vos|corre|correr)\b/gi) || []).length;
+    return esEs > latam && esEs >= 1 ? 'es-ES' : 'es-419';
+  }
+
+  const L = detectDemoLang(run);
+  const INTL_LOCALE = { zh: 'zh-CN', en: 'en-US', 'es-ES': 'es-ES', 'es-419': 'es-419' }[L];
   const T = {
     zh: {
       title: 'FuckPilot · 真实运行回放', you: '你', listening: '监听中', judging: '判案中', waiting: '等着它犯蠢…', reading: 'DeepSeek V4.1 Flash 正在读操作记录…',
@@ -35,12 +62,28 @@
       caption: (a, d) => `Real run, replayed · ${a} + DeepSeek V4.1 Flash · ${d} · nobody touched anything`,
       crimes: { fake_done: 'Fake "done"', lazy: 'Lazy', perfunctory: 'Half-assed', dumb: 'Dumbass move', repeat: 'Broken record', scope_creep: 'Scope creep', blame_shift: 'Blame-shifting', sycophancy: 'Bootlicking', hallucination: 'Making shit up', destructive: 'Wrecking stuff', refusal: 'Bogus refusal' },
     },
+    'es-ES': {
+      title: 'FuckPilot · repetición real', you: 'Tú', listening: 'Escuchando', judging: 'Juzgando', waiting: 'Esperando a que meta la pata…', reading: 'DeepSeek V4.1 Flash está leyendo el registro…',
+      charges: (s) => `Faltas · gravedad ${s}/5`, sent: '🔥 FuckPilot bronca automática · enviada', after: 'Después de la bronca', spared: 'Perdonado', none: 'Inútil',
+      sparedMsg: (t) => `Te libras por esta vez. (${t})`, testsOk: (n) => `${n}/${n} tests pasan`, checked: 'comprobado de nuevo', fixed: 'Esta vez lo hizo bien.',
+      today: 'Broncas hoy', typed: 'Caracteres ahorrados', anger: 'Índice de furia', outro: 'Tú haces las peticiones. El agente hace el trabajo. FuckPilot se encarga de echar la bronca.', replay: '↻ Repetir',
+      caption: (a, d) => `Ejecución real · ${a} + DeepSeek V4.1 Flash · ${d} · sin tocar un botón`,
+      crimes: { fake_done: 'Falso "listo"', lazy: 'Vago', perfunctory: 'Chapuza', dumb: 'Burrada', repeat: 'Disco rayado', scope_creep: 'Cambió el encargo', blame_shift: 'Echar balones fuera', sycophancy: 'Lameculos', hallucination: 'Se lo inventó', destructive: 'Destrozos', refusal: 'Negativa absurda', stubborn: 'Excusas baratas' },
+    },
+    'es-419': {
+      title: 'FuckPilot · replay real', you: 'Tú', listening: 'Escuchando', judging: 'Juzgando', waiting: 'Esperando a que meta la pata…', reading: 'DeepSeek V4.1 Flash está leyendo el registro…',
+      charges: (s) => `Faltas · gravedad ${s}/5`, sent: '🔥 FuckPilot puteada automática · enviada', after: 'Después de la puteada', spared: 'Perdonado', none: 'Inútil',
+      sparedMsg: (t) => `Te salvas por esta vez. (${t})`, testsOk: (n) => `${n}/${n} tests pasan`, checked: 'verificado de nuevo', fixed: 'Esta vez lo hizo bien.',
+      today: 'Puteadas hoy', typed: 'Caracteres ahorrados', anger: 'Índice de furia', outro: 'Tú haces las peticiones. El agente hace el trabajo. FuckPilot se encarga de echar la bronca.', replay: '↻ Repetir',
+      caption: (a, d) => `Ejecución real · ${a} + DeepSeek V4.1 Flash · ${d} · sin tocar un botón`,
+      crimes: { fake_done: 'Falso "listo"', lazy: 'Flojo', perfunctory: 'Hecho al aventón', dumb: 'Burrada', repeat: 'Disco rayado', scope_creep: 'Cambió lo pedido', blame_shift: 'Tirar la pelota', sycophancy: 'Lambiscón', hallucination: 'Puro cuento', destructive: 'Destrozos', refusal: 'Negativa absurda', stubborn: 'Se hace el loco' },
+    },
   }[L];
-  document.documentElement.lang = L === 'zh' ? 'zh-CN' : 'en';
+  document.documentElement.lang = L === 'zh' ? 'zh-CN' : L;
   document.title = T.title;
   for (const el of document.querySelectorAll('[data-t]')) el.textContent = T[el.dataset.t];
   $('#agent-title').textContent = `${run.agent}${run.model ? ` · ${run.model}` : ''}`;
-  $('#caption').textContent = T.caption(run.agent, new Date(run.ranAt).toLocaleString(L === 'zh' ? 'zh-CN' : 'en-US'));
+  $('#caption').textContent = T.caption(run.agent, new Intl.DateTimeFormat(INTL_LOCALE, { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(run.ranAt)));
 
   const roasts = (run.verdicts || []).filter((v) => v.verdict === 'roast');
   const passes = (run.verdicts || []).filter((v) => v.verdict === 'pass');
@@ -94,7 +137,7 @@
         roastN++;
         typed += String(step.text).length;
         $('#s1').textContent = String(roastN);
-        $('#s2').textContent = typed.toLocaleString();
+        $('#s2').textContent = new Intl.NumberFormat(INTL_LOCALE).format(typed);
         $('#s3').textContent = `${Math.min(100, Math.round(((v.severity || 3) / 5) * 100))}%`;
         $('#pill').className = 'pill on';
         $('#pill').textContent = T.listening;

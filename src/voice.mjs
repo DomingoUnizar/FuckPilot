@@ -8,6 +8,7 @@ import { scrub } from './privacy.mjs';
 import { detectLanguage } from './lang.mjs';
 import { chatJSON } from './deepseek.mjs';
 import { PATIENCE_PROFILES } from './anger.mjs';
+import { localize, normalizeUiLocale, resolveUiLocale, resolveSpanish } from './i18n/index.mjs';
 import { readJSON, writeJSONAtomic, writeFileAtomic } from './util.mjs';
 import { FP_MARK, readJSONLTail, parseClaudeCode, parseCodex } from './transcripts.mjs';
 
@@ -16,28 +17,30 @@ const VALID_STYLES = new Set(['short', 'medium', 'long']);
 const VALID_SOURCES = new Set(['llm', 'manual', 'heuristic', 'evolved']);
 
 export const TRIGGER_LABELS = {
-  skip_tests: { zh: '跳过测试', en: 'Skipped tests' },
-  fake_done: { zh: '虚假完成', en: 'Fake done' },
-  stubborn_excuse: { zh: '嘴硬找借口', en: 'Stubborn excuse' },
-  manual_handoff: { zh: '甩手推给用户', en: 'Manual handoff' },
-  no_action: { zh: '光说不干', en: 'No action taken' },
-  repeat_loop: { zh: '原地打转', en: 'Repeat loop' },
-  scope_creep: { zh: '擅改需求', en: 'Scope creep' },
-  slow_waste: { zh: '磨蹭拖时间', en: 'Slow / wasted time' },
+  skip_tests: { zh: '跳过测试', en: 'Skipped tests', es: 'Saltarse los tests' },
+  fake_done: { zh: '虚假完成', en: 'Fake done', es: 'Falso "listo"' },
+  stubborn_excuse: { zh: '嘴硬找借口', en: 'Stubborn excuse', es: 'Excusas baratas', 'es-419': 'Se hace el loco' },
+  manual_handoff: { zh: '甩手推给用户', en: 'Manual handoff', es: 'Pasar la pelota al usuario' },
+  no_action: { zh: '光说不干', en: 'No action taken', es: 'Puro cuento sin acción' },
+  repeat_loop: { zh: '原地打转', en: 'Repeat loop', es: 'Dando vueltas en círculo' },
+  scope_creep: { zh: '擅改需求', en: 'Scope creep', es: 'Cambió lo pedido' },
+  slow_waste: { zh: '磨蹭拖时间', en: 'Slow / wasted time', es: 'Pérdida de tiempo' },
 };
 
-const ABANDON_CUE = /算了|不弄了|别管了|我自己(来|改|写|干)|放弃了|不聊了|换个工具|never mind|forget it|i'll do it myself|give up|stop trying|scrap this/i;
+const ABANDON_CUE = /算了|不弄了|别管了|我自己(来|改|写|干)|放弃了|不聊了|换个工具|never mind|forget it|i'll do it myself|give up|stop trying|scrap this|d[eé]jalo as[ií]|olv[ií]dalo|lo hago yo|ya fue|me rindo|no sirve/i;
 
 const SWEAR_CUE =
-  /操(?![作控心练場场纵縱守劳勞盘盤])|肏|卧槽|臥槽|我靠|他妈|他媽|他娘|妈的|媽的|特么|tmd|尼玛|去你|傻逼|傻[bB比屄]|煞笔|沙比|(?<![a-z])sb(?![a-z])|蠢|废物|廢物|狗东西|狗東西|狗屁|狗日|放屁|滚(?!动)|滾(?!動)|垃圾(?!回收)|屎|智障|扯淡|混蛋|王八|白痴|白癡|饭桶|飯桶|瞎了|瞎眼|扑街|撲街|仆街|屌|撚|閪|戇鳩|收皮|廢柴|靠北|北七|機掰|雞掰|幹(?![嘛活部])|(?<![a-z])on9(?![a-z])|fuck|shit|damn|bullshit|crap|idiot|moron|wtf|stupid|dumbass|asshole|goddamn|bastard|piss/i;
+  /操(?![作控心练場场纵縱守劳勞盘盤])|肏|卧槽|臥槽|我靠|他妈|他媽|他娘|妈的|媽的|特么|tmd|尼玛|去你|傻逼|傻[bB比屄]|煞笔|沙比|(?<![a-z])sb(?![a-z])|蠢|废物|廢物|狗东西|狗東西|狗屁|狗日|放屁|滚(?!动)|滾(?!動)|垃圾(?!回收)|屎|智障|扯淡|混蛋|王八|白痴|白癡|饭桶|飯桶|瞎了|瞎眼|扑街|撲街|仆街|屌|撚|閪|戇鳩|收皮|廢柴|靠北|北七|機掰|雞掰|幹(?![嘛活部])|(?<![a-z])on9(?![a-z])|fuck|shit|damn|bullshit|crap|idiot|moron|wtf|stupid|dumbass|asshole|goddamn|bastard|piss|(?<![A-Za-z\u00c0-\u024f])(?:joder|jodas|jodiste|hostias?|coño|me cago|gilipollas|capull[oa]s?|inútil(?:es)?|imbécil(?:es)?|estúpid[oa]s?|mierda|carajo|put[oa]s?|putead[oa]s?|cagad[oa]s?|cagaste|culia[oa]s?|conchetumare|we[oó]n(?:es)?|hue[oó]n(?:es)?|pendej[oa]s?|pinches?|chingaste|no mames|verga|cabr[oó]n(?:es)?|bolud[oa]s?|pelotud[oa]s?|forr[oa]s?|gonorreas?|hijueputas?|malparid[oa]s?)(?![A-Za-z\u00c0-\u024f])/i;
 
 const FRUSTRATION_CUE =
-  /到底|怎么还|没跑|又来|搞什么|别废话|快点|干嘛|糊弄|瞎改|傻|蠢|烦死|别动|凭什么|wtf|why didn't|still didn't|stop |don't touch|again\?/i;
+  /到底|怎么还|没跑|又来|搞什么|别废话|快点|干嘛|糊弄|瞎改|傻|蠢|烦死|别动|凭什么|wtf|why didn't|still didn't|stop |don't touch|again\?|(?<![A-Za-z\u00c0-\u024f])(?:qu[eé] mierda|pero qu[eé]|no jodas|no mames|otra vez|de nuevo|corriste los tests|ejecutaste las pruebas|hazlo ya|deja de|no toques)(?![A-Za-z\u00c0-\u024f])/i;
 
 const KNOWN_OPENERS = [
   '到底', '怎么还', '你他妈', '他妈的', '我操', '卧槽', '别废话', '搞什么', '又来',
   '能不能', '快点', '凭什么', '糊弄', '瞎改', '别动', '烦死', '谁让你', '怎么又',
   'wtf', 'why didn\'t', 'still didn\'t', 'come on', 'stop', 'don\'t touch', 'what the fuck',
+  '¿qué coño', '¿qué mierda', 'no me jodas', 'no jodas', 'no mames', 'joder', 'hostia',
+  'carajo', 'la puta madre', 'qué pedo', 'qué cagada', 'la cagaste', 'otra vez', 'ya basta', 'deja de',
 ];
 
 function cleanStr(v, maxLen, literals = []) {
@@ -503,13 +506,15 @@ export function scanLocalRantCandidates({ limit = 30 } = {}) {
 
 // --- heuristic + LLM learning ------------------------------------------------
 
+const LATIN_TOKEN_RE = /[A-Za-zÀ-ÿñÑüÜ¡¿][A-Za-zÀ-ÿñÑüÜ'¡¿-]*/g;
+
 function extractCatchphrases(samples) {
   const counts = new Map();
-  const addPhrase = (p) => {
-    const s = p.trim();
-    if (s.length < 2 || s.length > 24) return;
+  const addPhrase = (p, weight = 1) => {
+    const s = p.replace(/^["'\s]+|["'\s]+$/g, '').trim();
+    if (s.length < 2 || s.length > 36) return;
     const key = s.toLowerCase();
-    counts.set(key, { text: s, count: (counts.get(key)?.count || 0) + 1 });
+    counts.set(key, { text: counts.get(key)?.text || s, count: (counts.get(key)?.count || 0) + weight });
   };
 
   for (const sample of samples) {
@@ -518,7 +523,19 @@ function extractCatchphrases(samples) {
       if (lower.includes(op)) addPhrase(op);
     }
     const lead = sample.split(/[，,。！？?!\n]/)[0]?.trim() || '';
-    if (lead.length >= 2 && lead.length <= 16) addPhrase(lead);
+    if (lead.length >= 2 && lead.length <= 32) addPhrase(lead);
+
+    const tokens = sample.match(LATIN_TOKEN_RE) || [];
+    for (const size of [2, 3]) {
+      const seenInSample = new Set();
+      for (let i = 0; i <= tokens.length - size; i++) {
+        const gram = tokens.slice(i, i + size).join(' ');
+        const key = gram.toLowerCase();
+        if (gram.length < 4 || gram.length > 36 || seenInSample.has(key)) continue;
+        seenInSample.add(key);
+        addPhrase(gram);
+      }
+    }
   }
 
   return [...counts.values()]
@@ -528,11 +545,38 @@ function extractCatchphrases(samples) {
     .slice(0, 10);
 }
 
-export function analyzeVoiceLocally(samples) {
+const VOICE_TEXT = {
+  habitShort: { zh: '短句直给，一针见血不啰嗦', en: 'Short, direct sentences that cut straight to the point', es: 'Frases cortas y directas al grano, sin rodeos' },
+  habitQuestion: { zh: '喜欢直接反问逼着给交代', en: 'Uses blunt questions to demand accountability', es: 'Suelta preguntas directas para exigir respuestas' },
+  habitSwear: { zh: '急了直接带脏字，不绕弯子', en: 'Drops blunt profanity when ticked off', es: 'Suelta tacos sin filtro cuando se cabrea', 'es-419': 'Suelta groserías sin filtro cuando se enoja' },
+  habitImperative: { zh: '直接下命令，不讲客套', en: 'Gives direct imperatives with zero pleasantries', es: 'Da órdenes directas sin rodeos ni cortesías' },
+  habitDefault: { zh: '有啥说啥，直奔问题核心', en: 'Says it like it is and hits the core issue', es: 'Dice las cosas claras y va directo al problema' },
+  avoidPolite: { zh: '客套话、道歉和客服腔', en: 'Pleasantries, apologies, and customer-service tone', es: 'Cortesías, disculpas y tono de atención al cliente' },
+  avoidEssay: { zh: '长篇大论和排比句式', en: 'Long speeches and rhetorical triplets', es: 'Discursos largos y frases teatrales' },
+  avoidSwear: { zh: '过度粗俗的脏话（本人平时不太爆粗）', en: 'Heavy profanity (rarely swears)', es: 'Insultos pesados (no suele soltar palabrotas)' },
+  avoidFormal: { zh: '文绉绉的修辞和书面语', en: 'Stiff literary prose and formal phrasing', es: 'Lenguaje acartonado o demasiado formal' },
+  toneImpatient: { zh: '短促、暴躁、不耐烦，看到糊弄就立刻开喷', en: 'Short, snappy, zero patience for excuses', es: 'Cortante, impaciente y directo al cuello ante cualquier excusa' },
+  tonePatient: { zh: '克制但直白，忍无可忍时才点破要害', en: 'Restrained but blunt once patience runs out', es: 'Contenido pero directo cuando se agota la paciencia' },
+  toneNormal: { zh: '直接、口语化、像真人打字吐槽', en: 'Direct, colloquial, sounds like a real dev typing', es: 'Directo, coloquial y natural, como un dev escribiendo' },
+};
+
+function resolveVoiceUiLocale(detectedLang, explicitLocale, config) {
+  if (explicitLocale) return normalizeUiLocale(explicitLocale) || 'en';
+  if (detectedLang === 'es') return resolveSpanish(config || {}, {}).variant;
+  if (detectedLang === 'es-ES' || detectedLang === 'es-419') return detectedLang;
+  if (detectedLang === 'en') return 'en';
+  if (detectedLang && detectedLang.startsWith('zh')) return 'zh';
+  return resolveUiLocale(config || {});
+}
+
+export function analyzeVoiceLocally(samples, { locale = null, config = {} } = {}) {
   const cleaned = cleanList(Array.isArray(samples) ? samples : [], 60, 240);
   const joined = cleaned.join('\n');
   const detected = detectLanguage(joined);
-  const language = detected.lang || 'zh-CN';
+  const language = detected.lang === 'es'
+    ? resolveSpanish(config, { text: joined }).variant
+    : (detected.lang || 'zh-CN');
+  const uiLoc = resolveVoiceUiLocale(detected.lang, locale, config);
 
   const count = cleaned.length || 1;
   const swearCount = cleaned.filter((s) => SWEAR_CUE.test(s)).length;
@@ -553,24 +597,29 @@ export function analyzeVoiceLocally(samples) {
 
   const catchphrases = extractCatchphrases(cleaned);
   const habits = [];
-  if (avgLen <= 35) habits.push('短句直给，一针见血不啰嗦');
-  if (cleaned.some((s) => /[？?]/.test(s))) habits.push('喜欢直接反问逼着给交代');
-  if (swearRate > 0.2) habits.push('急了直接带脏字，不绕弯子');
-  if (cleaned.some((s) => /^(?:别|快|给|stop|just|don't)/i.test(s))) habits.push('直接下命令，不讲客套');
-  if (!habits.length) habits.push('有啥说啥，直奔问题核心');
+  if (avgLen <= 35) habits.push(localize(VOICE_TEXT.habitShort, uiLoc));
+  if (cleaned.some((s) => /[？?]/.test(s))) habits.push(localize(VOICE_TEXT.habitQuestion, uiLoc));
+  if (swearRate > 0.2) habits.push(localize(VOICE_TEXT.habitSwear, uiLoc));
+  if (cleaned.some((s) => /^(?:别|快|给|stop|just|don't|para|deja|corre|ejecuta|arregla)/i.test(s))) habits.push(localize(VOICE_TEXT.habitImperative, uiLoc));
+  if (!habits.length) habits.push(localize(VOICE_TEXT.habitDefault, uiLoc));
 
-  const avoid = ['客套话、道歉和客服腔', '长篇大论和排比句式'];
-  if (swearRate === 0) avoid.push('过度粗俗的脏话（本人平时不太爆粗）');
-  else avoid.push('文绉绉的修辞和书面语');
+  const avoid = [localize(VOICE_TEXT.avoidPolite, uiLoc), localize(VOICE_TEXT.avoidEssay, uiLoc)];
+  if (swearRate === 0) avoid.push(localize(VOICE_TEXT.avoidSwear, uiLoc));
+  else avoid.push(localize(VOICE_TEXT.avoidFormal, uiLoc));
 
   const tone =
     patience === 'impatient'
-      ? '短促、暴躁、不耐烦，看到糊弄就立刻开喷'
+      ? localize(VOICE_TEXT.toneImpatient, uiLoc)
       : patience === 'patient'
-        ? '克制但直白，忍无可忍时才点破要害'
-        : '直接、口语化、像真人打字吐槽';
+        ? localize(VOICE_TEXT.tonePatient, uiLoc)
+        : localize(VOICE_TEXT.toneNormal, uiLoc);
 
-  const summary = `共分析 ${cleaned.length} 条真实发言：脾气偏向「${PATIENCE_PROFILES[patience].zh}」，${tone}。`;
+  const patienceLabel = localize(PATIENCE_PROFILES[patience], uiLoc);
+  const summary = localize({
+    zh: `共分析 ${cleaned.length} 条真实发言：脾气偏向「${patienceLabel}」，${tone}。`,
+    en: `Analyzed ${cleaned.length} real rant(s): ${patienceLabel} — ${tone}.`,
+    es: `Se analizaron ${cleaned.length} muestras reales: perfil "${patienceLabel}", ${tone}.`,
+  }, uiLoc);
 
   return sanitizeVoiceProfile({
     patience,
@@ -613,10 +662,12 @@ export async function learnVoiceProfile({ samples, config = {}, apiKey = '', use
     cleaned.push(s);
   }
   if (!cleaned.length) {
-    throw new Error('No valid rant samples provided');
+    const err = new Error('No valid rant samples provided');
+    err.code = 'voice_no_valid_samples';
+    throw err;
   }
 
-  const local = analyzeVoiceLocally(cleaned);
+  const local = analyzeVoiceLocally(cleaned, { config });
   let merged = local;
   let usedLLM = false;
 
@@ -626,15 +677,15 @@ export async function learnVoiceProfile({ samples, config = {}, apiKey = '', use
       '你是语言风格分析师。用户给你一些他过去骂 AI 编程助手的真实原话（已脱敏）。',
       '总结他的说话方式，严格输出一个 JSON 对象，字段如下：',
       '{',
-      '  "tone": "一句话概括他的整体语气和脾气",',
+      '  "tone": "一句话概括他的整体语气和脾气（用用户样本相同的语言写）",',
       '  "patience": "impatient" 或 "normal" 或 "patient",',
-      '  "catchphrases": ["最多10个高频口头禅或起手词"],',
+      '  "catchphrases": ["最多10个高频口头禅或起手词，必须严格保留用户原话语言与方言用词"],',
       '  "habits": ["最多6条说话习惯"],',
       '  "avoid": ["最多6条他绝对不会用的说法或禁区"],',
       '  "summary": "一句话画像总结",',
-      '  "best_samples": ["挑出最有代表性的最多10条原话"]',
+      '  "best_samples": ["挑出最有代表性的最多10条原话，保持原语言原文"]',
       '}',
-      '只输出 JSON，不要编造原话里没有的口头禅。',
+      '只输出 JSON，不要编造原话里没有的口头禅；提取的 catchphrases 和 best_samples 必须保留用户原话的语言（如西班牙语原词不要翻译成中文或英文）。',
     ].join('\n');
     const userPayload = forLLM.map((s, i) => `${i + 1}. ${s}`).join('\n');
     recordVoiceSent({ config, userPayload });
@@ -768,14 +819,14 @@ function bumpMap(map, key, delta = 1, maxKeys = 30) {
 function inferTriggers({ cleaned, isRant, isAbandon, previousCrimes = [], previousSignals = [] }) {
   const hits = new Set();
   if (isRant || isAbandon) {
-    if (/测试|没跑|跳过|test/i.test(cleaned)) hits.add('skip_tests');
-    if (/自己|手动|manual/i.test(cleaned)) hits.add('manual_handoff');
-    if (/骗|糊弄|假装|fake/i.test(cleaned)) hits.add('fake_done');
-    if (/又来|几遍|repeat|again/i.test(cleaned)) hits.add('repeat_loop');
-    if (/借口|嘴硬|excuse/i.test(cleaned)) hits.add('stubborn_excuse');
-    if (/不动|光说|没改|no action/i.test(cleaned)) hits.add('no_action');
-    if (/擅自|乱改|谁让你/i.test(cleaned)) hits.add('scope_creep');
-    if (/磨蹭|好慢|半天|slow/i.test(cleaned)) hits.add('slow_waste');
+    if (/测试|没跑|跳过|test|pruebas?/i.test(cleaned)) hits.add('skip_tests');
+    if (/自己|手动|manual|t[uú] mismo/i.test(cleaned)) hits.add('manual_handoff');
+    if (/骗|糊弄|假装|fake|falso|listo|mentira/i.test(cleaned)) hits.add('fake_done');
+    if (/又来|几遍|repeat|again|otra vez|de nuevo/i.test(cleaned)) hits.add('repeat_loop');
+    if (/借口|嘴硬|excuse|excusa|preexistente|alcance/i.test(cleaned)) hits.add('stubborn_excuse');
+    if (/不动|光说|没改|no action|sin cambios|no hiciste/i.test(cleaned)) hits.add('no_action');
+    if (/擅自|乱改|谁让你|sin permiso/i.test(cleaned)) hits.add('scope_creep');
+    if (/磨蹭|好慢|半天|slow|lento|tardaste/i.test(cleaned)) hits.add('slow_waste');
   }
   for (const c of previousCrimes || []) {
     if (c === 'fake_done') hits.add('fake_done');
@@ -829,15 +880,20 @@ export function observeUserBehavior({
   const isAbandon = ABANDON_CUE.test(cleaned);
 
   const existing = loadVoiceProfile();
+  const detectedLang = detectLanguage(cleaned).lang;
+  const resolvedLang = detectedLang === 'es' ? resolveSpanish(config, { text: cleaned }).variant : (detectedLang || 'zh-CN');
   const base = existing || {
     patience: 'normal',
-    tone: '直接、口语化、像真人打字吐槽',
+    tone: localize(VOICE_TEXT.toneNormal, resolveVoiceUiLocale(resolvedLang, null, config)),
     summary: '',
     catchphrases: [],
     habits: [],
-    avoid: ['客套话、道歉和客服腔', '长篇大论和排比句式'],
+    avoid: [
+      localize(VOICE_TEXT.avoidPolite, resolveVoiceUiLocale(resolvedLang, null, config)),
+      localize(VOICE_TEXT.avoidEssay, resolveVoiceUiLocale(resolvedLang, null, config)),
+    ],
     samples: [],
-    language: detectLanguage(cleaned).lang || 'zh-CN',
+    language: resolvedLang,
     sampleCount: 0,
     source: 'evolved',
     evolution: defaultEvolution(),
@@ -850,7 +906,7 @@ export function observeUserBehavior({
 
   const swearMatches = cleaned.match(SWEAR_GLOBAL_RE) || [];
   for (const m of swearMatches) {
-    const key = /^[A-Za-z]+$/.test(m) ? m.toLowerCase() : m;
+    const key = /^[A-Za-z\u00c0-\u024f]+$/.test(m) ? m.toLowerCase() : m;
     evo.swears = bumpMap(evo.swears, key, 1, 30);
   }
 
@@ -860,7 +916,7 @@ export function observeUserBehavior({
   }
   if (isRant) {
     const lead = cleaned.split(/[，,。！？?!\n]/)[0]?.trim() || '';
-    if (lead.length >= 2 && lead.length <= 16) {
+    if (lead.length >= 2 && lead.length <= 32) {
       evo.catchphrases = bumpMap(evo.catchphrases, lead, 1, 30);
     }
   }
@@ -912,14 +968,20 @@ export function observeUserBehavior({
   let tone = base.tone;
   let summary = base.summary;
   if (base.source === 'evolved') {
+    const uiLoc = resolveVoiceUiLocale(base.language || detectLanguage(cleaned).lang, null, config);
     const overallScore = clamp01((evo.observedPrompts - evo.observedRants - 1.5 * evo.abandonment.events + 2) / (evo.observedPrompts + 4));
     patience = overallScore < 0.42 ? 'impatient' : overallScore > 0.72 ? 'patient' : 'normal';
     tone = patience === 'impatient'
-      ? '短促、暴躁、不耐烦，看到糊弄就立刻开喷'
+      ? localize(VOICE_TEXT.toneImpatient, uiLoc)
       : patience === 'patient'
-        ? '平时克制，但踩到底线就直接点破'
-        : '直接、口语化、像真人打字吐槽';
-    summary = `已持续观察 ${evo.observedPrompts} 条发言（吐槽 ${evo.observedRants} 次，进化阶段 Lv.${evo.stage}）：整体偏向「${PATIENCE_PROFILES[patience].zh}」。`;
+        ? localize(VOICE_TEXT.tonePatient, uiLoc)
+        : localize(VOICE_TEXT.toneNormal, uiLoc);
+    const pLabel = localize(PATIENCE_PROFILES[patience], uiLoc);
+    summary = localize({
+      zh: `已持续观察 ${evo.observedPrompts} 条发言（吐槽 ${evo.observedRants} 次，进化阶段 Lv.${evo.stage}）：整体偏向「${pLabel}」。`,
+      en: `Observed ${evo.observedPrompts} prompt(s) (${evo.observedRants} rant(s), Lv.${evo.stage}): overall "${pLabel}".`,
+      es: `Observados ${evo.observedPrompts} mensajes (${evo.observedRants} quejas, nivel ${evo.stage}): perfil "${pLabel}".`,
+    }, uiLoc);
   }
 
   const saved = saveVoiceProfile({

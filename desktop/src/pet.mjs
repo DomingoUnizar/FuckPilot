@@ -1,3 +1,5 @@
+import { desktopT, resolveDesktopLocale } from './i18n.mjs';
+
 const PET_WIDTH = 430;
 const PET_HEIGHT = 184;
 const PET_MARGIN = 24;
@@ -40,7 +42,7 @@ export function resolvePetBounds(savedPos, screenApi) {
   };
 }
 
-export function createPetController({ BrowserWindow, screen, dashboardOrigin, getConfig, saveConfig, smokeTest } = {}) {
+export function createPetController({ BrowserWindow, screen, dashboardOrigin, getConfig, saveConfig, smokeTest, getPreferredLangs } = {}) {
   let win = null;
   let moveTimer = null;
   let fadeTimer = null;
@@ -57,6 +59,9 @@ export function createPetController({ BrowserWindow, screen, dashboardOrigin, ge
       return {};
     }
   };
+
+  const resolveTitle = (cfg = cfgOf()) =>
+    desktopT(resolveDesktopLocale(cfg, getPreferredLangs?.()))('pet.windowTitle');
 
   const clearFade = () => {
     if (fadeTimer) {
@@ -144,6 +149,7 @@ export function createPetController({ BrowserWindow, screen, dashboardOrigin, ge
         height: PET_HEIGHT,
         x: bounds.x,
         y: bounds.y,
+        title: resolveTitle(cfg),
         frame: false,
         transparent: true,
         resizable: false,
@@ -220,6 +226,9 @@ export function createPetController({ BrowserWindow, screen, dashboardOrigin, ge
     const w = ensureWindow();
     if (!w || w.isDestroyed?.()) return false;
     const cfg = cfgOf();
+    try {
+      w.setTitle?.(resolveTitle(cfg));
+    } catch {}
     try {
       w.setAlwaysOnTop?.(true, 'floating');
     } catch {}

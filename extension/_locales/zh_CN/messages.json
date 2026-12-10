@@ -1,0 +1,16 @@
+{
+  "appName": { "message": "FuckPilot" },
+  "appDesc": { "message": "当 ChatGPT、Claude、Gemini、DeepSeek 犯蠢偷懒时自动代骂。仅与本机 127.0.0.1 上的 FuckPilot 守护进程通信。" },
+  "cmdRoastNow": { "message": "立刻代骂当前标签页里的 AI" },
+  "slogan": { "message": "让 AI 替你骂 AI。" },
+  "statBrowserRoasts": { "message": "本浏览器代骂" },
+  "statDaemon": { "message": "守护进程" },
+  "daemonOffline": { "message": "未运行" },
+  "pillDisconnected": { "message": "未连接" },
+  "pillNoKey": { "message": "缺弹药" },
+  "pillListening": { "message": "监听中" },
+  "pillPaused": { "message": "已暂停" },
+  "latestRoast": { "message": "最新代骂" },
+  "openDashboard": { "message": "打开 FuckPilot" },
+  "shortcutHint": { "message": "Alt+Shift+F：立刻代骂当前标签页里的 AI。只骂 AI，不骂人。" }
+}

@@ -10,6 +10,8 @@ import { fpPaths } from './paths.mjs';
 import { appendLog, sha1 } from './util.mjs';
 import { actionKey } from './heuristics.mjs';
 import { chrome, crimeList } from './lang.mjs';
+import { normalizeUiLocale, resolveUiLocale } from './i18n/index.mjs';
+import { createCliT } from './i18n/cli.mjs';
 import { reviveDaemon } from './revive.mjs';
 import { loadConfig } from './config.mjs';
 import { optedOut } from './privacy.mjs';
@@ -27,8 +29,22 @@ function neutral(adapterId, hookEvent) {
 
 /** The one-line notice the agent app shows the user, in the user's language. */
 function statusLine(adapter, record) {
-  const lang = record?.lang || 'zh-CN';
-  return chrome(lang).roasted(adapter.name, crimeList(record?.crimes || [], lang, 3));
+  const lang = record?.lang || resolveUiLocale(loadConfig());
+  const crimes = crimeList(record?.crimes || [], lang, 3);
+  const ui = normalizeUiLocale(lang);
+  return ui ? createCliT(ui)('hookStatusRoasted', { agent: adapter.name, crimes }) : chrome(lang).roasted(adapter.name, crimes);
+}
+
+function deliveredLine(lang) {
+  const resolved = lang || resolveUiLocale(loadConfig());
+  const ui = normalizeUiLocale(resolved);
+  return ui ? createCliT(ui)('hookStatusDelivered') : chrome(resolved).delivered;
+}
+
+function hotkeyIntroLine(lang) {
+  const resolved = lang || resolveUiLocale(loadConfig());
+  const ui = normalizeUiLocale(resolved);
+  return ui ? createCliT(ui)('hookHotkeyIntro') : chrome(resolved).hotkeyIntro;
 }
 
 function keepDaemonAlive(log) {
@@ -104,7 +120,7 @@ async function dispatch(adapter, evt, log) {
     const queued = await takeQueuedFor(sessionKey);
     if (queued) {
       log(`deliver queued roast at Stop (${sessionKey})`);
-      return adapter.stopOutput({ action: 'roast', message: queued.text, statusLine: chrome(queued.lang).delivered });
+      return adapter.stopOutput({ action: 'roast', message: queued.text, statusLine: deliveredLine(queued.lang) });
     }
     const { handleTurn } = await import('./engine.mjs');
     const result = await handleTurn({ ...evt, trigger: 'stop' });
@@ -149,8 +165,7 @@ async function dispatch(adapter, evt, log) {
     const queued = await takeQueuedFor(sessionKey);
     if (queued && adapter.midTurnOutput) {
       log(`deliver queued roast with the next prompt (${sessionKey})`);
-      const c = chrome(queued.lang);
-      return adapter.midTurnOutput(`${c.hotkeyIntro}\n${queued.text}`, 'UserPromptSubmit', c.delivered);
+      return adapter.midTurnOutput(`${hotkeyIntroLine(queued.lang)}\n${queued.text}`, 'UserPromptSubmit', deliveredLine(queued.lang));
     }
     return neutral(adapter.id, 'UserPromptSubmit');
   }
@@ -160,7 +175,7 @@ async function dispatch(adapter, evt, log) {
     if (queued && adapter.midTurnOutput) {
       log(`deliver queued roast after a tool call (${sessionKey})`);
       touch(sessionKey, evt);
-      return adapter.midTurnOutput(queued.text, 'PostToolUse', chrome(queued.lang).delivered);
+      return adapter.midTurnOutput(queued.text, 'PostToolUse', deliveredLine(queued.lang));
     }
     const loop = trackTool(sessionKey, evt);
     if (loop && adapter.midTurnOutput) {
@@ -172,7 +187,7 @@ async function dispatch(adapter, evt, log) {
       log(`loop ${sessionKey}: ${result.action}${result.reason ? ` (${result.reason})` : ''}`);
       if (result.action === 'roast') {
         markDelivered(result.record.id, 'hook');
-        return adapter.midTurnOutput(result.message, 'PostToolUse', chrome(result.record.lang).delivered);
+        return adapter.midTurnOutput(result.message, 'PostToolUse', deliveredLine(result.record.lang));
       }
     }
     return neutral(adapter.id, 'PostToolUse');
@@ -201,7 +216,7 @@ async function takeQueuedFor(sessionKey) {
   const items = takeQueued(sessionKey);
   if (!items || !items.length) return null;
   for (const it of items) if (it.recordId) markDelivered(it.recordId, 'hook');
-  return { text: items.map((i) => i.text).join('\n\n'), lang: items[items.length - 1].lang || 'zh-CN' };
+  return { text: items.map((i) => i.text).join('\n\n'), lang: items[items.length - 1].lang || resolveUiLocale(loadConfig()) };
 }
 
 function markDelivered(recordId, via) {

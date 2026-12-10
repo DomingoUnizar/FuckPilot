@@ -1,0 +1,16 @@
+{
+  "appName": { "message": "FuckPilot" },
+  "appDesc": { "message": "Auto-roasts ChatGPT, Claude, Gemini, and DeepSeek when they screw up. Talks only to the FuckPilot daemon on 127.0.0.1." },
+  "cmdRoastNow": { "message": "Roast the AI in this tab right now" },
+  "slogan": { "message": "Let AI insult AI." },
+  "statBrowserRoasts": { "message": "Browser roasts" },
+  "statDaemon": { "message": "Daemon" },
+  "daemonOffline": { "message": "Not running" },
+  "pillDisconnected": { "message": "Offline" },
+  "pillNoKey": { "message": "No ammo" },
+  "pillListening": { "message": "Listening" },
+  "pillPaused": { "message": "Paused" },
+  "latestRoast": { "message": "Latest roast" },
+  "openDashboard": { "message": "Open FuckPilot" },
+  "shortcutHint": { "message": "Alt+Shift+F: roast the AI in this tab right now. Roasts AI only, never humans." }
+}

@@ -11,6 +11,12 @@ html, body {
   user-select: none;
 }
 
+html:lang(es), body:lang(es) {
+  font-family: "Inter", "Segoe UI", -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif;
+}
+
+body:not(.ready) #pet-card { opacity: 0; }
+
 body {
   padding: 6px;
 }
@@ -22,9 +28,9 @@ body {
   background: #1d1d21;
   border: 1px solid #34343c;
   border-radius: 18px;
-  padding: 13px 15px 12px;
+  padding: 12px 14px 11px;
   display: grid;
-  gap: 10px;
+  gap: 8px;
   -webkit-app-region: no-drag;
   transition: border-color 0.22s ease, box-shadow 0.22s ease, background-color 0.22s ease;
 }
@@ -73,6 +79,8 @@ body {
 }
 
 .pet-watching {
+  flex: 1 1 auto;
+  min-width: 0;
   font-size: 11px;
   font-weight: 600;
   color: #9e9ea8;
@@ -83,6 +91,10 @@ body {
 
 .pet-drag-pill {
   flex: none;
+  max-width: 140px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
   font-size: 10px;
   font-weight: 700;
   border-radius: 999px;
@@ -145,9 +157,14 @@ body {
 .pet-patience-label {
   color: #9e9ea8;
   font-weight: 600;
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .pet-patience-val {
+  flex: none;
   color: #d6d6de;
   font-weight: 800;
   font-variant-numeric: tabular-nums;
@@ -243,9 +260,18 @@ body {
   align-items: center;
   gap: 6px;
   margin-top: 2px;
+  min-width: 0;
+  max-width: 100%;
   font-size: 11px;
   font-weight: 700;
   color: #ff7b7f;
+}
+
+.pet-speaking-text {
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .pet-eq {

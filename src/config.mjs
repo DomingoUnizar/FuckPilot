@@ -44,6 +44,8 @@ export const DEFAULT_CONFIG = {
   hotkey: { enabled: true, combo: 'Ctrl+Alt+Shift+F' },
   port: 2333,
   uiLanguage: 'auto',
+  spanishVariant: 'auto',
+  spanishSlang: 'auto',
   // what may leave the machine: 'standard' sends short, redacted snippets; 'strict' sends no code at all
   privacy: 'standard',
   // 'off' after `fuckpilot stop`: hooks then stop bringing the daemon back
@@ -198,7 +200,10 @@ export function sanitizeConfig(c) {
   out.adapters = { ...d.adapters, ...(c.adapters || {}) };
   for (const k of Object.keys(out.adapters)) out.adapters[k] = out.adapters[k] !== false;
   out.hotkey = { ...d.hotkey, ...(c.hotkey || {}) };
-  out.uiLanguage = ['auto', 'zh', 'en'].includes(c.uiLanguage) ? c.uiLanguage : 'auto';
+  const rawUi = c.uiLanguage === 'es' ? 'es-ES' : c.uiLanguage;
+  out.uiLanguage = ['auto', 'zh', 'en', 'es-ES', 'es-419'].includes(rawUi) ? rawUi : 'auto';
+  out.spanishVariant = ['auto', 'es-ES', 'es-419'].includes(c.spanishVariant) ? c.spanishVariant : 'auto';
+  out.spanishSlang = ['auto', 'neutral', 'MX', 'AR', 'CO', 'CL'].includes(c.spanishSlang) ? c.spanishSlang : 'auto';
   out.privacy = c.privacy === 'strict' ? 'strict' : 'standard';
   out.daemon = c.daemon === 'off' ? 'off' : 'on';
   out.onboardingDone = !!c.onboardingDone;

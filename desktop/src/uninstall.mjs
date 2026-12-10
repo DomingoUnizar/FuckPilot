@@ -3,6 +3,7 @@ import path from 'node:path';
 import { spawn } from 'node:child_process';
 import { pathToFileURL } from 'node:url';
 import { resolveCoreDir, resolveDesktopExecutable } from './bootstrap.mjs';
+import { desktopT, initDesktopI18n, resolveDesktopLocale } from './i18n.mjs';
 
 export async function performDesktopUninstall({
   purge = false,
@@ -12,7 +13,19 @@ export async function performDesktopUninstall({
   spawnFn = spawn,
   trashItemFn,
   onBeforeQuit,
+  locale,
 } = {}) {
+  await initDesktopI18n(coreDir);
+  let resolvedLocale = locale;
+  if (!resolvedLocale) {
+    let cfg = {};
+    try {
+      const { loadConfig } = await import(pathToFileURL(path.join(coreDir, 'src', 'config.mjs')).href);
+      cfg = loadConfig();
+    } catch {}
+    resolvedLocale = resolveDesktopLocale(cfg, app?.getPreferredSystemLanguages?.());
+  }
+  const t = desktopT(resolvedLocale);
   try {
     app?.setLoginItemSettings?.({ openAtLogin: false });
   } catch {}
@@ -68,10 +81,12 @@ export async function performDesktopUninstall({
   }
 
   if (desktopExecutable.startsWith('/opt/FuckPilot') || fs.existsSync('/opt/FuckPilot')) {
+    const command = purge ? 'sudo apt purge fuckpilot' : 'sudo apt remove fuckpilot';
     return {
       ok: true,
       uninstalledCore: true,
-      manualPackageCommand: purge ? 'sudo apt purge fuckpilot' : 'sudo apt remove fuckpilot',
+      manualPackageCommand: command,
+      message: t('uninstall.manualAptMessage', { command }),
     };
   }
 

@@ -27,8 +27,40 @@
 
     ${ifNot} ${Silent}
     ${andIf} $R2 != "1"
-      MessageBox MB_YESNO|MB_ICONQUESTION|MB_DEFBUTTON2 "是否同时删除用户配置、DeepSeek API Key 和历史记录 (~/.fuckpilot)？$\r$\n$\r$\n点击「是」彻底清除所有数据；点击「否」仅卸载应用并保留配置。" IDNO fpSkipPurgePrompt
-        StrCpy $R2 "1"
+      ${if} $LANGUAGE == 2052
+      ${orIf} $LANGUAGE == 1028
+      ${orIf} $LANGUAGE == 3076
+      ${orIf} $LANGUAGE == 4100
+      ${orIf} $LANGUAGE == 5124
+        MessageBox MB_YESNO|MB_ICONQUESTION|MB_DEFBUTTON2 "是否同时删除用户配置、DeepSeek API Key 和历史记录 (~/.fuckpilot)？$\r$\n$\r$\n点击「是」彻底清除所有数据；点击「否」仅卸载应用并保留配置。" IDNO fpSkipPurgePrompt
+          StrCpy $R2 "1"
+      ${elseIf} $LANGUAGE == 1034
+      ${orIf} $LANGUAGE == 3082
+      ${orIf} $LANGUAGE == 2058
+      ${orIf} $LANGUAGE == 4106
+      ${orIf} $LANGUAGE == 5130
+      ${orIf} $LANGUAGE == 6154
+      ${orIf} $LANGUAGE == 7178
+      ${orIf} $LANGUAGE == 8202
+      ${orIf} $LANGUAGE == 9226
+      ${orIf} $LANGUAGE == 10250
+      ${orIf} $LANGUAGE == 11274
+      ${orIf} $LANGUAGE == 12298
+      ${orIf} $LANGUAGE == 13322
+      ${orIf} $LANGUAGE == 14346
+      ${orIf} $LANGUAGE == 15370
+      ${orIf} $LANGUAGE == 16394
+      ${orIf} $LANGUAGE == 17418
+      ${orIf} $LANGUAGE == 18442
+      ${orIf} $LANGUAGE == 19466
+      ${orIf} $LANGUAGE == 20490
+      ${orIf} $LANGUAGE == 21514
+        MessageBox MB_YESNO|MB_ICONQUESTION|MB_DEFBUTTON2 "¿Eliminar también la configuración, la clave API de DeepSeek y el historial (~/.fuckpilot)?$\r$\n$\r$\nHaz clic en «Sí» para borrar todos los datos; haz clic en «No» para desinstalar solo la aplicación y conservar la configuración." IDNO fpSkipPurgePrompt
+          StrCpy $R2 "1"
+      ${else}
+        MessageBox MB_YESNO|MB_ICONQUESTION|MB_DEFBUTTON2 "Delete user config, DeepSeek API key, and history (~/.fuckpilot) as well?$\r$\n$\r$\nClick $\"Yes$\" to delete all data permanently; click $\"No$\" to uninstall the app only and keep your config." IDNO fpSkipPurgePrompt
+          StrCpy $R2 "1"
+      ${endif}
       fpSkipPurgePrompt:
     ${endif}
 

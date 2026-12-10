@@ -6,7 +6,9 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { codexDir } from '../paths.mjs';
 import { backupFile, readConfigJSON, writeConfigJSON, upsertMatcherHooks, removeMatcherHooks, hasMatcherHooks, hookCommand, which } from './common.mjs';
-import { systemLanguage } from '../lang.mjs';
+import { loadConfig } from '../config.mjs';
+import { resolveUiLocale } from '../i18n/index.mjs';
+import { createCliT } from '../i18n/cli.mjs';
 
 export const id = 'codex';
 export const name = 'Codex';
@@ -38,13 +40,15 @@ export function install(opts = {}) {
   const base = { command: cmd };
   if (process.platform === 'win32') base.commandWindows = cmd;
   if (!doc.description) doc.description = 'Lifecycle hooks';
-  const zh = systemLanguage() === 'zh';
+  const ui = resolveUiLocale(loadConfig());
+  const t = createCliT(ui);
+  const statusMessage = t('codexWatchingStatus');
   const before = JSON.stringify(doc.hooks || {});
   // preserve: an update must not change an approved hook, or Codex asks the user to trust it again
   doc.hooks = upsertMatcherHooks(
     doc.hooks,
     {
-      Stop: { ...base, timeout: 120, statusMessage: zh ? 'FuckPilot 正在盯着这一轮' : 'FuckPilot is watching this turn' },
+      Stop: { ...base, timeout: 120, statusMessage },
       PostToolUse: { matcher: '*', ...base, timeout: 60 },
       UserPromptSubmit: { ...base, timeout: 15 },
     },
@@ -58,11 +62,7 @@ export function install(opts = {}) {
     command: cmd,
     changed,
     // only new or changed hooks need Codex's one-time approval
-    note: changed
-      ? zh
-        ? 'Codex 要你点一次信任：CLI 里输入 /hooks，桌面版在 设置 › Hooks 里点信任。以后更新不用再点。'
-        : 'Codex asks you to approve the hooks once: /hooks in the CLI, or Settings › Hooks in the app. Updates keep them approved.'
-      : null,
+    note: changed ? t('installerCodexTrustNote') : null,
   };
 }
 

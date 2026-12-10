@@ -14,6 +14,8 @@ import { scrub } from '../privacy.mjs';
 import { localDate } from '../util.mjs';
 import { SLOGANS } from '../brand.mjs';
 import { detectSystemTts } from '../tts.mjs';
+import { localize, resolveUiLocale } from '../i18n/index.mjs';
+import { serverT } from '../i18n/server.mjs';
 
 export const VERSION = JSON.parse(fs.readFileSync(new URL('../../package.json', import.meta.url), 'utf8')).version;
 
@@ -32,7 +34,9 @@ export function angerSnapshot(config = loadConfig(), state = readState(), voiceP
   };
 }
 
-export function petSnapshot(config, state, records, anger, latestSession) {
+export function petSnapshot(config, state, records, anger, latestSession, { locale = null } = {}) {
+  const loc = locale || resolveUiLocale(config);
+  const t = serverT(loc);
   const angerLevel = Math.max(0, Math.min(100, Number(anger?.level) || 0));
   const patience = Math.max(0, Math.min(100, 100 - angerLevel));
   const watchingAgent = anger?.activeSession?.agentName || latestSession?.agentName || '';
@@ -52,13 +56,13 @@ export function petSnapshot(config, state, records, anger, latestSession) {
 
   const latestRoast = (records || []).filter((r) => r && r.source !== 'preview' && r.verdict === 'roast' && r.roast).slice(-1)[0] || null;
   const line = mood === 'paused'
-    ? '已暂停监工，暂不出手。'
+    ? t('petPausedLine')
     : angerLevel >= 25 && latestRoast?.roast
       ? latestRoast.roast
-      : (anger?.stage?.sample?.zh || '盯梢中，敢糊弄就开喷。');
+      : (localize(anger?.stage?.sample, loc) || t('petWatchingDefaultLine'));
   const subline = watchingAgent
-    ? `正盯着 ${watchingAgent} · 今日已喷 ${todayRoasts} 次`
-    : `等待智能体开工 · 今日已喷 ${todayRoasts} 次`;
+    ? t('petSublineWatching', { agent: watchingAgent, count: todayRoasts })
+    : t('petSublineIdle', { count: todayRoasts });
 
   return {
     enabled: config.desktopPet === true,
@@ -130,8 +134,9 @@ export function redactVoiceProfile(vp) {
   };
 }
 
-export function publicState({ ttsStatus = null } = {}) {
+export function publicState({ ttsStatus = null, locale = null } = {}) {
   const config = loadConfig();
+  const loc = locale || resolveUiLocale(config);
   const state = readState();
   const records = readRecords();
   const rev = getRecordsRevision();
@@ -178,7 +183,7 @@ export function publicState({ ttsStatus = null } = {}) {
     stats: statsMemo.stats,
     dailyReport: statsMemo.dailyReport,
     anger,
-    pet: petSnapshot(config, state, records, anger, sessions[0]),
+    pet: petSnapshot(config, state, records, anger, sessions[0], { locale: loc }),
     tts: {
       ...config.tts,
       hasApiKey: Boolean(ttsKey.key),

@@ -16,6 +16,7 @@ const CORE_ENTRIES = [
   'package.json',
   'README.md',
   'README.zh-CN.md',
+  'README.es.md',
   'LICENSE',
 ];
 

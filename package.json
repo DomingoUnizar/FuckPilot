@@ -1,6 +1,6 @@
 {
   "name": "fuckpilot",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "You prompt. The agent screws up. FuckPilot cusses it out for you. Automatic, context-aware roasting of AI coding agents (Claude Code, Codex, Cursor, Gemini CLI, ChatGPT Work, Antigravity, ChatGPT, Claude, Gemini, DeepSeek).",
   "type": "module",
   "bin": {
@@ -39,6 +39,7 @@
     "scripts/",
     "README.md",
     "README.zh-CN.md",
+    "README.es.md",
     "LICENSE"
   ],
   "devDependencies": {

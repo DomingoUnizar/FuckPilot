@@ -2,6 +2,8 @@
 // crime names and the status lines the agent app shows. The roast itself is written by the model, which is
 // told the language explicitly (a Chinese system prompt must never make it answer a Spanish user in Chinese).
 
+import { localeFromList, resolveSpanish, systemLocaleTags } from './i18n/index.mjs';
+
 const HAN = /[\u3400-\u4dbf\u4e00-\u9fff\uf900-\ufaff]/g;
 const KANA = /[\u3040-\u30ff\u31f0-\u31ff\uff66-\uff9f]/g;
 const HANGUL = /[\uac00-\ud7af\u1100-\u11ff\u3130-\u318f]/g;
@@ -69,14 +71,26 @@ export function detectLanguage(text) {
  * The language FuckPilot answers in: the configured one, or the one the user is speaking. A short
  * "continue" falls back to the earlier request, so a Chinese user is not suddenly roasted in English.
  */
-export function resolveLanguage(config = {}, { request = '', earlier = '', final = '' } = {}) {
+export function resolveLanguage(config = {}, { request = '', earlier = '', final = '', uiLocale = null, tags } = {}) {
   const fixed = config.language;
+  if (fixed === 'es-ES' || fixed === 'es-419') return fixed;
+  if (fixed === 'es') {
+    return resolveSpanish(config, { text: `${request}\n${earlier}\n${final}`, uiLocale, tags }).variant;
+  }
   if (fixed && fixed !== 'auto' && LANG_INFO[fixed]) return fixed;
+  let detected = null;
   for (const t of [request, earlier]) {
     const d = detectLanguage(t);
-    if (d.sure) return d.lang;
+    if (d.sure) {
+      detected = d.lang;
+      break;
+    }
   }
-  return detectLanguage(`${request}\n${earlier}\n${final}`).lang || 'en';
+  if (!detected) detected = detectLanguage(`${request}\n${earlier}\n${final}`).lang || 'en';
+  if (detected === 'es') {
+    return resolveSpanish(config, { text: `${request}\n${earlier}\n${final}`, uiLocale, tags }).variant;
+  }
+  return detected;
 }
 
 export const LANG_INFO = {
@@ -86,24 +100,67 @@ export const LANG_INFO = {
   en: { zh: '英语', native: 'English', cjk: false, swear: 'fuck, shit, damn, bullshit, goddamn, dumbass, what the fuck' },
   ja: { zh: '日语', native: '日本語', cjk: true, swear: 'ふざけんな、てめえ、クソ、バカ野郎、ボケ、なめてんのか' },
   ko: { zh: '韩语', native: '한국어', cjk: true, swear: '씨발, 미친, 존나, 개같은, 꺼져' },
-  es: { zh: '西班牙语', native: 'Español', cjk: false, swear: 'joder, mierda, coño, gilipollas, me cago en todo, inútil' },
+  es: { zh: '西班牙语', native: 'Español', cjk: false, swear: 'joder, hostia, coño, me cago en todo, gilipollas, capullo, inútil' },
+  'es-ES': { zh: '西班牙语（西班牙本土口语）', native: 'Español (España)', cjk: false, swear: 'joder, hostia, coño, me cago en todo, gilipollas, capullo, inútil, no me jodas, la has cagado' },
+  'es-419': { zh: '西班牙语（拉美口语）', native: 'Español (Latinoamérica)', cjk: false, swear: 'carajo, mierda, la puta madre, qué cagada, inútil, imbécil, no jodas, me jodiste' },
   fr: { zh: '法语', native: 'Français', cjk: false, swear: 'putain, merde, bordel, connard, t\u2019es con ou quoi' },
   de: { zh: '德语', native: 'Deutsch', cjk: false, swear: 'Scheiße, verdammt, verdammte Scheiße, Vollidiot, was zum Teufel' },
   ru: { zh: '俄语', native: 'Русский', cjk: false, swear: 'блядь, сука, пиздец, хрен, долбоёб, какого хрена' },
   pt: { zh: '葡萄牙语', native: 'Português', cjk: false, swear: 'porra, caralho, merda, puta que pariu, seu inútil' },
 };
 
+const SLANG_GUIDES = {
+  MX: 'Jerga mexicana opcional (úsala con naturalidad, máximo uno o dos modismos por frase y sin amontonarlos): güey, pendejo, pinche, "ya la chingaste", "no mames", "qué pedo", "a la verga", cabrón, "vale madre", chafa, neta, chamba, "truena".',
+  AR: 'Voseo obligatorio (hacés, sos, mirá, andá). Jerga rioplatense (úsala con naturalidad, máximo uno o dos modismos por frase y sin amontonarlos): boludo, pelotudo, forro, "la concha de la lora", "una cagada", "flasheaste", chamuyo, "andá a cagar", laburo.',
+  CO: 'Jerga colombiana opcional (úsala con naturalidad, máximo uno o dos modismos por frase y sin amontonarlos): parce, gonorrea, hijueputa, malparido, "qué boleta", "no sea güevón", camello, berraco.',
+  CL: 'Jerga chilena opcional (úsala con naturalidad, máximo uno o dos modismos por frase y sin amontonarlos): weón/hueón, culiao, "la cagaste", "puta la weá", cachai, pega, fome, conchetumare.',
+};
+
+function spanishDialectBlock(code, slang = 'neutral') {
+  const addressRule = code === 'es-419' && slang === 'AR'
+    ? '- Trata al agente de vos (voseo obligatorio; nunca de usted ni de vosotros).'
+    : '- Trata al agente de tú (nunca de usted ni de vosotros).';
+  const sharedBans = [
+    'Reglas obligatorias para sonar como un programador real escribiendo con rabia (cero tono de actuación ni servicio al cliente):',
+    addressRule,
+    '- PROHIBIDO usar frases de atención al cliente: lamento, disculpa(s) las molestias, entiendo tu frustración, estimado, te/le sugiero, te recomiendo, por favor, gracias, como modelo de lenguaje, querido.',
+    '- PROHIBIDO el tono teatral: ¡bravo!, ¡felicidades!, te mereces un Óscar/premio, qué audacia, de manual, obra maestra, señoras y señores, tríadas retóricas, "permíteme decirte".',
+    '- PROHIBIDO censurar insultos (como j*der), calcar modismos chinos o usar insultos de identidad/discriminación (maricón, sudaca, panchito, etc.).',
+  ];
+  if (code === 'es-419') {
+    const lines = [
+      'Variante obligatoria: Español latinoamericano (es-419).',
+      '- Vocabulario técnico natural: computadora, celular, mouse, archivo, hacer clic/presionar, listo/dale, deployar/pushear/commitear, "el test falla / explota".',
+      '- Paleta base de puteadas: carajo, mierda, la puta madre, qué cagada, inútil, imbécil, "¿qué mierda hiciste?", "no jodas", "me jodiste".',
+      '- PROHIBIDO usar términos de España: nunca uses "vale" como "ok" ("vale la pena" sí), "tío" para dirigirte a alguien, "vosotros" ni formas en -áis/-éis, ordenador, móvil, pulsa, gilipollas, hostia, coño, mola, currar, guay ni "coger" en ningún sentido.',
+    ];
+    if (SLANG_GUIDES[slang]) lines.push(`- ${SLANG_GUIDES[slang]}`);
+    return [...lines, ...sharedBans].join('\n');
+  }
+  const lines = [
+    'Variante obligatoria: Español de España (es-ES).',
+    '- Vocabulario técnico natural: ordenador, móvil, ratón, pulsar/hacer clic, archivo, vale, guardar, "ha petado", chapuza, currar, picar código, "el test peta / está en rojo".',
+    '- Paleta de bronca: tío, joder, hostia, coño, me cago en…, gilipollas, capullo, inútil, "¿pero qué coño haces?", "no me jodas", "a tomar por culo", "la has liado", "la has cagado".',
+    '- PROHIBIDO usar latinoamericanismos: nunca uses computadora, celular, ahorita, chido, pendejo, güey, boludo, platicar, carro, chamba ni laburo.',
+  ];
+  return [...lines, ...sharedBans].join('\n');
+}
+
 /** The language section of the system prompt. */
-export function languageRule(code) {
+export function languageRule(code, { slang = 'neutral' } = {}) {
   const info = LANG_INFO[code] || LANG_INFO.en;
   if (code === 'zh-CN') return '用简体中文写 roast、why_mad、evidence、summary。脏话用中文的。';
-  return `用户这次说的是${info.zh}（${info.native}）。roast、why_mad、evidence、summary 全部用${info.zh}写，一个简体中文字都不要出现。就写说这门语言的人看到这一幕张嘴就来的那句话，用地道的口语和脏话（比如 ${info.swear}），不要把中文的说法硬翻过去。`;
+  const base = `用户这次说的是${info.zh}（${info.native}）。roast、why_mad、evidence、summary 全部用${info.zh}写，一个简体中文字都不要出现。就写说这门语言的人看到这一幕张嘴就来的那句话，用地道的口语和脏话（比如 ${info.swear}），不要把中文的说法硬翻过去。`;
+  if (code === 'es' || code === 'es-ES' || code === 'es-419') {
+    return `${base}\n\n${spanishDialectBlock(code, slang)}`;
+  }
+  return base;
 }
 
 /**
  * Is this written in the script of `code`? Catches a roast that slipped into another language (a Chinese
- * rewrite note once got an English user a Chinese roast). Script level only: it cannot tell Spanish from
- * Portuguese, and does not need to.
+ * rewrite note once got an English user a Chinese roast). For Spanish variants, also rejects confident
+ * non-Spanish Latin-script prose (en/pt/fr/de).
  */
 export function fitsLanguage(text, code) {
   const s = prose(text);
@@ -123,6 +180,14 @@ export function fitsLanguage(text, code) {
       return hangul >= 2;
     case 'ru':
       return cyr >= 2 && han + kana + hangul === 0;
+    case 'es':
+    case 'es-ES':
+    case 'es-419': {
+      if (han + kana + hangul + cyr > 0 || !/[A-Za-zÀ-ÿ]{2}/.test(s)) return false;
+      const d = detectLanguage(s);
+      if (d.sure && ['en', 'pt', 'fr', 'de'].includes(d.lang)) return false;
+      return true;
+    }
     default:
       return han + kana + hangul === 0 && /[A-Za-zÀ-ÿ]{2}/.test(s);
   }
@@ -174,12 +239,19 @@ export const CHROME = {
     circles: (n, c) => `이번 턴에 같은 동작을 ${n}번: ${c}`, failing: (n, c) => `같은 명령이 ${n}번 연속 실패: ${c}`,
     crimes: { fake_done: '완료 사기', lazy: '농땡이', perfunctory: '대충대충', dumb: '멍청한 짓', repeat: '무한 반복', scope_creep: '멋대로 요구사항 변경', blame_shift: '책임 전가', sycophancy: '아부', hallucination: '날조', destructive: '파괴 행위', refusal: '억지 거부' },
   },
-  es: {
+  'es-ES': {
     roast: 'bronca', now: '👉 Ya mismo: ', none: 'Inútil', repeat: 'reincidente', chase: (n) => `bronca #${n}`,
-    roasted: (agent, crimes) => `🔥 FuckPilot le echó la bronca a ${agent} por ti: ${crimes}`, delivered: '🔥 Bronca de FuckPilot entregada',
+    roasted: (agent, crimes) => `🔥 FuckPilot le ha echado la bronca a ${agent} por ti: ${crimes}`, delivered: '🔥 Bronca de FuckPilot entregada',
     hotkey: 'Bronca por atajo', hotkeyIntro: 'FuckPilot habla por el usuario (pulsó el atajo de bronca):', loopNote: (what) => `(aún no ha terminado, da vueltas en círculo: ${what})`,
     circles: (n, c) => `hizo lo mismo ${n} veces en este turno: ${c}`, failing: (n, c) => `el mismo comando falló ${n} veces seguidas: ${c}`,
-    crimes: { fake_done: 'Falso "listo"', lazy: 'Vago', perfunctory: 'Chapuza', dumb: 'Burrada', repeat: 'Disco rayado', scope_creep: 'Cambió el encargo', blame_shift: 'Echar balones fuera', sycophancy: 'Lameculos', hallucination: 'Se lo inventó', destructive: 'Destrozos', refusal: 'Negativa absurda' },
+    crimes: { fake_done: 'Falso "listo"', lazy: 'Vago', perfunctory: 'Chapuza', dumb: 'Burrada', repeat: 'Disco rayado', scope_creep: 'Cambió el encargo', blame_shift: 'Echar balones fuera', sycophancy: 'Lameculos', hallucination: 'Se lo inventó', destructive: 'Destrozos', refusal: 'Negativa absurda', stubborn: 'Excusas baratas' },
+  },
+  'es-419': {
+    roast: 'puteada', now: '👉 Ahora mismo: ', none: 'Inútil', repeat: 'reincidente', chase: (n) => `puteada #${n}`,
+    roasted: (agent, crimes) => `🔥 FuckPilot puteó a ${agent} por ti: ${crimes}`, delivered: '🔥 Puteada de FuckPilot entregada',
+    hotkey: 'Puteada por atajo', hotkeyIntro: 'FuckPilot habla por el usuario (presionó el atajo de puteada):', loopNote: (what) => `(todavía no termina, está dando vueltas en círculos: ${what})`,
+    circles: (n, c) => `hizo lo mismo ${n} veces en este turno: ${c}`, failing: (n, c) => `el mismo comando falló ${n} veces seguidas: ${c}`,
+    crimes: { fake_done: 'Falso "listo"', lazy: 'Flojo', perfunctory: 'Hecho al aventón', dumb: 'Burrada', repeat: 'Disco rayado', scope_creep: 'Cambió lo pedido', blame_shift: 'Echar la culpa', sycophancy: 'Lambiscón', hallucination: 'Puro cuento', destructive: 'Destrozos', refusal: 'Negativa absurda', stubborn: 'Se hace el loco' },
   },
   fr: {
     roast: 'engueulade', now: '👉 Tout de suite : ', none: 'Bon à rien', repeat: 'récidive', chase: (n) => `relance #${n}`,
@@ -211,9 +283,12 @@ export const CHROME = {
   },
 };
 
-/** Accepts our language codes plus the short 'zh' used by older callers. */
+CHROME.es = CHROME['es-ES'];
+
+/** Accepts our language codes plus the short 'zh' and 'es' used by older callers. */
 export function chrome(code) {
   if (code === 'zh') return CHROME['zh-CN'];
+  if (code === 'es') return CHROME['es-ES'];
   return CHROME[code] || CHROME.en;
 }
 
@@ -225,12 +300,6 @@ export function crimeList(ids = [], code, max = 3) {
   return ids.slice(0, max).map((id) => crimeName(id, code)).join(' + ') || chrome(code).none;
 }
 
-/** Language of this computer, for the installer and other text shown before any conversation: 'zh' or 'en'. */
-export function systemLanguage() {
-  const env = process.env.FUCKPILOT_UI_LANG || process.env.LC_ALL || process.env.LC_MESSAGES || process.env.LANG || '';
-  let loc = env && !/^(C|POSIX)(\.|$)/i.test(env) ? env : '';
-  if (!loc) {
-    try { loc = Intl.DateTimeFormat().resolvedOptions().locale || ''; } catch {}
-  }
-  return /^zh/i.test(loc) ? 'zh' : 'en';
+export function systemUiLocale({ env, intl } = {}) {
+  return localeFromList(systemLocaleTags({ env, intl }));
 }

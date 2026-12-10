@@ -1,0 +1,16 @@
+{
+  "appName": { "message": "FuckPilot" },
+  "appDesc": { "message": "Echa broncas automáticas a ChatGPT, Claude, Gemini y DeepSeek cuando la lían. Solo habla con el servicio de FuckPilot en 127.0.0.1." },
+  "cmdRoastNow": { "message": "Echar la bronca al instante a la IA de esta pestaña" },
+  "slogan": { "message": "Deja que la IA insulte a la IA." },
+  "statBrowserRoasts": { "message": "Broncas aquí" },
+  "statDaemon": { "message": "Servicio" },
+  "daemonOffline": { "message": "Detenido" },
+  "pillDisconnected": { "message": "Desconectado" },
+  "pillNoKey": { "message": "Sin munición" },
+  "pillListening": { "message": "Escuchando" },
+  "pillPaused": { "message": "En pausa" },
+  "latestRoast": { "message": "Última bronca" },
+  "openDashboard": { "message": "Abrir FuckPilot" },
+  "shortcutHint": { "message": "Alt+Shift+F: echa la bronca al instante a la IA de esta pestaña. Solo a la IA, nunca a personas." }
+}

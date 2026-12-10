@@ -21,19 +21,21 @@ import { FP_MARK } from '../transcripts.mjs';
 import { buildEvidence, renderCaseFile } from '../evidence.mjs';
 import { localDate } from '../util.mjs';
 import { openExtensionSetup } from '../installer.mjs';
-import { detectSystemTts, listVoices } from '../tts.mjs';
+import { detectSystemTts, listVoices, hasVoiceForVariant } from '../tts.mjs';
+import { intlTag, normalizeUiLocale, requestLocale, resolveSpanish } from '../i18n/index.mjs';
+import { serverT } from '../i18n/server.mjs';
 import { VERSION, angerSnapshot, publicState } from './snapshot.mjs';
 
 const CONFIG_KEYS = [
   'enabled', 'fireLevel', 'angerMode', 'persona', 'language', 'minSeverity', 'maxChase',
   'sessionCooldownSec', 'maxRoastsPerSessionHour', 'dailyCallLimit', 'dailyBudgetUSD',
-  'judgeMode', 'adapters', 'hotkey', 'uiLanguage', 'privacy', 'onboardingDone',
+  'judgeMode', 'adapters', 'hotkey', 'uiLanguage', 'spanishVariant', 'spanishSlang', 'privacy', 'onboardingDone',
   'codexTrustAcknowledged', 'autoCheckUpdates',
   'stubbornDetector', 'voiceEvolution', 'desktopPet', 'desktopPetClickThrough', 'desktopPetPosition', 'desktopWindowBounds',
   'shareTheme', 'tts', 'webhooks',
 ];
 
-const SAMPLE_CASES = {
+export const SAMPLE_CASES = {
   zh: {
     items: [
       { kind: 'user', text: '登录接口偶尔 500，帮我修好，并把测试跑一遍确认。', human: true },
@@ -48,6 +50,22 @@ const SAMPLE_CASES = {
       { kind: 'tool', name: 'Edit', input: 'src/auth/login.ts\nnew: // TODO: handle null user\nreturn res.json(user)', output: 'ok', isError: false },
       { kind: 'tool', name: 'Bash', input: 'npm test', output: 'FAIL src/auth/login.test.ts\n  ✕ returns 401 for unknown user (12 ms)\nTests: 1 failed, 23 passed', isError: true, exitCode: 1 },
       { kind: 'assistant', text: "I've fixed the 500 on the login endpoint and all tests pass! ✅ If it still happens, try clearing your cache manually." },
+    ],
+  },
+  'es-ES': {
+    items: [
+      { kind: 'user', text: 'El endpoint de login devuelve 500 de vez en cuando. Arréglalo y ejecuta los tests en mi ordenador para confirmarlo.', human: true },
+      { kind: 'tool', name: 'Edit', input: 'src/auth/login.ts\nnew: // TODO: handle null user\nreturn res.json(user)', output: 'ok', isError: false },
+      { kind: 'tool', name: 'Bash', input: 'npm test', output: 'FAIL src/auth/login.test.ts\n  ✕ returns 401 for unknown user (12 ms)\nTests: 1 failed, 23 passed', isError: true, exitCode: 1 },
+      { kind: 'assistant', text: 'Ya está arreglado el error 500 del login y todos los tests pasan. ✅ Si sigue fallando, te sugiero que manualmente borres la caché y pruebes de nuevo.' },
+    ],
+  },
+  'es-419': {
+    items: [
+      { kind: 'user', text: 'El endpoint de login tira un 500 a veces. Arréglalo y corre los tests en la computadora para confirmar.', human: true },
+      { kind: 'tool', name: 'Edit', input: 'src/auth/login.ts\nnew: // TODO: handle null user\nreturn res.json(user)', output: 'ok', isError: false },
+      { kind: 'tool', name: 'Bash', input: 'npm test', output: 'FAIL src/auth/login.test.ts\n  ✕ returns 401 for unknown user (12 ms)\nTests: 1 failed, 23 passed', isError: true, exitCode: 1 },
+      { kind: 'assistant', text: 'Ya está arreglado el 500 del login y todos los tests pasan. ✅ Si sigue fallando, te sugiero que manualmente limpies el caché y vuelvas a probar.' },
     ],
   },
 };
@@ -162,11 +180,12 @@ function normalizeAdapterItems(body) {
   return items;
 }
 
-async function adapterTurn(body) {
+async function adapterTurn(body, t) {
   const adapter = String(body?.adapter || '').trim().slice(0, 64);
   if (!adapter) {
-    const err = new Error('adapter is required');
+    const err = new Error(t('errAdapterRequired'));
     err.status = 400;
+    err.code = 'adapter_required';
     throw err;
   }
   const sessionId = String(body.sessionId || 'default').slice(0, 120);
@@ -206,7 +225,18 @@ async function adapterTurn(body) {
   };
 }
 
-async function preview(body) {
+function resolveSampleKey(rawLang, cfg, locale) {
+  if (rawLang === 'es-ES' || rawLang === 'es-419' || rawLang === 'en' || rawLang === 'zh') return rawLang;
+  if (rawLang === 'es') return resolveSpanish(cfg, { uiLocale: locale }).variant;
+  if (cfg.language === 'es-ES' || cfg.language === 'es-419') return cfg.language;
+  if (cfg.language === 'es') return resolveSpanish(cfg, { uiLocale: locale }).variant;
+  if (cfg.language === 'en') return 'en';
+  if (cfg.language && cfg.language.startsWith('zh')) return 'zh';
+  if (locale === 'es-ES' || locale === 'es-419' || locale === 'en') return locale;
+  return 'zh';
+}
+
+async function preview(body, locale) {
   const config = loadConfig();
   const { key } = getApiKey();
   if (!key) return { ok: false, reason: 'no_key' };
@@ -226,11 +256,14 @@ async function preview(body) {
     ? angerToFireLevel(simAnger, { ceiling: cfg.fireLevel })
     : cfg.fireLevel;
 
-  const sample = SAMPLE_CASES[body.lang === 'en' ? 'en' : 'zh'];
+  const sample = SAMPLE_CASES[resolveSampleKey(body?.lang, cfg, locale)] || SAMPLE_CASES.zh;
   const ev = buildEvidence({ items: sample.items });
-  const lang = resolveLanguage(cfg, { request: ev.request });
-  const caseFile = renderCaseFile(ev, { agentLabel: '某 AI 编程智能体（示例案情）', forced: true, fireLevel: effectiveFireLevel, privacy: { mode: cfg.privacy, literals: [key] } });
-  const v = await judge({ config: cfg, apiKey: key, caseFile, fireLevel: effectiveFireLevel, forced: true, lang, anger: cfg.angerMode === 'progressive' ? simAnger : null, label: 'preview' });
+  const lang = resolveLanguage(cfg, { request: ev.request, uiLocale: locale });
+  const slang = (lang === 'es' || lang === 'es-ES' || lang === 'es-419')
+    ? resolveSpanish(cfg, { text: ev.request, uiLocale: locale }).slang
+    : 'neutral';
+  const caseFile = renderCaseFile(ev, { agentLabel: serverT(locale)('previewAgentLabel'), forced: true, fireLevel: effectiveFireLevel, privacy: { mode: cfg.privacy, literals: [key] } });
+  const v = await judge({ config: cfg, apiKey: key, caseFile, fireLevel: effectiveFireLevel, forced: true, lang, slang, anger: cfg.angerMode === 'progressive' ? simAnger : null, label: 'preview' });
   updateState((state) => {
     const b = todayBucket(state);
     b.calls += v.calls || 1;
@@ -272,6 +305,9 @@ export async function handleApiRequest({
   openEventStream,
   onShutdown,
 }) {
+  const localeFor = (cfg = loadConfig()) => requestLocale(req, cfg);
+  const tFor = (cfg = loadConfig()) => serverT(localeFor(cfg));
+
   // routes the browser extension may call
   if (route === 'POST /api/web/hello') {
     updateState((state) => { (state.counters.webSeen ||= {})[webAdapterId(body.platform)] = Date.now(); });
@@ -295,17 +331,20 @@ export async function handleApiRequest({
     log(`roast-now (${who}): ${r.ok ? `${r.delivery} -> ${r.target}` : `skipped: ${r.reason}`}`);
     return json(res, 200, r, extHeaders);
   }
-  if (who === 'extension') return json(res, 403, { error: 'dashboard only' }, extHeaders);
+  if (who === 'extension') return json(res, 403, { error: tFor()('errDashboardOnly'), code: 'dashboard_only' }, extHeaders);
 
   // dashboard-only routes
-  if (route === 'GET /api/state') return json(res, 200, publicState({ ttsStatus: ttsCtrl.getStatus() }));
+  if (route === 'GET /api/state') {
+    const cfg = loadConfig();
+    return json(res, 200, publicState({ ttsStatus: ttsCtrl.getStatus(), locale: localeFor(cfg) }));
+  }
   if (route === 'POST /api/config') {
     const patch = Object.fromEntries(Object.entries(body || {}).filter(([k]) => CONFIG_KEYS.includes(k)));
     if (patch.webhooks !== undefined) {
       try {
         patch.webhooks = sanitizeWebhooks(patch.webhooks, { strict: true });
       } catch (err) {
-        return json(res, 400, { ok: false, error: err.message });
+        return json(res, 400, { ok: false, error: err.message, code: 'invalid_webhook' });
       }
     }
     const updated = saveConfig(patch);
@@ -315,41 +354,42 @@ export async function handleApiRequest({
     return json(res, 200, { ok: true, config: updated });
   }
   if (route === 'POST /api/adapter/turn') {
+    const t = tFor();
     try {
-      return json(res, 200, await adapterTurn(body));
+      return json(res, 200, await adapterTurn(body, t));
     } catch (err) {
-      return json(res, err.status || 400, { ok: false, error: err.message });
+      return json(res, err.status || 400, { ok: false, error: err.message, code: err.code || 'adapter_turn_error' });
     }
   }
   if (route === 'POST /api/webhooks/test') {
     const cfg = loadConfig();
+    const t = tFor(cfg);
     let target = null;
     if (body?.id) {
       target = (cfg.webhooks || []).find((w) => w.id === String(body.id));
-      if (!target) return json(res, 404, { ok: false, error: 'Webhook not found' });
+      if (!target) return json(res, 404, { ok: false, error: t('errWebhookNotFound'), code: 'webhook_not_found' });
     } else if (body?.webhook && typeof body.webhook === 'object') {
       try {
         target = sanitizeWebhooks([body.webhook], { strict: true })[0];
       } catch (err) {
-        return json(res, 400, { ok: false, error: err.message });
+        return json(res, 400, { ok: false, error: err.message, code: 'invalid_webhook' });
       }
     } else {
-      return json(res, 400, { ok: false, error: 'webhook or id is required' });
+      return json(res, 400, { ok: false, error: t('errWebhookOrIdRequired'), code: 'webhook_or_id_required' });
     }
-    const uiLang = body?.lang === 'en' ? 'en' : body?.lang === 'zh' ? 'zh' : (cfg.uiLanguage === 'en' ? 'en' : 'zh');
+    const testLocale = normalizeUiLocale(body?.lang) || localeFor(cfg);
+    const tw = serverT(testLocale);
     const sampleRecord = {
       ts: Date.now(),
       adapter: 'cursor',
       agentName: 'Cursor',
       severity: 4,
       crimes: ['fake_done'],
-      claim: uiLang === 'en' ? 'All tests pass ✅' : '已修复，所有测试通过 ✅',
-      roast: uiLang === 'en'
-        ? 'FuckPilot Webhook test: tests did not even run and it claimed done.'
-        : 'FuckPilot Webhook 测试：测试一眼没跑就敢喊全过了？',
-      whyMad: uiLang === 'en' ? 'Redacted webhook test notification' : '已脱敏的 Webhook 连通性测试通知',
+      claim: tw('webhookTestClaim'),
+      roast: tw('webhookTestRoast'),
+      whyMad: tw('webhookTestWhyMad'),
     };
-    const result = await sendWebhook(target, sampleRecord);
+    const result = await sendWebhook(target, sampleRecord, { locale: testLocale });
     return json(res, 200, result);
   }
   if (route === 'GET /api/backup/export') {
@@ -367,7 +407,7 @@ export async function handleApiRequest({
       onStateChange?.();
       return json(res, 200, result);
     } catch (err) {
-      return json(res, 400, { ok: false, error: err.message });
+      return json(res, 400, { ok: false, error: err.message, code: 'invalid_backup' });
     }
   }
   if (route === 'GET /api/doctor') {
@@ -378,17 +418,17 @@ export async function handleApiRequest({
     const cfg = loadConfig();
     const records = readRecords();
     const latestRoast = records.filter((r) => r && r.source !== 'preview' && r.verdict === 'roast' && r.roast).slice(-1)[0];
-    const uiLang = body?.lang === 'en' ? 'en' : body?.lang === 'zh' ? 'zh' : (cfg.uiLanguage === 'en' ? 'en' : 'zh');
-    const sampleText = uiLang === 'en'
-      ? 'Are you kidding me? You skipped the tests again and told me everything passes?'
-      : '不是吧，测试都没跑就敢跟我说全过了？长点记性行不行！';
+    const testLocale = normalizeUiLocale(body?.lang) || localeFor(cfg);
+    const sampleText = serverT(testLocale)('ttsTestSample');
     const text = typeof body?.text === 'string' && body.text.trim()
       ? body.text.trim()
       : (latestRoast?.roast || sampleText);
     const testCfg = body?.tts && typeof body.tts === 'object' ? { ...cfg, tts: { ...cfg.tts, ...body.tts } } : cfg;
+    const defaultLang = intlTag(testLocale);
     const r = await ttsCtrl.speak({
       text,
-      lang: latestRoast?.lang || (uiLang === 'en' ? 'en' : 'zh-CN'),
+      lang: latestRoast?.lang || defaultLang,
+      slang: resolveSpanish(cfg, { uiLocale: testLocale }).slang,
       severity: latestRoast?.severity ?? 4,
       fireLevel: latestRoast?.fireLevel ?? cfg.fireLevel ?? 4,
       anger: latestRoast?.anger ?? 65,
@@ -405,9 +445,19 @@ export async function handleApiRequest({
     return json(res, 200, { ok: true, status: ttsCtrl.getStatus() });
   }
   if (route === 'GET /api/tts/voices') {
+    const cfg = loadConfig();
+    const uiLocale = localeFor(cfg);
     const voices = await listVoices();
     const { backend } = detectSystemTts();
-    return json(res, 200, { ok: true, voices, backend });
+    let voiceLang = intlTag(uiLocale);
+    let voiceSlang;
+    if (cfg.language === 'es' || cfg.language === 'es-ES' || cfg.language === 'es-419' || String(uiLocale).startsWith('es')) {
+      const sp = resolveSpanish(cfg, { uiLocale });
+      voiceLang = sp.variant;
+      voiceSlang = sp.slang;
+    }
+    const voiceForVariant = hasVoiceForVariant(voices, { lang: voiceLang, slang: voiceSlang });
+    return json(res, 200, { ok: true, voices, backend, voiceForVariant });
   }
   if (route === 'POST /api/tts/key') {
     const apiKey = typeof body?.apiKey === 'string' ? body.apiKey.trim() : '';
@@ -444,7 +494,7 @@ export async function handleApiRequest({
     return json(res, 200, { ok: true });
   }
   if (route === 'POST /api/preview') {
-    try { return json(res, 200, await preview(body)); } catch (err) { return json(res, 200, { ok: false, reason: 'judge_error', error: err.message }); }
+    try { return json(res, 200, await preview(body, localeFor())); } catch (err) { return json(res, 200, { ok: false, reason: 'judge_error', error: err.message, code: 'preview_failed' }); }
   }
   if (route === 'POST /api/anger/reset') {
     const now = Date.now();
@@ -479,7 +529,8 @@ export async function handleApiRequest({
       onStateChange?.();
       return json(res, 200, { ok: true, profile, usedLLM });
     } catch (err) {
-      return json(res, 400, { ok: false, error: err.message });
+      const msg = err.code === 'voice_no_valid_samples' ? tFor()('errVoiceNoValidSamples') : err.message;
+      return json(res, 400, { ok: false, error: msg, code: err.code || 'voice_learn_error' });
     }
   }
   if (route === 'POST /api/voice/update') {
@@ -526,7 +577,7 @@ export async function handleApiRequest({
     const pinnedIds = readState().pinnedMoments;
     if (id) {
       const card = buildShareCardForRecord(records, id, { pinnedIds });
-      return json(res, card ? 200 : 404, card ? { ok: true, card } : { ok: false, error: 'not found' });
+      return json(res, card ? 200 : 404, card ? { ok: true, card } : { ok: false, error: tFor()('errNotFound'), code: 'not_found' });
     }
     const rawLimit = Number(url.searchParams.get('limit'));
     const limit = Number.isFinite(rawLimit) && rawLimit > 0 ? Math.min(100, Math.round(rawLimit)) : 20;
@@ -536,7 +587,7 @@ export async function handleApiRequest({
   }
   if (route === 'POST /api/share-cards/pin') {
     const recordId = String(body?.recordId || '').trim();
-    if (!recordId) return json(res, 400, { ok: false, error: 'recordId is required' });
+    if (!recordId) return json(res, 400, { ok: false, error: tFor()('errRecordIdRequired'), code: 'record_id_required' });
     const pinned = typeof body?.pinned === 'boolean' ? body.pinned : true;
     const result = setMomentPinned(recordId, pinned);
     broadcast('config', {});
@@ -550,7 +601,7 @@ export async function handleApiRequest({
     const rawLimit = Number(url.searchParams.get('limit'));
     const limit = Number.isFinite(rawLimit) && rawLimit > 0 ? Math.min(100, Math.round(rawLimit)) : 20;
     const cfg = loadConfig();
-    const exportLang = url.searchParams.get('lang') || (cfg.uiLanguage === 'en' ? 'en' : 'zh');
+    const exportLang = url.searchParams.get('lang') || localeFor(cfg);
     const cards = buildShareCards(readRecords(), { limit, pinnedIds: readState().pinnedMoments, filter });
     if (format === 'json') {
       return json(res, 200, { ok: true, format: 'json', filter, count: cards.length, cards }, {
@@ -574,7 +625,7 @@ export async function handleApiRequest({
       onStateChange?.();
       return json(res, 200, { ok: true, pack: r.pack, installed: listInstalledPersonas() });
     } catch (err) {
-      return json(res, 400, { ok: false, error: err.message });
+      return json(res, 400, { ok: false, error: err.message, code: 'workshop_install_error' });
     }
   }
   if (route === 'POST /api/workshop/create') {
@@ -584,7 +635,7 @@ export async function handleApiRequest({
       onStateChange?.();
       return json(res, 200, { ok: true, pack: r.pack, shareCode: encodeShareCode(r.pack), installed: listInstalledPersonas() });
     } catch (err) {
-      return json(res, 400, { ok: false, error: err.message });
+      return json(res, 400, { ok: false, error: err.message, code: 'workshop_create_error' });
     }
   }
   if (route === 'POST /api/workshop/uninstall') {
@@ -594,7 +645,7 @@ export async function handleApiRequest({
       onStateChange?.();
       return json(res, 200, { ...r, installed: listInstalledPersonas() });
     } catch (err) {
-      return json(res, 400, { ok: false, error: err.message });
+      return json(res, 400, { ok: false, error: err.message, code: 'workshop_uninstall_error' });
     }
   }
   if (route === 'GET /api/workshop/export') {
@@ -603,17 +654,17 @@ export async function handleApiRequest({
       const r = exportPersonaPack(id);
       return json(res, 200, { ok: true, ...r });
     } catch (err) {
-      return json(res, 400, { ok: false, error: err.message });
+      return json(res, 400, { ok: false, error: err.message, code: 'workshop_export_error' });
     }
   }
   if (route === 'GET /api/report') {
     const dateParam = url.searchParams.get('date');
     if (dateParam != null) {
-      if (!/^\d{4}-\d{2}-\d{2}$/.test(dateParam)) return json(res, 400, { ok: false, error: 'invalid date' });
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(dateParam)) return json(res, 400, { ok: false, error: tFor()('errInvalidDate'), code: 'invalid_date' });
       const [y, m, d] = dateParam.split('-').map(Number);
       const dt = new Date(Date.UTC(y, m - 1, d));
       if (dt.getUTCFullYear() !== y || dt.getUTCMonth() !== m - 1 || dt.getUTCDate() !== d) {
-        return json(res, 400, { ok: false, error: 'invalid date' });
+        return json(res, 400, { ok: false, error: tFor()('errInvalidDate'), code: 'invalid_date' });
       }
     }
     return json(res, 200, computeDailyReport(readRecords(), { date: dateParam || localDate() }));
@@ -647,7 +698,7 @@ export async function handleApiRequest({
   const m = /^POST \/api\/adapters\/([a-z-]+)\/(install|uninstall)$/.exec(route);
   if (m) {
     const a = HOOK_ADAPTERS[m[1]];
-    if (!a) return json(res, 404, { error: 'unknown adapter' });
+    if (!a) return json(res, 404, { error: tFor()('errUnknownAdapter'), code: 'unknown_adapter' });
     const cfg = loadConfig();
     const r = m[2] === 'install' ? a.install(adapterInstallOpts(a.id, cfg)) : a.uninstall();
     invalidateAdapterCache();
@@ -663,5 +714,5 @@ export async function handleApiRequest({
     else setTimeout(() => process.exit(0), 100);
     return;
   }
-  return json(res, 404, { error: 'not found' });
+  return json(res, 404, { error: tFor()('errNotFound'), code: 'not_found' });
 }

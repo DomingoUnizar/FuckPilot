@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { app, BrowserWindow, globalShortcut, ipcMain, Notification, screen, shell } from 'electron';
+import { app, BrowserWindow, dialog, globalShortcut, ipcMain, Menu, Notification, screen, shell } from 'electron';
 import {
   bootstrapDesktop,
   getAutostartState,
@@ -14,6 +14,7 @@ import {
 } from './bootstrap.mjs';
 import { createTray } from './tray.mjs';
 import { createPetController } from './pet.mjs';
+import { desktopIntlTag, desktopT, initDesktopI18n, resolveDesktopLocale } from './i18n.mjs';
 import { resolveMainWindowBounds, MIN_WINDOW_WIDTH, MIN_WINDOW_HEIGHT } from './window-bounds.mjs';
 import { checkForUpdates, downloadAndApplyUpdate } from './updater.mjs';
 import { performDesktopUninstall } from './uninstall.mjs';
@@ -52,6 +53,26 @@ if (!allowMulti && !app.requestSingleInstanceLock()) {
   process.exit(0);
 }
 
+await initDesktopI18n(coreDir);
+let bootConfig = {};
+try {
+  const { loadConfig } = await importCore('src/config.mjs');
+  bootConfig = loadConfig();
+} catch {}
+
+const getPreferredLangs = () => {
+  try {
+    return app.getPreferredSystemLanguages?.();
+  } catch {
+    return undefined;
+  }
+};
+
+let activeLocale = resolveDesktopLocale(bootConfig, getPreferredLangs());
+try {
+  app.commandLine?.appendSwitch?.('lang', desktopIntlTag(activeLocale));
+} catch {}
+
 let mainWindow = null;
 let petPreviewWindow = null;
 let petCtrl = null;
@@ -60,7 +81,90 @@ let srv = null;
 let isQuitting = false;
 let trayCreated = false;
 let updateState = null;
+let notifiedUpdateVersion = null;
 let boundsSaveTimer = null;
+
+function applyAppMenu(locale) {
+  try {
+    if (process.platform !== 'darwin') {
+      Menu.setApplicationMenu?.(null);
+      return;
+    }
+    const t = desktopT(locale);
+    const menu = Menu.buildFromTemplate([
+      {
+        label: t('menu.app'),
+        submenu: [
+          { role: 'about', label: t('menu.about') },
+          { type: 'separator' },
+          { role: 'hide', label: t('menu.hide') },
+          { role: 'hideOthers', label: t('menu.hideOthers') },
+          { role: 'unhide', label: t('menu.showAll') },
+          { type: 'separator' },
+          { role: 'quit', label: t('menu.quit') },
+        ],
+      },
+      {
+        label: t('menu.edit'),
+        submenu: [
+          { role: 'undo', label: t('menu.undo') },
+          { role: 'redo', label: t('menu.redo') },
+          { type: 'separator' },
+          { role: 'cut', label: t('menu.cut') },
+          { role: 'copy', label: t('menu.copy') },
+          { role: 'paste', label: t('menu.paste') },
+          { role: 'selectAll', label: t('menu.selectAll') },
+        ],
+      },
+      {
+        label: t('menu.window'),
+        submenu: [
+          { role: 'minimize', label: t('menu.minimize') },
+          { role: 'close', label: t('menu.close') },
+        ],
+      },
+    ]);
+    Menu.setApplicationMenu?.(menu);
+  } catch {}
+}
+
+function syncLocale(cfg) {
+  const nextLocale = resolveDesktopLocale(cfg, getPreferredLangs());
+  if (nextLocale === activeLocale) return;
+  activeLocale = nextLocale;
+  const t = desktopT(activeLocale);
+  try {
+    if (mainWindow && !mainWindow.isDestroyed()) mainWindow.setTitle?.(t('window.mainTitle'));
+  } catch {}
+  try {
+    if (petPreviewWindow && !petPreviewWindow.isDestroyed()) petPreviewWindow.setTitle?.(t('window.petPreviewTitle'));
+  } catch {}
+  applyAppMenu(activeLocale);
+}
+
+function notifyUser(title, body) {
+  if (isSmokeTest) return;
+  try {
+    if (Notification.isSupported()) {
+      new Notification({ title, body }).show();
+    }
+  } catch {}
+}
+
+async function showErrorDialog(title, message) {
+  if (isSmokeTest || !app.isReady?.()) return;
+  const t = desktopT(activeLocale);
+  try {
+    await dialog.showMessageBox(mainWindow && !mainWindow.isDestroyed() ? mainWindow : undefined, {
+      type: 'error',
+      title,
+      message,
+      buttons: [t('dialog.ok')],
+      defaultId: 0,
+      noLink: true,
+    });
+  } catch {}
+}
 
 function showDashboard() {
   if (!mainWindow || mainWindow.isDestroyed()) return;
@@ -126,11 +230,21 @@ function resolveWindowIcon() {
 
 async function main() {
   await app.whenReady();
+  applyAppMenu(activeLocale);
 
-  const bundledNode = resolveBundledNode(app);
+  let bundledNode;
   const desktopExecutable = resolveDesktopExecutable();
 
-  await bootstrapDesktop({ app, coreDir, bundledNode, desktopExecutable });
+  try {
+    bundledNode = resolveBundledNode(app, { locale: activeLocale });
+    await bootstrapDesktop({ app, coreDir, bundledNode, desktopExecutable, locale: activeLocale });
+  } catch (err) {
+    const t = desktopT(activeLocale);
+    const errMsg = err?.message || String(err);
+    notifyUser(t('bootstrap.setupFailedTitle'), t('bootstrap.setupFailedBody', { error: errMsg }));
+    await showErrorDialog(t('bootstrap.setupFailedTitle'), t('bootstrap.setupFailedBody', { error: errMsg }));
+    throw err;
+  }
 
   const [
     { startServer, roastNow },
@@ -154,19 +268,30 @@ async function main() {
     importCore('src/voice.mjs'),
   ]);
 
-  srv = await startServer({
-    quiet: true,
-    enableHotkey: false,
-    manageSignals: false,
-    onShutdown: () => {
-      isQuitting = true;
-      app.quit();
-    },
-    onStateChange: () => {
-      trayCtrl?.refresh();
-      if (!isSmokeTest) petCtrl?.sync();
-    },
-  });
+  syncLocale(loadConfig());
+
+  try {
+    srv = await startServer({
+      quiet: true,
+      enableHotkey: false,
+      manageSignals: false,
+      onShutdown: () => {
+        isQuitting = true;
+        app.quit();
+      },
+      onStateChange: () => {
+        syncLocale(loadConfig());
+        trayCtrl?.refresh();
+        if (!isSmokeTest) petCtrl?.sync();
+      },
+    });
+  } catch (err) {
+    const t = desktopT(activeLocale);
+    const errMsg = err?.message || String(err);
+    notifyUser(t('notify.daemonErrorTitle'), t('notify.daemonErrorBody', { error: errMsg }));
+    await showErrorDialog(t('notify.daemonErrorTitle'), t('notify.daemonErrorBody', { error: errMsg }));
+    throw err;
+  }
 
   const dashboardOrigin = `http://127.0.0.1:${srv.port}`;
 
@@ -176,6 +301,7 @@ async function main() {
     dashboardOrigin,
     getConfig: loadConfig,
     saveConfig,
+    getPreferredLangs,
   });
 
   const getTrayState = () => {
@@ -191,17 +317,22 @@ async function main() {
   };
 
   const runRoastNow = async () => {
+    const t = desktopT(activeLocale);
     try {
       const res = await roastNow();
-      if (res?.ok && Notification.isSupported()) {
-        new Notification({
-          title: 'FuckPilot',
-          body: res.message || `Roast ${res.delivery || 'sent'} -> ${res.target || ''}`,
-        }).show();
+      if (res?.ok) {
+        notifyUser(
+          t('notify.roastTitle'),
+          res.message || t('notify.roastDelivered', {
+            delivery: res.delivery || 'sent',
+            target: res.target || '',
+          })
+        );
       }
       trayCtrl?.refresh();
       return res;
-    } catch {
+    } catch (err) {
+      notifyUser(t('notify.roastTitle'), t('notify.roastFailed', { reason: err?.message || 'error' }));
       return { ok: false, reason: 'error' };
     }
   };
@@ -228,13 +359,29 @@ async function main() {
     return adapterStatus();
   };
 
-  const runUpdateCheck = async () => {
+  const runUpdateCheck = async ({ notify = false } = {}) => {
+    const t = desktopT(activeLocale);
     updateState = await checkForUpdates({
       currentVersion: DESKTOP_VERSION,
       platform: process.platform,
       arch: process.arch,
       isAppImage: Boolean(process.env.APPIMAGE),
+      locale: activeLocale,
     });
+    if (updateState?.status === 'available' && updateState.latestVersion) {
+      if (notify || notifiedUpdateVersion !== updateState.latestVersion) {
+        notifiedUpdateVersion = updateState.latestVersion;
+        notifyUser(
+          t('notify.updateAvailableTitle'),
+          t('notify.updateAvailableBody', { v: updateState.latestVersion })
+        );
+      }
+    } else if (notify && updateState?.status === 'error') {
+      notifyUser(
+        t('notify.updateErrorTitle'),
+        t('notify.updateErrorBody', { error: updateState.error || '' })
+      );
+    }
     trayCtrl?.refresh();
     return updateState;
   };
@@ -262,7 +409,7 @@ async function main() {
         trayCtrl?.refresh();
       },
       onCheckUpdate: async () => {
-        await runUpdateCheck();
+        await runUpdateCheck({ notify: true });
         showDashboard();
       },
       onRescan: rescanAdapters,
@@ -325,7 +472,7 @@ async function main() {
     minHeight: MIN_WINDOW_HEIGHT,
     backgroundColor: '#111113',
     show: !isBackground && !isSmokeTest,
-    title: 'FuckPilot',
+    title: desktopT(activeLocale)('window.mainTitle'),
     icon: resolveWindowIcon(),
     webPreferences: {
       contextIsolation: true,
@@ -413,30 +560,44 @@ async function main() {
   ipcMain.handle('fp:check-update', async () => runUpdateCheck());
 
   ipcMain.handle('fp:download-update', async () => {
+    const t = desktopT(activeLocale);
     if (!updateState || updateState.status !== 'available') {
       await runUpdateCheck();
     }
     if (!updateState || updateState.status !== 'available') {
-      return { ok: false, error: updateState?.error || 'No update available' };
+      return { ok: false, error: updateState?.error || t('updater.noUpdateAvailable') };
     }
-    const result = await downloadAndApplyUpdate({
-      updateInfo: updateState,
-      app,
-      installDir: app.isPackaged && process.platform === 'win32' ? path.dirname(process.execPath) : undefined,
-      onProgress: (progress) => {
-        if (mainWindow && !mainWindow.isDestroyed()) {
-          mainWindow.webContents.send('fp:update-progress', progress);
-        }
-      },
-      onBeforeQuit: async () => {
-        isQuitting = true;
-        try {
-          await srv?.close?.();
-        } catch {}
-        app.quit();
-      },
-    });
-    return { ok: true, ...result };
+    notifyUser(
+      t('notify.updateDownloadingTitle'),
+      t('notify.updateDownloadingBody', { v: updateState.latestVersion })
+    );
+    try {
+      const result = await downloadAndApplyUpdate({
+        updateInfo: updateState,
+        app,
+        installDir: app.isPackaged && process.platform === 'win32' ? path.dirname(process.execPath) : undefined,
+        locale: activeLocale,
+        onProgress: (progress) => {
+          if (mainWindow && !mainWindow.isDestroyed()) {
+            mainWindow.webContents.send('fp:update-progress', progress);
+          }
+        },
+        onBeforeQuit: async () => {
+          isQuitting = true;
+          try {
+            await srv?.close?.();
+          } catch {}
+          app.quit();
+        },
+      });
+      return { ok: true, ...result };
+    } catch (err) {
+      notifyUser(
+        t('notify.updateErrorTitle'),
+        t('notify.updateErrorBody', { error: err?.message || String(err) })
+      );
+      throw err;
+    }
   });
 
   ipcMain.handle('fp:rescan-agents', async () => ({
@@ -478,6 +639,7 @@ async function main() {
       app,
       coreDir,
       desktopExecutable,
+      locale: activeLocale,
       onBeforeQuit: async () => {
         isQuitting = true;
         try {
@@ -522,7 +684,7 @@ async function main() {
       width: 454,
       height: 224,
       resizable: false,
-      title: 'FuckPilot Pet',
+      title: desktopT(activeLocale)('window.petPreviewTitle'),
       icon: resolveWindowIcon(),
       backgroundColor: '#111113',
       webPreferences: {

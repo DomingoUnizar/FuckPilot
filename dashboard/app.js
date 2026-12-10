@@ -1,8 +1,8 @@
+import { UI_LOCALES, UI_LOCALE_NAMES, normalizeUiLocale, localeFromList } from './i18n/core.js';
 import { FALLBACK_SLOGANS, createI18n } from './js/i18n.js';
 import { copyTextToClipboard, downloadBlob } from './js/canvas.js';
 import {
   localDateStr,
-  splitListInput,
   renderDesktopOnboarding,
   renderDesktopApp,
   paintFire,
@@ -10,6 +10,7 @@ import {
   updateAngerMeter,
   renderAnger,
   renderVoice,
+  buildWorkshopPackPayload,
   renderWorkshop,
   renderReport,
   saveReportImage,
@@ -77,10 +78,17 @@ function parseHashTab() {
   return TABS.includes(candidate) ? candidate : 'overview';
 }
 
+function resolveBrowserLocale() {
+  const list = Array.isArray(navigator.languages) && navigator.languages.length
+    ? navigator.languages
+    : [navigator.language].filter(Boolean);
+  return localeFromList(list);
+}
+
 const storedTheme = readStorage('fp-theme', 'system');
 const store = {
   state: null,
-  lang: (navigator.language || 'zh').toLowerCase().startsWith('zh') ? 'zh' : 'en',
+  lang: resolveBrowserLocale(),
   langPinned: false,
   censor: readStorage('fp-censor', '0') === '1',
   theme: THEMES.includes(storedTheme) ? storedTheme : 'system',
@@ -119,6 +127,7 @@ const store = {
   workshopExportCode: '',
   ttsVoices: [{ id: 'auto', name: 'Auto', lang: '' }],
   ttsVoicesLoaded: false,
+  ttsVoiceForVariant: true,
   ttsSpeaking: false,
   ttsSpeakingTimer: null,
   ttsActiveUtterance: null,
@@ -213,7 +222,11 @@ function navigateTo(tab, selector, { focus = false, focusSelector = null } = {})
 async function api(path, body) {
   const res = await fetch(path, {
     method: body === undefined ? 'GET' : 'POST',
-    headers: { 'x-fuckpilot-token': TOKEN, ...(body !== undefined ? { 'Content-Type': 'application/json' } : {}) },
+    headers: {
+      'x-fuckpilot-token': TOKEN,
+      'x-fuckpilot-locale': i18n.intlTag(),
+      ...(body !== undefined ? { 'Content-Type': 'application/json' } : {}),
+    },
     body: body === undefined ? undefined : JSON.stringify(body),
   });
   if (!res.ok) {
@@ -270,7 +283,7 @@ function renderTopbar() {
   const angerEl = $('#top-anger');
   if (angerEl) {
     const pct = Math.min(100, Math.max(0, Number(state?.anger?.level) || 0));
-    angerEl.textContent = t('topAnger', { n: pct });
+    angerEl.textContent = t('topAnger', { pct: i18n.formatPercent(pct) });
     angerEl.className = `pill top-anger-pill${pct >= 70 ? ' is-hot' : pct >= 40 ? ' is-warm' : ''}`;
   }
 
@@ -280,16 +293,36 @@ function renderTopbar() {
     roastBtn.disabled = !LIVE || !state || store.quickRoastBusy;
   }
 
+  const uiSel = $('#ui-lang-select');
+  if (uiSel) {
+    uiSel.setAttribute('aria-label', t('uiLangLabel'));
+    const activeVal = store.langPinned
+      ? store.lang
+      : (normalizeUiLocale(state?.config?.uiLanguage) || 'auto');
+    if (document.activeElement !== uiSel) uiSel.value = activeVal;
+  }
+
   renderThemeButton();
 }
 
 function render(opts = {}) {
   const { t } = i18n;
-  document.documentElement.lang = store.lang === 'zh' ? 'zh-CN' : 'en';
+  document.documentElement.lang = i18n.intlTag();
   document.body.classList.toggle('censor', store.censor);
   for (const el of document.querySelectorAll('[data-i18n]')) el.textContent = t(el.dataset.i18n);
-  $('#lang').textContent = t('lang');
+  const langBtn = $('#lang');
+  if (langBtn) {
+    langBtn.textContent = t('lang');
+    langBtn.setAttribute('aria-label', t('uiLangLabel'));
+  }
   $('#sfw').textContent = store.censor ? t('censorOn') : t('censorOff');
+  const sloganEl = $('#slogan');
+  if (sloganEl) {
+    const list = slogans();
+    const sloganText = i18n.pick(list[store.sloganIdx % list.length]);
+    sloganEl.textContent = sloganText;
+    sloganEl.title = sloganText;
+  }
   renderTopbar();
 
   const banner = $('#banner');
@@ -297,10 +330,14 @@ function render(opts = {}) {
     banner.hidden = false;
     banner.textContent = t('offlineBanner');
     applyTabVisibility();
+    requestAnimationFrame(() => document.body.classList.add('ready'));
     return;
   }
   banner.hidden = LIVE;
-  if (!LIVE) banner.textContent = t('snapshot', { t: new Date(store.state.snapshot?.generatedAt || store.state.now).toLocaleString() });
+  if (!LIVE) {
+    const ts = store.state.snapshot?.generatedAt || store.state.now;
+    banner.textContent = t('snapshot', { t: i18n.formatDate(ts, { dateStyle: 'medium', timeStyle: 'short' }) });
+  }
 
   renderDesktopOnboarding(ctx);
   renderMain(ctx, opts.flash);
@@ -323,6 +360,18 @@ function render(opts = {}) {
   requestAnimationFrame(() => document.body.classList.add('ready'));
 }
 
+function refreshTtsVoices() {
+  if (!LIVE) return;
+  store.ttsVoicesLoaded = true;
+  return api('/api/tts/voices').then((r) => {
+    if (Array.isArray(r?.voices) && r.voices.length) store.ttsVoices = r.voices;
+    if (r && Object.prototype.hasOwnProperty.call(r, 'voiceForVariant')) {
+      store.ttsVoiceForVariant = r.voiceForVariant !== false;
+    }
+    if (store.state) renderTts(ctx);
+  }).catch(() => {});
+}
+
 async function load() {
   try {
     store.state = LIVE
@@ -338,16 +387,13 @@ async function load() {
     } catch {}
   }
   if (LIVE && !store.ttsVoicesLoaded) {
-    store.ttsVoicesLoaded = true;
-    api('/api/tts/voices').then((r) => {
-      if (Array.isArray(r?.voices) && r.voices.length) {
-        store.ttsVoices = r.voices;
-        if (store.state) renderTts(ctx);
-      }
-    }).catch(() => {});
+    refreshTtsVoices();
   }
   const ui = store.state?.config?.uiLanguage;
-  if (!store.langPinned && ui && ui !== 'auto') store.lang = ui;
+  if (!store.langPinned) {
+    const norm = ui && ui !== 'auto' ? normalizeUiLocale(ui) : null;
+    store.lang = norm || resolveBrowserLocale();
+  }
   render();
 }
 
@@ -355,6 +401,9 @@ async function save(patch) {
   if (!LIVE) return;
   await api('/api/config', patch);
   await load();
+  if (patch && ('uiLanguage' in patch || 'language' in patch || 'spanishVariant' in patch || 'spanishSlang' in patch)) {
+    refreshTtsVoices();
+  }
 }
 
 async function refresh(flash) {
@@ -429,8 +478,9 @@ function rotateSlogan() {
   store.sloganIdx = (store.sloganIdx + 1) % list.length;
   el.classList.add('fade');
   setTimeout(() => {
-    el.textContent = list[store.sloganIdx].en;
-    el.title = list[store.sloganIdx].zh;
+    const text = i18n.pick(list[store.sloganIdx]);
+    el.textContent = text;
+    el.title = text;
     el.classList.remove('fade');
   }, 400);
 }
@@ -510,6 +560,38 @@ function bindControls() {
   for (const btn of document.querySelectorAll('#workspace-tabs [data-tab-btn]')) {
     btn.addEventListener('click', () => setActiveTab(btn.dataset.tabBtn, { scrollTop: true }));
   }
+  for (const sel of [$('#ui-lang-select'), $('#cfg-ui-lang')]) {
+    if (!sel) continue;
+    sel.innerHTML = [
+      `<option value="auto" data-i18n="uiLangAuto">Auto / 自动 / Automático</option>`,
+      ...UI_LOCALES.map((loc) => `<option value="${loc}">${i18n.esc(UI_LOCALE_NAMES[loc] || loc)}</option>`),
+    ].join('');
+  }
+
+  const applyUiLanguageChange = async (val) => {
+    if (val === 'auto') {
+      store.langPinned = false;
+      store.lang = resolveBrowserLocale();
+    } else {
+      store.langPinned = true;
+      store.lang = normalizeUiLocale(val) || 'en';
+    }
+    if (LIVE && store.state) {
+      await save({ uiLanguage: val === 'auto' ? 'auto' : store.lang });
+    } else {
+      render();
+    }
+  };
+
+  $('#ui-lang-select')?.addEventListener('change', (e) => applyUiLanguageChange(e.target.value));
+  $('#cfg-ui-lang')?.addEventListener('change', (e) => applyUiLanguageChange(e.target.value));
+  $('#cfg-es-variant')?.addEventListener('change', (e) => store.state && save({ spanishVariant: e.target.value }));
+  $('#cfg-es-slang')?.addEventListener('change', (e) => store.state && save({ spanishSlang: e.target.value }));
+
+  window.speechSynthesis?.addEventListener?.('voiceschanged', () => {
+    if (store.state) renderTts(ctx);
+  });
+
   $('#theme-toggle').addEventListener('click', cycleTheme);
   $('#quick-roast').addEventListener('click', triggerQuickRoast);
 
@@ -772,18 +854,7 @@ function bindControls() {
     const btn = $('#ws-create-submit');
     btn.disabled = true;
     try {
-      const payload = {
-        id: $('#ws-id').value.trim(),
-        author: $('#ws-author').value.trim() || 'community',
-        name: { zh: $('#ws-name-zh').value.trim(), en: $('#ws-name-en').value.trim() },
-        tagline: { zh: $('#ws-tag-zh').value.trim(), en: $('#ws-tag-en').value.trim() },
-        tags: splitListInput($('#ws-tags').value),
-        style: $('#ws-style').value.trim(),
-        catchphrases: splitListInput($('#ws-catchphrases').value),
-        examples: String($('#ws-examples').value || '').split(/\r?\n/).map((s) => s.trim()).filter(Boolean),
-        avoid: splitListInput($('#ws-avoid').value),
-        rage: $('#ws-rage').getAttribute('aria-checked') === 'true',
-      };
+      const payload = buildWorkshopPackPayload(ctx);
       const r = await api('/api/workshop/create', payload);
       store.workshopExportCode = r.shareCode || '';
       e.target.reset();
@@ -826,7 +897,7 @@ function bindControls() {
     const btn = $('#backup-export');
     btn.disabled = true;
     try {
-      const res = await fetch('/api/backup/export', { headers: { 'x-fuckpilot-token': TOKEN } });
+      const res = await fetch('/api/backup/export', { headers: { 'x-fuckpilot-token': TOKEN, 'x-fuckpilot-locale': i18n.intlTag() } });
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       const text = await res.text();
       downloadBlob(new Blob([text], { type: 'application/json;charset=utf-8' }), 'fuckpilot-bundle.json');
@@ -888,9 +959,11 @@ function bindControls() {
     render();
   });
   $('#lang').addEventListener('click', () => {
-    store.lang = store.lang === 'zh' ? 'en' : 'zh';
+    const idx = UI_LOCALES.indexOf(store.lang);
+    store.lang = UI_LOCALES[(idx + 1) % UI_LOCALES.length];
     store.langPinned = true;
     render();
+    refreshTtsVoices();
   });
   document.addEventListener('click', (e) => {
     const b = e.target.closest('.bleep');
@@ -915,8 +988,9 @@ bindControls();
 load().then(() => {
   const sloganEl = $('#slogan');
   if (sloganEl) {
-    sloganEl.textContent = slogans()[0].en;
-    sloganEl.title = slogans()[0].zh;
+    const sloganText = i18n.pick(slogans()[0]);
+    sloganEl.textContent = sloganText;
+    sloganEl.title = sloganText;
   }
   if (LIVE) {
     connectEvents();
