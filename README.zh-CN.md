@@ -93,8 +93,10 @@ curl -fsSL https://raw.githubusercontent.com/DomingoUnizar/FuckPilot/main/script
 - **自己发过去**，走每个智能体自己的官方通道。不用复制，不用粘贴，不用点确认。
 - **重复犯蠢，火更大。** 刚挨完骂还这样，下一顿只会更冲、更难听。每轮最多追骂 2 次，不会无限互骂。
 - **翻旧账。** 每个智能体都有前科档案，旧账会被翻出来接着骂。
-- **受气小票。** 代骂次数、替你省下的打字、最欠骂排行榜，一键存成图片晒出去。
-- **火力 1-5 档、10 种人格**，想收着点也行：阴阳怪气、暴躁老哥、精神攻击、魔鬼教官、地狱厨神等等。
+- **受气小票与每日受气报告。** 今日代骂次数、少打字数、今日欠骂排行榜一键保存为分享图片或复制到剪贴板；另有累计战绩榜单。
+- **渐进愤怒值系统。** 可开启渐进愤怒模式：从心平气和逐渐失去耐心到彻底破防，干得好或空闲一段时间自动消气，也可在驾驶舱拖动滑块实时模拟各阶段语气。
+- **个人嘴替人格。** 自愿导入过去骂 AI 的聊天记录（或从本机记录里筛选），先在本地脱敏预览，再提炼你的口头禅、脾气耐心与说话习惯，生成专属嘴替人格。
+- **火力 1-5 档、10+1 种人格**，想收着点也行：阴阳怪气、暴躁老哥、精神攻击、魔鬼教官、地狱厨神，以及你自己的个人嘴替。
 
 支持 Claude Code、Codex（CLI、IDE、桌面版）、ChatGPT Work 本地线程、Antigravity，以及浏览器里的 ChatGPT 和 Claude。
 
@@ -176,7 +178,9 @@ fuckpilot status | doctor     看每个智能体的接管状态、检查 Key
 fuckpilot open                打开驾驶舱
 fuckpilot key [sk-…]          设置 DeepSeek Key
 fuckpilot fire <1-5>          火力等级
+fuckpilot anger [on|off|reset|status]  渐进愤怒模式开关 / 消气清零
 fuckpilot persona [id]        列出或选择人格
+fuckpilot voice [status|import <file>|scan|clear]  个人嘴替人格管理
 fuckpilot lang <code>         auto（默认：你说什么语言就骂什么语言）、zh-CN、zh-TW、yue、en、ja、ko、es、fr、de、ru、pt
 fuckpilot privacy [mode]      standard，或 strict（一行代码都不发）
 fuckpilot sent                一字不差地显示最近一次发给 DeepSeek 的内容
@@ -184,6 +188,7 @@ fuckpilot extension           打开浏览器扩展页和扩展文件夹
 fuckpilot on | off            开骂 / 暂停
 fuckpilot roast-now           立刻代骂最近的智能体（Windows 快捷键 Ctrl+Alt+Shift+F）
 fuckpilot stats               在终端里打印受气小票
+fuckpilot report [--date YYYY-MM-DD]   查看每日受气报告
 fuckpilot export <dir>        导出只读驾驶舱快照（分享前加 --redact 脱敏）
 fuckpilot stop | start        彻底停掉守护进程 / 重新启动
 fuckpilot uninstall [--purge] 拆掉所有钩子（加 --purge 连数据一起删）

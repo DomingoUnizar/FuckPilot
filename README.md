@@ -89,8 +89,10 @@ After the roast, **Claude Code** replied "The CLAUDE.md in this project explicit
 - **Sends it by itself**, through each agent's own channel. No copy, no paste, no confirm button.
 - **Repeat offenders get it worse.** Still dumb right after a roast? You're angrier, and it shows. At most two chases per turn, so it never turns into an endless shouting match.
 - **Holds grudges.** Every agent has a rap sheet, and old crimes come back as callbacks.
-- **Rage receipt.** Roasts sent, characters you didn't have to type, and a most-roastable leaderboard you can save as an image.
-- **Fire level 1-5, 10 personas** if you want it gentler: Snarky, Passive-Aggressive, Grumpy Senior, Mind Games, Drill Sergeant, Hell's Chef and more.
+- **Rage receipt & Daily Rage Report.** Today's roasts, characters saved, and a per-agent leaderboard card ready to download as a PNG or copy to clipboard, alongside all-time stats.
+- **Progressive Anger Meter.** Optionally ramp fire gradually as an agent keeps screwing up instead of going 5/5 on the first mistake, cooling down over time and on clean turns, with an interactive simulator in the dashboard.
+- **Personal Voice Persona.** Optionally import past AI rants (or pick from local logs with redaction preview) so FuckPilot learns your catchphrases, habits, and patience level as your own `personal` persona.
+- **Fire level 1-5, 10+1 personas** if you want it gentler: Snarky, Passive-Aggressive, Grumpy Senior, Mind Games, Drill Sergeant, Hell's Chef, plus your own My Voice.
 
 Works with Claude Code, Codex (CLI, IDE, desktop app), ChatGPT Work local threads, Antigravity, and ChatGPT / Claude in the browser.
 
@@ -172,7 +174,9 @@ fuckpilot status | doctor     state of every agent, key check
 fuckpilot open                open the dashboard
 fuckpilot key [sk-…]          set the DeepSeek key
 fuckpilot fire <1-5>          fire level
+fuckpilot anger [on|off|reset|status]  progressive anger mode / reset
 fuckpilot persona [id]        list or pick a persona
+fuckpilot voice [status|import <file>|scan|clear]  manage personal voice persona
 fuckpilot lang <code>         auto (default: whatever you write in), en, zh-CN, zh-TW, yue, ja, ko, es, fr, de, ru, pt
 fuckpilot privacy [mode]      standard, or strict (no code leaves the machine)
 fuckpilot sent                the last request sent to DeepSeek, word for word
@@ -180,6 +184,7 @@ fuckpilot extension           open the browser's extensions page and the extensi
 fuckpilot on | off            roast / pause
 fuckpilot roast-now           roast the most recent agent now (Ctrl+Alt+Shift+F on Windows)
 fuckpilot stats               rage receipt in the terminal
+fuckpilot report [--date YYYY-MM-DD]   daily rage report in the terminal
 fuckpilot export <dir>        read-only dashboard snapshot (--redact before sharing)
 fuckpilot stop | start        stop the daemon for good / bring it back
 fuckpilot uninstall [--purge] remove every hook (and the data with --purge)
