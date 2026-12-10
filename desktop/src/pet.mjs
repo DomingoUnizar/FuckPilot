@@ -40,18 +40,67 @@ export function resolvePetBounds(savedPos, screenApi) {
   };
 }
 
-export function createPetController({ BrowserWindow, screen, dashboardOrigin, getConfig, saveConfig } = {}) {
+export function createPetController({ BrowserWindow, screen, dashboardOrigin, getConfig, saveConfig, smokeTest } = {}) {
   let win = null;
   let moveTimer = null;
+  let fadeTimer = null;
   let ignoreMoveEvents = false;
   let lastPlacedPos = null;
   let destroyed = false;
+  let screenListenersAttached = false;
+  const isSmoke = Boolean(smokeTest ?? process.argv.includes('--smoke-test'));
 
   const cfgOf = () => {
     try {
       return getConfig?.() || {};
     } catch {
       return {};
+    }
+  };
+
+  const clearFade = () => {
+    if (fadeTimer) {
+      clearInterval(fadeTimer);
+      fadeTimer = null;
+    }
+  };
+
+  const onDisplayChange = () => {
+    if (destroyed || !win || win.isDestroyed?.()) return;
+    const cfg = cfgOf();
+    let curPos = cfg.desktopPetPosition;
+    try {
+      const pos = win.getPosition?.();
+      if (Array.isArray(pos) && pos.length >= 2) {
+        curPos = { x: pos[0], y: pos[1] };
+      }
+    } catch {}
+    const clamped = resolvePetBounds(curPos, screen);
+    placeAt(clamped);
+    if (cfg.desktopPetPosition && (cfg.desktopPetPosition.x !== clamped.x || cfg.desktopPetPosition.y !== clamped.y)) {
+      try {
+        saveConfig?.({ desktopPetPosition: { x: clamped.x, y: clamped.y } });
+      } catch {}
+    }
+  };
+
+  const attachScreenListeners = () => {
+    if (screenListenersAttached || !screen || typeof screen.on !== 'function') return;
+    screenListenersAttached = true;
+    try {
+      screen.on('display-metrics-changed', onDisplayChange);
+      screen.on('display-removed', onDisplayChange);
+    } catch {}
+  };
+
+  const detachScreenListeners = () => {
+    if (!screenListenersAttached || !screen) return;
+    screenListenersAttached = false;
+    for (const ev of ['display-metrics-changed', 'display-removed']) {
+      try {
+        if (typeof screen.off === 'function') screen.off(ev, onDisplayChange);
+        else screen.removeListener?.(ev, onDisplayChange);
+      } catch {}
     }
   };
 
@@ -163,6 +212,7 @@ export function createPetController({ BrowserWindow, screen, dashboardOrigin, ge
       }
     } catch {}
 
+    attachScreenListeners();
     return win;
   };
 
@@ -174,15 +224,42 @@ export function createPetController({ BrowserWindow, screen, dashboardOrigin, ge
       w.setAlwaysOnTop?.(true, 'floating');
     } catch {}
     placeAt(resolvePetBounds(cfg.desktopPetPosition, screen));
+    clearFade();
+    const canFade = !isSmoke && typeof w.setOpacity === 'function';
+    let wasVisible = false;
+    try { wasVisible = Boolean(w.isVisible?.()); } catch {}
+    if (canFade && !wasVisible) {
+      try { w.setOpacity(0); } catch {}
+    }
     try {
       if (typeof w.showInactive === 'function') w.showInactive();
       else w.show?.();
     } catch {}
+    if (canFade && !wasVisible) {
+      let step = 0;
+      const steps = 5;
+      fadeTimer = setInterval(() => {
+        if (destroyed || !w || w.isDestroyed?.()) {
+          clearFade();
+          return;
+        }
+        step++;
+        try {
+          w.setOpacity(Math.min(1, step / steps));
+        } catch {
+          clearFade();
+          return;
+        }
+        if (step >= steps) clearFade();
+      }, 24);
+      fadeTimer.unref?.();
+    }
     applyClickThrough(cfg.desktopPetClickThrough !== false);
     return true;
   }
 
   function hide() {
+    clearFade();
     if (!win || win.isDestroyed?.()) return false;
     try {
       win.hide?.();
@@ -239,6 +316,8 @@ export function createPetController({ BrowserWindow, screen, dashboardOrigin, ge
   function destroy() {
     destroyed = true;
     clearTimeout(moveTimer);
+    clearFade();
+    detachScreenListeners();
     if (win && !win.isDestroyed?.()) {
       try {
         win.destroy?.();

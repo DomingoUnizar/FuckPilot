@@ -40,11 +40,15 @@ export function petSnapshot(config, state, records, anger, latestSession) {
   const today = localDate();
   const todayRoasts = (records || []).filter((r) => r && r.source !== 'preview' && r.verdict === 'roast' && r.ts && localDate(r.ts) === today).length;
 
+  const activeLastSeen = Number(anger?.activeSession?.lastSeen || latestSession?.lastSeen || 0);
+  const hasRecentSession = activeLastSeen > 0 && (Date.now() - activeLastSeen) < 5 * 60 * 1000;
+
   let mood = 'calm';
   if (!config.enabled) mood = 'paused';
   else if (angerLevel >= 85) mood = 'exploding';
   else if (angerLevel >= 60) mood = 'furious';
   else if (angerLevel >= 25) mood = 'annoyed';
+  else if (angerLevel === 0 && hasRecentSession) mood = 'watching';
 
   const latestRoast = (records || []).filter((r) => r && r.source !== 'preview' && r.verdict === 'roast' && r.roast).slice(-1)[0] || null;
   const line = mood === 'paused'

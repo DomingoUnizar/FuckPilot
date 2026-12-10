@@ -208,6 +208,7 @@ export async function startServer({ port: wantedPort, quiet = false, enableHotke
               severity: latestRoast.severity ?? 3,
               fireLevel: latestRoast.fireLevel ?? cfg.fireLevel ?? 3,
               anger: latestRoast.anger ?? 0,
+              persona: latestRoast.persona || cfg.persona || 'zuan',
               agentName: latestRoast.agentName || latestRoast.adapter || '',
               config: cfg,
               apiKey: getTtsApiKey().key,

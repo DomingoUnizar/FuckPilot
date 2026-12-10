@@ -1,3 +1,5 @@
+import { MASCOT_MOODS, renderMascotSvg } from './js/mascot.js';
+
 const tokenMeta = document.querySelector('meta[name="fp-token"]');
 const TOKEN = tokenMeta && !tokenMeta.content.startsWith('__') ? tokenMeta.content : '';
 const params = new URLSearchParams(location.search);
@@ -5,13 +7,9 @@ const IS_DEMO = params.get('demo') === '1' || !TOKEN;
 
 const SWEAR = /(他妈的|他妈|妈的|我操|卧槽|操你|操(?![作控心练场纵守劳盘])|傻逼|傻[Bb]|煞笔|狗屁|狗日的|鸡巴|尼玛|特么|妈逼|二逼|屌|\bf+u+c+k\w*|\bshit\w*|bullshit|motherf\w*|asshole|\bbitch\w*|\bdamn\w*|\bwtf\b|\bcrap\b)/gi;
 
-const MOOD_PRESETS = {
-  calm: { leftBrow: 'M18 25 L27 25', rightBrow: 'M37 25 L46 25', sparks: false, mouth: 'M26 42 Q32 45 38 42', pupilDy: 0 },
-  annoyed: { leftBrow: 'M18 24 L27 27', rightBrow: 'M37 27 L46 24', sparks: true, mouth: 'M26 44 Q32 41 38 44', pupilDy: -0.5 },
-  furious: { leftBrow: 'M17 22 L28 28', rightBrow: 'M36 28 L47 22', sparks: true, mouth: 'M25 45 Q32 40 39 45', pupilDy: -1 },
-  exploding: { leftBrow: 'M16 21 L28 28', rightBrow: 'M36 28 L48 21', sparks: true, mouth: 'M24 44 Q32 38 40 44', pupilDy: -1 },
-  paused: { leftBrow: 'M18 26 L27 26', rightBrow: 'M37 26 L46 26', sparks: false, mouth: 'M27 43 L37 43', pupilDy: 1 },
-};
+const SSE_BACKOFF_MS = [1000, 2000, 5000, 15000];
+const POLL_CONNECTED_MS = 30000;
+const POLL_DISCONNECTED_MS = 5000;
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 const bleep = (text) => esc(text).replace(SWEAR, (m) => `<span class="bleep">${m}</span>`);
@@ -20,29 +18,16 @@ let isSpeaking = false;
 let speakingTimer = null;
 let lastState = null;
 let activeUtterance = null;
-
-function devilSvg(mood, speaking = false) {
-  const m = MOOD_PRESETS[mood] || MOOD_PRESETS.calm;
-  const sparks = m.sparks
-    ? '<path d="M51 11 L57 6 M54 16 L61 14" stroke="#ff8f3f" stroke-width="2.6" stroke-linecap="round"/>'
-    : '';
-  const mouthMarkup = speaking
-    ? '<ellipse class="pet-mouth-speaking" cx="32" cy="43" rx="5.2" ry="3.8" fill="#4a1115"/>'
-    : `<path d="${m.mouth}" stroke="#4a1115" stroke-width="2.4" stroke-linecap="round" fill="none"/>`;
-  return `<svg viewBox="0 0 64 64" role="img" aria-hidden="true">
-    ${sparks}
-    <path d="M19 20 C14 13 13 8 17 6 C21 10 24 14 26 17 Z" fill="#c9353b"/>
-    <path d="M45 20 C50 13 51 8 47 6 C43 10 40 14 38 17 Z" fill="#c9353b"/>
-    <rect x="13" y="16" width="38" height="36" rx="16" fill="#e5484d"/>
-    <ellipse cx="24" cy="33" rx="5.2" ry="5.5" fill="#ffffff"/>
-    <ellipse cx="40" cy="33" rx="5.2" ry="5.5" fill="#ffffff"/>
-    <circle cx="24.8" cy="${33.2 + m.pupilDy}" r="2.4" fill="#17171a"/>
-    <circle cx="40.8" cy="${33.2 + m.pupilDy}" r="2.4" fill="#17171a"/>
-    <path d="${m.leftBrow}" stroke="#3a0f12" stroke-width="2.6" stroke-linecap="round" fill="none"/>
-    <path d="${m.rightBrow}" stroke="#3a0f12" stroke-width="2.6" stroke-linecap="round" fill="none"/>
-    ${mouthMarkup}
-  </svg>`;
-}
+let lastMascotKey = '';
+let lastSpokenLine = '';
+let lastLineKey = '';
+let spokenOverrideText = '';
+let burstTimer = null;
+let sseConnected = false;
+let sseAttempt = 0;
+let sseReconnectTimer = null;
+let pollTimer = null;
+let eventSource = null;
 
 function demoPet(lang) {
   if (lang === 'en') {
@@ -85,7 +70,7 @@ function render(state) {
   document.body.classList.toggle('censor', censor);
 
   const pet = state?.pet || demoPet(lang);
-  const mood = MOOD_PRESETS[pet.mood] ? pet.mood : 'calm';
+  const mood = MASCOT_MOODS[pet.mood] ? pet.mood : 'calm';
   const patience = Math.max(0, Math.min(100, Math.round(Number(pet.patience ?? 100))));
   const clickThrough = pet.clickThrough !== false;
 
@@ -94,7 +79,12 @@ function render(state) {
   card.classList.toggle('is-draggable', !clickThrough);
   card.classList.toggle('is-speaking', isSpeaking);
 
-  document.getElementById('pet-mascot').innerHTML = devilSvg(mood, isSpeaking);
+  const mascotKey = `${mood}|${isSpeaking}`;
+  if (mascotKey !== lastMascotKey) {
+    lastMascotKey = mascotKey;
+    document.getElementById('pet-mascot').innerHTML = renderMascotSvg(mood, { speaking: isSpeaking });
+  }
+
   const speakBar = document.getElementById('pet-speaking');
   const speakText = document.getElementById('pet-speaking-text');
   if (speakBar) speakBar.hidden = !isSpeaking;
@@ -115,8 +105,21 @@ function render(state) {
   const fallbackLine = IS_DEMO
     ? demoPet(lang).line
     : (lang === 'en' ? 'Watching closely. Do not slack off.' : '盯梢中，敢糊弄就开喷。');
+  const nextLine = (isSpeaking && spokenOverrideText) ? spokenOverrideText : (pet.line || fallbackLine);
+  const nextLineKey = `${censor ? '1' : '0'}|${nextLine}`;
   const lineEl = document.getElementById('pet-line');
-  lineEl.innerHTML = bleep(pet.line || fallbackLine);
+  if (nextLineKey !== lastLineKey) {
+    lastLineKey = nextLineKey;
+    lineEl.innerHTML = bleep(nextLine);
+    if (lastSpokenLine && nextLine !== lastSpokenLine) {
+      clearTimeout(burstTimer);
+      lineEl.classList.remove('is-burst');
+      void lineEl.offsetWidth;
+      lineEl.classList.add('is-burst');
+      burstTimer = setTimeout(() => lineEl.classList.remove('is-burst'), 450);
+    }
+    lastSpokenLine = nextLine;
+  }
 
   const subEl = document.getElementById('pet-subline');
   subEl.textContent = pet.subline || (IS_DEMO ? demoPet(lang).subline : '');
@@ -141,6 +144,16 @@ async function fetchState() {
   } catch {
     if (IS_DEMO) render(null);
   }
+}
+
+function schedulePoll() {
+  clearTimeout(pollTimer);
+  if (!TOKEN) return;
+  const delay = sseConnected ? POLL_CONNECTED_MS : POLL_DISCONNECTED_MS;
+  pollTimer = setTimeout(async () => {
+    await fetchState();
+    schedulePoll();
+  }, delay);
 }
 
 function acquireBrowserSpeakLock(text) {
@@ -172,10 +185,22 @@ function speakBrowser(ev) {
     activeUtterance = u;
     if (ev.lang) u.lang = ev.lang;
     u.rate = Math.min(2, Math.max(0.5, Number(ev.rate) || 1));
+    if (ev.pitch != null && Number.isFinite(Number(ev.pitch))) {
+      u.pitch = Math.min(2, Math.max(0.5, Number(ev.pitch)));
+    }
     u.volume = Math.min(1, Math.max(0, Number(ev.volume ?? 85) / 100));
+    const voices = window.speechSynthesis.getVoices?.() || [];
     if (ev.voice && ev.voice !== 'auto') {
-      const voices = window.speechSynthesis.getVoices?.() || [];
       const match = voices.find((v) => v.name === ev.voice || v.voiceURI === ev.voice);
+      if (match) u.voice = match;
+    } else if (ev.lang && voices.length) {
+      const target = String(ev.lang).toLowerCase().replace('_', '-');
+      const prefix = target.split('-')[0];
+      const match = voices.find((v) => String(v.lang || '').toLowerCase().replace('_', '-') === target)
+        || voices.find((v) => {
+          const vl = String(v.lang || '').toLowerCase().replace('_', '-');
+          return vl === prefix || vl.startsWith(`${prefix}-`);
+        });
       if (match) u.voice = match;
     }
     u.onend = () => {
@@ -192,12 +217,10 @@ function setSpeaking(active, ev = null) {
   isSpeaking = Boolean(active);
   if (isSpeaking) {
     speakingTimer = setTimeout(() => setSpeaking(false), 16000);
-    if (ev?.text) {
-      const lineEl = document.getElementById('pet-line');
-      if (lineEl) lineEl.innerHTML = bleep(ev.text);
-    }
+    spokenOverrideText = ev?.text ? String(ev.text) : '';
     if (ev?.browserSpeak) speakBrowser(ev);
   } else {
+    spokenOverrideText = '';
     activeUtterance = null;
     if (ev?.browserSpeak && window.speechSynthesis) {
       try { window.speechSynthesis.cancel(); } catch {}
@@ -206,11 +229,35 @@ function setSpeaking(active, ev = null) {
   render(lastState);
 }
 
+function scheduleReconnect() {
+  if (!TOKEN || !window.EventSource) return;
+  clearTimeout(sseReconnectTimer);
+  const delay = SSE_BACKOFF_MS[Math.min(sseAttempt, SSE_BACKOFF_MS.length - 1)];
+  sseAttempt++;
+  sseReconnectTimer = setTimeout(connectEvents, delay);
+}
+
 function connectEvents() {
   if (!TOKEN || !window.EventSource) return;
+  clearTimeout(sseReconnectTimer);
+  if (eventSource) {
+    try { eventSource.close(); } catch {}
+    eventSource = null;
+  }
   try {
     const es = new EventSource(`/api/events?token=${encodeURIComponent(TOKEN)}`);
-    es.addEventListener('hello', () => fetchState());
+    eventSource = es;
+    const markConnected = () => {
+      const changed = !sseConnected;
+      sseConnected = true;
+      sseAttempt = 0;
+      if (changed) schedulePoll();
+    };
+    es.addEventListener('open', markConnected);
+    es.addEventListener('hello', () => {
+      markConnected();
+      fetchState();
+    });
     es.addEventListener('record', () => fetchState());
     es.addEventListener('config', () => fetchState());
     es.addEventListener('tts', (e) => {
@@ -220,15 +267,22 @@ function connectEvents() {
       if (ev.speaking) setSpeaking(true, ev);
       else setSpeaking(false, ev);
     });
-  } catch {}
+    es.addEventListener('error', () => {
+      sseConnected = false;
+      try { es.close(); } catch {}
+      if (eventSource === es) eventSource = null;
+      schedulePoll();
+      scheduleReconnect();
+    });
+  } catch {
+    sseConnected = false;
+    scheduleReconnect();
+  }
 }
 
 window.addEventListener('storage', (e) => {
   if (e.key === 'fp-censor') fetchState();
 });
 
-fetchState();
+fetchState().then(schedulePoll);
 connectEvents();
-setInterval(() => {
-  if (TOKEN) fetchState();
-}, 5000);

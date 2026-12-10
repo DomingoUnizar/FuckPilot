@@ -392,6 +392,7 @@ export async function handleApiRequest({
       severity: latestRoast?.severity ?? 4,
       fireLevel: latestRoast?.fireLevel ?? cfg.fireLevel ?? 4,
       anger: latestRoast?.anger ?? 65,
+      persona: body?.persona || latestRoast?.persona || cfg.persona || 'zuan',
       agentName: latestRoast?.agentName || 'FuckPilot',
       config: testCfg,
       apiKey: getTtsApiKey().key,

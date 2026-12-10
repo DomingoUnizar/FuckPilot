@@ -3,12 +3,58 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { validateWebhookUrl } from './webhook.mjs';
 
 const DEFAULT_MAX_LEN = 280;
 const VOICE_LIST_TIMEOUT_MS = 3000;
 const PLAYBACK_TIMEOUT_MS = 30000;
+const CUSTOM_TTS_TIMEOUT_MS = 20_000;
+const MAX_CUSTOM_TTS_BYTES = 15 * 1024 * 1024;
+const DETECT_CACHE_TTL_MS = 60_000;
 const LINUX_BACKENDS = ['espeak-ng', 'espeak', 'spd-say', 'festival'];
 const LINUX_PLAYERS = ['paplay', 'aplay'];
+
+const detectCache = new Map();
+
+const EXPLOSIVE_PERSONAS = new Set([
+  'zuan', 'chef', 'hell_chef', 'drill', 'drill_sergeant', 'drunk',
+  'grumpy_senior', 'dongbei', 'kernel_tyrant',
+  'cantonese_boss', 'sichuan_spicy', 'qa_hunter', 'code_reviewer_linus',
+]);
+
+const DEADPAN_PERSONAS = new Set([
+  'yin_yang', 'passive', 'grandpa', 'hr', 'therapist',
+  'cyber_monk', 'tokyo_senpai', 'minimal_sniper', 'pm_deadline',
+  'mind_games', 'disappointed_parent', 'shakespeare',
+]);
+
+const LANG_TABLE = {
+  'zh-CN': { lang: 'zh-CN', winCulture: 'zh-CN', ssmlLang: 'zh-CN', macVoice: 'Tingting', espeakVoice: 'cmn' },
+  'zh-TW': { lang: 'zh-TW', winCulture: 'zh-TW', ssmlLang: 'zh-TW', macVoice: 'Meijia', espeakVoice: 'cmn' },
+  yue: { lang: 'yue', winCulture: 'zh-HK', ssmlLang: 'zh-HK', macVoice: 'Sinji', espeakVoice: 'yue' },
+  'en-US': { lang: 'en-US', winCulture: 'en', ssmlLang: 'en-US', macVoice: 'Samantha', espeakVoice: 'en' },
+  'ja-JP': { lang: 'ja-JP', winCulture: 'ja', ssmlLang: 'ja-JP', macVoice: 'Kyoko', espeakVoice: 'ja' },
+  'ko-KR': { lang: 'ko-KR', winCulture: 'ko', ssmlLang: 'ko-KR', macVoice: 'Yuna', espeakVoice: 'ko' },
+  'es-ES': { lang: 'es-ES', winCulture: 'es', ssmlLang: 'es-ES', macVoice: 'Monica', espeakVoice: 'es' },
+  'fr-FR': { lang: 'fr-FR', winCulture: 'fr', ssmlLang: 'fr-FR', macVoice: 'Thomas', espeakVoice: 'fr' },
+  'de-DE': { lang: 'de-DE', winCulture: 'de', ssmlLang: 'de-DE', macVoice: 'Anna', espeakVoice: 'de' },
+  'ru-RU': { lang: 'ru-RU', winCulture: 'ru', ssmlLang: 'ru-RU', macVoice: 'Milena', espeakVoice: 'ru' },
+  'pt-BR': { lang: 'pt-BR', winCulture: 'pt', ssmlLang: 'pt-BR', macVoice: 'Luciana', espeakVoice: 'pt' },
+};
+
+const LANG_PREFIX_MAP = [
+  [/^(?:zh-tw|zh-hant|zh-mo)\b/, 'zh-TW'],
+  [/^(?:yue|zh-hk|zh-yue)\b/, 'yue'],
+  [/^(?:zh|zh-cn|zh-hans|zh-sg)\b/, 'zh-CN'],
+  [/^en\b/, 'en-US'],
+  [/^ja\b/, 'ja-JP'],
+  [/^ko\b/, 'ko-KR'],
+  [/^es\b/, 'es-ES'],
+  [/^fr\b/, 'fr-FR'],
+  [/^de\b/, 'de-DE'],
+  [/^ru\b/, 'ru-RU'],
+  [/^pt\b/, 'pt-BR'],
+];
 
 const SWEAR_FOR_SPEECH =
   /(他妈的|他妈|他娘|他媽的|他媽|他娘|妈的|媽的|妈逼|媽逼|我操|卧槽|臥槽|我靠|操你|操(?![作控心练場场纵縱守劳勞盘盤])|肏|特么|tmd|尼玛|去你|傻逼|傻[bB比屄]|煞笔|沙比|(?<![a-z])sb(?![a-z])|废物|廢物|狗东西|狗東西|狗屁|狗日|放屁|滚(?!动)|滾(?!動)|垃圾(?!回收)|智障|扯淡|混蛋|王八|白痴|白癡|饭桶|飯桶|扑街|撲街|仆街|屌|撚|閪|戇鳩|收皮|廢柴|靠北|北七|機掰|雞掰|鸡巴|二逼|屎|幹(?![嘛活部])|\bf+u+c+k\w*|\bshit\w*|bullshit|motherf\w*|asshole|\bbitch\w*|\bdamn\w*|goddamn|\bwtf\b|\bcrap\b|\bidiot\b|\bmoron\b|\bstupid\b|\bdumbass\b|\bbastard\b|\bpiss\w*)/gi;
@@ -20,8 +66,10 @@ const PS_SPEAK_SCRIPT = [
   'if ([int]::TryParse($env:FP_TTS_RATE, [ref]$rate)) { $s.Rate = [Math]::Max(-10, [Math]::Min(10, $rate)) }',
   '$vol = 85',
   'if ([int]::TryParse($env:FP_TTS_VOLUME, [ref]$vol)) { $s.Volume = [Math]::Max(0, [Math]::Min(100, $vol)) }',
-  'if ($env:FP_TTS_VOICE -and $env:FP_TTS_VOICE -ne "auto") { try { $s.SelectVoice($env:FP_TTS_VOICE) } catch {} }',
-  'if ($env:FP_TTS_TEXT) { $s.Speak($env:FP_TTS_TEXT) }',
+  'if ($env:FP_TTS_VOICE -and $env:FP_TTS_VOICE -ne "auto") { try { $s.SelectVoice($env:FP_TTS_VOICE) } catch {} } elseif ($env:FP_TTS_LANG) { try { $v = $s.GetInstalledVoices() | Where-Object { $_.Enabled -and $_.VoiceInfo.Culture.Name.StartsWith($env:FP_TTS_LANG, [StringComparison]::OrdinalIgnoreCase) } | Select-Object -First 1; if ($v) { $s.SelectVoice($v.VoiceInfo.Name) } } catch {} }',
+  '$spoke = $false',
+  'if ($env:FP_TTS_SSML) { try { $s.SpeakSsml($env:FP_TTS_SSML); $spoke = $true } catch {} }',
+  'if (-not $spoke -and $env:FP_TTS_TEXT) { $s.Speak($env:FP_TTS_TEXT) }',
 ].join('; ');
 
 const PS_VOICES_SCRIPT = [
@@ -111,7 +159,182 @@ function defaultWhich(cmd) {
   }
 }
 
+function normalizeLangTag(rawLang) {
+  const raw = String(rawLang || '').trim().toLowerCase().replace(/_/g, '-');
+  if (!raw || raw === 'auto') return 'zh-CN';
+  for (const [re, canonical] of LANG_PREFIX_MAP) {
+    if (re.test(raw)) return canonical;
+  }
+  return 'zh-CN';
+}
+
+function escapeXml(str) {
+  return String(str ?? '').replace(/[&<>"']/g, (ch) => ({
+    '&': '&amp;',
+    '<': '&lt;',
+    '>': '&gt;',
+    '"': '&quot;',
+    "'": '&apos;',
+  })[ch]);
+}
+
+function clampNum(v, lo, hi, fallback) {
+  const n = Number(v);
+  return Number.isFinite(n) ? Math.min(hi, Math.max(lo, n)) : fallback;
+}
+
+export function computeProsody({ persona = 'zuan', anger = 0, fireLevel = 3, severity = 3, baseRate = 1.0, baseVolume = 85 } = {}) {
+  const id = String(persona || 'zuan').trim().toLowerCase();
+  const angerNum = clampNum(anger, 0, 100, 0);
+  const fireNum = clampNum(fireLevel, 1, 5, 3);
+  const sevNum = clampNum(severity, 1, 5, 3);
+  const baseR = clampNum(baseRate, 0.5, 2.0, 1.0);
+  const baseV = clampNum(baseVolume, 0, 100, 85);
+
+  let deltaRate = 0;
+  let pitchNum = 0;
+  let emphasis = 'moderate';
+  let pauseMs = 160;
+  let styleHint = 'calm_direct';
+  let volBoost = 0;
+
+  if (EXPLOSIVE_PERSONAS.has(id)) {
+    const intensity = Math.min(1, Math.max(0, (angerNum / 100) * 0.55 + ((fireNum - 1) / 4) * 0.3 + ((sevNum - 1) / 4) * 0.15));
+    deltaRate = 0.08 + 0.12 * intensity;
+    pitchNum = Math.round(6 + 6 * intensity);
+    emphasis = 'strong';
+    pauseMs = 110;
+    styleHint = 'angry_burst';
+    volBoost = angerNum >= 60 || fireNum >= 4 ? 5 : 0;
+  } else if (DEADPAN_PERSONAS.has(id)) {
+    deltaRate = -0.06;
+    pitchNum = angerNum >= 60 || fireNum >= 4 ? -6 : -4;
+    emphasis = 'moderate';
+    pauseMs = 210;
+    styleHint = 'deadpan_sarcastic';
+  } else {
+    if (angerNum >= 70) {
+      deltaRate = 0.06 + (sevNum >= 4 ? 0.04 : 0);
+      pitchNum = sevNum >= 4 ? 6 : 4;
+      emphasis = 'strong';
+      pauseMs = 130;
+      styleHint = 'sharp_firm';
+      volBoost = 3;
+    } else if (angerNum < 30) {
+      deltaRate = sevNum >= 4 ? 0.02 : 0;
+      pitchNum = 0;
+      emphasis = 'moderate';
+      pauseMs = 160;
+      styleHint = 'calm_direct';
+    } else {
+      const mid = (angerNum - 30) / 40;
+      deltaRate = 0.02 + 0.04 * mid + (sevNum >= 4 ? 0.02 : 0);
+      pitchNum = Math.round(2 + 2 * mid);
+      emphasis = sevNum >= 4 ? 'strong' : 'moderate';
+      pauseMs = 145;
+      styleHint = 'firm_stern';
+    }
+  }
+
+  const rate = Math.round(clampNum(baseR + deltaRate, 0.5, 2.0, 1.0) * 100) / 100;
+  const volume = Math.round(clampNum(baseV + volBoost, 0, 100, 85));
+  const pitchPct = `${pitchNum > 0 ? '+' : ''}${pitchNum}%`;
+  const browserPitch = Math.round(clampNum(1 + (pitchNum / 100) * 2, 0.75, 1.35, 1.0) * 100) / 100;
+  const espeakPitch = Math.round(clampNum(50 + pitchNum * 1.5, 25, 75, 50));
+
+  return {
+    rate,
+    volume,
+    pitchPct,
+    browserPitch,
+    espeakPitch,
+    emphasis,
+    pauseMs,
+    styleHint,
+  };
+}
+
+export function resolveAutoVoice({ platform = process.platform, backend = '', lang = 'zh-CN', installedVoices = null } = {}) {
+  const normLang = normalizeLangTag(lang);
+  const spec = LANG_TABLE[normLang] || LANG_TABLE['zh-CN'];
+
+  if (platform === 'win32') {
+    return { lang: spec.lang, culturePrefix: spec.winCulture, voice: null, preferredVoice: null };
+  }
+
+  if (platform === 'darwin') {
+    let matched = null;
+    if (Array.isArray(installedVoices) && installedVoices.length > 0 && spec.macVoice) {
+      const targetLower = spec.macVoice.toLowerCase();
+      const found = installedVoices.find((v) => {
+        const name = typeof v === 'string' ? v : (v?.id || v?.name || '');
+        return name.trim().toLowerCase() === targetLower;
+      });
+      if (found) matched = typeof found === 'string' ? found.trim() : (found.id || found.name);
+    }
+    return { lang: spec.lang, culturePrefix: spec.winCulture, voice: matched, preferredVoice: spec.macVoice };
+  }
+
+  if (platform === 'linux') {
+    const voice = (backend === 'spd-say' || backend === 'festival') ? null : spec.espeakVoice;
+    return { lang: spec.lang, culturePrefix: spec.winCulture, voice, preferredVoice: null };
+  }
+
+  return { lang: spec.lang, culturePrefix: spec.winCulture, voice: null, preferredVoice: null };
+}
+
+export function buildWindowsSsml(text, { lang = 'zh-CN', prosody, sfwBleep = false } = {}) {
+  let clean = String(text ?? '').replace(/\s+/g, ' ').trim();
+  if (!clean) return '';
+  if (sfwBleep) {
+    clean = clean.replace(SWEAR_FOR_SPEECH, (m) => (/[\u3400-\u9fff]|^(?:sb|tmd)$/i.test(m) ? '哔' : 'beep'));
+  }
+
+  const p = prosody || computeProsody({ persona: 'personal', anger: 0, fireLevel: 3, severity: 3 });
+  const normLang = normalizeLangTag(lang);
+  const xmlLang = (LANG_TABLE[normLang] || LANG_TABLE['zh-CN']).ssmlLang;
+  const ratePct = Math.round((clampNum(p.rate, 0.5, 2.0, 1.0) - 1) * 100);
+  const rateAttr = `${ratePct >= 0 ? '+' : ''}${ratePct}%`;
+  const pitchAttr = typeof p.pitchPct === 'string' && /^[+-]?\d+%$/.test(p.pitchPct) ? p.pitchPct : '0%';
+  const volAttr = String(Math.round(clampNum(p.volume, 0, 100, 85)));
+  const pauseMs = Math.round(clampNum(p.pauseMs, 40, 1000, 150));
+  const emphasis = ['strong', 'moderate', 'reduced'].includes(p.emphasis) ? p.emphasis : 'moderate';
+
+  const formatBody = (raw) => {
+    if (!sfwBleep) return escapeXml(raw);
+    return raw.split(/(哔|\bbeep\b)/gi).map((part, idx) => {
+      if (!part) return '';
+      if (idx % 2 === 1) return `<break time="40ms"/>${escapeXml(part)}<break time="40ms"/>`;
+      return escapeXml(part);
+    }).join('');
+  };
+
+  const clauses = clean.match(/[^，,；;。！？!?]+[，,；;。！？!?]*|[，,；;。！？!?]+/g) || [clean];
+  const chunks = [];
+  for (const clause of clauses) {
+    const trimmed = clause.trim();
+    if (!trimmed) continue;
+    const punctMatch = /([，,；;。！？!?]+)$/.exec(trimmed);
+    const punct = punctMatch ? punctMatch[1] : '';
+    const body = punct ? trimmed.slice(0, -punct.length) : trimmed;
+    const escapedPunct = escapeXml(punct);
+    const content = `${formatBody(body)}${escapedPunct}`;
+    const isExclamatory = /[！!]/.test(punct) && body.trim().length > 0;
+    const node = isExclamatory ? `<emphasis level="${emphasis}">${content}</emphasis>` : content;
+    chunks.push(punct ? `${node}<break time="${pauseMs}ms"/>` : node);
+  }
+
+  return `<speak version="1.0" xmlns="http://www.w3.org/2001/10/synthesis" xml:lang="${escapeXml(xmlLang)}"><prosody rate="${rateAttr}" pitch="${pitchAttr}" volume="${volAttr}">${chunks.join(' ')}</prosody></speak>`;
+}
+
 export function detectSystemTts({ platform = process.platform, whichImpl } = {}) {
+  if (!whichImpl) {
+    const cached = detectCache.get(platform);
+    if (cached && Date.now() - cached.ts < DETECT_CACHE_TTL_MS) {
+      return { ...cached.value };
+    }
+  }
+
   const probe = whichImpl || defaultWhich;
   const hit = (cmd) => {
     try {
@@ -123,22 +346,27 @@ export function detectSystemTts({ platform = process.platform, whichImpl } = {})
     }
   };
 
+  let result = { available: false, backend: null, bin: null };
   if (platform === 'win32') {
     const bin = hit('powershell.exe');
-    return { available: Boolean(bin), backend: 'powershell', bin: bin || null };
-  }
-  if (platform === 'darwin') {
+    result = { available: Boolean(bin), backend: 'powershell', bin: bin || null };
+  } else if (platform === 'darwin') {
     const bin = hit('/usr/bin/say');
-    return { available: Boolean(bin), backend: 'say', bin: bin || null };
-  }
-  if (platform === 'linux') {
+    result = { available: Boolean(bin), backend: 'say', bin: bin || null };
+  } else if (platform === 'linux') {
     for (const candidate of LINUX_BACKENDS) {
       const bin = hit(candidate);
-      if (bin) return { available: true, backend: candidate, bin };
+      if (bin) {
+        result = { available: true, backend: candidate, bin };
+        break;
+      }
     }
-    return { available: false, backend: null, bin: null };
   }
-  return { available: false, backend: null, bin: null };
+
+  if (!whichImpl) {
+    detectCache.set(platform, { ts: Date.now(), value: result });
+  }
+  return { ...result };
 }
 
 function runExecFile(execImpl, bin, args, timeout = VOICE_LIST_TIMEOUT_MS) {
@@ -200,7 +428,9 @@ export async function listVoices({ platform = process.platform, execFileImpl, wh
   return base;
 }
 
-function buildSystemCommand({ platform, backend, bin, text, rate, volume, voice }) {
+function buildSystemCommand({ platform, backend, bin, text, ssml = '', autoVoice, prosody, voice }) {
+  const rate = prosody?.rate ?? 1.0;
+  const volume = prosody?.volume ?? 85;
   if (platform === 'win32') {
     const sapiRate = Math.max(-10, Math.min(10, Math.round((rate - 1.0) * 6)));
     return {
@@ -209,6 +439,8 @@ function buildSystemCommand({ platform, backend, bin, text, rate, volume, voice 
       env: {
         ...process.env,
         FP_TTS_TEXT: text,
+        FP_TTS_SSML: ssml,
+        FP_TTS_LANG: autoVoice?.culturePrefix || 'zh-CN',
         FP_TTS_RATE: String(sapiRate),
         FP_TTS_VOLUME: String(volume),
         FP_TTS_VOICE: voice,
@@ -220,7 +452,8 @@ function buildSystemCommand({ platform, backend, bin, text, rate, volume, voice 
   if (platform === 'darwin') {
     const wpm = Math.max(90, Math.min(400, Math.round(175 * rate)));
     const args = ['-r', String(wpm)];
-    if (voice && voice !== 'auto') args.push('-v', voice);
+    const effectiveVoice = voice && voice !== 'auto' ? voice : autoVoice?.voice;
+    if (effectiveVoice) args.push('-v', effectiveVoice);
     args.push(text);
     return { bin, args, env: process.env, stdio: 'ignore', stdinText: null };
   }
@@ -234,9 +467,46 @@ function buildSystemCommand({ platform, backend, bin, text, rate, volume, voice 
   const wpm = Math.max(80, Math.min(450, Math.round(160 * rate)));
   const amp = Math.max(0, Math.min(200, Math.round(volume * 2)));
   const args = ['-s', String(wpm), '-a', String(amp)];
-  if (voice && voice !== 'auto') args.push('-v', voice);
+  if (prosody?.espeakPitch != null && prosody.espeakPitch !== 50) {
+    args.push('-p', String(prosody.espeakPitch));
+  }
+  const effectiveVoice = voice && voice !== 'auto' ? voice : autoVoice?.voice;
+  if (effectiveVoice) args.push('-v', effectiveVoice);
   args.push('--', text);
   return { bin, args, env: process.env, stdio: 'ignore', stdinText: null };
+}
+
+async function readBoundedResponse(res, maxBytes = MAX_CUSTOM_TTS_BYTES) {
+  const lenHeader = res.headers?.get?.('content-length');
+  if (lenHeader != null && Number.isFinite(Number(lenHeader)) && Number(lenHeader) > maxBytes) {
+    throw Object.assign(new Error('response_too_large'), { code: 'response_too_large' });
+  }
+  if (res.body && typeof res.body.getReader === 'function') {
+    const reader = res.body.getReader();
+    const chunks = [];
+    let total = 0;
+    try {
+      while (true) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        const chunk = Buffer.from(value);
+        total += chunk.byteLength;
+        if (total > maxBytes) {
+          try { await reader.cancel(); } catch {}
+          throw Object.assign(new Error('response_too_large'), { code: 'response_too_large' });
+        }
+        chunks.push(chunk);
+      }
+      return Buffer.concat(chunks, total);
+    } finally {
+      try { reader.releaseLock?.(); } catch {}
+    }
+  }
+  const buf = Buffer.from(await res.arrayBuffer());
+  if (buf.byteLength > maxBytes) {
+    throw Object.assign(new Error('response_too_large'), { code: 'response_too_large' });
+  }
+  return buf;
 }
 
 function buildWavPlayerCommand({ platform, wavPath, whichImpl }) {
@@ -279,6 +549,16 @@ export function createTtsController({ execFileImpl, spawnImpl, fetchImpl, platfo
   let lastSpokenAt = 0;
   let lastError = '';
   let lastMeta = { agentName: '', engine: 'system' };
+  let voicesCache = null;
+
+  async function getCachedInstalledVoices() {
+    if (voicesCache && Date.now() - voicesCache.ts < DETECT_CACHE_TTL_MS) {
+      return voicesCache.voices;
+    }
+    const voices = await listVoices({ platform, execFileImpl, whichImpl });
+    voicesCache = { ts: Date.now(), voices };
+    return voices;
+  }
 
   function clearTempFile(filePath = activeTempFile) {
     if (!filePath) return;
@@ -364,6 +644,7 @@ export function createTtsController({ execFileImpl, spawnImpl, fetchImpl, platfo
     severity = 3,
     fireLevel = 3,
     anger = 0,
+    persona,
     agentName = '',
     config = {},
     apiKey = '',
@@ -382,10 +663,20 @@ export function createTtsController({ execFileImpl, spawnImpl, fetchImpl, platfo
 
     const engine = ['system', 'browser', 'custom'].includes(ttsCfg.engine) ? ttsCfg.engine : 'system';
     const baseRate = Number.isFinite(Number(ttsCfg.rate)) ? Number(ttsCfg.rate) : 1.0;
-    const angerBoost = Number(anger) >= 60 ? 0.12 : Number(fireLevel) >= 4 ? 0.06 : 0;
-    const rate = Math.round(Math.min(2.0, Math.max(0.5, baseRate + angerBoost)) * 100) / 100;
-    const volume = Math.min(100, Math.max(0, Math.round(Number(ttsCfg.volume ?? 85))));
+    const baseVolume = Number.isFinite(Number(ttsCfg.volume)) ? Number(ttsCfg.volume) : 85;
+    const effectivePersona = (typeof persona === 'string' && persona.trim())
+      ? persona.trim()
+      : (typeof config?.persona === 'string' && config.persona.trim() ? config.persona.trim() : 'personal');
+    const prosody = computeProsody({
+      persona: effectivePersona,
+      anger,
+      fireLevel,
+      severity,
+      baseRate,
+      baseVolume,
+    });
     const voice = typeof ttsCfg.voice === 'string' && ttsCfg.voice.trim() ? ttsCfg.voice.trim() : 'auto';
+    const baseAutoVoice = resolveAutoVoice({ platform, lang });
 
     stop();
     const seq = ++speakSeq;
@@ -398,19 +689,21 @@ export function createTtsController({ execFileImpl, spawnImpl, fetchImpl, platfo
       speaking: true,
       browserSpeak: engine === 'browser',
       text: spokenText,
-      lang,
-      rate,
-      volume,
+      lang: baseAutoVoice.lang,
+      rate: prosody.rate,
+      pitch: prosody.browserPitch,
+      styleHint: prosody.styleHint,
+      volume: prosody.volume,
       voice,
       agentName,
       engine,
     });
 
     if (engine === 'browser') {
-      const durationMs = Math.min(15000, Math.max(2500, Math.round((spokenText.length * 180) / rate)));
+      const durationMs = Math.min(15000, Math.max(2500, Math.round((spokenText.length * 180) / prosody.rate)));
       activeTimer = setTimeout(() => finishUtterance(seq), durationMs);
       activeTimer.unref?.();
-      return { ok: true, engine, browserSpeak: true, text: spokenText, rate };
+      return { ok: true, engine, browserSpeak: true, text: spokenText, rate: prosody.rate, pitch: prosody.browserPitch, styleHint: prosody.styleHint };
     }
 
     if (engine === 'system') {
@@ -419,13 +712,23 @@ export function createTtsController({ execFileImpl, spawnImpl, fetchImpl, platfo
         finishUtterance(seq, 'no_system_tts');
         return { ok: false, reason: 'no_system_tts' };
       }
+      let installedVoices = null;
+      if (platform === 'darwin' && voice === 'auto') {
+        installedVoices = await getCachedInstalledVoices();
+        if (seq !== speakSeq) return { ok: false, skipped: 'stopped' };
+      }
+      const autoVoice = resolveAutoVoice({ platform, backend: sys.backend, lang, installedVoices });
+      const ssml = platform === 'win32'
+        ? buildWindowsSsml(spokenText, { lang: autoVoice.lang, prosody, sfwBleep: Boolean(ttsCfg.sfwBleep) })
+        : '';
       const cmd = buildSystemCommand({
         platform,
         backend: sys.backend,
         bin: sys.bin,
         text: spokenText,
-        rate,
-        volume,
+        ssml,
+        autoVoice,
+        prosody,
         voice,
       });
       const child = spawnFn(cmd.bin, cmd.args, {
@@ -441,13 +744,18 @@ export function createTtsController({ execFileImpl, spawnImpl, fetchImpl, platfo
         } catch {}
       }
       await attachChild(child, seq, { waitExit: false });
-      return { ok: true, engine, backend: sys.backend, text: spokenText, rate };
+      return { ok: true, engine, backend: sys.backend, text: spokenText, rate: prosody.rate, styleHint: prosody.styleHint };
     }
 
     const endpoint = typeof ttsCfg.endpoint === 'string' ? ttsCfg.endpoint.trim() : '';
-    if (!/^https?:\/\/.+/.test(endpoint)) {
+    if (!endpoint) {
       finishUtterance(seq, 'missing_endpoint');
       return { ok: false, reason: 'missing_endpoint' };
+    }
+    const urlCheck = validateWebhookUrl(endpoint);
+    if (!urlCheck.ok) {
+      finishUtterance(seq, 'invalid_endpoint');
+      return { ok: false, reason: 'invalid_endpoint', error: urlCheck.error };
     }
     if (typeof fetchFn !== 'function') {
       finishUtterance(seq, 'no_fetch');
@@ -456,13 +764,15 @@ export function createTtsController({ execFileImpl, spawnImpl, fetchImpl, platfo
 
     const ac = new AbortController();
     activeAbort = ac;
+    const timeoutSignal = AbortSignal.timeout(CUSTOM_TTS_TIMEOUT_MS);
+    const signal = typeof AbortSignal.any === 'function' ? AbortSignal.any([ac.signal, timeoutSignal]) : ac.signal;
     const tmpWav = path.join(os.tmpdir(), `fuckpilot-tts-${process.pid}-${Date.now()}-${crypto.randomBytes(4).toString('hex')}.wav`);
     activeTempFile = tmpWav;
 
     try {
       const headers = { 'Content-Type': 'application/json' };
       if (apiKey) headers.Authorization = `Bearer ${apiKey}`;
-      const res = await fetchFn(endpoint, {
+      const res = await fetchFn(urlCheck.url, {
         method: 'POST',
         headers,
         body: JSON.stringify({
@@ -470,15 +780,16 @@ export function createTtsController({ execFileImpl, spawnImpl, fetchImpl, platfo
           voice: voice === 'auto' ? 'alloy' : voice,
           input: spokenText,
           response_format: 'wav',
-          speed: rate,
+          speed: prosody.rate,
+          instructions: prosody.styleHint,
         }),
-        signal: ac.signal,
+        signal,
       });
       if (!res.ok) {
         finishUtterance(seq, `http_${res.status}`);
         return { ok: false, reason: 'http_error', status: res.status };
       }
-      const buf = Buffer.from(await res.arrayBuffer());
+      const buf = await readBoundedResponse(res, MAX_CUSTOM_TTS_BYTES);
       if (seq !== speakSeq) return { ok: false, skipped: 'stopped' };
       fs.writeFileSync(tmpWav, buf);
 
@@ -498,9 +809,15 @@ export function createTtsController({ execFileImpl, spawnImpl, fetchImpl, platfo
       if (!playRes.ok) {
         return { ok: false, reason: playRes.error || 'playback_error' };
       }
-      return { ok: true, engine, text: spokenText, rate };
+      return { ok: true, engine, text: spokenText, rate: prosody.rate, styleHint: prosody.styleHint };
     } catch (err) {
-      const msg = err?.name === 'AbortError' ? 'aborted' : (err?.message || 'custom_tts_error');
+      const msg = err?.code === 'response_too_large'
+        ? 'response_too_large'
+        : err?.name === 'TimeoutError'
+          ? 'timeout'
+          : err?.name === 'AbortError'
+            ? 'aborted'
+            : (err?.message || 'custom_tts_error');
       finishUtterance(seq, msg === 'aborted' ? '' : msg);
       return { ok: false, reason: msg };
     } finally {
