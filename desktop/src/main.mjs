@@ -14,6 +14,7 @@ import {
 } from './bootstrap.mjs';
 import { createTray } from './tray.mjs';
 import { createPetController } from './pet.mjs';
+import { resolveMainWindowBounds, MIN_WINDOW_WIDTH, MIN_WINDOW_HEIGHT } from './window-bounds.mjs';
 import { checkForUpdates, downloadAndApplyUpdate } from './updater.mjs';
 import { performDesktopUninstall } from './uninstall.mjs';
 
@@ -59,6 +60,7 @@ let srv = null;
 let isQuitting = false;
 let trayCreated = false;
 let updateState = null;
+let boundsSaveTimer = null;
 
 function showDashboard() {
   if (!mainWindow || mainWindow.isDestroyed()) return;
@@ -97,6 +99,8 @@ async function closeServer() {
 }
 
 app.on('will-quit', async () => {
+  clearTimeout(boundsSaveTimer);
+  boundsSaveTimer = null;
   try {
     petCtrl?.destroy();
   } catch {}
@@ -314,11 +318,12 @@ async function main() {
     });
   }
 
+  const initialBounds = resolveMainWindowBounds(loadConfig().desktopWindowBounds, screen);
   mainWindow = new BrowserWindow({
-    width: 720,
-    height: 860,
-    minWidth: 420,
-    minHeight: 600,
+    ...initialBounds,
+    minWidth: MIN_WINDOW_WIDTH,
+    minHeight: MIN_WINDOW_HEIGHT,
+    backgroundColor: '#111113',
     show: !isBackground && !isSmokeTest,
     title: 'FuckPilot',
     icon: resolveWindowIcon(),
@@ -332,6 +337,29 @@ async function main() {
         `--fp-appimage=${process.env.APPIMAGE ? '1' : '0'}`,
       ],
     },
+  });
+
+  const scheduleBoundsSave = () => {
+    if (isSmokeTest || !mainWindow || mainWindow.isDestroyed()) return;
+    if (mainWindow.isMinimized?.() || mainWindow.isMaximized?.()) return;
+    clearTimeout(boundsSaveTimer);
+    boundsSaveTimer = setTimeout(() => {
+      boundsSaveTimer = null;
+      if (!mainWindow || mainWindow.isDestroyed()) return;
+      if (mainWindow.isMinimized?.() || mainWindow.isMaximized?.()) return;
+      try {
+        const b = mainWindow.getNormalBounds?.() || mainWindow.getBounds?.();
+        if (b) saveConfig({ desktopWindowBounds: { x: b.x, y: b.y, width: b.width, height: b.height } });
+      } catch {}
+    }, 400);
+    boundsSaveTimer.unref?.();
+  };
+  mainWindow.on('resized', scheduleBoundsSave);
+  mainWindow.on('moved', scheduleBoundsSave);
+  mainWindow.on('closed', () => {
+    clearTimeout(boundsSaveTimer);
+    boundsSaveTimer = null;
+    mainWindow = null;
   });
 
   mainWindow.setMenuBarVisibility?.(false);

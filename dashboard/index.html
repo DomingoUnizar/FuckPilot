@@ -11,11 +11,38 @@
 </head>
 <body>
   <div id="banner" class="banner" role="status" hidden></div>
-  <main id="main" class="stack">
-    <section id="desktop-onboarding" class="card desktop-card" aria-labelledby="onboarding-title" hidden></section>
+  <header id="topbar" class="topbar">
+    <div class="topbar-inner">
+      <div class="topbar-row">
+        <div class="topbar-brand">
+          <img class="topbar-flame" src="logo.svg" alt="">
+          <span class="topbar-name">FuckPilot</span>
+        </div>
+        <div class="topbar-controls">
+          <span id="top-status" class="pill top-pill">…</span>
+          <span id="top-anger" class="pill top-anger-pill">愤怒 0%</span>
+          <button id="quick-roast" class="btn small top-roast-btn" type="button" data-i18n="quickRoast">立即代骂</button>
+          <button id="theme-toggle" class="btn small ghost top-theme-btn" type="button" aria-label="切换主题">
+            <span id="theme-icon" aria-hidden="true">◐</span>
+            <span id="theme-label" class="top-theme-label">系统主题</span>
+          </button>
+        </div>
+      </div>
+      <nav id="workspace-tabs" class="workspace-tabs" role="tablist" aria-label="Workspace">
+        <button type="button" role="tab" data-tab-btn="overview" aria-selected="true" data-i18n="tabOverview">总览</button>
+        <button type="button" role="tab" data-tab-btn="voice" aria-selected="false" data-i18n="tabVoice">嘴替与工坊</button>
+        <button type="button" role="tab" data-tab-btn="moments" aria-selected="false" data-i18n="tabMoments">名场面与战绩</button>
+        <button type="button" role="tab" data-tab-btn="companion" aria-selected="false" data-i18n="tabCompanion">宠物与语音</button>
+        <button type="button" role="tab" data-tab-btn="ecosystem" aria-selected="false" data-i18n="tabEcosystem">生态与设置</button>
+        <button type="button" role="tab" data-tab-btn="all" aria-selected="false" data-i18n="tabAll">全部</button>
+      </nav>
+    </div>
+  </header>
 
-    <!-- main card: mirrors the product reference -->
-    <section class="card main-card" aria-labelledby="brand-title">
+  <main id="main" class="stack">
+    <section id="desktop-onboarding" class="card desktop-card" data-tab="overview" aria-labelledby="onboarding-title" hidden></section>
+
+    <section id="main-card" class="card main-card" data-tab="overview" aria-labelledby="brand-title">
       <header class="brand-row">
         <img class="flame" src="logo.svg" alt="">
         <div class="brand-text">
@@ -56,7 +83,7 @@
       </form>
     </section>
 
-    <section id="anger-card" class="card" aria-labelledby="anger-title">
+    <section id="anger-card" class="card" data-tab="overview" aria-labelledby="anger-title">
       <div class="card-head anger-head">
         <h2 id="anger-title" data-i18n="angerTitle">愤怒值系统</h2>
         <div class="anger-controls">
@@ -92,7 +119,23 @@
       </div>
     </section>
 
-    <section id="voice-card" class="card" aria-labelledby="voice-title">
+    <section id="board-card" class="card" data-tab="overview" aria-labelledby="board-title">
+      <div class="card-head">
+        <h2 id="board-title" data-i18n="board">最欠骂排行榜</h2>
+        <button id="share" class="link-btn" type="button" data-i18n="share">晒战绩</button>
+      </div>
+      <p id="totals" class="sub"></p>
+      <ol id="board" class="board"></ol>
+    </section>
+
+    <section id="log-card" class="card" data-tab="overview" aria-labelledby="log-title">
+      <div class="card-head"><h2 id="log-title" data-i18n="log">骂人记录</h2></div>
+      <div id="filters" class="pills small"></div>
+      <ul id="log" class="log"></ul>
+      <button id="more" class="link-btn more" type="button" hidden></button>
+    </section>
+
+    <section id="voice-card" class="card is-tab-hidden" data-tab="voice" aria-labelledby="voice-title">
       <div class="card-head">
         <h2 id="voice-title" data-i18n="voiceTitle">个人嘴替人格</h2>
         <span id="voice-status" class="pill">未导入</span>
@@ -102,7 +145,7 @@
       <div id="voice-evolution" class="voice-evo"></div>
     </section>
 
-    <section id="workshop-card" class="card" aria-labelledby="workshop-title">
+    <section id="workshop-card" class="card is-tab-hidden" data-tab="voice" aria-labelledby="workshop-title">
       <div class="card-head workshop-head">
         <h2 id="workshop-title" data-i18n="workshopTitle">社区人格工坊</h2>
         <span id="workshop-count" class="pill">0</span>
@@ -160,7 +203,20 @@
       </div>
     </section>
 
-    <section id="report-card" class="card" aria-labelledby="report-title">
+    <section id="stubborn-card" class="card is-tab-hidden" data-tab="voice" aria-labelledby="stubborn-title">
+      <div class="card-head stubborn-head">
+        <h2 id="stubborn-title" data-i18n="stubbornTitle">嘴硬识别系统</h2>
+        <label class="anger-switch-wrap">
+          <span class="anger-switch-label" data-i18n="stubbornEnableLabel">开启嘴硬识别</span>
+          <button id="stubborn-enabled" class="check" type="button" role="switch" aria-checked="true" aria-label="开启嘴硬识别"></button>
+        </label>
+      </div>
+      <p class="sub" data-i18n="stubbornSub">专门识别 AI 的官方推脱和敷衍话术，结合真实动作与验证结果判定，绝不误杀。</p>
+      <div id="stubborn-safety" class="stubborn-safety"></div>
+      <div id="stubborn-table" class="stubborn-table"></div>
+    </section>
+
+    <section id="report-card" class="card is-tab-hidden" data-tab="moments" aria-labelledby="report-title">
       <div class="card-head report-head">
         <h2 id="report-title" data-i18n="reportTitle">每日受气报告</h2>
         <div class="report-controls">
@@ -172,7 +228,39 @@
       <div id="report-surface" class="report-surface"></div>
     </section>
 
-    <section id="pet-card" class="card" aria-labelledby="pet-title">
+    <section id="share-card" class="card is-tab-hidden" data-tab="moments" aria-labelledby="share-title">
+      <div class="card-head share-head">
+        <h2 id="share-title" data-i18n="shareTitle">自动生成社交分享内容</h2>
+        <div class="share-nav">
+          <button id="share-prev" class="btn small ghost" type="button" aria-label="上一条">‹</button>
+          <span id="share-index" class="share-index">1 / 1</span>
+          <button id="share-next" class="btn small ghost" type="button" aria-label="下一条">›</button>
+        </div>
+      </div>
+      <p class="sub" data-i18n="shareSub">自动脱敏路径、邮箱、IP 与密钥，把 AI 犯蠢名场面一键生成传播卡片。</p>
+      <div class="share-toolbar">
+        <div id="share-filters" class="pills small" role="group" aria-label="名场面筛选">
+          <button type="button" data-share-filter="all" aria-pressed="true" data-i18n="shareFilterAll">全部</button>
+          <button type="button" data-share-filter="pinned" aria-pressed="false" data-i18n="shareFilterPinned">已收藏</button>
+          <button type="button" data-share-filter="stubborn" aria-pressed="false" data-i18n="shareFilterStubborn">嘴硬名场面</button>
+        </div>
+        <div id="share-themes" class="pills small" role="radiogroup" aria-label="卡片主题">
+          <button type="button" role="radio" data-share-theme="dark" aria-checked="true" data-i18n="shareThemeDark">暗黑</button>
+          <button type="button" role="radio" data-share-theme="terminal" aria-checked="false" data-i18n="shareThemeTerminal">终端</button>
+          <button type="button" role="radio" data-share-theme="poster" aria-checked="false" data-i18n="shareThemePoster">海报</button>
+        </div>
+      </div>
+      <div id="share-preview" class="share-surface theme-dark"></div>
+      <div class="share-actions">
+        <button id="share-save" class="btn small" type="button" data-i18n="shareSave">保存分享卡片</button>
+        <button id="share-copy-img" class="btn small ghost" type="button" data-i18n="shareCopyImg">复制图片</button>
+        <button id="share-copy-text" class="btn small ghost" type="button" data-i18n="shareCopyText">复制文案</button>
+        <button id="share-pin" class="btn small ghost" type="button" aria-pressed="false" data-i18n="sharePin">收藏</button>
+        <button id="share-export-md" class="btn small ghost" type="button" data-i18n="shareExportMd">导出合集 (.md)</button>
+      </div>
+    </section>
+
+    <section id="pet-card" class="card is-tab-hidden" data-tab="companion" aria-labelledby="pet-title">
       <div class="card-head">
         <h2 id="pet-title" data-i18n="petTitle">桌面嘴替宠物</h2>
         <span id="pet-pill" class="pill"></span>
@@ -196,7 +284,7 @@
       <p id="pet-browser-hint" class="fine pet-browser-hint" hidden data-i18n="petBrowserHint"></p>
     </section>
 
-    <section id="tts-card" class="card" aria-labelledby="tts-title">
+    <section id="tts-card" class="card is-tab-hidden" data-tab="companion" aria-labelledby="tts-title">
       <div class="card-head">
         <h2 id="tts-title" data-i18n="ttsTitle">语音代骂</h2>
         <span id="tts-status" class="pill"></span>
@@ -298,75 +386,14 @@
       </div>
     </section>
 
-    <section id="stubborn-card" class="card" aria-labelledby="stubborn-title">
-      <div class="card-head stubborn-head">
-        <h2 id="stubborn-title" data-i18n="stubbornTitle">嘴硬识别系统</h2>
-        <label class="anger-switch-wrap">
-          <span class="anger-switch-label" data-i18n="stubbornEnableLabel">开启嘴硬识别</span>
-          <button id="stubborn-enabled" class="check" type="button" role="switch" aria-checked="true" aria-label="开启嘴硬识别"></button>
-        </label>
-      </div>
-      <p class="sub" data-i18n="stubbornSub">专门识别 AI 的官方推脱和敷衍话术，结合真实动作与验证结果判定，绝不误杀。</p>
-      <div id="stubborn-safety" class="stubborn-safety"></div>
-      <div id="stubborn-table" class="stubborn-table"></div>
-    </section>
-
-    <section id="share-card" class="card" aria-labelledby="share-title">
-      <div class="card-head share-head">
-        <h2 id="share-title" data-i18n="shareTitle">自动生成社交分享内容</h2>
-        <div class="share-nav">
-          <button id="share-prev" class="btn small ghost" type="button" aria-label="上一条">‹</button>
-          <span id="share-index" class="share-index">1 / 1</span>
-          <button id="share-next" class="btn small ghost" type="button" aria-label="下一条">›</button>
-        </div>
-      </div>
-      <p class="sub" data-i18n="shareSub">自动脱敏路径、邮箱、IP 与密钥，把 AI 犯蠢名场面一键生成传播卡片。</p>
-      <div class="share-toolbar">
-        <div id="share-filters" class="pills small" role="group" aria-label="名场面筛选">
-          <button type="button" data-share-filter="all" aria-pressed="true" data-i18n="shareFilterAll">全部</button>
-          <button type="button" data-share-filter="pinned" aria-pressed="false" data-i18n="shareFilterPinned">已收藏</button>
-          <button type="button" data-share-filter="stubborn" aria-pressed="false" data-i18n="shareFilterStubborn">嘴硬名场面</button>
-        </div>
-        <div id="share-themes" class="pills small" role="radiogroup" aria-label="卡片主题">
-          <button type="button" role="radio" data-share-theme="dark" aria-checked="true" data-i18n="shareThemeDark">暗黑</button>
-          <button type="button" role="radio" data-share-theme="terminal" aria-checked="false" data-i18n="shareThemeTerminal">终端</button>
-          <button type="button" role="radio" data-share-theme="poster" aria-checked="false" data-i18n="shareThemePoster">海报</button>
-        </div>
-      </div>
-      <div id="share-preview" class="share-surface theme-dark"></div>
-      <div class="share-actions">
-        <button id="share-save" class="btn small" type="button" data-i18n="shareSave">保存分享卡片</button>
-        <button id="share-copy-img" class="btn small ghost" type="button" data-i18n="shareCopyImg">复制图片</button>
-        <button id="share-copy-text" class="btn small ghost" type="button" data-i18n="shareCopyText">复制文案</button>
-        <button id="share-pin" class="btn small ghost" type="button" aria-pressed="false" data-i18n="sharePin">收藏</button>
-        <button id="share-export-md" class="btn small ghost" type="button" data-i18n="shareExportMd">导出合集 (.md)</button>
-      </div>
-    </section>
-
-    <section class="card" aria-labelledby="board-title">
-      <div class="card-head">
-        <h2 id="board-title" data-i18n="board">最欠骂排行榜</h2>
-        <button id="share" class="link-btn" type="button" data-i18n="share">晒战绩</button>
-      </div>
-      <p id="totals" class="sub"></p>
-      <ol id="board" class="board"></ol>
-    </section>
-
-    <section class="card" aria-labelledby="log-title">
-      <div class="card-head"><h2 id="log-title" data-i18n="log">骂人记录</h2></div>
-      <div id="filters" class="pills small"></div>
-      <ul id="log" class="log"></ul>
-      <button id="more" class="link-btn more" type="button" hidden></button>
-    </section>
-
-    <section class="card" aria-labelledby="agents-title">
+    <section id="agents-card" class="card is-tab-hidden" data-tab="ecosystem" aria-labelledby="agents-title">
       <div class="card-head"><h2 id="agents-title" data-i18n="agents">接管状态</h2></div>
       <p class="sub" data-i18n="agentsHint"></p>
       <ul id="agents" class="agents"></ul>
       <div id="ext" class="ext"></div>
     </section>
 
-    <section class="card" aria-labelledby="ammo-title">
+    <section id="ammo-card" class="card is-tab-hidden" data-tab="ecosystem" aria-labelledby="ammo-title">
       <div class="card-head"><h2 id="ammo-title" data-i18n="ammo">弹药与阀门</h2></div>
       <div id="ammo"></div>
       <details class="adv">
@@ -377,7 +404,7 @@
       </details>
     </section>
 
-    <section id="ecosystem-card" class="card" aria-labelledby="ecosystem-title">
+    <section id="ecosystem-card" class="card is-tab-hidden" data-tab="ecosystem" aria-labelledby="ecosystem-title">
       <div class="card-head">
         <h2 id="ecosystem-title" data-i18n="ecoTitle">跨平台开放生态</h2>
         <span id="eco-adapter-count" class="pill">9</span>
@@ -449,7 +476,7 @@
       </div>
     </section>
 
-    <section id="desktop-app" class="card desktop-card" aria-labelledby="desktop-app-title" hidden></section>
+    <section id="desktop-app" class="card desktop-card is-tab-hidden" data-tab="ecosystem" aria-labelledby="desktop-app-title" hidden></section>
 
     <footer class="foot">
       <span data-i18n="footer">只骂 AI，不骂人。</span>

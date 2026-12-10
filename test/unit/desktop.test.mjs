@@ -22,7 +22,7 @@ process.env.FUCKPILOT_AUTOSTART_REG_VALUE = 'FuckPilotDesktopUnitTest';
 process.env.FUCKPILOT_NO_DESKTOP_REVIVE = '1';
 
 const { fpPaths } = await import('../../src/paths.mjs');
-const { loadConfig, saveConfig, saveApiKey } = await import('../../src/config.mjs');
+const { loadConfig, saveConfig, saveApiKey, sanitizeConfig } = await import('../../src/config.mjs');
 const { syncRuntime, install, uninstall } = await import('../../src/installer.mjs');
 const {
   compareVersions,
@@ -33,6 +33,7 @@ const {
   downloadAndApplyUpdate,
 } = await import('../../desktop/src/updater.mjs');
 const { createPetController, resolvePetBounds } = await import('../../desktop/src/pet.mjs');
+const { resolveMainWindowBounds } = await import('../../desktop/src/window-bounds.mjs');
 const { createTray } = await import('../../desktop/src/tray.mjs');
 
 function sha256File(filePath) {
@@ -565,6 +566,144 @@ test('tray: renders bilingual floating pet controls and fires pet callbacks', as
   const enCt = template.find((i) => i.label === 'Pet Click-Through');
   assert.ok(enPet && enPet.checked === false);
   assert.ok(enCt && enCt.enabled === false);
+});
+
+test('config & window bounds: sanitizes desktopWindowBounds and clamps off-screen bounds to display workArea', () => {
+  assert.equal(sanitizeConfig({ desktopWindowBounds: null }).desktopWindowBounds, null);
+  assert.equal(sanitizeConfig({ desktopWindowBounds: 'bad' }).desktopWindowBounds, null);
+  assert.equal(sanitizeConfig({ desktopWindowBounds: { x: 'NaN', y: 10, width: 700, height: 800 } }).desktopWindowBounds, null);
+
+  const clampedCfg = sanitizeConfig({ desktopWindowBounds: { x: 10.6, y: -40.2, width: 120, height: 9999 } });
+  assert.deepEqual(clampedCfg.desktopWindowBounds, { x: 11, y: -40, width: 420, height: 1800 });
+
+  const wideCfg = sanitizeConfig({ desktopWindowBounds: { x: 0, y: 0, width: 5000, height: 200 } });
+  assert.deepEqual(wideCfg.desktopWindowBounds, { x: 0, y: 0, width: 2400, height: 600 });
+
+  const fakeScreen = {
+    getPrimaryDisplay: () => ({ workArea: { x: 0, y: 0, width: 1920, height: 1040 } }),
+    getDisplayMatching: () => ({ workArea: { x: 0, y: 0, width: 1920, height: 1040 } }),
+  };
+  assert.deepEqual(resolveMainWindowBounds(null, fakeScreen), { width: 780, height: 880 });
+  assert.deepEqual(
+    resolveMainWindowBounds({ x: 3500, y: -300, width: 900, height: 900 }, fakeScreen),
+    { x: 1920 - 900, y: 0, width: 900, height: 900 }
+  );
+  assert.deepEqual(
+    resolveMainWindowBounds({ x: 100, y: 100, width: 2400, height: 1600 }, fakeScreen),
+    { x: 0, y: 0, width: 1920, height: 1040 }
+  );
+
+  saveConfig({ desktopWindowBounds: { x: 120, y: 80, width: 820, height: 900 } });
+  assert.deepEqual(loadConfig().desktopWindowBounds, { x: 120, y: 80, width: 820, height: 900 });
+});
+
+test('updater retries once on transient network errors, reports bytesPerSec, and cleans .part on stream abort', async () => {
+  const validPayload = Buffer.alloc(64 * 1024, 'a');
+  const validSha = sha256Bytes(validPayload);
+  const assetName = 'FuckPilot-Setup-0.4.0-x64.exe';
+  let feedAttempts = 0;
+  let assetAttempts = 0;
+  let dropMidStream = false;
+  let serverPort = 0;
+
+  const server = http.createServer((req, res) => {
+    if (req.url === '/latest') {
+      feedAttempts++;
+      if (feedAttempts === 1) {
+        req.socket.destroy();
+        return;
+      }
+      res.writeHead(200, { 'Content-Type': 'application/json' });
+      return res.end(JSON.stringify({
+        tag_name: 'v0.4.0',
+        html_url: 'https://github.com/DomingoUnizar/FuckPilot/releases/tag/v0.4.0',
+        body: 'Retry notes',
+        assets: [
+          {
+            name: assetName,
+            size: validPayload.length,
+            browser_download_url: `http://127.0.0.1:${serverPort}/asset/${assetName}`,
+          },
+          {
+            name: 'SHA256SUMS.txt',
+            browser_download_url: `http://127.0.0.1:${serverPort}/SHA256SUMS.txt`,
+          },
+        ],
+      }));
+    }
+    if (req.url === '/SHA256SUMS.txt') {
+      res.writeHead(200, { 'Content-Type': 'text/plain' });
+      return res.end(`${validSha}  ${assetName}\n`);
+    }
+    if (req.url === `/asset/${assetName}`) {
+      assetAttempts++;
+      if (!dropMidStream && assetAttempts === 1) {
+        req.socket.destroy();
+        return;
+      }
+      res.writeHead(200, { 'Content-Type': 'application/octet-stream', 'Content-Length': String(validPayload.length) });
+      if (dropMidStream) {
+        res.write(validPayload.subarray(0, 1024));
+        setTimeout(() => res.destroy(), 20);
+        return;
+      }
+      return res.end(validPayload);
+    }
+    res.writeHead(404);
+    res.end();
+  });
+
+  await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+  serverPort = server.address().port;
+  process.env.FUCKPILOT_UPDATE_FEED_URL = `http://127.0.0.1:${serverPort}/latest`;
+
+  const dlDir = path.join(env.root, 'downloads-retry');
+  const expectedPart = process.platform === 'win32'
+    ? path.join(os.tmpdir(), `${assetName}.part`)
+    : path.join(dlDir, `${assetName}.part`);
+  let appliedDest = null;
+
+  try {
+    const info = await checkForUpdates({
+      currentVersion: '0.3.0',
+      platform: 'win32',
+      arch: 'x64',
+      isAppImage: false,
+    });
+    assert.equal(info.status, 'available');
+    assert.equal(feedAttempts, 2);
+
+    const progressEvents = [];
+    const res = await downloadAndApplyUpdate({
+      updateInfo: info,
+      platform: 'win32',
+      app: { getPath: () => dlDir },
+      onProgress: (p) => progressEvents.push(p),
+      spawnFn: () => ({ unref() {} }),
+      onBeforeQuit: async () => {},
+    });
+    appliedDest = res.path;
+    assert.equal(assetAttempts, 2);
+    assert.ok(progressEvents.length >= 1);
+    assert.ok(progressEvents.every((p) => Number.isFinite(p.bytesPerSec) && p.bytesPerSec >= 0));
+    assert.equal(progressEvents.at(-1).percent, 100);
+
+    dropMidStream = true;
+    await assert.rejects(
+      downloadAndApplyUpdate({
+        updateInfo: info,
+        platform: 'win32',
+        app: { getPath: () => dlDir },
+        spawnFn: () => ({ unref() {} }),
+      })
+    );
+    assert.equal(fs.existsSync(expectedPart), false);
+  } finally {
+    if (appliedDest) fs.rmSync(appliedDest, { force: true });
+    fs.rmSync(expectedPart, { force: true });
+    delete process.env.FUCKPILOT_UPDATE_FEED_URL;
+    await new Promise((resolve) => server.close(resolve));
+  }
 });
 
 test.after(() => {

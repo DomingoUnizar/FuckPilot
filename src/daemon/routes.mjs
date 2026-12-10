@@ -29,7 +29,7 @@ const CONFIG_KEYS = [
   'sessionCooldownSec', 'maxRoastsPerSessionHour', 'dailyCallLimit', 'dailyBudgetUSD',
   'judgeMode', 'adapters', 'hotkey', 'uiLanguage', 'privacy', 'onboardingDone',
   'codexTrustAcknowledged', 'autoCheckUpdates',
-  'stubbornDetector', 'voiceEvolution', 'desktopPet', 'desktopPetClickThrough', 'desktopPetPosition',
+  'stubbornDetector', 'voiceEvolution', 'desktopPet', 'desktopPetClickThrough', 'desktopPetPosition', 'desktopWindowBounds',
   'shareTheme', 'tts', 'webhooks',
 ];
 

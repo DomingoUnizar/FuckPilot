@@ -56,6 +56,7 @@ export const DEFAULT_CONFIG = {
   desktopPet: false,
   desktopPetClickThrough: true,
   desktopPetPosition: null,
+  desktopWindowBounds: null,
   shareTheme: 'dark',
   tts: {
     enabled: false,
@@ -123,6 +124,21 @@ function sanitizePosition(pos) {
   const y = Number(pos.y);
   if (!Number.isFinite(x) || !Number.isFinite(y)) return null;
   return { x: Math.round(x), y: Math.round(y) };
+}
+
+function sanitizeWindowBounds(b) {
+  if (!b || typeof b !== 'object' || Array.isArray(b)) return null;
+  const x = Number(b.x);
+  const y = Number(b.y);
+  const width = Number(b.width);
+  const height = Number(b.height);
+  if (!Number.isFinite(x) || !Number.isFinite(y) || !Number.isFinite(width) || !Number.isFinite(height)) return null;
+  return {
+    x: Math.round(x),
+    y: Math.round(y),
+    width: clampInt(width, 420, 2400, 780),
+    height: clampInt(height, 600, 1800, 880),
+  };
 }
 
 function sanitizeTimeHHMM(val, fallback) {
@@ -193,6 +209,7 @@ export function sanitizeConfig(c) {
   out.desktopPet = c.desktopPet === true;
   out.desktopPetClickThrough = c.desktopPetClickThrough !== false;
   out.desktopPetPosition = sanitizePosition(c.desktopPetPosition);
+  out.desktopWindowBounds = sanitizeWindowBounds(c.desktopWindowBounds);
   out.shareTheme = SHARE_THEMES[c.shareTheme] ? c.shareTheme : d.shareTheme;
   out.webhooks = sanitizeWebhooks(c.webhooks);
   out.tts = sanitizeTts(c.tts, d.tts);

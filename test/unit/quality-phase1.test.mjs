@@ -353,9 +353,11 @@ test('smart judgeMode: zero-cost fast-pass, config sanitization, UI/CLI alignmen
   assert.equal(ds.requests.length, beforeReqs + 2);
 
   // Dashboard & CLI alignment
-  const appJs = fs.readFileSync(path.resolve('dashboard/app.js'), 'utf8');
-  assert.match(appJs, /value="smart"/);
-  assert.match(appJs, /智能省钱/);
+  const dashSrc = ['dashboard/app.js', 'dashboard/js/cards.js', 'dashboard/js/i18n.js']
+    .map((p) => fs.readFileSync(path.resolve(p), 'utf8'))
+    .join('\n');
+  assert.match(dashSrc, /value="smart"/);
+  assert.match(dashSrc, /智能省钱/);
 
   const runCli = (args) => execFileSync(process.execPath, ['bin/fuckpilot.mjs', ...args], {
     env: { ...process.env, ...env.env, FUCKPILOT_UI_LANG: 'zh-CN' },

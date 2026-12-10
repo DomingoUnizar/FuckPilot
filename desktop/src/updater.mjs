@@ -8,6 +8,7 @@ import { Readable } from 'node:stream';
 
 const DEFAULT_FEED_URL = 'https://api.github.com/repos/DomingoUnizar/FuckPilot/releases/latest';
 const DEFAULT_RELEASES_URL = 'https://api.github.com/repos/DomingoUnizar/FuckPilot/releases?per_page=10';
+const METADATA_TIMEOUT_MS = 30_000;
 const TRUSTED_ASSET_HOSTS = new Set([
   'objects.githubusercontent.com',
   'release-assets.githubusercontent.com',
@@ -117,19 +118,34 @@ export function selectReleaseAsset(
   return { asset, shaAsset };
 }
 
-async function fetchWithValidatedRedirects(url, { allowLocalhost = false, headers = {} } = {}) {
-  let current = validateDownloadUrl(url, { allowLocalhost });
-  for (let hop = 0; hop < 6; hop++) {
-    const res = await fetch(current, { headers, redirect: 'manual' });
-    if (res.status >= 300 && res.status < 400) {
-      const loc = res.headers.get('location');
-      if (!loc) throw new Error(`Redirect missing Location header from ${current}`);
-      current = validateDownloadUrl(new URL(loc, current).toString(), { allowLocalhost });
-      continue;
+async function fetchWithValidatedRedirects(
+  url,
+  { allowLocalhost = false, headers = {}, timeoutMs = 0, retries = 1 } = {}
+) {
+  const maxAttempts = Math.max(1, (Number(retries) || 0) + 1);
+  let lastErr = null;
+  for (let attempt = 0; attempt < maxAttempts; attempt++) {
+    let current = validateDownloadUrl(url, { allowLocalhost });
+    try {
+      for (let hop = 0; hop < 6; hop++) {
+        const opts = { headers, redirect: 'manual' };
+        if (timeoutMs > 0) opts.signal = AbortSignal.timeout(timeoutMs);
+        const res = await fetch(current, opts);
+        if (res.status >= 300 && res.status < 400) {
+          const loc = res.headers.get('location');
+          if (!loc) throw Object.assign(new Error(`Redirect missing Location header from ${current}`), { noRetry: true });
+          current = validateDownloadUrl(new URL(loc, current).toString(), { allowLocalhost });
+          continue;
+        }
+        return res;
+      }
+      throw Object.assign(new Error('Too many redirects while fetching update'), { noRetry: true });
+    } catch (err) {
+      if (err?.noRetry || /^Invalid URL:|^Untrusted /.test(err?.message || '')) throw err;
+      lastErr = err;
     }
-    return res;
   }
-  throw new Error('Too many redirects while fetching update');
+  throw lastErr;
 }
 
 export function pickLatestRelease(payload, currentVersion) {
@@ -164,10 +180,20 @@ export async function checkForUpdates({
     'User-Agent': 'FuckPilot-Desktop',
   };
   try {
-    const res = await fetchWithValidatedRedirects(feedUrl, { allowLocalhost, headers });
+    const res = await fetchWithValidatedRedirects(feedUrl, {
+      allowLocalhost,
+      headers,
+      timeoutMs: METADATA_TIMEOUT_MS,
+      retries: 1,
+    });
     let payload;
     if (feedUrl === DEFAULT_FEED_URL && (res.status === 404 || String(currentVersion || '').includes('-'))) {
-      const listRes = await fetchWithValidatedRedirects(DEFAULT_RELEASES_URL, { allowLocalhost, headers });
+      const listRes = await fetchWithValidatedRedirects(DEFAULT_RELEASES_URL, {
+        allowLocalhost,
+        headers,
+        timeoutMs: METADATA_TIMEOUT_MS,
+        retries: 1,
+      });
       if (!listRes.ok) {
         throw new Error(`HTTP ${listRes.status} checking updates`);
       }
@@ -215,6 +241,8 @@ export async function checkForUpdates({
       const shaRes = await fetchWithValidatedRedirects(shaAsset.browser_download_url, {
         allowLocalhost,
         headers: { 'User-Agent': 'FuckPilot-Desktop' },
+        timeoutMs: METADATA_TIMEOUT_MS,
+        retries: 1,
       });
       if (!shaRes.ok) {
         throw new Error(`HTTP ${shaRes.status} fetching SHA256SUMS.txt`);
@@ -316,6 +344,7 @@ export async function downloadAndApplyUpdate({
 
   const total = Number(res.headers.get('content-length')) || asset.size || 0;
   let received = 0;
+  const startedAt = Date.now();
   const hash = crypto.createHash('sha256');
   const reader = res.body.getReader();
   const outStream = fs.createWriteStream(partPath);
@@ -332,10 +361,12 @@ export async function downloadAndApplyUpdate({
           const buf = Buffer.from(value);
           received += buf.length;
           hash.update(buf);
+          const elapsedSec = Math.max(0.001, (Date.now() - startedAt) / 1000);
           onProgress?.({
             received,
             total,
             percent: total > 0 ? Math.min(100, Math.round((received / total) * 100)) : null,
+            bytesPerSec: Math.round(received / elapsedSec),
           });
           this.push(buf);
         } catch (err) {
@@ -345,6 +376,21 @@ export async function downloadAndApplyUpdate({
     });
     await pipeline(stream, outStream);
   } catch (err) {
+    try { await reader.cancel(); } catch {}
+    if (!outStream.destroyed) {
+      await new Promise((resolve) => {
+        let settled = false;
+        const done = () => {
+          if (!settled) {
+            settled = true;
+            resolve();
+          }
+        };
+        outStream.once('close', done);
+        outStream.destroy();
+        setTimeout(done, 100).unref?.();
+      });
+    }
     fs.rmSync(partPath, { force: true });
     throw err;
   }
