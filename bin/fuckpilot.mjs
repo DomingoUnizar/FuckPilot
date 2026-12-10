@@ -40,7 +40,7 @@ async function main(cmd, args) {
   const installer = await import('../src/installer.mjs');
   const { loadConfig, saveConfig, getApiKey, saveApiKey, maskKey } = await import('../src/config.mjs');
   const { verifyKey } = await import('../src/deepseek.mjs');
-  const { PERSONAS, LANGUAGES, FIRE_LEVELS } = await import('../src/catalog.mjs');
+  const { PERSONAS, LANGUAGES, FIRE_LEVELS, DEFAULT_PERSONA } = await import('../src/catalog.mjs');
   const { systemLanguage } = await import('../src/lang.mjs');
   const zh = systemLanguage() === 'zh';
   const say = (z, e) => (zh ? z : e);
@@ -259,9 +259,44 @@ async function main(cmd, args) {
       }
       break;
     }
+    case 'stubborn': {
+      const sub = args[0] || 'status';
+      const { readRecords } = await import('../src/store.mjs');
+      const { STUBBORN_PATTERNS, stubbornStats } = await import('../src/stubborn.mjs');
+      if (sub === 'on') {
+        saveConfig({ stubbornDetector: true });
+        console.log(say('🛡️ 嘴硬识别已开启（结合实际改动与验证上下文，不误杀）', '🛡️ Stubbornness detector ON (context-verified against edits and tests)'));
+      } else if (sub === 'off') {
+        saveConfig({ stubbornDetector: false });
+        console.log(say('⚪ 嘴硬识别已关闭', '⚪ Stubbornness detector OFF'));
+      } else if (sub === 'status') {
+        const c = loadConfig();
+        const stats = stubbornStats(readRecords());
+        console.log(
+          `${say('嘴硬识别', 'Stubbornness detector')}: ${c.stubbornDetector !== false ? say('🟢 已开启', '🟢 ON') : say('⚪ 已关闭', '⚪ OFF')}  ·  ${say('累计命中', 'Total hits')}: ${stats.totalHits}`
+        );
+        for (const p of STUBBORN_PATTERNS) {
+          const hits = stats.byPattern[p.id] || 0;
+          console.log(`  · ${p.id.padEnd(20)} ${loc(p.name)}  (${hits})`);
+        }
+      } else {
+        console.log('fuckpilot stubborn [on|off|status]');
+        process.exitCode = 1;
+      }
+      break;
+    }
     case 'voice': {
       const sub = args[0] || 'status';
-      const { loadVoiceProfile, deleteVoiceProfile, parseImportedRants, scanLocalRantCandidates, learnVoiceProfile } = await import('../src/voice.mjs');
+      const {
+        loadVoiceProfile,
+        deleteVoiceProfile,
+        parseImportedRants,
+        scanLocalRantCandidates,
+        learnVoiceProfile,
+        formatVoicePromptSection,
+        resetVoiceEvolution,
+        TRIGGER_LABELS,
+      } = await import('../src/voice.mjs');
       const { PATIENCE_PROFILES } = await import('../src/anger.mjs');
       if (sub === 'status') {
         const p = loadVoiceProfile();
@@ -320,10 +355,74 @@ async function main(cmd, args) {
         candidates.forEach((c, i) => console.log(`  ${String(i + 1).padStart(2)}. [${c.source}] ${c.text}`));
       } else if (sub === 'clear') {
         deleteVoiceProfile();
-        if (loadConfig().persona === 'personal') saveConfig({ persona: 'zuan' });
+        if (loadConfig().persona === 'personal') saveConfig({ persona: DEFAULT_PERSONA });
         console.log(say('🧹 个人嘴替档案已清除。', '🧹 Personal voice profile cleared.'));
+      } else if (sub === 'evolve') {
+        const evoSub = args[1] || 'status';
+        if (evoSub === 'on') {
+          saveConfig({ voiceEvolution: true });
+          console.log(say('🧬 个人嘴替持续进化已开启（本地静默学习吐槽风格与触发点）', '🧬 Personal voice evolution ON (learns rant style and triggers locally)'));
+        } else if (evoSub === 'off') {
+          saveConfig({ voiceEvolution: false });
+          console.log(say('⚪ 个人嘴替持续进化已关闭', '⚪ Personal voice evolution OFF'));
+        } else if (evoSub === 'reset') {
+          const res = resetVoiceEvolution();
+          if (!loadVoiceProfile() && loadConfig().persona === 'personal') saveConfig({ persona: DEFAULT_PERSONA });
+          if (res.reset) {
+            console.log(res.deleted
+              ? say('🧹 进化学习档案已重置并清除。', '🧹 Evolved voice profile reset and cleared.')
+              : say('🧹 进化学习记录已重置（保留已导入样本）。', '🧹 Voice evolution stats reset (imported samples preserved).'));
+          } else {
+            console.log(say('还没有进化学习记录可重置。', 'No voice evolution data to reset.'));
+          }
+        } else if (evoSub === 'status') {
+          const c = loadConfig();
+          const p = loadVoiceProfile();
+          const evo = p?.evolution;
+          console.log(
+            `${say('持续进化', 'Voice Evolution')}: ${c.voiceEvolution === true ? say('🟢 已开启', '🟢 ON') : say('⚪ 已关闭', '⚪ OFF')}` +
+            (evo ? `  ·  Lv.${evo.stage} (${say('观察', 'observed')} ${evo.observedPrompts} / ${say('吐槽', 'rants')} ${evo.observedRants})` : '')
+          );
+          if (!evo || evo.observedPrompts === 0) {
+            console.log(say('  暂无学习数据。运行 `fuckpilot voice evolve on` 开启本地学习。', '  No evolution data yet. Run `fuckpilot voice evolve on` to start learning locally.'));
+          } else {
+            const swears = Object.entries(evo.swears || {}).slice(0, 6).map(([k, n]) => `${k}(${n})`);
+            const catches = Object.entries(evo.catchphrases || {}).slice(0, 6).map(([k, n]) => `${k}(${n})`);
+            const triggers = Object.entries(evo.triggers || {}).slice(0, 6).map(([k, n]) => `${loc(TRIGGER_LABELS[k]) || k}(${n})`);
+            console.log(`  ${say('常用狠词', 'Swears')}: ${swears.length ? swears.join('、') : '-'}`);
+            console.log(`  ${say('口头禅', 'Catchphrases')}: ${catches.length ? catches.join('、') : '-'}`);
+            console.log(`  ${say('高敏触发点', 'Triggers')}: ${triggers.length ? triggers.join('、') : '-'}`);
+            console.log(`  ${say('篇幅风格', 'Length style')}: ${evo.lengthStats?.style || 'short'} (${say('均长', 'avg')} ${evo.lengthStats?.avgChars || 0})`);
+            const agents = Object.entries(evo.agentTolerance || {});
+            if (agents.length) {
+              console.log(`  ${say('各智能体耐受度', 'Per-agent tolerance')}:`);
+              for (const [ag, tol] of agents) {
+                console.log(`    · ${ag}: ${loc(PATIENCE_PROFILES[tol.patience]) || tol.patience} (${say('轮次', 'turns')} ${tol.turns}, ${say('吐槽', 'rants')} ${tol.rants}, ${say('弃用', 'abandons')} ${tol.abandons})`);
+              }
+            } else {
+              console.log(`  ${say('各智能体耐受度', 'Per-agent tolerance')}: -`);
+            }
+            console.log(
+              `  ${say('弃用临界点', 'Abandonment threshold')}: ` +
+              (evo.abandonment?.events > 0
+                ? say(`平均 ${evo.abandonment.avgTurnsBeforeQuit} 轮放弃（共 ${evo.abandonment.events} 次）`, `avg ${evo.abandonment.avgTurnsBeforeQuit} turns before quit (${evo.abandonment.events} events)`)
+                : say('暂无弃用记录', 'none yet'))
+            );
+          }
+        } else {
+          console.log('fuckpilot voice evolve [on|off|status|reset]');
+          process.exitCode = 1;
+        }
+      } else if (sub === 'preview') {
+        const p = loadVoiceProfile();
+        const section = formatVoicePromptSection(p);
+        if (!section) {
+          console.log(say('还没有个人嘴替档案。用 `fuckpilot voice import <file>` 建立或开启 `fuckpilot voice evolve on`。', 'No personal voice profile yet. Run `fuckpilot voice import <file>` or enable `fuckpilot voice evolve on`.'));
+        } else {
+          console.log(section);
+        }
       } else {
-        console.log('fuckpilot voice [status|import <file>|scan|clear]');
+        console.log('fuckpilot voice [status|import <file>|scan|clear|evolve [on|off|status|reset]|preview]');
         process.exitCode = 1;
       }
       break;
@@ -439,7 +538,8 @@ async function main(cmd, args) {
   fuckpilot extension          打开浏览器扩展页和扩展文件夹
   fuckpilot on | off           开骂 / 暂停
   fuckpilot anger [on|off|reset|status]  渐进愤怒值开关、清零与状态
-  fuckpilot voice [status|import <file>|scan|clear]  个人嘴替人格学习与管理
+  fuckpilot stubborn [on|off|status]     嘴硬识别开关与命中统计
+  fuckpilot voice [status|import <file>|scan|clear|evolve|preview]  个人嘴替学习、进化与预览
   fuckpilot roast-now          立刻代骂最近的智能体（快捷键 Ctrl+Alt+Shift+F 同款）
   fuckpilot stats              受气统计
   fuckpilot report [--date YYYY-MM-DD]   每日受气报告
@@ -459,7 +559,8 @@ You make the requests. The agent does the work. FuckPilot does the yelling.
   fuckpilot extension          open the browser's extensions page and the extension folder
   fuckpilot on | off           roast / pause
   fuckpilot anger [on|off|reset|status]  progressive anger mode, reset and status
-  fuckpilot voice [status|import <file>|scan|clear]  personal voice profile
+  fuckpilot stubborn [on|off|status]     stubbornness detector toggle and hit stats
+  fuckpilot voice [status|import <file>|scan|clear|evolve|preview]  personal voice profile, evolution and preview
   fuckpilot roast-now          roast the most recent agent now (same as Ctrl+Alt+Shift+F)
   fuckpilot stats              rage receipt
   fuckpilot report [--date YYYY-MM-DD]   daily rage report

@@ -103,11 +103,13 @@ export async function handleTurn(evt, { fetchImpl, timeoutMs } = {}) {
   const parsed = evt.items ? { items: evt.items, model: evt.model || null } : parseTranscript(adapter, evt.transcriptPath);
   const model = evt.model || parsed.model || '';
   const agentName = evt.agentName || (adapter === 'codex' && parsed.originator ? codexAgentName(parsed.originator) : ADAPTER_NAMES[adapter] || adapter);
+  const initialVoiceProfile = loadVoiceProfile();
   const ev = buildEvidence({
     items: parsed.items,
     lastAssistantMessage: evt.lastAssistantMessage,
     lastUserInput: evt.lastUserInput,
     stubbornDetector: config.stubbornDetector,
+    triggers: initialVoiceProfile?.evolution?.triggers,
   });
   if (!ev.finalMessage && ev.actions.length === 0) return { action: 'pass', reason: 'empty_turn' };
 
@@ -166,6 +168,7 @@ export async function handleTurn(evt, { fetchImpl, timeoutMs } = {}) {
   const chain = gate.chain;
   const voiceProfile = loadVoiceProfile();
   const patience = effectivePatienceForAgent(voiceProfile, agentName);
+  const stubbornCount = ev.stubbornness?.length || 0;
   const agentLabel = `${agentName}${model ? `（模型 ${model}）` : ''}`;
   const history = recordFor({ agentName, model, adapter, sessionId: evt.sessionId, request: ev.request, chase: chain });
   const projectedAnger = config.angerMode === 'progressive'
@@ -176,6 +179,7 @@ export async function handleTurn(evt, { fetchImpl, timeoutMs } = {}) {
         priorCount: history.sessionPrior.length,
         forced,
         patience,
+        stubbornCount,
       })
     : null;
   const fireLevel = config.angerMode === 'progressive'
@@ -262,6 +266,7 @@ export async function handleTurn(evt, { fetchImpl, timeoutMs } = {}) {
       repeat: record.repeatCrimes.length > 0,
       forced,
       patience,
+      stubbornCount,
       usage: verdict.usage,
       costUSD: verdict.costUSD,
       extraCalls: (verdict.calls || 1) - 1,

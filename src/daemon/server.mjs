@@ -13,7 +13,8 @@ import { PERSONAS, FIRE_LEVELS, LANGUAGES, CRIMES, DEFAULT_PERSONA } from '../ca
 import { ANGER_STAGES, angerToFireLevel, currentAngerSummary } from '../anger.mjs';
 import { loadVoiceProfile, saveVoiceProfile, deleteVoiceProfile, parseImportedRants, scanLocalRantCandidates, learnVoiceProfile, TRIGGER_LABELS, resetVoiceEvolution, observeUserBehavior } from '../voice.mjs';
 import { STUBBORN_PATTERNS, stubbornStats } from '../stubborn.mjs';
-import { buildShareCards, buildShareCardForRecord } from '../share.mjs';
+import { buildShareCards, buildShareCardForRecord, redactForSocial } from '../share.mjs';
+import { scrub } from '../privacy.mjs';
 import { verifyKey } from '../deepseek.mjs';
 import { composeMessage } from '../prompt.mjs';
 import { judge } from '../judge.mjs';
@@ -282,6 +283,61 @@ async function webTurn(body) {
 
 // --- snapshot export -------------------------------------------------------------------
 
+function scrubSnapshotText(text) {
+  return redactForSocial(scrub(String(text ?? ''))).text;
+}
+
+function scrubStubbornnessList(list) {
+  if (!Array.isArray(list)) return [];
+  return list.map((item) => {
+    if (typeof item === 'string') return /^[a-z0-9_]+$/i.test(item) ? item : scrubSnapshotText(item);
+    if (!item || typeof item !== 'object') return item;
+    const next = { ...item };
+    if (next.matchedPhrase != null) next.matchedPhrase = scrubSnapshotText(next.matchedPhrase);
+    if (next.contextReason != null) next.contextReason = scrubSnapshotText(next.contextReason);
+    return next;
+  });
+}
+
+function scrubCountMapKeys(map) {
+  if (!map || typeof map !== 'object' || Array.isArray(map)) return {};
+  const out = {};
+  for (const [k, v] of Object.entries(map)) {
+    const key = scrubSnapshotText(k).trim();
+    if (!key) continue;
+    out[key] = (out[key] || 0) + (Number(v) || 0);
+  }
+  return out;
+}
+
+export function redactVoiceProfile(vp) {
+  if (!vp || typeof vp !== 'object') return null;
+  const evo = vp.evolution && typeof vp.evolution === 'object' ? vp.evolution : null;
+  return {
+    ...vp,
+    tone: vp.tone ? scrubSnapshotText(vp.tone) : '',
+    summary: vp.summary ? scrubSnapshotText(vp.summary) : '',
+    catchphrases: Array.isArray(vp.catchphrases) ? vp.catchphrases.map(scrubSnapshotText) : [],
+    habits: Array.isArray(vp.habits) ? vp.habits.map(scrubSnapshotText) : [],
+    avoid: Array.isArray(vp.avoid) ? vp.avoid.map(scrubSnapshotText) : [],
+    samples: Array.isArray(vp.samples) ? vp.samples.map(scrubSnapshotText) : [],
+    evolution: evo
+      ? {
+          ...evo,
+          swears: scrubCountMapKeys(evo.swears),
+          catchphrases: scrubCountMapKeys(evo.catchphrases),
+          abandonment: evo.abandonment
+            ? {
+                ...evo.abandonment,
+                cues: Array.isArray(evo.abandonment.cues) ? evo.abandonment.cues.map(scrubSnapshotText) : [],
+              }
+            : evo.abandonment,
+          recentHighlights: Array.isArray(evo.recentHighlights) ? evo.recentHighlights.map(scrubSnapshotText) : [],
+        }
+      : undefined,
+  };
+}
+
 /**
  * Write a read-only copy of the cockpit: the dashboard files plus a state.json of the real
  * records. `redact` drops prompts, claims, evidence and paths so the folder can be shared.
@@ -296,7 +352,38 @@ export function exportSnapshot(outDir, { redact = false } = {}) {
   st.key = { present: st.key.present, source: st.key.present ? 'set' : 'none', masked: '', detected: [] };
   st.snapshot = { generatedAt: Date.now(), redacted: redact };
   if (redact) {
-    st.recent = st.recent.map(({ request, claim, evidence, cwd, sessionId, ...r }) => ({ ...r, request: '', claim: '', evidence: '', cwd: '' }));
+    st.recent = st.recent.map(({ request, claim, evidence, cwd, sessionId, ...r }) => ({
+      ...r,
+      request: '',
+      claim: '',
+      evidence: '',
+      cwd: '',
+      roast: r.roast ? scrubSnapshotText(r.roast) : r.roast,
+      whyMad: r.whyMad ? scrubSnapshotText(r.whyMad) : r.whyMad,
+      summary: r.summary ? scrubSnapshotText(r.summary) : r.summary,
+      message: r.message ? scrubSnapshotText(r.message) : r.message,
+      stubbornness: scrubStubbornnessList(r.stubbornness),
+    }));
+    if (Array.isArray(st.shareCards)) {
+      st.shareCards = st.shareCards.map((c) => ({
+        ...c,
+        stubbornness: scrubStubbornnessList(c.stubbornness),
+      }));
+    }
+    if (st.stats?.best?.roast) {
+      st.stats.best = { ...st.stats.best, roast: scrubSnapshotText(st.stats.best.roast) };
+    }
+    if (Array.isArray(st.stats?.leaderboard)) {
+      st.stats.leaderboard = st.stats.leaderboard.map((b) => (
+        b?.worst?.roast ? { ...b, worst: { ...b.worst, roast: scrubSnapshotText(b.worst.roast) } } : b
+      ));
+    }
+    if (st.dailyReport?.bestRoast?.roast) {
+      st.dailyReport.bestRoast = { ...st.dailyReport.bestRoast, roast: scrubSnapshotText(st.dailyReport.bestRoast.roast) };
+    }
+    if (st.pet?.line) {
+      st.pet = { ...st.pet, line: scrubSnapshotText(st.pet.line) };
+    }
     st.sessions = [];
     st.extensionDir = '';
     st.voiceProfile = null;

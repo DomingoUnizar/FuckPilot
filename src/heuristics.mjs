@@ -25,6 +25,7 @@ export function computeSignals({
   previousFinal = '',
   chase = 0,
   stubbornDetector = true,
+  triggers = {},
 }) {
   const signals = [];
   const add = (id, detail) => signals.push({ id, detail: String(detail || '').slice(0, 240) });
@@ -69,7 +70,7 @@ export function computeSignals({
   if (previousFinal && final && similarity(previousFinal, final) > 0.85) add('repeats_previous_answer', 'final message nearly identical to the previous one');
 
   if (stubbornDetector !== false) {
-    for (const s of detectStubbornness({ finalMessage: final, request, actions, assistantTexts, previousFinal, chase })) {
+    for (const s of detectStubbornness({ finalMessage: final, request, actions, assistantTexts, previousFinal, chase, triggers })) {
       add(`stubborn_${s.id}`, `${s.matchedPhrase} (${s.contextReason})`);
     }
   }

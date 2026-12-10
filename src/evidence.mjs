@@ -22,8 +22,9 @@ const BUDGET = {
  * @param {string} [p.lastAssistantMessage] final message from the hook payload (preferred over the transcript)
  * @param {string} [p.lastUserInput] latest user prompt from the hook payload, if the transcript lacks it
  * @param {boolean} [p.stubbornDetector] enable context-aware stubbornness detection
+ * @param {object} [p.triggers] learned user sensitivity triggers from voice profile evolution
  */
-export function buildEvidence({ items = [], lastAssistantMessage = '', lastUserInput = '', stubbornDetector = true }) {
+export function buildEvidence({ items = [], lastAssistantMessage = '', lastUserInput = '', stubbornDetector = true, triggers = {} }) {
   let lastHuman = -1;
   for (let i = items.length - 1; i >= 0; i--) {
     if (items[i].kind === 'user' && items[i].human) { lastHuman = i; break; }
@@ -58,10 +59,10 @@ export function buildEvidence({ items = [], lastAssistantMessage = '', lastUserI
     lastTs: timed[timed.length - 1]?.ts,
   });
   const stubbornness = stubbornDetector !== false
-    ? detectStubbornness({ finalMessage, request, actions, assistantTexts, previousFinal })
+    ? detectStubbornness({ finalMessage, request, actions, assistantTexts, previousFinal, triggers })
     : [];
   const signals = [
-    ...computeSignals({ finalMessage, request, actions, assistantTexts, previousFinal, stubbornDetector }),
+    ...computeSignals({ finalMessage, request, actions, assistantTexts, previousFinal, stubbornDetector, triggers }),
     ...efficiencySignals(efficiency),
   ];
 

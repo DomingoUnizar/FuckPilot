@@ -107,7 +107,15 @@ function buildCard(r, serial) {
   const wastedLabel = { zh: `${m} 分钟`, en: `${m} min` };
   const agentName = r.agentName || ADAPTER_NAMES[r.adapter] || r.adapter || 'AI';
   const crimes = Array.isArray(r.crimes) ? r.crimes : [];
-  const stubbornness = Array.isArray(r.stubbornness) ? r.stubbornness : [];
+  const stubbornness = Array.isArray(r.stubbornness)
+    ? r.stubbornness.map((item) => {
+        if (!item || typeof item !== 'object') return item;
+        const next = { ...item };
+        if (next.matchedPhrase != null) next.matchedPhrase = redactForSocial(next.matchedPhrase, { project }).text;
+        if (next.contextReason != null) next.contextReason = redactForSocial(next.contextReason, { project }).text;
+        return next;
+      })
+    : [];
   const redactedCount = q.redactedCount + rst.redactedCount;
   const slogan = SLOGANS[0]?.en || 'Automate everything. Even your rage.';
   const crimeTextZh = crimes.map((c) => CRIMES[c]?.zh || c).join(' · ');

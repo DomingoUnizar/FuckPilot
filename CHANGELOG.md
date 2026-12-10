@@ -2,6 +2,15 @@
 
 All notable changes to FuckPilot are documented in this file.
 
+## v0.2.0
+
+### Anger Meter, Personal Voice & Stubbornness Synergy
+- Bumped package, desktop shell, and browser extension versions to `0.2.0`.
+- Added `+8` stubbornness bonus escalation in `nextAnger` and `projectTurnAnger` (`src/anger.mjs`), wired through `settleCall` (`src/guard.mjs`) and `handleTurn` (`src/engine.mjs`), while preserving exact behavior when `stubbornCount === 0`.
+- Connected evolved personal voice sensitivity triggers (`voiceProfile.evolution.triggers`) from `src/engine.mjs` through `src/evidence.mjs` and `src/heuristics.mjs` into `detectStubbornness` (`src/stubborn.mjs`), elevating matching patterns (`count >= 2`) to `high` confidence with `（用户高敏触发点）` context annotations.
+- Hardened `exportSnapshot(outDir, { redact: true })` in `src/daemon/server.mjs` and share card generation in `src/share.mjs` to scrub `stubbornness` matched phrases/context and provide `redactVoiceProfile` scrubbing for `evolution` highlights, cues, swear/catchphrase keys, and samples.
+- Added CLI commands `fuckpilot stubborn [on|off|status]`, `fuckpilot voice evolve [on|off|status|reset]`, and `fuckpilot voice preview` with updated ZH/EN help output in `bin/fuckpilot.mjs`.
+
 ## v0.1.1
 
 ### Desktop & Installer

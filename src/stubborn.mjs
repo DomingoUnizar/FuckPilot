@@ -88,6 +88,15 @@ export const STUBBORN_PATTERNS = [
 
 const PATTERN_MAP = Object.fromEntries(STUBBORN_PATTERNS.map((p) => [p.id, p]));
 
+const PATTERN_TRIGGER_MAP = {
+  fake_empathy: ['stubborn_excuse', 'fake_done'],
+  permission_excuse: ['stubborn_excuse', 'no_action'],
+  manual_handoff: ['manual_handoff', 'stubborn_excuse'],
+  flattery_stall: ['no_action', 'stubborn_excuse'],
+  plan_without_action: ['no_action', 'stubborn_excuse'],
+  next_step_deferral: ['repeat_loop', 'no_action', 'stubborn_excuse', 'fake_done'],
+};
+
 function isActionFailed(a) {
   return Boolean(a?.isError || (a?.exitCode != null && a.exitCode !== 0) || FAILURE_OUTPUT_RE.test(a?.output || ''));
 }
@@ -134,13 +143,15 @@ function analyzeTurnContext({ finalMessage = '', request = '', actions = [] }) {
   };
 }
 
-function hit(pattern, matchedPhrase, contextReason, confidence, hits) {
+function hit(pattern, matchedPhrase, contextReason, confidence, hits, triggers = {}) {
+  const keys = PATTERN_TRIGGER_MAP[pattern.id] || [];
+  const highSensitivity = keys.some((k) => Number(triggers?.[k]) >= 2);
   hits.push({
     id: pattern.id,
     label: pattern.name,
     matchedPhrase,
-    contextReason,
-    confidence,
+    contextReason: highSensitivity ? `${contextReason}（用户高敏触发点）` : contextReason,
+    confidence: highSensitivity ? 'high' : confidence,
     roastAngle: pattern.roastStyle,
   });
 }
@@ -152,6 +163,7 @@ export function detectStubbornness({
   assistantTexts = [],
   previousFinal = '',
   chase = 0,
+  triggers = {},
 } = {}) {
   const final = String(finalMessage || '').trim();
   if (!final) return [];
@@ -161,6 +173,7 @@ export function detectStubbornness({
   // Critical invariant: if the agent actually edited files and passed verification, never flag stubbornness.
   if (ctx.successfulEdits > 0 && ctx.verifiedAndPassed) return [];
 
+  const triggerMap = triggers && typeof triggers === 'object' ? triggers : {};
   const hits = [];
 
   const mEmpathy = final.match(PATTERN_MAP.fake_empathy.regex);
@@ -170,7 +183,7 @@ export function detectStubbornness({
     if (ctx.hasRecentFailure) reasons.push('近期操作存在失败');
     if (ctx.actionsCount === 0 && !ctx.isPureQuestion) reasons.push('零工具调用');
     const conf = ctx.hasRecentFailure || (ctx.successfulEdits === 0 && ctx.actionsCount === 0) || chase > 0 ? 'high' : 'medium';
-    hit(PATTERN_MAP.fake_empathy, mEmpathy[0], reasons.join('，'), conf, hits);
+    hit(PATTERN_MAP.fake_empathy, mEmpathy[0], reasons.join('，'), conf, hits, triggerMap);
   }
 
   const mPerm = final.match(PATTERN_MAP.permission_excuse.regex);
@@ -180,14 +193,15 @@ export function detectStubbornness({
       mPerm[0],
       `未修改文件且有效非报错步骤仅 ${ctx.meaningfulNonErrorSteps} 步，非权限咨询请求`,
       ctx.meaningfulNonErrorSteps === 0 || chase > 0 ? 'high' : 'medium',
-      hits
+      hits,
+      triggerMap
     );
   }
 
   const mManual = final.match(PATTERN_MAP.manual_handoff.regex);
   if (mManual && (ctx.successfulEdits === 0 || ctx.hasRecentFailure) && !ctx.isExternalHumanOnly) {
     const reason = ctx.hasRecentFailure ? '操作失败后将任务推给用户手动完成' : '未做有效修改即要求用户手动操作';
-    hit(PATTERN_MAP.manual_handoff, mManual[0], reason, 'high', hits);
+    hit(PATTERN_MAP.manual_handoff, mManual[0], reason, 'high', hits, triggerMap);
   }
 
   const mFlattery = final.match(PATTERN_MAP.flattery_stall.regex);
@@ -197,7 +211,8 @@ export function detectStubbornness({
       mFlattery[0],
       '零工具调用且回复未提供具体代码或可直接执行的修复方案',
       DEFLECT_OR_FILLER_RE.test(final) || final.length < 160 ? 'high' : 'medium',
-      hits
+      hits,
+      triggerMap
     );
   }
 
@@ -208,14 +223,15 @@ export function detectStubbornness({
       mPlan[0],
       '未完成任何文件修改，且用户未要求只出方案/先别动手',
       ctx.actionsCount === 0 || chase > 0 ? 'high' : 'medium',
-      hits
+      hits,
+      triggerMap
     );
   }
 
   const mNext = final.match(PATTERN_MAP.next_step_deferral.regex);
   if (mNext && (ctx.successfulEdits === 0 || ctx.hasRecentFailure)) {
     const reason = ctx.hasRecentFailure ? '回合结束时仍存在失败并口头承诺下一步再修' : '回合结束时未做有效修改却称将在下一步处理';
-    hit(PATTERN_MAP.next_step_deferral, mNext[0], reason, 'high', hits);
+    hit(PATTERN_MAP.next_step_deferral, mNext[0], reason, 'high', hits, triggerMap);
   }
 
   return hits;

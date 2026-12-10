@@ -69,6 +69,7 @@ export function nextAnger({
   repeat = false,
   forced = false,
   patience = 'normal',
+  stubbornCount = 0,
 } = {}) {
   const { gainMul, coolMul } = profileOf(patience);
   const decayed = decayAnger(current, elapsedMs, { patience });
@@ -76,8 +77,9 @@ export function nextAnger({
     return Math.min(100, Math.max(0, Math.round(decayed - 15 * coolMul)));
   }
   const base = SEVERITY_GAIN[severity] || 25;
+  const stubbornBonus = verdict === 'roast' && Number(stubbornCount) > 0 ? 8 : 0;
   const delta = (base + (repeat ? 15 : 0) + Math.max(0, chase | 0) * 15) * gainMul;
-  let next = Math.round(decayed + delta);
+  let next = Math.round(decayed + delta) + stubbornBonus;
   if (forced) next = Math.max(next, 60);
   return Math.min(100, Math.max(0, next));
 }
@@ -89,11 +91,13 @@ export function projectTurnAnger({
   priorCount = 0,
   forced = false,
   patience = 'normal',
+  stubbornCount = 0,
 } = {}) {
   const { gainMul } = profileOf(patience);
   const decayed = decayAnger(current, elapsedMs, { patience });
+  const stubbornBonus = Number(stubbornCount) > 0 ? 8 : 0;
   const delta = (20 + Math.max(0, chase | 0) * 18 + Math.min(2, Math.max(0, priorCount | 0)) * 12) * gainMul;
-  let next = Math.round(decayed + delta);
+  let next = Math.round(decayed + delta) + stubbornBonus;
   if (forced) next = Math.max(next, 60);
   return Math.min(100, Math.max(0, next));
 }
