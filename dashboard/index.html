@@ -56,6 +56,63 @@
       </form>
     </section>
 
+    <section id="anger-card" class="card" aria-labelledby="anger-title">
+      <div class="card-head anger-head">
+        <h2 id="anger-title" data-i18n="angerTitle">愤怒值系统</h2>
+        <div class="anger-controls">
+          <button id="anger-reset" class="btn small ghost" type="button" hidden data-i18n="angerReset">消消气</button>
+          <label class="anger-switch-wrap">
+            <span class="anger-switch-label" data-i18n="angerModeLabel">渐进愤怒模式</span>
+            <button id="anger-mode" class="check" type="button" role="switch" aria-checked="false" aria-label="渐进愤怒模式"></button>
+          </label>
+        </div>
+      </div>
+      <p class="sub" data-i18n="angerSub">不是每次犯错都直接火力全开，而是模拟用户逐渐失去耐心的过程。</p>
+      <div class="anger-panel">
+        <div class="anger-panel-top">
+          <span id="anger-panel-label" class="anger-panel-label" data-i18n="angerCurrent">当前愤怒值</span>
+          <span id="anger-pct" class="anger-pct">0%</span>
+        </div>
+        <div class="anger-bar" aria-hidden="true"><i id="anger-bar-fill"></i></div>
+        <input id="anger-sim" class="anger-sim" type="range" min="0" max="100" step="5" value="0" aria-label="模拟愤怒值">
+        <div class="anger-sim-row">
+          <span class="anger-sim-hint" data-i18n="angerSimHint">模拟同一个智能体连续犯错</span>
+          <span class="anger-sim-meta">
+            <span id="anger-sim-status" class="anger-sim-status"></span>
+            <button id="anger-sim-live" class="link-btn" type="button" hidden data-i18n="angerBackLive">切回实时</button>
+          </span>
+        </div>
+        <div class="anger-quote">
+          <div class="anger-quote-head">
+            <span id="anger-fire-pill" class="anger-fire-pill"></span>
+            <span id="anger-stage-label" class="anger-stage-label"></span>
+          </div>
+          <p id="anger-quote" class="anger-quote-text"></p>
+        </div>
+      </div>
+    </section>
+
+    <section id="voice-card" class="card" aria-labelledby="voice-title">
+      <div class="card-head">
+        <h2 id="voice-title" data-i18n="voiceTitle">个人嘴替人格</h2>
+        <span id="voice-status" class="pill">未导入</span>
+      </div>
+      <p class="sub" data-i18n="voiceSub">自愿导入你过去骂 AI 的聊天记录，学习你的口头禅、语言习惯、耐心程度和表达方式。</p>
+      <div id="voice-body"></div>
+    </section>
+
+    <section id="report-card" class="card" aria-labelledby="report-title">
+      <div class="card-head report-head">
+        <h2 id="report-title" data-i18n="reportTitle">每日受气报告</h2>
+        <div class="report-controls">
+          <select id="report-date" aria-label="报告日期"></select>
+          <button id="report-save" class="btn small" type="button" data-i18n="reportSave">保存分享图片</button>
+          <button id="report-copy" class="btn small ghost" type="button" data-i18n="reportCopy">复制图片</button>
+        </div>
+      </div>
+      <div id="report-surface" class="report-surface"></div>
+    </section>
+
     <section class="card" aria-labelledby="board-title">
       <div class="card-head">
         <h2 id="board-title" data-i18n="board">最欠骂排行榜</h2>

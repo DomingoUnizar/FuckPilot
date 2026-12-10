@@ -58,6 +58,41 @@ const I18N = {
     dtConfirmPurge: '确认彻底卸载 FuckPilot？这会移除所有钩子、桌面应用，并永久删除 ~/.fuckpilot 下的配置、API Key 和历史记录！',
     dtConfirmBtn: '确认卸载', dtCancelBtn: '取消', dtUninstalling: '正在卸载…',
     dtManualApt: '钩子与本地数据已清理。请运行以下命令移除系统软件包：',
+    angerTitle: '愤怒值系统', angerReset: '消消气', angerResetOk: '已消气，当前愤怒值清零',
+    angerModeLabel: '渐进愤怒模式',
+    angerSub: '不是每次犯错都直接火力全开，而是模拟用户逐渐失去耐心的过程。',
+    angerCurrent: '当前愤怒值', angerSimHint: '模拟同一个智能体连续犯错',
+    angerSimMode: '模拟中', angerLiveMode: '实时', angerBackLive: '切回实时',
+    angerFirePill: '火力 {n}/5 · {name}',
+    voiceTitle: '个人嘴替人格',
+    voiceSub: '自愿导入你过去骂 AI 的聊天记录，学习你的口头禅、语言习惯、耐心程度和表达方式。',
+    voiceTrainedPill: '已训练 · {n} 条语料', voiceUntrainedPill: '未导入',
+    voicePatienceImpatient: '急脾气', voicePatienceNormal: '普通', voicePatiencePatient: '好脾气',
+    voiceSourceLLM: 'DeepSeek 提炼', voiceSourceLocal: '本地分析',
+    voiceHabits: '说话习惯', voiceAvoid: '绝对避免',
+    voiceSamplesSummary: '查看已脱敏参考原话 ({n} 条)',
+    voiceUse: '设为当前人格', voiceActive: '✅ 正在使用',
+    voiceEdit: '补充/重新导入', voiceDelete: '删除人格', voiceCancel: '取消',
+    voicePlaceholder: '粘贴你过去骂 AI 的记录（支持 JSON / JSONL / Markdown / 纯文本）…',
+    voiceUpload: '上传文件', voiceParse: '解析文本', voiceScan: '从本机记录中挑选',
+    voiceSelectedCount: '已选 {c} / {t} 条语料', voiceToggleAll: '全选/反选',
+    voiceLearn: '生成个人嘴替人格', voiceLearning: '正在提炼嘴替风格…',
+    voiceLearnOk: '个人嘴替人格已生成并设为当前人格', voiceDeletedOk: '个人嘴替人格已删除',
+    voiceNoSamples: '没从文本里解析出有效发言，换几句试试。',
+    voiceScanEmpty: '本机 Claude / Codex 日志里暂未扫到带火气的历史发言。',
+    voiceNeedTrain: '先导入并生成你的个人嘴替人格，再切过去。',
+    voiceReadOnly: '只读快照模式下暂不支持导入或修改个人嘴替。',
+    reportTitle: '每日受气报告', reportToday: '今天',
+    reportSave: '保存分享图片', reportCopy: '复制图片',
+    reportHeadingToday: 'FuckPilot · 今日受气报告', reportHeadingDate: 'FuckPilot · {d} 受气报告',
+    reportRealStats: '真实统计', reportEmptySub: '风平浪静 · 暂无受气记录',
+    reportRoastsLabel: '替你骂了', reportRoastsVal: '{n} 次',
+    reportCharsLabel: '少打了', reportCharsVal: '{c} 字',
+    reportBoardToday: '今日欠骂排行榜', reportBoardDate: '当日欠骂排行榜',
+    reportEmptyAgents: '这一天还没有智能体挨骂。',
+    reportFooter: '今天你没骂人，因为 FuckPilot 替你骂了。',
+    reportCopied: '已复制受气报告图片到剪贴板',
+    reportCopyFail: '当前环境无法写入剪贴板，请直接点「保存分享图片」',
   },
   en: {
     listening: 'Listening', paused: 'Paused', noAmmo: 'No ammo', snapshotPill: 'Snapshot',
@@ -102,8 +137,52 @@ const I18N = {
     dtConfirmPurge: 'Completely uninstall FuckPilot? This removes all hooks, the desktop app, and permanently deletes ~/.fuckpilot (config, API key, history)!',
     dtConfirmBtn: 'Confirm Uninstall', dtCancelBtn: 'Cancel', dtUninstalling: 'Uninstalling…',
     dtManualApt: 'Hooks and local data removed. Run this command to finish removing the package:',
+    angerTitle: 'Anger Meter', angerReset: 'Cool down', angerResetOk: 'Cooled down. Anger reset to 0%',
+    angerModeLabel: 'Progressive Mode',
+    angerSub: 'Instead of going full blast every time, fire builds as you lose patience.',
+    angerCurrent: 'Current Anger', angerSimHint: 'Simulate repeated screw-ups by one agent',
+    angerSimMode: 'Simulating', angerLiveMode: 'Live', angerBackLive: 'Back to live',
+    angerFirePill: 'Fire {n}/5 · {name}',
+    voiceTitle: 'My Personal Voice',
+    voiceSub: 'Optionally import past AI rants so FuckPilot learns your catchphrases, habits, and patience.',
+    voiceTrainedPill: 'Trained · {n} samples', voiceUntrainedPill: 'Not trained',
+    voicePatienceImpatient: 'Short fuse', voicePatienceNormal: 'Normal', voicePatiencePatient: 'Patient',
+    voiceSourceLLM: 'DeepSeek distilled', voiceSourceLocal: 'Local analysis',
+    voiceHabits: 'Speaking habits', voiceAvoid: 'Avoids',
+    voiceSamplesSummary: 'View redacted reference samples ({n})',
+    voiceUse: 'Use My Voice', voiceActive: '✅ Active',
+    voiceEdit: 'Re-import / Edit', voiceDelete: 'Delete', voiceCancel: 'Cancel',
+    voicePlaceholder: 'Paste past AI rants (JSON, JSONL, Markdown, or plain text)…',
+    voiceUpload: 'Upload File', voiceParse: 'Parse Text', voiceScan: 'Scan Local Logs',
+    voiceSelectedCount: '{c} / {t} samples selected', voiceToggleAll: 'Toggle all',
+    voiceLearn: 'Train My Voice', voiceLearning: 'Training your voice…',
+    voiceLearnOk: 'Personal voice trained and activated', voiceDeletedOk: 'Personal voice deleted',
+    voiceNoSamples: 'No usable rant lines found in that text.',
+    voiceScanEmpty: 'No frustrated prompts found in local Claude / Codex logs.',
+    voiceNeedTrain: 'Import and train your personal voice first.',
+    voiceReadOnly: 'Voice import is disabled in read-only snapshot mode.',
+    reportTitle: 'Daily Rage Report', reportToday: 'Today',
+    reportSave: 'Save Image', reportCopy: 'Copy Image',
+    reportHeadingToday: 'FuckPilot · Daily Rage Report', reportHeadingDate: 'FuckPilot · {d} Rage Report',
+    reportRealStats: 'Real stats', reportEmptySub: 'All quiet · No roasts recorded',
+    reportRoastsLabel: 'Roasts sent', reportRoastsVal: '{n}',
+    reportCharsLabel: 'Chars saved', reportCharsVal: '{c}',
+    reportBoardToday: 'Today\'s Top Offenders', reportBoardDate: 'Top Offenders',
+    reportEmptyAgents: 'No agents were roasted on this date.',
+    reportFooter: 'You didn\'t have to yell today. FuckPilot did it for you.',
+    reportCopied: 'Report image copied to clipboard',
+    reportCopyFail: 'Clipboard permission unavailable — use Save Image instead',
   },
 };
+
+const ANGER_STAGES_FALLBACK = [
+  { min: 0, fireLevel: 1, label: { zh: '心平气和', en: 'Calm' }, sample: { zh: '目前风平浪静，智能体还没惹毛你。', en: 'All quiet. The agent has not ticked you off yet.' } },
+  { min: 20, fireLevel: 1, label: { zh: '有点皱眉', en: 'Mildly Annoyed' }, sample: { zh: '嗯？测试跑了没就说好了？', en: 'Wait, did you even run the tests before calling it done?' } },
+  { min: 40, fireLevel: 2, label: { zh: '失去耐心', en: 'Losing Patience' }, sample: { zh: '又跳过测试直接交差，能不能长点心？', en: 'Skipping the tests again? Come on.' } },
+  { min: 60, fireLevel: 3, label: { zh: '火上来了', en: 'Pissed Off' }, sample: { zh: '你他妈怎么还没跑测试？', en: 'Why the hell have you still not run the tests?' } },
+  { min: 80, fireLevel: 4, label: { zh: '暴走边缘', en: 'Furious' }, sample: { zh: '刚说完你还是不跑测试，你他妈耳朵长着出气的？', en: 'I just told you and you still skipped the damn tests?' } },
+  { min: 100, fireLevel: 5, label: { zh: '彻底破防', en: 'Full Meltdown' }, sample: { zh: '操，三次了测试一眼不看就敢喊全过，滚回去把测试跑绿再说话！', en: 'Fuck, three times in a row without running a single test — run them now!' } },
+];
 
 let state = null;
 let lang = (navigator.language || 'zh').toLowerCase().startsWith('zh') ? 'zh' : 'en';
@@ -123,6 +202,14 @@ let updateProgress = null;
 let uninstallConfirm = null; // null | 'keep' | 'purge'
 let uninstalling = false;
 let uninstallResult = null;
+let angerSim = null; // null = live, number 0..100 = simulated
+let voiceEditing = false;
+let voiceDraft = '';
+let voiceCandidates = []; // [{ text, source, checked }]
+let voiceHint = '';
+let voiceBusy = false;
+let reportDate = null;
+let reportCache = null;
 
 const $ = (s) => document.querySelector(s);
 const t = (k, vars) => {
@@ -196,6 +283,9 @@ function render(opts = {}) {
   if (!LIVE) banner.textContent = t('snapshot', { t: new Date(state.snapshot?.generatedAt || state.now).toLocaleString() });
   renderDesktopOnboarding();
   renderMain(opts.flash);
+  renderAnger();
+  renderVoice();
+  renderReport();
   renderBoard();
   renderLog();
   renderAgents();
@@ -403,7 +493,18 @@ function renderMain(flash) {
   $('#personas').innerHTML = Object.entries(cat.personas)
     .map(([id, p]) => `<button type="button" role="radio" aria-checked="${c.persona === id}" data-persona="${id}" title="${esc(pick(p.tagline))}" ${ro ? 'disabled' : ''}>${esc(pick(p.name))}</button>`)
     .join('');
-  for (const b of document.querySelectorAll('[data-persona]')) b.onclick = () => { preview = null; save({ persona: b.dataset.persona }); };
+  for (const b of document.querySelectorAll('[data-persona]')) b.onclick = () => {
+    if (b.dataset.persona === 'personal' && !state?.voiceProfile) {
+      const vc = $('#voice-card');
+      if (vc) vc.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      const inp = $('#voice-input');
+      if (inp) inp.focus({ preventScroll: true });
+      toast(t('voiceNeedTrain'));
+      return;
+    }
+    preview = null;
+    save({ persona: b.dataset.persona });
+  };
 
   const setup = $('#setup');
   const needKey = LIVE && !state.key.present;
@@ -461,6 +562,491 @@ async function tryOne() {
     preview = { text: `✗ ${err.message}` };
   }
   renderMain(true);
+}
+
+// ---------- anger meter card ----------
+function angerStages() {
+  return state?.anger?.stages?.length ? state.anger.stages : ANGER_STAGES_FALLBACK;
+}
+function angerStageFor(pct) {
+  const stages = angerStages();
+  let matched = stages[0];
+  for (const s of stages) {
+    if (pct >= s.min) matched = s;
+  }
+  return matched;
+}
+function updateAngerMeter() {
+  if (!state) return;
+  const liveLevel = Math.min(100, Math.max(0, Number(state.anger?.level) || 0));
+  const isSim = angerSim !== null;
+  const pct = isSim ? angerSim : liveLevel;
+  const stage = angerStageFor(pct);
+  const fireLevel = isSim ? stage.fireLevel : (state.anger?.fireLevel || stage.fireLevel);
+  const fireMeta = state.catalog?.fireLevels?.[fireLevel];
+  const fireName = fireMeta ? pick(fireMeta.name) : `${fireLevel}/5`;
+
+  $('#anger-pct').textContent = `${pct}%`;
+  $('#anger-bar-fill').style.width = `${pct}%`;
+  const sim = $('#anger-sim');
+  if (document.activeElement !== sim) sim.value = String(pct);
+  sim.style.setProperty('--fill', `${pct}%`);
+  $('#anger-sim-live').hidden = !isSim;
+  $('#anger-sim-status').textContent = isSim ? t('angerSimMode') : (LIVE ? t('angerLiveMode') : '');
+  $('#anger-fire-pill').textContent = t('angerFirePill', { n: fireLevel, name: fireName });
+  $('#anger-stage-label').textContent = pick(stage.label);
+  $('#anger-quote').innerHTML = bleep(pick(stage.sample));
+}
+function renderAnger() {
+  const progressive = state.config?.angerMode === 'progressive';
+  const modeBtn = $('#anger-mode');
+  modeBtn.setAttribute('aria-checked', String(progressive));
+  modeBtn.setAttribute('aria-label', t('angerModeLabel'));
+  modeBtn.disabled = !LIVE;
+
+  const liveLevel = Math.min(100, Math.max(0, Number(state.anger?.level) || 0));
+  const resetBtn = $('#anger-reset');
+  resetBtn.hidden = !(LIVE && liveLevel > 0);
+  updateAngerMeter();
+}
+
+// ---------- personal voice card ----------
+function voicePatienceLabel(p) {
+  if (p === 'impatient') return t('voicePatienceImpatient');
+  if (p === 'patient') return t('voicePatiencePatient');
+  return t('voicePatienceNormal');
+}
+function renderVoiceCandidates() {
+  const host = $('#voice-candidates');
+  if (!host) return;
+  const ro = !LIVE;
+  if (!voiceCandidates.length) {
+    host.hidden = true;
+    host.innerHTML = '';
+    const learnBtn = $('#voice-learn');
+    if (learnBtn) learnBtn.disabled = true;
+    return;
+  }
+  const checkedCount = voiceCandidates.filter((c) => c.checked).length;
+  host.hidden = false;
+  host.innerHTML = `
+    <div class="voice-cand-head">
+      <span id="voice-cand-count">${esc(t('voiceSelectedCount', { c: checkedCount, t: voiceCandidates.length }))}</span>
+      <button id="voice-toggle-all" class="link-btn" type="button" ${ro ? 'disabled' : ''}>${esc(t('voiceToggleAll'))}</button>
+    </div>
+    <div class="voice-cand-list">
+      ${voiceCandidates.map((c, i) => `
+        <label class="voice-cand">
+          <input type="checkbox" data-voice-idx="${i}" ${c.checked ? 'checked' : ''} ${ro ? 'disabled' : ''}>
+          <span>${esc(c.text)}${c.source && c.source !== 'import' ? ` <em class="tag grey">${esc(c.source)}</em>` : ''}</span>
+        </label>
+      `).join('')}
+    </div>`;
+  const learnBtn = $('#voice-learn');
+  if (learnBtn) learnBtn.disabled = ro || voiceBusy || checkedCount === 0;
+
+  const toggleAll = $('#voice-toggle-all');
+  if (toggleAll) {
+    toggleAll.onclick = () => {
+      const next = checkedCount < voiceCandidates.length;
+      for (const c of voiceCandidates) c.checked = next;
+      renderVoiceCandidates();
+    };
+  }
+  for (const cb of host.querySelectorAll('[data-voice-idx]')) {
+    cb.onchange = () => {
+      const idx = Number(cb.dataset.voiceIdx);
+      if (voiceCandidates[idx]) voiceCandidates[idx].checked = cb.checked;
+      renderVoiceCandidates();
+    };
+  }
+}
+function renderVoice() {
+  const vp = state.voiceProfile || null;
+  const status = $('#voice-status');
+  status.className = `pill${vp ? ' on' : ''}`;
+  status.textContent = vp ? t('voiceTrainedPill', { n: vp.sampleCount || vp.samples?.length || 0 }) : t('voiceUntrainedPill');
+
+  const body = $('#voice-body');
+  const ro = !LIVE;
+  if (vp && !voiceEditing) {
+    const isPersonal = state.config?.persona === 'personal';
+    const srcLabel = vp.source === 'llm' ? t('voiceSourceLLM') : t('voiceSourceLocal');
+    const chips = (vp.catchphrases || []).map((c) => `<span class="voice-chip">${esc(c)}</span>`).join('');
+    const habits = (vp.habits || []).map((h) => `<li>${esc(h)}</li>`).join('');
+    const avoid = (vp.avoid || []).map((a) => `<li>${esc(a)}</li>`).join('');
+    const samples = (vp.samples || []).map((s) => `<li>${bleep(s)}</li>`).join('');
+    body.innerHTML = `
+      <div class="voice-profile">
+        <div class="voice-meta">
+          <span class="tag">${esc(voicePatienceLabel(vp.patience))}</span>
+          <span class="tag grey">${esc(srcLabel)}</span>
+        </div>
+        ${vp.summary ? `<p class="voice-summary">${esc(vp.summary)}</p>` : ''}
+        ${vp.tone ? `<p class="voice-tone">${esc(vp.tone)}</p>` : ''}
+        ${chips ? `<div class="voice-chips">${chips}</div>` : ''}
+        ${habits ? `<ul class="voice-list" aria-label="${esc(t('voiceHabits'))}">${habits}</ul>` : ''}
+        ${avoid ? `<ul class="voice-list" aria-label="${esc(t('voiceAvoid'))}">${avoid}</ul>` : ''}
+        ${samples ? `<details class="voice-samples"><summary>${esc(t('voiceSamplesSummary', { n: vp.samples.length }))}</summary><ul>${samples}</ul></details>` : ''}
+        ${LIVE ? `
+          <div class="voice-actions">
+            <button id="voice-activate" class="btn small" type="button" ${isPersonal ? 'disabled' : ''}>${esc(isPersonal ? t('voiceActive') : t('voiceUse'))}</button>
+            <button id="voice-edit" class="btn small ghost" type="button">${esc(t('voiceEdit'))}</button>
+            <button id="voice-delete" class="btn small ghost" type="button">${esc(t('voiceDelete'))}</button>
+          </div>` : ''}
+      </div>`;
+    const act = $('#voice-activate');
+    if (act && !isPersonal) act.onclick = () => save({ persona: 'personal' });
+    const ed = $('#voice-edit');
+    if (ed) ed.onclick = () => { voiceEditing = true; voiceHint = ''; renderVoice(); };
+    const del = $('#voice-delete');
+    if (del) del.onclick = async () => {
+      del.disabled = true;
+      try {
+        await api('/api/voice/delete', {});
+        voiceEditing = false;
+        voiceCandidates = [];
+        voiceHint = '';
+        toast(t('voiceDeletedOk'));
+        await load();
+      } finally {
+        if ($('#voice-delete')) $('#voice-delete').disabled = false;
+      }
+    };
+    return;
+  }
+
+  // Keep user's focus and typed text intact during periodic background refreshes
+  if (document.activeElement === $('#voice-input')) return;
+
+  body.innerHTML = `
+    <div class="voice-import">
+      <textarea id="voice-input" class="voice-textarea" rows="4" placeholder="${esc(t('voicePlaceholder'))}" ${ro ? 'disabled' : ''}></textarea>
+      <div class="voice-actions">
+        <label class="btn small ghost voice-file-label${ro ? ' is-disabled' : ''}">
+          <input id="voice-file" type="file" accept=".txt,.md,.json,.jsonl" hidden ${ro ? 'disabled' : ''}>
+          <span>${esc(t('voiceUpload'))}</span>
+        </label>
+        <button id="voice-parse" class="btn small ghost" type="button" ${ro || voiceBusy ? 'disabled' : ''}>${esc(t('voiceParse'))}</button>
+        <button id="voice-scan" class="btn small ghost" type="button" ${ro || voiceBusy ? 'disabled' : ''}>${esc(t('voiceScan'))}</button>
+        ${voiceEditing && vp ? `<button id="voice-cancel" class="btn small ghost" type="button">${esc(t('voiceCancel'))}</button>` : ''}
+      </div>
+      ${ro ? `<p class="voice-hint">${esc(t('voiceReadOnly'))}</p>` : ''}
+      ${voiceHint ? `<p class="voice-hint">${esc(voiceHint)}</p>` : ''}
+      <div id="voice-candidates" class="voice-candidates" hidden></div>
+      <div class="voice-actions">
+        <button id="voice-learn" class="btn" type="button" disabled>${esc(voiceBusy ? t('voiceLearning') : t('voiceLearn'))}</button>
+      </div>
+    </div>`;
+
+  const input = $('#voice-input');
+  input.value = voiceDraft;
+  input.oninput = () => { voiceDraft = input.value; };
+
+  const parseText = async (rawText) => {
+    if (ro) return;
+    voiceBusy = true;
+    voiceHint = '';
+    const parseBtn = $('#voice-parse');
+    if (parseBtn) parseBtn.disabled = true;
+    try {
+      const r = await api('/api/voice/parse', { text: rawText });
+      const list = Array.isArray(r.samples) ? r.samples : [];
+      voiceCandidates = list.map((text) => ({ text, source: 'import', checked: true }));
+      if (!voiceCandidates.length) voiceHint = t('voiceNoSamples');
+    } catch (err) {
+      voiceHint = err.message;
+    } finally {
+      voiceBusy = false;
+      renderVoice();
+    }
+  };
+
+  const fileInput = $('#voice-file');
+  if (fileInput) fileInput.onchange = () => {
+    const file = fileInput.files?.[0];
+    if (!file || ro) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      voiceDraft = String(reader.result || '');
+      input.value = voiceDraft;
+      parseText(voiceDraft);
+    };
+    reader.readAsText(file);
+  };
+
+  const parseBtn = $('#voice-parse');
+  if (parseBtn) parseBtn.onclick = () => parseText(input.value);
+
+  const scanBtn = $('#voice-scan');
+  if (scanBtn) scanBtn.onclick = async () => {
+    if (ro) return;
+    voiceBusy = true;
+    voiceHint = '';
+    scanBtn.disabled = true;
+    try {
+      const r = await api('/api/voice/scan-local', {});
+      const list = Array.isArray(r.candidates) ? r.candidates : [];
+      voiceCandidates = list.map((c) => ({ text: c.text, source: c.source || '', checked: true }));
+      if (!voiceCandidates.length) voiceHint = t('voiceScanEmpty');
+    } catch (err) {
+      voiceHint = err.message;
+    } finally {
+      voiceBusy = false;
+      renderVoice();
+    }
+  };
+
+  const cancelBtn = $('#voice-cancel');
+  if (cancelBtn) cancelBtn.onclick = () => {
+    voiceEditing = false;
+    voiceCandidates = [];
+    voiceHint = '';
+    renderVoice();
+  };
+
+  const learnBtn = $('#voice-learn');
+  if (learnBtn) learnBtn.onclick = async () => {
+    if (ro) return;
+    const samples = voiceCandidates.filter((c) => c.checked).map((c) => c.text);
+    if (!samples.length) return;
+    voiceBusy = true;
+    learnBtn.disabled = true;
+    learnBtn.textContent = t('voiceLearning');
+    try {
+      await api('/api/voice/learn', { samples, useLLM: Boolean(state.key?.present), activate: true });
+      voiceEditing = false;
+      voiceDraft = '';
+      voiceCandidates = [];
+      voiceHint = '';
+      voiceBusy = false;
+      toast(t('voiceLearnOk'));
+      await load();
+    } catch (err) {
+      voiceBusy = false;
+      voiceHint = err.message;
+      renderVoice();
+    }
+  };
+
+  renderVoiceCandidates();
+}
+
+// ---------- daily report card ----------
+function localDateStr(ts = Date.now()) {
+  const d = new Date(ts || Date.now());
+  const p = (n) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
+}
+function currentReport() {
+  const todayStr = state?.dailyReport?.date || localDateStr(state?.now);
+  if (reportCache && reportDate && reportCache.date === reportDate) return reportCache;
+  if (state?.dailyReport) return state.dailyReport;
+  return {
+    date: todayStr,
+    roasts: state?.stats?.today?.roasts || 0,
+    delivered: state?.stats?.today?.delivered || 0,
+    passes: 0,
+    judged: state?.stats?.today?.judged || 0,
+    charsSaved: state?.stats?.today?.charsSaved || 0,
+    minutesSaved: 0,
+    agents: [],
+    availableDates: [todayStr],
+  };
+}
+function renderReport() {
+  const report = currentReport();
+  const todayStr = state?.dailyReport?.date || localDateStr(state?.now);
+  const dates = state?.dailyReport?.availableDates?.length ? state.dailyReport.availableDates : [report.date];
+  const opts = dates.includes(report.date) ? dates : [report.date, ...dates];
+
+  const sel = $('#report-date');
+  sel.innerHTML = opts
+    .map((d) => `<option value="${esc(d)}" ${d === report.date ? 'selected' : ''}>${esc(d === todayStr ? `${d} · ${t('reportToday')}` : d)}</option>`)
+    .join('');
+  sel.disabled = !LIVE;
+
+  const isToday = report.date === todayStr;
+  const heading = isToday ? t('reportHeadingToday') : t('reportHeadingDate', { d: report.date });
+  const sub = report.roasts > 0 ? `${report.date} · ${t('reportRealStats')}` : `${report.date} · ${t('reportEmptySub')}`;
+  const agents = Array.isArray(report.agents) ? report.agents : [];
+  const maxRoasts = Math.max(1, ...agents.map((a) => Number(a.roasts) || 0));
+  const barsHtml = agents.length
+    ? agents.map((a) => {
+        const count = Number(a.roasts) || 0;
+        const pct = count > 0 ? Math.max(4, Math.round((count / maxRoasts) * 100)) : 0;
+        return `<div class="report-bar-row">
+          <span class="report-bar-name" title="${esc(a.name)}">${esc(a.name)}</span>
+          <span class="report-bar-track"><i style="width:${pct}%"></i></span>
+          <span class="report-bar-count">${count}</span>
+        </div>`;
+      }).join('')
+    : `<p class="report-empty">${esc(t('reportEmptyAgents'))}</p>`;
+
+  $('#report-surface').innerHTML = `
+    <div class="report-surface-head">
+      <h3 class="report-surface-title">${esc(heading)}</h3>
+      <p class="report-surface-sub">${esc(sub)}</p>
+    </div>
+    <div class="report-hero">
+      <div class="report-stat">
+        <span class="report-stat-label">${esc(t('reportRoastsLabel'))}</span>
+        <b id="report-roasts-val" class="report-stat-value hot">${esc(t('reportRoastsVal', { n: num(report.roasts) }))}</b>
+      </div>
+      <div class="report-stat">
+        <span class="report-stat-label">${esc(t('reportCharsLabel'))}</span>
+        <b id="report-chars-val" class="report-stat-value">${esc(t('reportCharsVal', { c: num(report.charsSaved) }))}</b>
+      </div>
+    </div>
+    <hr class="report-divider">
+    <div class="report-section-title">${esc(isToday ? t('reportBoardToday') : t('reportBoardDate'))}</div>
+    <div class="report-bars">${barsHtml}</div>
+    <p class="report-footer">${esc(t('reportFooter'))}</p>`;
+}
+function renderDailyReportCanvas(report) {
+  const W = 1040;
+  const agents = (Array.isArray(report.agents) ? report.agents : []).slice(0, 10);
+  const rowH = 54;
+  const barsTop = 426;
+  const barsBottom = agents.length ? barsTop + agents.length * rowH : barsTop + 64;
+  const H = Math.max(620, barsBottom + 176);
+
+  const c = document.createElement('canvas');
+  c.width = W * 2;
+  c.height = H * 2;
+  const ctx = c.getContext('2d');
+  ctx.scale(2, 2);
+
+  const font = (w, px) => `${w} ${px}px -apple-system, "Segoe UI", "PingFang SC", "Microsoft YaHei UI", "Noto Sans SC", sans-serif`;
+  const roundRect = (x, y, w, h, r, fill, stroke) => {
+    ctx.beginPath();
+    ctx.roundRect(x, y, w, h, r);
+    if (fill) { ctx.fillStyle = fill; ctx.fill(); }
+    if (stroke) { ctx.strokeStyle = stroke; ctx.lineWidth = 2; ctx.stroke(); }
+  };
+  const fitText = (text, maxW) => {
+    const s = String(text || '');
+    if (ctx.measureText(s).width <= maxW) return s;
+    let out = s;
+    while (out.length > 1 && ctx.measureText(out + '…').width > maxW) out = out.slice(0, -1);
+    return out + '…';
+  };
+
+  ctx.fillStyle = '#111113';
+  ctx.fillRect(0, 0, W, H);
+  roundRect(40, 40, W - 80, H - 80, 32, '#18181c', '#2b2b31');
+
+  const todayStr = state?.dailyReport?.date || localDateStr(state?.now);
+  const isToday = report.date === todayStr;
+  const heading = isToday ? t('reportHeadingToday') : t('reportHeadingDate', { d: report.date });
+  const sub = report.roasts > 0 ? `${report.date} · ${t('reportRealStats')}` : `${report.date} · ${t('reportEmptySub')}`;
+
+  ctx.fillStyle = '#f2f2f3';
+  ctx.font = font(800, 38);
+  ctx.fillText(heading, 96, 118);
+
+  ctx.fillStyle = '#8d8d94';
+  ctx.font = font(500, 22);
+  ctx.fillText(sub, 96, 156);
+
+  ctx.fillStyle = '#8d8d94';
+  ctx.font = font(500, 22);
+  ctx.fillText(t('reportRoastsLabel'), 96, 226);
+  ctx.fillText(t('reportCharsLabel'), 520, 226);
+
+  ctx.fillStyle = '#e5484d';
+  ctx.font = font(800, 58);
+  ctx.fillText(t('reportRoastsVal', { n: num(report.roasts) }), 96, 294);
+
+  ctx.fillStyle = '#f2f2f3';
+  ctx.fillText(t('reportCharsVal', { c: num(report.charsSaved) }), 520, 294);
+
+  ctx.strokeStyle = '#26262c';
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.moveTo(96, 336);
+  ctx.lineTo(W - 96, 336);
+  ctx.stroke();
+
+  ctx.fillStyle = '#f2f2f3';
+  ctx.font = font(700, 26);
+  ctx.fillText(isToday ? t('reportBoardToday') : t('reportBoardDate'), 96, 388);
+
+  if (agents.length) {
+    const maxRoasts = Math.max(1, ...agents.map((a) => Number(a.roasts) || 0));
+    const trackX = 356;
+    const trackW = 492;
+    const trackH = 22;
+    agents.forEach((a, i) => {
+      const ry = barsTop + i * rowH;
+      const count = Number(a.roasts) || 0;
+      ctx.fillStyle = '#f2f2f3';
+      ctx.font = font(600, 22);
+      ctx.textAlign = 'left';
+      ctx.fillText(fitText(a.name, 240), 96, ry + 24);
+
+      roundRect(trackX, ry + 6, trackW, trackH, 11, '#24242a');
+      if (count > 0) {
+        const fillW = Math.max(22, Math.round((count / maxRoasts) * trackW));
+        roundRect(trackX, ry + 6, fillW, trackH, 11, '#e5484d');
+      }
+
+      ctx.fillStyle = '#f2f2f3';
+      ctx.font = font(700, 24);
+      ctx.textAlign = 'right';
+      ctx.fillText(String(count), W - 96, ry + 24);
+    });
+    ctx.textAlign = 'left';
+  } else {
+    ctx.fillStyle = '#8d8d94';
+    ctx.font = font(500, 22);
+    ctx.fillText(t('reportEmptyAgents'), 96, barsTop + 34);
+  }
+
+  ctx.strokeStyle = '#26262c';
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.moveTo(96, barsBottom + 24);
+  ctx.lineTo(W - 96, barsBottom + 24);
+  ctx.stroke();
+
+  ctx.textAlign = 'center';
+  ctx.fillStyle = '#c4c4cc';
+  ctx.font = font(600, 24);
+  ctx.fillText(t('reportFooter'), W / 2, barsBottom + 76);
+
+  ctx.fillStyle = '#6c6c73';
+  ctx.font = font(500, 18);
+  ctx.fillText('github.com/DomingoUnizar/FuckPilot', W / 2, barsBottom + 114);
+  ctx.textAlign = 'left';
+  return c;
+}
+function saveReportImage() {
+  const report = currentReport();
+  const canvas = renderDailyReportCanvas(report);
+  canvas.toBlob((blob) => {
+    if (!blob) return;
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = `fuckpilot-daily-report-${report.date}.png`;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+  }, 'image/png');
+}
+async function copyReportImage() {
+  const report = currentReport();
+  const canvas = renderDailyReportCanvas(report);
+  try {
+    const blob = await new Promise((resolve) => canvas.toBlob(resolve, 'image/png'));
+    if (!blob || !navigator.clipboard?.write || typeof ClipboardItem === 'undefined') {
+      toast(t('reportCopyFail'));
+      return;
+    }
+    await navigator.clipboard.write([new ClipboardItem({ 'image/png': blob })]);
+    toast(t('reportCopied'));
+  } catch {
+    toast(t('reportCopyFail'));
+  }
 }
 
 // ---------- leaderboard ----------
@@ -743,6 +1329,44 @@ function listen() {
 $('#master').addEventListener('click', () => state && save({ enabled: !state.config.enabled }));
 $('#fire').addEventListener('input', (e) => paintFire(Number(e.target.value)));
 $('#fire').addEventListener('change', (e) => { preview = null; save({ fireLevel: Number(e.target.value) }); });
+$('#anger-mode').addEventListener('click', () => state && save({ angerMode: state.config.angerMode === 'progressive' ? 'fixed' : 'progressive' }));
+$('#anger-reset').addEventListener('click', async () => {
+  if (!LIVE || !state) return;
+  const btn = $('#anger-reset');
+  btn.disabled = true;
+  try {
+    await api('/api/anger/reset', {});
+    angerSim = null;
+    toast(t('angerResetOk'));
+    await load();
+  } finally {
+    btn.disabled = false;
+  }
+});
+$('#anger-sim').addEventListener('input', (e) => {
+  angerSim = Number(e.target.value);
+  updateAngerMeter();
+});
+$('#anger-sim-live').addEventListener('click', () => {
+  angerSim = null;
+  updateAngerMeter();
+});
+$('#report-date').addEventListener('change', async (e) => {
+  const date = e.target.value;
+  reportDate = date;
+  const todayStr = state?.dailyReport?.date || localDateStr(state?.now);
+  if (!LIVE || date === todayStr) {
+    reportCache = null;
+    renderReport();
+    return;
+  }
+  try {
+    reportCache = await api(`/api/report?date=${encodeURIComponent(date)}`);
+    renderReport();
+  } catch {}
+});
+$('#report-save').addEventListener('click', () => state && saveReportImage());
+$('#report-copy').addEventListener('click', () => state && copyReportImage());
 $('#setup').addEventListener('submit', submitKey);
 $('#share').addEventListener('click', () => state && shareImage());
 $('#sfw').addEventListener('click', () => { censor = !censor; localStorage.setItem('fp-censor', censor ? '1' : '0'); render(); });
