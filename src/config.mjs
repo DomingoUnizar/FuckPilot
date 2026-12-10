@@ -1,6 +1,6 @@
 import fs from 'node:fs';
 import { fpPaths } from './paths.mjs';
-import { readJSON, writeJSONAtomic, deepMerge, ensureDir } from './util.mjs';
+import { readJSON, readJSONRecoverable, writeJSONAtomic, deepMerge, ensureDir } from './util.mjs';
 import { PERSONAS, FIRE_LEVELS, LANGUAGES, DEFAULT_PERSONA, allPersonas } from './catalog.mjs';
 import { SHARE_THEMES } from './share.mjs';
 import { sanitizeWebhooks } from './webhook.mjs';
@@ -84,14 +84,15 @@ export function migrateConfig(stored) {
 
 export function loadConfig() {
   const p = fpPaths();
-  const stored = readJSON(p.config, {}) || {};
+  const stored = readJSONRecoverable(p.config, {}) || {};
   return migrateConfig(stored);
 }
 
 export function saveConfig(patch) {
   const p = fpPaths();
   ensureDir(p.home);
-  const stored = readJSON(p.config, {}) || {};
+  const raw = readJSONRecoverable(p.config, {});
+  const stored = raw && typeof raw === 'object' && !Array.isArray(raw) ? raw : {};
   const nextStored = deepMerge(stored, patch || {});
   const full = migrateConfig(nextStored);
   // persist only what the user actually set, so improved defaults reach existing installs

@@ -3,8 +3,42 @@ import * as codex from './codex.mjs';
 import * as cursor from './cursor.mjs';
 import * as geminiCli from './gemini-cli.mjs';
 import * as antigravity from './antigravity.mjs';
+import { claudeDir, codexDir, geminiDir, cursorDir } from '../paths.mjs';
 
-export const HOOK_ADAPTERS = { 'claude-code': claudeCode, codex, cursor, 'gemini-cli': geminiCli, antigravity };
+const ADAPTER_CACHE_TTL_MS = 5000;
+let statusCache = null;
+
+export function invalidateAdapterCache() {
+  statusCache = null;
+}
+
+function wrapHookAdapter(mod) {
+  return {
+    ...mod,
+    install(...args) {
+      try {
+        return mod.install(...args);
+      } finally {
+        invalidateAdapterCache();
+      }
+    },
+    uninstall(...args) {
+      try {
+        return mod.uninstall(...args);
+      } finally {
+        invalidateAdapterCache();
+      }
+    },
+  };
+}
+
+export const HOOK_ADAPTERS = {
+  'claude-code': wrapHookAdapter(claudeCode),
+  codex: wrapHookAdapter(codex),
+  cursor: wrapHookAdapter(cursor),
+  'gemini-cli': wrapHookAdapter(geminiCli),
+  antigravity: wrapHookAdapter(antigravity),
+};
 
 // Browser adapters live in the extension; the daemon only needs their names.
 export const WEB_ADAPTERS = {
@@ -20,7 +54,16 @@ export function getHookAdapter(id) {
   return a;
 }
 
+function envCacheKey() {
+  return [claudeDir(), codexDir(), geminiDir(), cursorDir()].join('|');
+}
+
 export function adapterStatus() {
+  const key = envCacheKey();
+  const now = Date.now();
+  if (statusCache && statusCache.key === key && now < statusCache.expiresAt) {
+    return statusCache.value.map((item) => ({ ...item, ...(item.hosts ? { hosts: [...item.hosts] } : {}) }));
+  }
   const out = [];
   for (const a of Object.values(HOOK_ADAPTERS)) {
     let det = { present: false };
@@ -30,5 +73,6 @@ export function adapterStatus() {
     out.push({ id: a.id, name: a.name, kind: a.kind, present: !!det.present, installed, configPath: det.configPath || '' });
   }
   for (const a of Object.values(WEB_ADAPTERS)) out.push({ id: a.id, name: a.name, kind: a.kind, present: true, installed: null, hosts: a.hosts });
-  return out;
+  statusCache = { key, expiresAt: now + ADAPTER_CACHE_TTL_MS, value: out };
+  return out.map((item) => ({ ...item, ...(item.hosts ? { hosts: [...item.hosts] } : {}) }));
 }

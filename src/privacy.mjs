@@ -16,6 +16,8 @@ const SECRET_RULES = [
   [/\bgh[pousr]_[A-Za-z0-9]{30,}\b/g, '[REDACTED github token]'],
   [/\bgithub_pat_[A-Za-z0-9_]{40,}\b/g, '[REDACTED github token]'],
   [/\bglpat-[A-Za-z0-9_-]{20,}\b/g, '[REDACTED gitlab token]'],
+  [/\bhf_[A-Za-z0-9]{20,}\b/g, '[REDACTED huggingface token]'],
+  [/\bxai-[A-Za-z0-9_-]{20,}\b/g, '[REDACTED xai key]'],
   [/\bxox[abposr]-[A-Za-z0-9-]{10,}\b/g, '[REDACTED slack token]'],
   [/\bAIza[0-9A-Za-z_-]{35}\b/g, '[REDACTED google key]'],
   [/\b[rsp]k_(?:live|test)_[A-Za-z0-9]{16,}\b/g, '[REDACTED stripe key]'],
@@ -24,8 +26,10 @@ const SECRET_RULES = [
   [/\b(Bearer|Basic|Token)\s+[A-Za-z0-9._~+/=-]{16,}/gi, '$1 [REDACTED]'],
   // credentials inside URLs: scheme://user:password@host
   [/\b([a-z][a-z0-9+.-]*:\/\/[^\s:@/]+):[^\s@/]+@/gi, '$1:[REDACTED]@'],
+  // query-string secrets
+  [/([?&](?:api_?key|apikey|token|secret|access_token|auth|key)=)[^&\s"'`#]+/gi, '$1[REDACTED]'],
   // NAME=value / "name": "value" where the name looks secret (.env files, configs, shell exports)
-  [/\b((?:[A-Za-z0-9]+[_-])*(?:api[_-]?key|apikey|secret|token|passw(?:or)?d|pwd|private[_-]?key|access[_-]?key|client[_-]?secret|credential|auth)(?:[_-][A-Za-z0-9]+)*["']?\s*[:=]\s*["']?)([^\s"'`,;)]{6,})/gi, '$1[REDACTED]'],
+  [/\b((?:[A-Za-z0-9]+[_-])*(?:api[_-]?key|apikey|secret|token|passw(?:or)?d|pwd|private[_-]?key|access[_-]?key|client[_-]?secret|credential|auth)(?:[_-][A-Za-z0-9]+)*["']?\s*[:=]\s*["']?)(?!\[REDACTED\b)([^\s"'`,;)]{6,})/gi, '$1[REDACTED]'],
 ];
 
 /** Replace secrets in free text. `literals` are exact strings to hide as well (e.g. our own API key). */

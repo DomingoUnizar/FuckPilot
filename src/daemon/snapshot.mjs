@@ -1,0 +1,270 @@
+import fs from 'node:fs';
+import path from 'node:path';
+import { fpPaths, DASHBOARD_DIR, EXTENSION_DIR } from '../paths.mjs';
+import { loadConfig, getApiKey, getTtsApiKey, maskKey, detectKeys } from '../config.mjs';
+import { readState, readRecords, getRecordsRevision, computeStats, computeDailyReport } from '../store.mjs';
+import { adapterStatus } from '../adapters/index.mjs';
+import { FIRE_LEVELS, LANGUAGES, CRIMES, allPersonas } from '../catalog.mjs';
+import { ANGER_STAGES, currentAngerSummary } from '../anger.mjs';
+import { loadVoiceProfile, TRIGGER_LABELS } from '../voice.mjs';
+import { STUBBORN_PATTERNS, stubbornStats } from '../stubborn.mjs';
+import { SHARE_THEMES, buildShareCards, redactForSocial } from '../share.mjs';
+import { WORKSHOP_CATALOG, listInstalledPersonas } from '../workshop.mjs';
+import { scrub } from '../privacy.mjs';
+import { localDate } from '../util.mjs';
+import { SLOGANS } from '../brand.mjs';
+import { detectSystemTts } from '../tts.mjs';
+
+export const VERSION = JSON.parse(fs.readFileSync(new URL('../../package.json', import.meta.url), 'utf8')).version;
+
+let statsMemo = null;
+let shareCardsMemo = null;
+
+function catalog() {
+  return { personas: allPersonas(), fireLevels: FIRE_LEVELS, languages: LANGUAGES, crimes: CRIMES, shareThemes: SHARE_THEMES };
+}
+
+export function angerSnapshot(config = loadConfig(), state = readState(), voiceProfile = loadVoiceProfile()) {
+  return {
+    mode: config.angerMode,
+    ...currentAngerSummary(state, { patience: voiceProfile?.patience || 'normal', ceiling: config.fireLevel }),
+    stages: ANGER_STAGES,
+  };
+}
+
+export function petSnapshot(config, state, records, anger, latestSession) {
+  const angerLevel = Math.max(0, Math.min(100, Number(anger?.level) || 0));
+  const patience = Math.max(0, Math.min(100, 100 - angerLevel));
+  const watchingAgent = anger?.activeSession?.agentName || latestSession?.agentName || '';
+  const watchingAdapter = anger?.activeSession?.adapter || latestSession?.adapter || '';
+  const today = localDate();
+  const todayRoasts = (records || []).filter((r) => r && r.source !== 'preview' && r.verdict === 'roast' && r.ts && localDate(r.ts) === today).length;
+
+  let mood = 'calm';
+  if (!config.enabled) mood = 'paused';
+  else if (angerLevel >= 85) mood = 'exploding';
+  else if (angerLevel >= 60) mood = 'furious';
+  else if (angerLevel >= 25) mood = 'annoyed';
+
+  const latestRoast = (records || []).filter((r) => r && r.source !== 'preview' && r.verdict === 'roast' && r.roast).slice(-1)[0] || null;
+  const line = mood === 'paused'
+    ? '已暂停监工，暂不出手。'
+    : angerLevel >= 25 && latestRoast?.roast
+      ? latestRoast.roast
+      : (anger?.stage?.sample?.zh || '盯梢中，敢糊弄就开喷。');
+  const subline = watchingAgent
+    ? `正盯着 ${watchingAgent} · 今日已喷 ${todayRoasts} 次`
+    : `等待智能体开工 · 今日已喷 ${todayRoasts} 次`;
+
+  return {
+    enabled: config.desktopPet === true,
+    clickThrough: config.desktopPetClickThrough !== false,
+    position: config.desktopPetPosition || null,
+    watchingAgent,
+    watchingAdapter,
+    patience,
+    anger: angerLevel,
+    mood,
+    line,
+    subline,
+    todayRoasts,
+  };
+}
+
+function scrubSnapshotText(text) {
+  return redactForSocial(scrub(String(text ?? ''))).text;
+}
+
+function scrubStubbornnessList(list) {
+  if (!Array.isArray(list)) return [];
+  return list.map((item) => {
+    if (typeof item === 'string') return /^[a-z0-9_]+$/i.test(item) ? item : scrubSnapshotText(item);
+    if (!item || typeof item !== 'object') return item;
+    const next = { ...item };
+    if (next.matchedPhrase != null) next.matchedPhrase = scrubSnapshotText(next.matchedPhrase);
+    if (next.contextReason != null) next.contextReason = scrubSnapshotText(next.contextReason);
+    return next;
+  });
+}
+
+function scrubCountMapKeys(map) {
+  if (!map || typeof map !== 'object' || Array.isArray(map)) return {};
+  const out = {};
+  for (const [k, v] of Object.entries(map)) {
+    const key = scrubSnapshotText(k).trim();
+    if (!key) continue;
+    out[key] = (out[key] || 0) + (Number(v) || 0);
+  }
+  return out;
+}
+
+export function redactVoiceProfile(vp) {
+  if (!vp || typeof vp !== 'object') return null;
+  const evo = vp.evolution && typeof vp.evolution === 'object' ? vp.evolution : null;
+  return {
+    ...vp,
+    tone: vp.tone ? scrubSnapshotText(vp.tone) : '',
+    summary: vp.summary ? scrubSnapshotText(vp.summary) : '',
+    catchphrases: Array.isArray(vp.catchphrases) ? vp.catchphrases.map(scrubSnapshotText) : [],
+    habits: Array.isArray(vp.habits) ? vp.habits.map(scrubSnapshotText) : [],
+    avoid: Array.isArray(vp.avoid) ? vp.avoid.map(scrubSnapshotText) : [],
+    samples: Array.isArray(vp.samples) ? vp.samples.map(scrubSnapshotText) : [],
+    evolution: evo
+      ? {
+          ...evo,
+          swears: scrubCountMapKeys(evo.swears),
+          catchphrases: scrubCountMapKeys(evo.catchphrases),
+          abandonment: evo.abandonment
+            ? {
+                ...evo.abandonment,
+                cues: Array.isArray(evo.abandonment.cues) ? evo.abandonment.cues.map(scrubSnapshotText) : [],
+              }
+            : evo.abandonment,
+          recentHighlights: Array.isArray(evo.recentHighlights) ? evo.recentHighlights.map(scrubSnapshotText) : [],
+        }
+      : undefined,
+  };
+}
+
+export function publicState({ ttsStatus = null } = {}) {
+  const config = loadConfig();
+  const state = readState();
+  const records = readRecords();
+  const rev = getRecordsRevision();
+  const todayDate = localDate();
+  const statsKey = `${fpPaths().records}|${rev}|${todayDate}`;
+  if (!statsMemo || statsMemo.key !== statsKey) {
+    statsMemo = {
+      key: statsKey,
+      stats: computeStats(records),
+      dailyReport: computeDailyReport(records),
+      stubbornStats: stubbornStats(records),
+    };
+  }
+  const pinnedMoments = state.pinnedMoments || [];
+  const shareKey = `${statsKey}|${pinnedMoments.join(',')}`;
+  if (!shareCardsMemo || shareCardsMemo.key !== shareKey) {
+    shareCardsMemo = {
+      key: shareKey,
+      cards: buildShareCards(records, { limit: 12, pinnedIds: pinnedMoments }),
+    };
+  }
+
+  const voiceProfile = loadVoiceProfile();
+  const key = getApiKey();
+  const ttsKey = getTtsApiKey();
+  const sysTts = detectSystemTts();
+  const today = state.daily[todayDate] || { calls: 0, costUSD: 0, roasts: 0, passes: 0, inputTokens: 0, outputTokens: 0 };
+  const webSeen = state.counters.webSeen || {};
+  const adapters = adapterStatus().map((a) => (a.kind === 'browser' ? { ...a, lastSeen: webSeen[a.id] || 0, installed: !!webSeen[a.id] } : a));
+  const sessions = Object.entries(state.sessions)
+    .map(([k, s]) => ({ key: k, adapter: s.adapter, agentName: s.agentName, model: s.model || '', cwd: s.cwd || '', title: s.title || '', lastSeen: s.lastSeen || 0, chain: s.chain || 0, lastAction: s.lastAction || null, anger: s.anger || 0 }))
+    .sort((a, b) => b.lastSeen - a.lastSeen)
+    .slice(0, 12);
+  const anger = angerSnapshot(config, state, voiceProfile);
+  const recent = records.filter((r) => r.source !== 'preview').slice(-80).reverse();
+  return {
+    version: VERSION,
+    installMode: config.installMode || 'cli',
+    now: Date.now(),
+    // <app>/bin/fuckpilot.mjs -> <app>/extension
+    extensionDir: config.installedScript ? path.join(path.dirname(path.dirname(config.installedScript)), 'extension') : EXTENSION_DIR,
+    config: Object.fromEntries(Object.entries(config).filter(([k]) => !['installedScript'].includes(k))),
+    key: { present: !!key.key, source: key.source, masked: maskKey(key.key), detected: key.key ? [] : detectKeys() },
+    stats: statsMemo.stats,
+    dailyReport: statsMemo.dailyReport,
+    anger,
+    pet: petSnapshot(config, state, records, anger, sessions[0]),
+    tts: {
+      ...config.tts,
+      hasApiKey: Boolean(ttsKey.key),
+      status: ttsStatus || { speaking: false, available: sysTts.available, backend: sysTts.backend, lastSpokenAt: 0, lastError: '' },
+    },
+    stubborn: {
+      enabled: config.stubbornDetector !== false,
+      patterns: STUBBORN_PATTERNS,
+      stats: statsMemo.stubbornStats,
+    },
+    shareCards: shareCardsMemo.cards,
+    pinnedMoments,
+    workshop: {
+      catalog: WORKSHOP_CATALOG,
+      installed: listInstalledPersonas(),
+    },
+    voiceTriggers: TRIGGER_LABELS,
+    voiceProfile,
+    budget: { today, dailyCallLimit: config.dailyCallLimit, dailyBudgetUSD: config.dailyBudgetUSD },
+    adapters,
+    sessions,
+    recent,
+    counters: Object.fromEntries(Object.entries(state.counters).filter(([k]) => k !== 'webSeen')),
+    catalog: catalog(),
+    brand: { slogans: SLOGANS },
+  };
+}
+
+/**
+ * Write a read-only copy of the cockpit: the dashboard files plus a state.json of the real
+ * records. `redact` drops prompts, claims, evidence and paths so the folder can be shared.
+ */
+export function exportSnapshot(outDir, { redact = false, dashboardDir = DASHBOARD_DIR } = {}) {
+  fs.mkdirSync(outDir, { recursive: true });
+  fs.cpSync(dashboardDir, outDir, { recursive: true });
+  const st = publicState();
+  st.key = { present: st.key.present, source: st.key.present ? 'set' : 'none', masked: '', detected: [] };
+  st.snapshot = { generatedAt: Date.now(), redacted: redact };
+  if (redact) {
+    st.recent = st.recent.map(({ request, claim, evidence, cwd, sessionId, ...r }) => ({
+      ...r,
+      request: '',
+      claim: '',
+      evidence: '',
+      cwd: '',
+      roast: r.roast ? scrubSnapshotText(r.roast) : r.roast,
+      whyMad: r.whyMad ? scrubSnapshotText(r.whyMad) : r.whyMad,
+      summary: r.summary ? scrubSnapshotText(r.summary) : r.summary,
+      message: r.message ? scrubSnapshotText(r.message) : r.message,
+      stubbornness: scrubStubbornnessList(r.stubbornness),
+    }));
+    if (Array.isArray(st.shareCards)) {
+      st.shareCards = st.shareCards.map((c) => ({
+        ...c,
+        stubbornness: scrubStubbornnessList(c.stubbornness),
+      }));
+    }
+    if (st.stats) {
+      st.stats = {
+        ...st.stats,
+        best: st.stats.best?.roast ? { ...st.stats.best, roast: scrubSnapshotText(st.stats.best.roast) } : st.stats.best,
+        leaderboard: Array.isArray(st.stats.leaderboard)
+          ? st.stats.leaderboard.map((b) => (b?.worst?.roast ? { ...b, worst: { ...b.worst, roast: scrubSnapshotText(b.worst.roast) } } : b))
+          : st.stats.leaderboard,
+      };
+    }
+    if (st.dailyReport?.bestRoast?.roast) {
+      st.dailyReport = {
+        ...st.dailyReport,
+        bestRoast: { ...st.dailyReport.bestRoast, roast: scrubSnapshotText(st.dailyReport.bestRoast.roast) },
+      };
+    }
+    if (st.pet?.line) {
+      st.pet = { ...st.pet, line: scrubSnapshotText(st.pet.line) };
+    }
+    if (st.tts) {
+      st.tts = { ...st.tts, hasApiKey: false, endpoint: st.tts.endpoint ? '[redacted]' : '' };
+    }
+    if (st.config) {
+      st.config = {
+        ...st.config,
+        ...(st.config.tts ? { tts: { ...st.config.tts, endpoint: st.config.tts.endpoint ? '[redacted]' : '' } } : {}),
+        ...(Array.isArray(st.config.webhooks) ? { webhooks: st.config.webhooks.map((w) => ({ ...w, url: '[REDACTED webhook]' })) } : {}),
+      };
+    }
+    st.sessions = [];
+    st.extensionDir = '';
+    st.voiceProfile = null;
+    st.adapters = st.adapters.map(({ configPath, ...a }) => ({ ...a, configPath: '' }));
+  }
+  fs.writeFileSync(path.join(outDir, 'state.json'), JSON.stringify(st, null, 2));
+  return { dir: outDir, records: st.recent.length };
+}

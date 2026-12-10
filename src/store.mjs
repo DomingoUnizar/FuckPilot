@@ -1,11 +1,13 @@
 // Durable state. Hooks from several agents can run at once, so every read-modify-write of
 // state.json happens under a lock file. Verdicts go to an append-only JSONL log.
 import fs from 'node:fs';
+import path from 'node:path';
 import { fpPaths } from './paths.mjs';
-import { ensureDir, readJSON, writeJSONAtomic, sleepSync, localDate } from './util.mjs';
+import { ensureDir, readJSONRecoverable, writeFileAtomic, writeJSONAtomic, sleepSync, localDate, isPidAlive } from './util.mjs';
 import { ADAPTER_NAMES } from './catalog.mjs';
 
 const LOCK_STALE_MS = 20000;
+const LOCK_DEAD_PID_MIN_AGE_MS = 100;
 
 export function withLock(fn) {
   const p = fpPaths();
@@ -20,7 +22,18 @@ export function withLock(fn) {
       if (err.code !== 'EEXIST') throw err;
       try {
         const st = fs.statSync(p.lock);
-        if (Date.now() - st.mtimeMs > LOCK_STALE_MS) fs.unlinkSync(p.lock);
+        const age = Date.now() - st.mtimeMs;
+        if (age >= LOCK_STALE_MS) {
+          fs.unlinkSync(p.lock);
+        } else if (age >= LOCK_DEAD_PID_MIN_AGE_MS) {
+          const pid = Number.parseInt(fs.readFileSync(p.lock, 'utf8').trim(), 10);
+          if (Number.isInteger(pid) && pid > 0 && pid !== process.pid && !isPidAlive(pid)) {
+            const st2 = fs.statSync(p.lock);
+            if (st2.ino === st.ino && st2.mtimeMs === st.mtimeMs) {
+              fs.unlinkSync(p.lock);
+            }
+          }
+        }
       } catch {}
       if (Date.now() > deadline) throw new Error('state lock timeout');
       sleepSync(20);
@@ -54,8 +67,8 @@ export function emptyState() {
 }
 
 export function readState() {
-  const s = readJSON(fpPaths().state, null);
-  if (!s || typeof s !== 'object') return emptyState();
+  const s = readJSONRecoverable(fpPaths().state, null);
+  if (!s || typeof s !== 'object' || Array.isArray(s)) return emptyState();
   const merged = { ...emptyState(), ...s };
   merged.pinnedMoments = normalizePinnedMoments(merged.pinnedMoments);
   return merged;
@@ -104,30 +117,155 @@ export function todayBucket(state, ts = Date.now()) {
 
 // --- verdict log -------------------------------------------------------------
 
+const DEFAULT_COMPACT_MAX_BYTES = 5 * 1024 * 1024;
+const DEFAULT_COMPACT_KEEP_COUNT = 3000;
+
+let recordsCache = null;
+let recordsRev = 0;
+
+export function getRecordsRevision() {
+  return recordsRev;
+}
+
+export function invalidateRecordsCache() {
+  recordsCache = null;
+  recordsRev++;
+}
+
+function compactRecordsUnlocked({ maxBytes = DEFAULT_COMPACT_MAX_BYTES, keepCount = DEFAULT_COMPACT_KEEP_COUNT } = {}) {
+  const p = fpPaths();
+  let st;
+  try {
+    st = fs.statSync(p.records);
+  } catch (err) {
+    if (err.code === 'ENOENT') return { compacted: false, kept: 0, archived: 0 };
+    throw err;
+  }
+
+  const text = fs.readFileSync(p.records, 'utf8');
+  const records = [];
+  for (const line of text.split('\n')) {
+    if (!line.trim()) continue;
+    try {
+      records.push(JSON.parse(line));
+    } catch {}
+  }
+
+  const safeKeepCount = Math.max(0, Math.floor(Number(keepCount) || 0));
+  if (st.size <= maxBytes && records.length <= safeKeepCount) {
+    return { compacted: false, kept: records.length, archived: 0 };
+  }
+
+  let targetKeep = safeKeepCount;
+  if (records.length <= targetKeep && st.size > maxBytes) {
+    targetKeep = records.length > 1 ? Math.floor(records.length / 2) : records.length;
+  }
+
+  const kept = targetKeep > 0 ? records.slice(-targetKeep) : [];
+  const overflow = targetKeep > 0 ? records.slice(0, Math.max(0, records.length - targetKeep)) : records;
+  if (overflow.length === 0) {
+    return { compacted: false, kept: records.length, archived: 0 };
+  }
+
+  const archiveDir = ensureDir(path.join(p.data, 'archive'));
+  const byMonth = new Map();
+  for (const r of overflow) {
+    const ym = localDate(Number(r?.ts) || Date.now()).slice(0, 7);
+    if (!byMonth.has(ym)) byMonth.set(ym, []);
+    byMonth.get(ym).push(r);
+  }
+
+  const archiveFiles = [];
+  for (const [ym, group] of byMonth.entries()) {
+    const archiveFile = path.join(archiveDir, `roasts.${ym}.jsonl`);
+    fs.appendFileSync(archiveFile, group.map((r) => JSON.stringify(r)).join('\n') + '\n');
+    archiveFiles.push(archiveFile);
+  }
+
+  const nextContent = kept.length ? kept.map((r) => JSON.stringify(r)).join('\n') + '\n' : '';
+  writeFileAtomic(p.records, nextContent);
+  invalidateRecordsCache();
+
+  return {
+    compacted: true,
+    kept: kept.length,
+    archived: overflow.length,
+    archiveFiles,
+  };
+}
+
+export function compactRecords(opts = {}) {
+  return withLock(() => compactRecordsUnlocked(opts));
+}
+
 export function appendRecord(record) {
   const p = fpPaths();
   ensureDir(p.data);
-  fs.appendFileSync(p.records, JSON.stringify(record) + '\n');
+  withLock(() => {
+    fs.appendFileSync(p.records, JSON.stringify(record) + '\n');
+    invalidateRecordsCache();
+    try {
+      const st = fs.statSync(p.records);
+      if (st.size > DEFAULT_COMPACT_MAX_BYTES) {
+        compactRecordsUnlocked({ maxBytes: DEFAULT_COMPACT_MAX_BYTES, keepCount: DEFAULT_COMPACT_KEEP_COUNT });
+      }
+    } catch {}
+  });
 }
 
 export function readRecords({ limit = 0, filter } = {}) {
   const p = fpPaths();
-  let text;
+  let st;
   try {
-    text = fs.readFileSync(p.records, 'utf8');
+    st = fs.statSync(p.records);
   } catch (err) {
-    if (err.code === 'ENOENT') return [];
+    if (err.code === 'ENOENT') {
+      if (recordsCache) {
+        recordsCache = null;
+        recordsRev++;
+      }
+      return [];
+    }
     throw err;
   }
-  const out = [];
-  for (const line of text.split('\n')) {
-    if (!line.trim()) continue;
+
+  let all;
+  if (
+    recordsCache &&
+    recordsCache.path === p.records &&
+    recordsCache.mtimeMs === st.mtimeMs &&
+    recordsCache.size === st.size
+  ) {
+    all = recordsCache.records;
+  } else {
+    let text;
     try {
-      const r = JSON.parse(line);
-      if (!filter || filter(r)) out.push(r);
-    } catch {}
+      text = fs.readFileSync(p.records, 'utf8');
+    } catch (err) {
+      if (err.code === 'ENOENT') {
+        if (recordsCache) {
+          recordsCache = null;
+          recordsRev++;
+        }
+        return [];
+      }
+      throw err;
+    }
+    const parsed = [];
+    for (const line of text.split('\n')) {
+      if (!line.trim()) continue;
+      try {
+        parsed.push(JSON.parse(line));
+      } catch {}
+    }
+    recordsCache = { path: p.records, mtimeMs: st.mtimeMs, size: st.size, records: parsed };
+    recordsRev++;
+    all = parsed;
   }
-  return limit > 0 ? out.slice(-limit) : out;
+
+  const out = filter ? all.filter(filter) : all;
+  if (limit > 0) return out.slice(-limit);
+  return filter ? out : out.slice();
 }
 
 export function updateRecord(id, patch) {
@@ -146,9 +284,8 @@ export function updateRecord(id, patch) {
       return line;
     });
     if (found) {
-      const tmp = p.records + '.tmp';
-      fs.writeFileSync(tmp, lines.join('\n'));
-      fs.renameSync(tmp, p.records);
+      writeFileAtomic(p.records, lines.join('\n'));
+      invalidateRecordsCache();
     }
     return found;
   });

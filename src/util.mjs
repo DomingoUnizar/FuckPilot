@@ -18,6 +18,23 @@ export function readJSON(file, fallback = null) {
   }
 }
 
+export function readJSONRecoverable(file, fallback = null) {
+  try {
+    const text = fs.readFileSync(file, 'utf8').replace(/^\uFEFF/, '');
+    if (!text.trim()) return fallback;
+    return JSON.parse(text);
+  } catch (err) {
+    if (err?.code === 'ENOENT') return fallback;
+    if (err instanceof SyntaxError || err?.name === 'SyntaxError') {
+      try {
+        fs.copyFileSync(file, `${file}.corrupt.${Date.now()}`);
+      } catch {}
+      return fallback;
+    }
+    throw err;
+  }
+}
+
 /** Write a file so readers never see half of it: write a temp file, then rename over the target. */
 export function writeFileAtomic(file, content, mode) {
   ensureDir(path.dirname(file));

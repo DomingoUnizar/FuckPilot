@@ -9,7 +9,41 @@ import { newId } from './util.mjs';
 export const WEBHOOK_FORMATS = ['generic', 'discord', 'slack', 'feishu', 'dingtalk'];
 
 const LOOPBACK_HOSTS = new Set(['127.0.0.1', 'localhost', '::1', '[::1]']);
-const BLOCKED_HOSTS = new Set(['0.0.0.0', '169.254.169.254', 'metadata.google.internal', 'metadata']);
+const BLOCKED_HOSTS = new Set(['0.0.0.0', '169.254.169.254', 'metadata.google.internal', 'metadata', 'localhost.localdomain', '::', '[::]']);
+
+function isPrivateIpv4(ip) {
+  const m = /^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/.exec(ip);
+  if (!m) return false;
+  const [a, b, c, d] = m.slice(1).map(Number);
+  if ([a, b, c, d].some((n) => n < 0 || n > 255)) return false;
+  if (a === 127 && b === 0 && c === 0 && d === 1) return false;
+  if (a === 127 || a === 0 || a === 10) return true;
+  if (a === 169 && b === 254) return true;
+  if (a === 172 && b >= 16 && b <= 31) return true;
+  if (a === 192 && b === 168) return true;
+  if (a === 100 && b >= 64 && b <= 127) return true;
+  return false;
+}
+
+function isDisallowedIpHost(rawHost) {
+  const bare = (rawHost.startsWith('[') && rawHost.endsWith(']') ? rawHost.slice(1, -1) : rawHost).split('%')[0].toLowerCase();
+  if (!bare) return true;
+  if (BLOCKED_HOSTS.has(rawHost) || BLOCKED_HOSTS.has(bare)) return true;
+  if (bare === 'localhost' || bare === '127.0.0.1' || bare === '::1') return false;
+  if (isPrivateIpv4(bare)) return true;
+  const v4Hex = /^::ffff:([0-9a-f]{1,4}):([0-9a-f]{1,4})$/.exec(bare);
+  if (v4Hex) {
+    const hi = Number.parseInt(v4Hex[1], 16);
+    const lo = Number.parseInt(v4Hex[2], 16);
+    const ipv4 = `${(hi >> 8) & 0xff}.${hi & 0xff}.${(lo >> 8) & 0xff}.${lo & 0xff}`;
+    return ipv4 === '127.0.0.1' ? false : isPrivateIpv4(ipv4);
+  }
+  const v4Dot = /^::ffff:(\d+\.\d+\.\d+\.\d+)$/.exec(bare);
+  if (v4Dot) return isPrivateIpv4(v4Dot[1]);
+  if (/^0{0,4}(?::0{0,4})+$/.test(bare) || bare === '::') return true;
+  if (/^fe[89ab][0-9a-f]:/i.test(bare) || /^f[cd][0-9a-f]{2}:/i.test(bare)) return true;
+  return false;
+}
 
 export function validateWebhookUrl(rawUrl) {
   const raw = String(rawUrl || '').trim();
@@ -24,11 +58,13 @@ export function validateWebhookUrl(rawUrl) {
     return { ok: false, error: 'Webhook URL must not contain embedded credentials' };
   }
   const host = u.hostname.toLowerCase();
-  if (!host || BLOCKED_HOSTS.has(host)) {
+  if (!host || BLOCKED_HOSTS.has(host) || host.endsWith('.internal')) {
     return { ok: false, error: 'Webhook host is not allowed' };
   }
+  if (isDisallowedIpHost(host)) {
+    return { ok: false, error: 'Private, link-local, or metadata webhook host is not allowed' };
+  }
   if (u.protocol === 'https:') {
-    if (/^169\.254\./.test(host)) return { ok: false, error: 'Link-local webhook host is not allowed' };
     return { ok: true, url: u.toString() };
   }
   if (u.protocol === 'http:') {
