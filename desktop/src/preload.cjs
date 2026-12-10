@@ -30,4 +30,7 @@ contextBridge.exposeInMainWorld('fuckpilotDesktop', {
   uninstall: ({ purge = false } = {}) => ipcRenderer.invoke('fp:uninstall', { purge: Boolean(purge) }),
   ackOnboarding: () => ipcRenderer.invoke('fp:ack-onboarding'),
   ackCodexTrust: () => ipcRenderer.invoke('fp:ack-codex-trust'),
+  setPet: (opts) => ipcRenderer.invoke('fp:set-pet', opts || {}),
+  resetPetPosition: () => ipcRenderer.invoke('fp:reset-pet-position'),
+  openPetPreview: () => ipcRenderer.invoke('fp:open-pet-preview'),
 });

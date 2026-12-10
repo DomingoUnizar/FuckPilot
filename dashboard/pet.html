@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="fp-token" content="__FP_TOKEN__">
+  <title>FuckPilot Pet</title>
+  <link rel="icon" href="favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="pet.css">
+</head>
+<body>
+  <main id="pet-card" class="pet-card" data-mood="calm">
+    <div class="pet-top">
+      <div id="pet-mascot" class="pet-mascot" aria-hidden="true"></div>
+      <div class="pet-bubble">
+        <div class="pet-head">
+          <span id="pet-watching" class="pet-watching">FuckPilot</span>
+          <span id="pet-drag-pill" class="pet-drag-pill"></span>
+        </div>
+        <p id="pet-line" class="pet-line"></p>
+        <p id="pet-subline" class="pet-subline"></p>
+      </div>
+    </div>
+    <hr class="pet-divider">
+    <div class="pet-patience">
+      <div class="pet-patience-row">
+        <span id="pet-patience-label" class="pet-patience-label">耐心剩余</span>
+        <span id="pet-patience-val" class="pet-patience-val">100%</span>
+      </div>
+      <div class="pet-track" aria-hidden="true"><i id="pet-bar" class="pet-bar"></i></div>
+    </div>
+  </main>
+  <script type="module" src="pet.js"></script>
+</body>
+</html>

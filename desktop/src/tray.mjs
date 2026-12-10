@@ -18,6 +18,9 @@ const LABELS = {
     checkUpdate: '检查更新',
     updateReady: (v) => `发现新版本 v${v}`,
     rescan: '重新检测智能体',
+    pet: '桌面嘴替宠物',
+    petClickThrough: '宠物鼠标穿透',
+    petResetPos: '重置宠物位置',
     quit: '退出 FuckPilot',
     anger: (n) => `愤怒 ${n}%`,
     tooltip: (status) => `FuckPilot — ${status}`,
@@ -35,6 +38,9 @@ const LABELS = {
     checkUpdate: 'Check for Updates',
     updateReady: (v) => `Update Ready v${v}`,
     rescan: 'Re-scan Agents',
+    pet: 'Desktop Floating Pet',
+    petClickThrough: 'Pet Click-Through',
+    petResetPos: 'Reset Pet Position',
     quit: 'Quit FuckPilot',
     anger: (n) => `Anger ${n}%`,
     tooltip: (status) => `FuckPilot — ${status}`,
@@ -67,6 +73,9 @@ export async function createTray({
   onToggleAutostart,
   onCheckUpdate,
   onRescan,
+  onTogglePet,
+  onTogglePetClickThrough,
+  onResetPetPosition,
   onQuit,
 } = {}) {
   let Tray = TrayCtor;
@@ -109,6 +118,8 @@ export async function createTray({
     const enabled = cfg.enabled !== false;
     const todayRoasts = Number(st.todayRoasts || 0);
     const fireLevel = Number(cfg.fireLevel || 5);
+    const petEnabled = Boolean(cfg.desktopPet);
+    const petClickThrough = cfg.desktopPetClickThrough !== false;
     const autostart = Boolean(getAutostart?.());
     const angerLevel = Math.min(100, Math.max(0, Math.round(Number(st.anger?.level ?? st.angerLevel) || 0)));
 
@@ -143,6 +154,24 @@ export async function createTray({
       },
       { label: L.roastNow, accelerator: accel, click: () => onRoastNow?.() },
       { label: L.fireLevel(fireLevel), submenu: fireSubmenu },
+      { type: 'separator' },
+      {
+        label: L.pet,
+        type: 'checkbox',
+        checked: petEnabled,
+        click: () => onTogglePet?.(!petEnabled),
+      },
+      {
+        label: L.petClickThrough,
+        type: 'checkbox',
+        checked: petClickThrough,
+        enabled: petEnabled,
+        click: () => onTogglePetClickThrough?.(!petClickThrough),
+      },
+      {
+        label: L.petResetPos,
+        click: () => onResetPetPosition?.(),
+      },
       { type: 'separator' },
       {
         label: L.autostart,

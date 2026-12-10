@@ -32,6 +32,8 @@ const {
   checkForUpdates,
   downloadAndApplyUpdate,
 } = await import('../../desktop/src/updater.mjs');
+const { createPetController, resolvePetBounds } = await import('../../desktop/src/pet.mjs');
+const { createTray } = await import('../../desktop/src/tray.mjs');
 
 function sha256File(filePath) {
   return crypto.createHash('sha256').update(fs.readFileSync(filePath)).digest('hex');
@@ -447,6 +449,122 @@ test('desktop install wires bundled node, keeps Codex hooks byte-identical acros
 
   await uninstall({ desktop: true, purge: true });
   assert.equal(fs.existsSync(p.home), false);
+});
+
+test('pet controller: resolves/clamps bounds, syncs show/hide/clickThrough, debounces moved, and resets position', async () => {
+  const fakeScreen = {
+    getPrimaryDisplay: () => ({ workArea: { x: 0, y: 0, width: 1920, height: 1040 } }),
+    getDisplayMatching: () => ({ workArea: { x: 0, y: 0, width: 1920, height: 1040 } }),
+  };
+  const def = resolvePetBounds(null, fakeScreen);
+  assert.deepEqual(def, { x: 1920 - 430 - 24, y: 1040 - 184 - 24, width: 430, height: 184 });
+
+  const clamped = resolvePetBounds({ x: 9999, y: -200 }, fakeScreen);
+  assert.deepEqual(clamped, { x: 1920 - 430, y: 0, width: 430, height: 184 });
+
+  const events = {};
+  const calls = { showInactive: 0, hide: 0, ignoreArgs: [], loadedUrl: '', alwaysOnTop: [] };
+  let winPos = [def.x, def.y];
+  let visible = false;
+  class FakeBrowserWindow {
+    constructor(opts) {
+      this.opts = opts;
+      winPos = [opts.x, opts.y];
+      this.webContents = { on: () => {}, setWindowOpenHandler: () => {} };
+    }
+    setAlwaysOnTop(flag, level) { calls.alwaysOnTop.push([flag, level]); }
+    setIgnoreMouseEvents(ignore, opts) { calls.ignoreArgs.push([ignore, opts]); }
+    setPosition(x, y) { winPos = [x, y]; }
+    getPosition() { return winPos; }
+    showInactive() { visible = true; calls.showInactive++; }
+    hide() { visible = false; calls.hide++; }
+    isVisible() { return visible; }
+    isDestroyed() { return false; }
+    loadURL(u) { calls.loadedUrl = u; return Promise.resolve(); }
+    on(ev, fn) { events[ev] = fn; }
+    destroy() { visible = false; }
+  }
+
+  let cfg = { desktopPet: false, desktopPetClickThrough: true, desktopPetPosition: null };
+  const ctrl = createPetController({
+    BrowserWindow: FakeBrowserWindow,
+    screen: fakeScreen,
+    dashboardOrigin: 'http://127.0.0.1:2333',
+    getConfig: () => cfg,
+    saveConfig: (patch) => { cfg = { ...cfg, ...patch }; },
+  });
+
+  assert.equal(ctrl.getStatus().created, false);
+  cfg.desktopPet = true;
+  ctrl.sync();
+  assert.equal(calls.showInactive, 1);
+  assert.equal(calls.loadedUrl, 'http://127.0.0.1:2333/pet.html');
+  assert.equal(calls.alwaysOnTop[0][0], true);
+  assert.equal(calls.ignoreArgs.at(-1)[0], true);
+
+  cfg.desktopPetClickThrough = false;
+  ctrl.sync();
+  assert.equal(calls.ignoreArgs.at(-1)[0], false);
+
+  winPos = [300, 400];
+  events.moved();
+  await new Promise((r) => setTimeout(r, 460));
+  assert.deepEqual(cfg.desktopPetPosition, { x: 300, y: 400 });
+
+  ctrl.resetPosition();
+  assert.equal(cfg.desktopPetPosition, null);
+  assert.deepEqual(winPos, [def.x, def.y]);
+
+  cfg.desktopPet = false;
+  ctrl.sync();
+  assert.equal(calls.hide, 1);
+  ctrl.destroy();
+});
+
+test('tray: renders bilingual floating pet controls and fires pet callbacks', async () => {
+  let template = [];
+  class FakeTray {
+    setImage() {}
+    setToolTip() {}
+    setContextMenu(m) { template = m; }
+    on() {}
+    destroy() {}
+  }
+  const FakeMenu = { buildFromTemplate: (t) => t };
+  const FakeImage = { createFromPath: () => ({}) };
+
+  let cfg = { enabled: true, fireLevel: 5, uiLanguage: 'zh', desktopPet: true, desktopPetClickThrough: false };
+  const toggled = [];
+  const ctrl = await createTray({
+    coreDir: path.resolve('.'),
+    Tray: FakeTray,
+    Menu: FakeMenu,
+    nativeImage: FakeImage,
+    getConfig: () => cfg,
+    getState: () => ({ hasKey: true, todayRoasts: 1, anger: { level: 0 } }),
+    onTogglePet: (v) => toggled.push(['pet', v]),
+    onTogglePetClickThrough: (v) => toggled.push(['ct', v]),
+    onResetPetPosition: () => toggled.push(['reset']),
+  });
+
+  const petItem = template.find((i) => i.label === '桌面嘴替宠物');
+  const ctItem = template.find((i) => i.label === '宠物鼠标穿透');
+  const resetItem = template.find((i) => i.label === '重置宠物位置');
+  assert.ok(petItem && petItem.checked === true);
+  assert.ok(ctItem && ctItem.checked === false && ctItem.enabled === true);
+  assert.ok(resetItem);
+
+  petItem.click();
+  ctItem.click();
+  resetItem.click();
+  assert.deepEqual(toggled, [['pet', false], ['ct', true], ['reset']]);
+
+  cfg = { enabled: true, fireLevel: 5, uiLanguage: 'en', desktopPet: false, desktopPetClickThrough: true };
+  ctrl.refresh();
+  const enPet = template.find((i) => i.label === 'Desktop Floating Pet');
+  const enCt = template.find((i) => i.label === 'Pet Click-Through');
+  assert.ok(enPet && enPet.checked === false);
+  assert.ok(enCt && enCt.enabled === false);
 });
 
 test.after(() => {

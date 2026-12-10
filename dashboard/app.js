@@ -93,6 +93,61 @@ const I18N = {
     reportFooter: '今天你没骂人，因为 FuckPilot 替你骂了。',
     reportCopied: '已复制受气报告图片到剪贴板',
     reportCopyFail: '当前环境无法写入剪贴板，请直接点「保存分享图片」',
+    voiceEvolveTitle: '用户专属人格进化',
+    voiceEvolveToggle: '开启用户专属人格进化',
+    voiceEvolveNote: '默认关闭 · 仅本地脱敏观察',
+    voiceEvolveStages: ['阶段 0 · 初始期', '阶段 1 · 初识', '阶段 2 · 默契', '阶段 3 · 专属嘴替分身'],
+    voiceEvolveObserved: '观察发言 {p} 条 · 捕捉吐槽 {r} 次',
+    voiceEvolveSwears: '常用脏话与口头禅',
+    voiceEvolveTriggers: '最容易让你破防的事',
+    voiceEvolveLength: '输出篇幅偏好',
+    voiceEvolveLenShort: '一句话直接开骂（平均 {n} 字）',
+    voiceEvolveLenMedium: '短句连击（平均 {n} 字）',
+    voiceEvolveLenLong: '长篇细数（平均 {n} 字）',
+    voiceEvolveTolerance: '对不同智能体的容忍度',
+    voiceEvolveAbandon: '放弃继续沟通阈值',
+    voiceEvolveAbandonVal: '平均忍耐 {n} 轮后放弃（已发生 {e} 次）',
+    voiceEvolveReset: '重置进化记录',
+    voiceEvolveResetOk: '已重置用户专属人格进化记录',
+    voiceEvolveEmpty: '已开启观察，继续正常使用智能体，系统会在本地自动学习你的表达偏好。',
+    petTitle: '桌面嘴替宠物',
+    petSub: '桌面悬浮小恶魔实时围观智能体干活，随时吐槽并显示当前耐心值。',
+    petOn: '已开启',
+    petOff: '未开启',
+    petWatching: 'FuckPilot · 正在围观 {a}',
+    petStandby: 'FuckPilot · 盯梢待命中',
+    petClickThroughPill: '穿透中',
+    petDraggablePill: '可拖动',
+    petPatience: '耐心剩余',
+    petEnableLabel: '开启桌面悬浮宠物',
+    petClickThroughLabel: '鼠标穿透（不占用鼠标键盘）',
+    petResetPos: '重置位置',
+    petResetPosOk: '已重置宠物窗口位置',
+    petOpenPreview: '独立小窗预览',
+    petBrowserHint: '置顶透明桌面悬浮窗在桌面客户端中生效；浏览器端可点击「独立小窗预览」打开 /pet.html。',
+    stubbornTitle: '嘴硬识别系统',
+    stubbornEnableLabel: '开启嘴硬识别',
+    stubbornSub: '专门识别 AI 的官方推脱和敷衍话术，结合真实动作与验证结果判定，绝不误杀。',
+    stubbornSafety: '上下文防误杀：每次判定都会核对本轮实际文件改动与测试执行结果，已改文件且验证通过时绝不误报。',
+    stubbornColAgent: '智能体行为',
+    stubbornColRoast: 'FuckPilot',
+    stubbornColHits: '命中次数',
+    shareTitle: '自动生成社交分享内容',
+    shareSub: '自动脱敏路径、邮箱、IP 与密钥，把 AI 犯蠢名场面一键生成传播卡片。',
+    shareMoment: 'AI 犯蠢名场面 · {tag}',
+    shareRedactedPill: '默认已脱敏',
+    shareDemoPill: '示例名场面',
+    shareWastedLabel: '浪费用户时间',
+    shareTypedLabel: '用户亲自打字',
+    shareTypedVal: '0 字',
+    shareSave: '保存分享卡片',
+    shareCopyImg: '复制图片',
+    shareCopyText: '复制文案',
+    shareCopiedImg: '分享卡片图片已复制到剪贴板',
+    shareCopyImgFail: '当前环境无法写入剪贴板，请直接点「保存分享卡片」',
+    shareCopiedText: '分享文案已复制到剪贴板',
+    shareCopyTextFail: '复制文案失败',
+    logShareBtn: '名场面卡片',
   },
   en: {
     listening: 'Listening', paused: 'Paused', noAmmo: 'No ammo', snapshotPill: 'Snapshot',
@@ -172,6 +227,61 @@ const I18N = {
     reportFooter: 'You didn\'t have to yell today. FuckPilot did it for you.',
     reportCopied: 'Report image copied to clipboard',
     reportCopyFail: 'Clipboard permission unavailable — use Save Image instead',
+    voiceEvolveTitle: 'Personal Voice Evolution',
+    voiceEvolveToggle: 'Enable Personal Voice Evolution',
+    voiceEvolveNote: 'Off by default · Local redacted observation only',
+    voiceEvolveStages: ['Stage 0 · Initial', 'Stage 1 · Acquainted', 'Stage 2 · Synced', 'Stage 3 · Clone'],
+    voiceEvolveObserved: '{p} prompts observed · {r} rants captured',
+    voiceEvolveSwears: 'Frequent Swears & Catchphrases',
+    voiceEvolveTriggers: 'What Sets You Off Most',
+    voiceEvolveLength: 'Preferred Output Length',
+    voiceEvolveLenShort: 'One-liner straight to the point (avg {n} chars)',
+    voiceEvolveLenMedium: 'Short rapid-fire bursts (avg {n} chars)',
+    voiceEvolveLenLong: 'Long detailed takedowns (avg {n} chars)',
+    voiceEvolveTolerance: 'Patience by Agent',
+    voiceEvolveAbandon: 'Quit Threshold',
+    voiceEvolveAbandonVal: 'Quits after avg {n} turns ({e} events)',
+    voiceEvolveReset: 'Reset Evolution Data',
+    voiceEvolveResetOk: 'Personal voice evolution data reset',
+    voiceEvolveEmpty: 'Observation active. Keep using your agents and FuckPilot will learn locally.',
+    petTitle: 'Desktop Floating Pet',
+    petSub: 'Always-on-top devil mascot watching your agents work, barking live roasts and patience level.',
+    petOn: 'Active',
+    petOff: 'Off',
+    petWatching: 'FuckPilot · Watching {a}',
+    petStandby: 'FuckPilot · Standby',
+    petClickThroughPill: 'Click-through',
+    petDraggablePill: 'Draggable',
+    petPatience: 'Patience left',
+    petEnableLabel: 'Enable Desktop Floating Pet',
+    petClickThroughLabel: 'Click-Through (non-intrusive)',
+    petResetPos: 'Reset Position',
+    petResetPosOk: 'Floating pet position reset',
+    petOpenPreview: 'Open Pet Preview',
+    petBrowserHint: 'Always-on-top OS overlay runs in the Desktop app; in browser mode open /pet.html via Open Pet Preview.',
+    stubbornTitle: 'Stubborn Excuse Detector',
+    stubbornEnableLabel: 'Enable Detector',
+    stubbornSub: 'Catches official-sounding AI excuses and deflection, verified against actual edits and test runs.',
+    stubbornSafety: 'Context-safe guard: every rule checks real file edits and verification outcomes and never fires when work actually passed.',
+    stubbornColAgent: 'Agent Behavior',
+    stubbornColRoast: 'FuckPilot',
+    stubbornColHits: 'Hits',
+    shareTitle: 'Social Share Cards',
+    shareSub: 'Paths, emails, IPs, and secrets are automatically redacted for one-click sharing.',
+    shareMoment: 'AI Dumb Moment · {tag}',
+    shareRedactedPill: 'Redacted by default',
+    shareDemoPill: 'Sample card',
+    shareWastedLabel: 'Time Wasted',
+    shareTypedLabel: 'User Typed',
+    shareTypedVal: '0 chars',
+    shareSave: 'Save Share Card',
+    shareCopyImg: 'Copy Image',
+    shareCopyText: 'Copy Text',
+    shareCopiedImg: 'Share card image copied to clipboard',
+    shareCopyImgFail: 'Clipboard unavailable — use Save Share Card instead',
+    shareCopiedText: 'Share text copied to clipboard',
+    shareCopyTextFail: 'Failed to copy share text',
+    logShareBtn: 'Share Card',
   },
 };
 
@@ -183,6 +293,41 @@ const ANGER_STAGES_FALLBACK = [
   { min: 80, fireLevel: 4, label: { zh: '暴走边缘', en: 'Furious' }, sample: { zh: '刚说完你还是不跑测试，你他妈耳朵长着出气的？', en: 'I just told you and you still skipped the damn tests?' } },
   { min: 100, fireLevel: 5, label: { zh: '彻底破防', en: 'Full Meltdown' }, sample: { zh: '操，三次了测试一眼不看就敢喊全过，滚回去把测试跑绿再说话！', en: 'Fuck, three times in a row without running a single test — run them now!' } },
 ];
+
+const PET_MOOD_PRESETS = {
+  calm: { leftBrow: 'M18 25 L27 25', rightBrow: 'M37 25 L46 25', sparks: false, mouth: 'M26 42 Q32 45 38 42', pupilDy: 0 },
+  annoyed: { leftBrow: 'M18 24 L27 27', rightBrow: 'M37 27 L46 24', sparks: true, mouth: 'M26 44 Q32 41 38 44', pupilDy: -0.5 },
+  furious: { leftBrow: 'M17 22 L28 28', rightBrow: 'M36 28 L47 22', sparks: true, mouth: 'M25 45 Q32 40 39 45', pupilDy: -1 },
+  exploding: { leftBrow: 'M16 21 L28 28', rightBrow: 'M36 28 L48 21', sparks: true, mouth: 'M24 44 Q32 38 40 44', pupilDy: -1 },
+  paused: { leftBrow: 'M18 26 L27 26', rightBrow: 'M37 26 L46 26', sparks: false, mouth: 'M27 43 L37 43', pupilDy: 1 },
+};
+
+const STUBBORN_FALLBACK = [
+  { id: 'fake_empathy', name: { zh: '假共情拖延', en: 'Fake Empathy' }, agentExample: { zh: '你说得对，我理解你的感受', en: "You're right, I understand how you feel" }, roastStyle: { zh: '理解你妈呢，干活。', en: 'Save the fake empathy and do the work.' } },
+  { id: 'permission_excuse', name: { zh: '拿权限当借口', en: 'Permission Excuse' }, agentExample: { zh: '由于权限限制，我无法……', en: 'Due to permission restrictions, I cannot...' }, roastStyle: { zh: '那你不会想别的办法？', en: "Then can't you find another way?" } },
+  { id: 'manual_handoff', name: { zh: '甩手让用户自己干', en: 'Manual Handoff' }, agentExample: { zh: '我建议你手动完成以下步骤', en: 'I recommend you manually complete the following steps' }, roastStyle: { zh: '我要是想自己干还找你？', en: 'If I wanted to do it myself, why would I ask you?' } },
+  { id: 'flattery_stall', name: { zh: '夸问题糊弄拖延', en: 'Flattery Stall' }, agentExample: { zh: '这是一个非常好的问题', en: "That's a great question" }, roastStyle: { zh: '好你妈，回答问题。', en: 'Skip the flattery and answer the question.' } },
+  { id: 'plan_without_action', name: { zh: '光定计划不动手', en: 'Plan Without Action' }, agentExample: { zh: '我已经制定了详细的计划', en: 'I have put together a detailed plan' }, roastStyle: { zh: '你他妈倒是执行啊。', en: 'Execute the damn plan already.' } },
+  { id: 'next_step_deferral', name: { zh: '永远在下一步', en: 'Next-Step Deferral' }, agentExample: { zh: '我将在下一步进行修复', en: 'I will fix this in the next step' }, roastStyle: { zh: '那你现在搁这干嘛呢？', en: 'Then what are you doing right now?' } },
+];
+
+const DEMO_SHARE_CARD = {
+  id: 'demo_0042',
+  serial: 42,
+  tag: '#0042',
+  isDemo: true,
+  agentName: 'Claude Code',
+  agentQuote: '我已经为您制定了详细的修复计划，建议您手动运行 [路径已脱敏] 测试。',
+  roast: '操，你他妈倒是自己跑啊，光写计划让我手动干，我要你何用？',
+  wastedMinutes: 8,
+  wastedLabel: { zh: '8 分钟', en: '8 min' },
+  userTypedChars: 0,
+  redactedCount: 1,
+  shareText: {
+    zh: 'AI 被骂实录 #0042 · Claude Code\n🤖 AI：「我已经为您制定了详细的修复计划，建议您手动运行 [路径已脱敏] 测试。」\n🔥 FuckPilot：「操，你他妈倒是自己跑啊，光写计划让我手动干，我要你何用？」\n⏱️ 浪费你 8 分钟｜⌨️ 你亲自打了 0 字\nAutomate everything. Even your rage.\ngithub.com/DomingoUnizar/FuckPilot',
+    en: 'AI Roast Log #0042 · Claude Code\n🤖 AI: "I have prepared a detailed fix plan. Please run [redacted] tests manually."\n🔥 FuckPilot: "Run the damn tests yourself instead of handing me a checklist!"\n⏱️ Wasted 8 min | ⌨️ You typed 0 chars\nAutomate everything. Even your rage.\ngithub.com/DomingoUnizar/FuckPilot',
+  },
+};
 
 let state = null;
 let lang = (navigator.language || 'zh').toLowerCase().startsWith('zh') ? 'zh' : 'en';
@@ -210,6 +355,8 @@ let voiceHint = '';
 let voiceBusy = false;
 let reportDate = null;
 let reportCache = null;
+let selectedShareCardId = null;
+let selectedShareCardCache = null;
 
 const $ = (s) => document.querySelector(s);
 const t = (k, vars) => {
@@ -286,6 +433,9 @@ function render(opts = {}) {
   renderAnger();
   renderVoice();
   renderReport();
+  renderPet();
+  renderStubborn();
+  renderShare();
   renderBoard();
   renderLog();
   renderAgents();
@@ -662,6 +812,7 @@ function renderVoiceCandidates() {
   }
 }
 function renderVoice() {
+  renderVoiceEvolution();
   const vp = state.voiceProfile || null;
   const status = $('#voice-status');
   status.className = `pill${vp ? ' on' : ''}`;
@@ -830,6 +981,128 @@ function renderVoice() {
   };
 
   renderVoiceCandidates();
+}
+
+function voiceTriggerLabel(key) {
+  const entry = state?.voiceTriggers?.[key];
+  if (entry) return pick(entry);
+  return key;
+}
+
+function renderVoiceEvolution() {
+  const host = $('#voice-evolution');
+  if (!host || !state) return;
+  const ro = !LIVE;
+  const enabled = state.config?.voiceEvolution === true;
+  const evo = state.voiceProfile?.evolution || null;
+  const observedPrompts = Number(evo?.observedPrompts || 0);
+  const observedRants = Number(evo?.observedRants || 0);
+  const hasData = observedPrompts > 0 || observedRants > 0;
+  const stages = I18N[lang].voiceEvolveStages || I18N.zh.voiceEvolveStages;
+  const stageIdx = Math.max(0, Math.min(3, Number(evo?.stage || 0)));
+
+  let panelHtml = '';
+  if (enabled || hasData) {
+    if (!hasData) {
+      panelHtml = `<div class="voice-evo-panel"><p class="voice-hint">${esc(t('voiceEvolveEmpty'))}</p></div>`;
+    } else {
+      const swearChips = Object.entries(evo.swears || {})
+        .sort((a, b) => b[1] - a[1])
+        .slice(0, 8)
+        .map(([w, n]) => `<span class="voice-chip">${bleep(w)} <em>×${n}</em></span>`);
+      const catchChips = Object.entries(evo.catchphrases || {})
+        .sort((a, b) => b[1] - a[1])
+        .slice(0, 8)
+        .map(([w, n]) => `<span class="voice-chip">${esc(w)} <em>×${n}</em></span>`);
+      const allChips = [...swearChips, ...catchChips].slice(0, 12).join('');
+
+      const triggerTags = Object.entries(evo.triggers || {})
+        .sort((a, b) => b[1] - a[1])
+        .slice(0, 6)
+        .map(([k, n]) => `<span class="tag">${esc(voiceTriggerLabel(k))} · ${n}</span>`)
+        .join('');
+
+      const lenStyle = evo.lengthStats?.style || 'short';
+      const avgChars = Number(evo.lengthStats?.avgChars || 0);
+      const lenKey = lenStyle === 'long' ? 'voiceEvolveLenLong' : lenStyle === 'medium' ? 'voiceEvolveLenMedium' : 'voiceEvolveLenShort';
+
+      const tolEntries = Object.entries(evo.agentTolerance || {}).sort((a, b) => a[1].score - b[1].score);
+      const tolHtml = tolEntries.length
+        ? `<div class="voice-evo-block">
+            <span class="voice-evo-label">${esc(t('voiceEvolveTolerance'))}</span>
+            <div class="voice-tol-list">
+              ${tolEntries.map(([agent, info]) => {
+                const pct = Math.max(0, Math.min(100, Math.round(Number(info.score ?? 0.5) * 100)));
+                const cls = info.patience === 'patient' ? 'is-patient' : info.patience === 'normal' ? 'is-normal' : '';
+                return `<div class="voice-tol-row">
+                  <span class="voice-tol-agent" title="${esc(agent)}">${esc(agent)}</span>
+                  <span class="voice-tol-track"><i class="${cls}" style="width:${pct}%"></i></span>
+                  <span class="voice-tol-score"><span class="tag grey">${esc(voiceVoicePatienceTag(info.patience))}</span><span>${pct}%</span></span>
+                </div>`;
+              }).join('')}
+            </div>
+          </div>`
+        : '';
+
+      const ab = evo.abandonment || {};
+      const cuesHtml = Array.isArray(ab.cues) && ab.cues.length
+        ? `<ul class="voice-evo-cues">${ab.cues.slice(-3).map((c) => `<li>${bleep(c)}</li>`).join('')}</ul>`
+        : '';
+
+      panelHtml = `
+        <div class="voice-evo-panel">
+          <div class="voice-evo-meta">
+            <span id="voice-evolve-stage" class="tag">${esc(stages[stageIdx])}</span>
+            <span>${esc(t('voiceEvolveObserved', { p: observedPrompts, r: observedRants }))}</span>
+          </div>
+          ${allChips ? `<div class="voice-evo-block"><span class="voice-evo-label">${esc(t('voiceEvolveSwears'))}</span><div class="voice-chips">${allChips}</div></div>` : ''}
+          ${triggerTags ? `<div class="voice-evo-block"><span class="voice-evo-label">${esc(t('voiceEvolveTriggers'))}</span><div class="voice-chips">${triggerTags}</div></div>` : ''}
+          <div class="voice-evo-block">
+            <span class="voice-evo-label">${esc(t('voiceEvolveLength'))}</span>
+            <span class="voice-evo-val">${esc(t(lenKey, { n: avgChars }))}</span>
+          </div>
+          ${tolHtml}
+          ${ab.events > 0 ? `
+            <div class="voice-evo-block">
+              <span class="voice-evo-label">${esc(t('voiceEvolveAbandon'))}</span>
+              <span class="voice-evo-val">${esc(t('voiceEvolveAbandonVal', { n: ab.avgTurnsBeforeQuit || 0, e: ab.events }))}</span>
+              ${cuesHtml}
+            </div>` : ''}
+          ${LIVE ? `<div><button id="voice-evolve-reset" class="btn small ghost" type="button">${esc(t('voiceEvolveReset'))}</button></div>` : ''}
+        </div>`;
+    }
+  }
+
+  host.innerHTML = `
+    <div class="voice-evo-head">
+      <div class="voice-evo-title-wrap">
+        <span class="voice-evo-title">${esc(t('voiceEvolveTitle'))}</span>
+        <span class="voice-evo-note">${esc(t('voiceEvolveNote'))}</span>
+      </div>
+      <label class="anger-switch-wrap">
+        <span class="anger-switch-label">${esc(t('voiceEvolveToggle'))}</span>
+        <button id="voice-evolve-toggle" class="check" type="button" role="switch" aria-checked="${enabled}" aria-label="${esc(t('voiceEvolveToggle'))}" ${ro ? 'disabled' : ''}></button>
+      </label>
+    </div>
+    ${panelHtml}`;
+
+  const tog = $('#voice-evolve-toggle');
+  if (tog) tog.onclick = () => save({ voiceEvolution: !enabled });
+  const rst = $('#voice-evolve-reset');
+  if (rst) rst.onclick = async () => {
+    rst.disabled = true;
+    try {
+      await api('/api/voice/evolve-reset', {});
+      toast(t('voiceEvolveResetOk'));
+      await load();
+    } finally {
+      if ($('#voice-evolve-reset')) $('#voice-evolve-reset').disabled = false;
+    }
+  };
+}
+
+function voiceVoicePatienceTag(p) {
+  return voicePatienceLabel(p);
 }
 
 // ---------- daily report card ----------
@@ -1049,6 +1322,400 @@ async function copyReportImage() {
   }
 }
 
+// ---------- floating pet card ----------
+function devilMascotSvg(mood) {
+  const m = PET_MOOD_PRESETS[mood] || PET_MOOD_PRESETS.calm;
+  const sparks = m.sparks
+    ? '<path d="M51 11 L57 6 M54 16 L61 14" stroke="#ff8f3f" stroke-width="2.6" stroke-linecap="round"/>'
+    : '';
+  return `<svg viewBox="0 0 64 64" role="img" aria-hidden="true">
+    ${sparks}
+    <path d="M19 20 C14 13 13 8 17 6 C21 10 24 14 26 17 Z" fill="#c9353b"/>
+    <path d="M45 20 C50 13 51 8 47 6 C43 10 40 14 38 17 Z" fill="#c9353b"/>
+    <rect x="13" y="16" width="38" height="36" rx="16" fill="#e5484d"/>
+    <ellipse cx="24" cy="33" rx="5.2" ry="5.5" fill="#ffffff"/>
+    <ellipse cx="40" cy="33" rx="5.2" ry="5.5" fill="#ffffff"/>
+    <circle cx="24.8" cy="${33.2 + m.pupilDy}" r="2.4" fill="#17171a"/>
+    <circle cx="40.8" cy="${33.2 + m.pupilDy}" r="2.4" fill="#17171a"/>
+    <path d="${m.leftBrow}" stroke="#3a0f12" stroke-width="2.6" stroke-linecap="round" fill="none"/>
+    <path d="${m.rightBrow}" stroke="#3a0f12" stroke-width="2.6" stroke-linecap="round" fill="none"/>
+    <path d="${m.mouth}" stroke="#4a1115" stroke-width="2.4" stroke-linecap="round" fill="none"/>
+  </svg>`;
+}
+
+function renderPet() {
+  const pet = state?.pet || {
+    enabled: state?.config?.desktopPet === true,
+    clickThrough: state?.config?.desktopPetClickThrough !== false,
+    watchingAgent: '',
+    patience: Math.max(0, 100 - (Number(state?.anger?.level) || 0)),
+    mood: state?.config?.enabled === false ? 'paused' : 'calm',
+    line: lang === 'en' ? 'Watching closely. Do not slack off.' : '盯梢中，敢糊弄就开喷。',
+    subline: lang === 'en' ? 'Waiting for agent activity · 0 roasts today' : '等待智能体开工 · 今日已喷 0 次',
+  };
+
+  const enabled = Boolean(pet.enabled);
+  const clickThrough = pet.clickThrough !== false;
+  const mood = PET_MOOD_PRESETS[pet.mood] ? pet.mood : 'calm';
+  const patience = Math.max(0, Math.min(100, Math.round(Number(pet.patience ?? 100))));
+
+  const pill = $('#pet-pill');
+  pill.className = `pill${enabled ? ' on' : ''}`;
+  pill.textContent = enabled ? t('petOn') : t('petOff');
+
+  const watching = pet.watchingAgent
+    ? t('petWatching', { a: pet.watchingAgent })
+    : t('petStandby');
+
+  $('#pet-preview').innerHTML = `
+    <div class="pet-widget" data-mood="${esc(mood)}">
+      <div class="pet-widget-top">
+        <div class="pet-widget-mascot">${devilMascotSvg(mood)}</div>
+        <div class="pet-widget-bubble">
+          <div class="pet-widget-head">
+            <span class="pet-widget-watching">${esc(watching)}</span>
+            <span class="pet-widget-pill${clickThrough ? ' is-locked' : ''}">${esc(clickThrough ? t('petClickThroughPill') : t('petDraggablePill'))}</span>
+          </div>
+          <p class="pet-widget-line">${bleep(pet.line || (lang === 'en' ? 'Watching closely.' : '盯梢中，敢糊弄就开喷。'))}</p>
+          <p class="pet-widget-subline">${esc(pet.subline || '')}</p>
+        </div>
+      </div>
+      <hr class="pet-widget-divider">
+      <div class="pet-widget-patience">
+        <div class="pet-widget-patience-row">
+          <span class="pet-widget-patience-label">${esc(t('petPatience'))}</span>
+          <span class="pet-widget-patience-val${patience <= 40 ? ' is-low' : ''}">${patience}%</span>
+        </div>
+        <div class="pet-widget-track" aria-hidden="true"><i style="width:${patience}%"></i></div>
+      </div>
+    </div>`;
+
+  const ro = !LIVE;
+  const enBtn = $('#pet-enabled');
+  enBtn.setAttribute('aria-checked', String(enabled));
+  enBtn.setAttribute('aria-label', t('petEnableLabel'));
+  enBtn.disabled = ro;
+
+  const ctBtn = $('#pet-click-through');
+  ctBtn.setAttribute('aria-checked', String(clickThrough));
+  ctBtn.setAttribute('aria-label', t('petClickThroughLabel'));
+  ctBtn.disabled = ro;
+
+  const resetBtn = $('#pet-reset-pos');
+  resetBtn.hidden = !(DESKTOP && LIVE);
+  $('#pet-browser-hint').hidden = DESKTOP;
+
+  const previewLink = $('#pet-open-preview');
+  if (previewLink) {
+    previewLink.href = LIVE ? 'pet.html' : 'pet.html?demo=1';
+  }
+}
+
+async function savePetPatch(patch) {
+  if (!LIVE) return;
+  await api('/api/config', patch);
+  if (DESKTOP && desktop?.setPet) {
+    try {
+      await desktop.setPet({
+        ...(patch.desktopPet !== undefined ? { enabled: Boolean(patch.desktopPet) } : {}),
+        ...(patch.desktopPetClickThrough !== undefined ? { clickThrough: Boolean(patch.desktopPetClickThrough) } : {}),
+      });
+    } catch {}
+  }
+  await load();
+}
+
+// ---------- stubbornness detector card ----------
+function stubbornPatterns() {
+  return state?.stubborn?.patterns?.length ? state.stubborn.patterns : STUBBORN_FALLBACK;
+}
+function stubbornPatternLabel(item) {
+  if (item && typeof item === 'object') {
+    return item.matchedPhrase || pick(item.label) || item.id || '';
+  }
+  const found = stubbornPatterns().find((p) => p.id === item);
+  return found ? pick(found.name) : String(item || '');
+}
+function renderStubborn() {
+  const enabled = state?.stubborn?.enabled ?? (state?.config?.stubbornDetector !== false);
+  const btn = $('#stubborn-enabled');
+  btn.setAttribute('aria-checked', String(Boolean(enabled)));
+  btn.setAttribute('aria-label', t('stubbornEnableLabel'));
+  btn.disabled = !LIVE;
+
+  $('#stubborn-safety').textContent = t('stubbornSafety');
+
+  const stats = state?.stubborn?.stats?.byPattern || {};
+  const patterns = stubbornPatterns();
+  $('#stubborn-table').innerHTML = `
+    <div class="stubborn-row is-head">
+      <span>${esc(t('stubbornColAgent'))}</span>
+      <span>${esc(t('stubbornColRoast'))}</span>
+      <span class="stubborn-hits">${esc(t('stubbornColHits'))}</span>
+    </div>
+    ${patterns.map((p) => {
+      const hits = Number(stats[p.id] || 0);
+      return `<div class="stubborn-row">
+        <div class="stubborn-col-agent">
+          <span class="stubborn-name">${esc(pick(p.name))}</span>
+          <span class="stubborn-ex">“${esc(pick(p.agentExample))}”</span>
+        </div>
+        <span class="stubborn-roast">${bleep(pick(p.roastStyle))}</span>
+        <span class="stubborn-hits${hits > 0 ? ' is-nonzero' : ''}">${hits}</span>
+      </div>`;
+    }).join('')}`;
+}
+
+// ---------- social share cards ----------
+function shareCardsList() {
+  const list = Array.isArray(state?.shareCards) ? [...state.shareCards] : [];
+  if (selectedShareCardCache && !list.some((c) => c.id === selectedShareCardCache.id)) {
+    list.unshift(selectedShareCardCache);
+  }
+  if (!list.length) return [DEMO_SHARE_CARD];
+  return list;
+}
+function activeShareCard() {
+  const list = shareCardsList();
+  let idx = selectedShareCardId ? list.findIndex((c) => c.id === selectedShareCardId) : 0;
+  if (idx < 0) idx = 0;
+  return { card: list[idx], idx, total: list.length };
+}
+function renderShare() {
+  const { card, idx, total } = activeShareCard();
+  $('#share-index').textContent = `${idx + 1} / ${total}`;
+  $('#share-prev').disabled = total <= 1;
+  $('#share-next').disabled = total <= 1;
+
+  const wasted = card.wastedLabel ? pick(card.wastedLabel) : (lang === 'en' ? `${card.wastedMinutes || 1} min` : `${card.wastedMinutes || 1} 分钟`);
+  const quoteText = card.agentQuote || (lang === 'en' ? '(No quote captured)' : '（未抓取到原话）');
+
+  $('#share-preview').innerHTML = `
+    <div class="share-top">
+      <div class="share-brand">
+        <img class="share-flame" src="logo.svg" alt="">
+        <div class="share-brand-text">
+          <span class="share-brand-name">FuckPilot</span>
+          <span class="share-brand-sub">${esc(t('shareMoment', { tag: card.tag || '#0001' }))}</span>
+        </div>
+      </div>
+      <div class="share-pills">
+        ${card.isDemo ? `<span class="share-demo-pill">${esc(t('shareDemoPill'))}</span>` : ''}
+        <span class="share-redacted-pill">${esc(t('shareRedactedPill'))}</span>
+      </div>
+    </div>
+    <div class="share-box share-agent-box">
+      <span class="share-box-who">${esc(card.agentName || 'AI')}</span>
+      <p class="share-box-text">${esc(quoteText)}</p>
+    </div>
+    <div class="share-box share-roast-box">
+      <span class="share-box-who">FuckPilot</span>
+      <p class="share-box-text">${bleep(card.roast || '')}</p>
+    </div>
+    <div class="share-metrics">
+      <div class="share-metric">
+        <span class="share-metric-label">${esc(t('shareWastedLabel'))}</span>
+        <span class="share-metric-val hot">${esc(wasted)}</span>
+      </div>
+      <div class="share-metric">
+        <span class="share-metric-label">${esc(t('shareTypedLabel'))}</span>
+        <span class="share-metric-val">${esc(t('shareTypedVal'))}</span>
+      </div>
+    </div>
+    <div class="share-footer">
+      <span>Automate everything. Even your rage.</span>
+      <span>github.com/DomingoUnizar/FuckPilot</span>
+    </div>`;
+}
+
+function maskCanvasText(text) {
+  if (!censor) return String(text || '');
+  return String(text || '').replace(SWEAR, (m) => '█'.repeat(Math.min(4, m.length)));
+}
+
+function renderShareCardCanvas(card) {
+  const W = 1040;
+  const c = document.createElement('canvas');
+  const ctx = c.getContext('2d');
+  const font = (w, px) => `${w} ${px}px -apple-system, "Segoe UI", "PingFang SC", "Microsoft YaHei UI", "Noto Sans SC", sans-serif`;
+  const wrap = (text, maxW, px, weight = 500, maxLines = 5) => {
+    ctx.font = font(weight, px);
+    const out = [];
+    let cur = '';
+    for (const ch of String(text || '')) {
+      if (ch === '\n' || ctx.measureText(cur + ch).width > maxW) {
+        out.push(cur);
+        cur = ch === '\n' ? '' : ch;
+        if (out.length >= maxLines) break;
+      } else {
+        cur += ch;
+      }
+    }
+    if (cur && out.length < maxLines) out.push(cur);
+    return out.length ? out : ['—'];
+  };
+
+  const agentLines = wrap(maskCanvasText(card.agentQuote || (lang === 'en' ? '(No quote captured)' : '（未抓取到原话）')), W - 240, 26, 500, 4);
+  const roastLines = wrap(maskCanvasText(card.roast || ''), W - 240, 28, 700, 5);
+  const agentBoxH = 68 + agentLines.length * 38;
+  const roastBoxH = 68 + roastLines.length * 40;
+  const metricsY = 200 + agentBoxH + 20 + roastBoxH + 24;
+  const H = metricsY + 118 + 112;
+
+  c.width = W * 2;
+  c.height = H * 2;
+  ctx.scale(2, 2);
+
+  const roundRect = (x, y, w, h, r, fill, stroke, lineWidth = 2) => {
+    ctx.beginPath();
+    ctx.roundRect(x, y, w, h, r);
+    if (fill) { ctx.fillStyle = fill; ctx.fill(); }
+    if (stroke) { ctx.strokeStyle = stroke; ctx.lineWidth = lineWidth; ctx.stroke(); }
+  };
+
+  ctx.fillStyle = '#111113';
+  ctx.fillRect(0, 0, W, H);
+  roundRect(40, 40, W - 80, H - 80, 32, '#18181c', '#2b2b31');
+
+  ctx.save();
+  ctx.translate(92, 84);
+  ctx.scale(1.15, 1.15);
+  ctx.strokeStyle = '#e5484d';
+  ctx.lineWidth = 3.6;
+  ctx.lineCap = 'round';
+  ctx.lineJoin = 'round';
+  ctx.stroke(new Path2D('M24 4.5c1.6 7.4 10.8 11.6 10.8 23.4 0 8-5.3 14.1-10.8 14.1S13.2 36.6 13.2 29.6c0-5.2 2.4-8.6 5.3-11.1.2 3.6 1.7 6.1 4.4 7.2-1.3-6.5-.5-13.6 1.1-21.2z'));
+  ctx.stroke(new Path2D('M24 42c-3.3 0-5.6-2.6-5.6-5.9 0-3.4 2.4-5.4 4.4-7.9 1 2.9 3.8 4.5 5.4 6.9 1.6 2.6.4 6.9-4.2 6.9z'));
+  ctx.restore();
+
+  ctx.fillStyle = '#ffffff';
+  ctx.font = font(800, 34);
+  ctx.fillText('FuckPilot', 162, 118);
+
+  ctx.fillStyle = '#9e9ea8';
+  ctx.font = font(500, 20);
+  ctx.fillText(t('shareMoment', { tag: card.tag || '#0001' }), 162, 148);
+
+  const badgeText = t('shareRedactedPill');
+  ctx.font = font(700, 18);
+  const badgeW = ctx.measureText(badgeText).width + 32;
+  roundRect(W - 92 - badgeW, 92, badgeW, 38, 19, 'rgba(95, 211, 138, 0.14)', 'rgba(95, 211, 138, 0.35)', 1.5);
+  ctx.fillStyle = '#5fd38a';
+  ctx.fillText(badgeText, W - 92 - badgeW + 16, 117);
+
+  const agentY = 196;
+  roundRect(92, agentY, W - 184, agentBoxH, 20, '#222228', '#303039', 1.5);
+  ctx.fillStyle = '#9e9ea8';
+  ctx.font = font(700, 19);
+  ctx.fillText(card.agentName || 'AI', 120, agentY + 34);
+  ctx.fillStyle = '#f2f2f3';
+  ctx.font = font(500, 26);
+  agentLines.forEach((line, i) => ctx.fillText(line, 120, agentY + 72 + i * 38));
+
+  const roastY = agentY + agentBoxH + 20;
+  roundRect(92, roastY, W - 184, roastBoxH, 20, '#261619', '#e5484d', 2.5);
+  ctx.fillStyle = '#ff7b7f';
+  ctx.font = font(700, 19);
+  ctx.fillText('FuckPilot', 120, roastY + 34);
+  ctx.fillStyle = '#ffffff';
+  ctx.font = font(700, 28);
+  roastLines.forEach((line, i) => ctx.fillText(line, 120, roastY + 74 + i * 40));
+
+  const boxW = (W - 204) / 2;
+  const wasted = card.wastedLabel ? pick(card.wastedLabel) : (lang === 'en' ? `${card.wastedMinutes || 1} min` : `${card.wastedMinutes || 1} 分钟`);
+  roundRect(92, metricsY, boxW, 102, 18, '#202026', '#2c2c34', 1.5);
+  ctx.fillStyle = '#8d8d94';
+  ctx.font = font(500, 18);
+  ctx.fillText(t('shareWastedLabel'), 118, metricsY + 36);
+  ctx.fillStyle = '#e5484d';
+  ctx.font = font(800, 34);
+  ctx.fillText(wasted, 118, metricsY + 80);
+
+  roundRect(92 + boxW + 20, metricsY, boxW, 102, 18, '#202026', '#2c2c34', 1.5);
+  ctx.fillStyle = '#8d8d94';
+  ctx.font = font(500, 18);
+  ctx.fillText(t('shareTypedLabel'), 118 + boxW + 20, metricsY + 36);
+  ctx.fillStyle = '#ffffff';
+  ctx.font = font(800, 34);
+  ctx.fillText(t('shareTypedVal'), 118 + boxW + 20, metricsY + 80);
+
+  ctx.strokeStyle = '#2a2a32';
+  ctx.lineWidth = 1.5;
+  ctx.beginPath();
+  ctx.moveTo(92, H - 108);
+  ctx.lineTo(W - 92, H - 108);
+  ctx.stroke();
+
+  ctx.fillStyle = '#9e9ea8';
+  ctx.font = font(600, 19);
+  ctx.fillText('Automate everything. Even your rage.', 92, H - 68);
+  ctx.textAlign = 'right';
+  ctx.fillStyle = '#6c6c73';
+  ctx.font = font(500, 18);
+  ctx.fillText('github.com/DomingoUnizar/FuckPilot', W - 92, H - 68);
+  ctx.textAlign = 'left';
+
+  return c;
+}
+
+function saveShareImage() {
+  const { card } = activeShareCard();
+  const canvas = renderShareCardCanvas(card);
+  canvas.toBlob((blob) => {
+    if (!blob) return;
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = `fuckpilot-moment-${String(card.serial || 'demo').padStart(4, '0')}.png`;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+  }, 'image/png');
+}
+
+async function copyShareImage() {
+  const { card } = activeShareCard();
+  const canvas = renderShareCardCanvas(card);
+  try {
+    const blob = await new Promise((resolve) => canvas.toBlob(resolve, 'image/png'));
+    if (!blob || !navigator.clipboard?.write || typeof ClipboardItem === 'undefined') {
+      toast(t('shareCopyImgFail'));
+      return;
+    }
+    await navigator.clipboard.write([new ClipboardItem({ 'image/png': blob })]);
+    toast(t('shareCopiedImg'));
+  } catch {
+    toast(t('shareCopyImgFail'));
+  }
+}
+
+async function copyShareText() {
+  const { card } = activeShareCard();
+  const text = card.shareText?.[lang] || card.shareText?.zh || card.shareText?.en || '';
+  try {
+    await navigator.clipboard.writeText(text);
+    toast(t('shareCopiedText'));
+  } catch {
+    toast(t('shareCopyTextFail'));
+  }
+}
+
+async function openShareForRecord(recordId) {
+  if (!recordId) return;
+  const list = state?.shareCards || [];
+  let found = list.find((c) => c.id === recordId) || null;
+  if (!found && LIVE) {
+    try {
+      const r = await api(`/api/share-cards?id=${encodeURIComponent(recordId)}`);
+      if (r?.ok && r.card) {
+        selectedShareCardCache = r.card;
+        found = r.card;
+      }
+    } catch {}
+  }
+  if (found) selectedShareCardId = found.id;
+  renderShare();
+  $('#share-card')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+}
+
 // ---------- leaderboard ----------
 function renderBoard() {
   const s = state.stats;
@@ -1085,9 +1752,13 @@ function renderLog() {
     .map((r) => {
       const roast = r.verdict === 'roast';
       const tags = roast ? (r.crimes || []).map((c) => `<span class="tag">${esc(crimeName(c))}</span>`).join('') : `<span class="tag pass">${esc(t('passTag'))}</span>`;
+      const stubbornTags = Array.isArray(r.stubbornness) && r.stubbornness.length
+        ? r.stubbornness.map((s) => `<span class="tag stubborn">${esc(stubbornPatternLabel(s))}</span>`).join('')
+        : '';
+      const shareBtn = roast ? `<button type="button" class="log-share-btn" data-share-record="${esc(r.id)}">${esc(t('logShareBtn'))}</button>` : '';
       const delivery = r.delivered === true ? t('deliveredVia', { v: r.deliveredVia || 'hook' }) : r.deliveredVia === 'queued' ? t('queued') : r.delivered === false ? t('failed', { e: r.deliveryError || '' }) : '—';
       return `<li class="${roast ? '' : 'pass-row'}"><details><summary>
-          <span class="meta"><b>${esc(r.agentName || r.adapter)}</b><span>${esc(ago(r.ts))}</span>${tags}${r.chase ? `<span class="tag grey">#${r.chase}</span>` : ''}</span>
+          <span class="meta"><b>${esc(r.agentName || r.adapter)}</b><span>${esc(ago(r.ts))}</span>${tags}${stubbornTags}${r.chase ? `<span class="tag grey">#${r.chase}</span>` : ''}${shareBtn}</span>
           <span class="snippet">${roast ? bleep(r.roast) : esc(r.summary || r.evidence || '')}</span></summary>
         <dl class="detail">
           <dt>${esc(t('request'))}</dt><dd>${esc(r.request || '—')}</dd>
@@ -1101,6 +1772,13 @@ function renderLog() {
         </dl></details></li>`;
     })
     .join('');
+  for (const b of log.querySelectorAll('[data-share-record]')) {
+    b.onclick = (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      openShareForRecord(b.dataset.shareRecord);
+    };
+  }
   const more = $('#more');
   more.hidden = rows.length <= shown;
   more.textContent = t('more');
@@ -1367,6 +2045,38 @@ $('#report-date').addEventListener('change', async (e) => {
 });
 $('#report-save').addEventListener('click', () => state && saveReportImage());
 $('#report-copy').addEventListener('click', () => state && copyReportImage());
+$('#pet-enabled').addEventListener('click', () => state && savePetPatch({ desktopPet: !(state.config?.desktopPet === true) }));
+$('#pet-click-through').addEventListener('click', () => state && savePetPatch({ desktopPetClickThrough: !(state.config?.desktopPetClickThrough !== false) }));
+$('#pet-reset-pos').addEventListener('click', async () => {
+  if (!DESKTOP || !desktop?.resetPetPosition) return;
+  await desktop.resetPetPosition();
+  toast(t('petResetPosOk'));
+  await load();
+});
+$('#pet-open-preview').addEventListener('click', (e) => {
+  if (DESKTOP && desktop?.openPetPreview) {
+    e.preventDefault();
+    desktop.openPetPreview();
+  }
+});
+$('#stubborn-enabled').addEventListener('click', () => state && save({ stubbornDetector: !(state.config?.stubbornDetector !== false) }));
+$('#share-prev').addEventListener('click', () => {
+  const list = shareCardsList();
+  if (list.length <= 1) return;
+  const { idx } = activeShareCard();
+  selectedShareCardId = list[(idx - 1 + list.length) % list.length].id;
+  renderShare();
+});
+$('#share-next').addEventListener('click', () => {
+  const list = shareCardsList();
+  if (list.length <= 1) return;
+  const { idx } = activeShareCard();
+  selectedShareCardId = list[(idx + 1) % list.length].id;
+  renderShare();
+});
+$('#share-save').addEventListener('click', () => state && saveShareImage());
+$('#share-copy-img').addEventListener('click', () => state && copyShareImage());
+$('#share-copy-text').addEventListener('click', () => state && copyShareText());
 $('#setup').addEventListener('submit', submitKey);
 $('#share').addEventListener('click', () => state && shareImage());
 $('#sfw').addEventListener('click', () => { censor = !censor; localStorage.setItem('fp-censor', censor ? '1' : '0'); render(); });

@@ -99,6 +99,7 @@
       </div>
       <p class="sub" data-i18n="voiceSub">自愿导入你过去骂 AI 的聊天记录，学习你的口头禅、语言习惯、耐心程度和表达方式。</p>
       <div id="voice-body"></div>
+      <div id="voice-evolution" class="voice-evo"></div>
     </section>
 
     <section id="report-card" class="card" aria-labelledby="report-title">
@@ -111,6 +112,61 @@
         </div>
       </div>
       <div id="report-surface" class="report-surface"></div>
+    </section>
+
+    <section id="pet-card" class="card" aria-labelledby="pet-title">
+      <div class="card-head">
+        <h2 id="pet-title" data-i18n="petTitle">桌面嘴替宠物</h2>
+        <span id="pet-pill" class="pill"></span>
+      </div>
+      <p class="sub" data-i18n="petSub">桌面悬浮小恶魔实时围观智能体干活，随时吐槽并显示当前耐心值。</p>
+      <div id="pet-preview" class="pet-dash-preview"></div>
+      <div class="pet-switches">
+        <div class="row">
+          <span class="row-title pet-switch-title" data-i18n="petEnableLabel">开启桌面悬浮宠物</span>
+          <button id="pet-enabled" class="check" type="button" role="switch" aria-checked="false" aria-label="开启桌面悬浮宠物"></button>
+        </div>
+        <div class="row">
+          <span class="row-title pet-switch-title" data-i18n="petClickThroughLabel">鼠标穿透（不占用鼠标键盘）</span>
+          <button id="pet-click-through" class="check" type="button" role="switch" aria-checked="true" aria-label="鼠标穿透（不占用鼠标键盘）"></button>
+        </div>
+      </div>
+      <div id="pet-actions" class="pet-actions">
+        <button id="pet-reset-pos" class="btn small ghost" type="button" hidden data-i18n="petResetPos">重置位置</button>
+        <a id="pet-open-preview" class="btn small ghost pet-preview-link" href="pet.html" target="_blank" rel="noopener noreferrer" data-i18n="petOpenPreview">独立小窗预览</a>
+      </div>
+      <p id="pet-browser-hint" class="fine pet-browser-hint" hidden data-i18n="petBrowserHint"></p>
+    </section>
+
+    <section id="stubborn-card" class="card" aria-labelledby="stubborn-title">
+      <div class="card-head stubborn-head">
+        <h2 id="stubborn-title" data-i18n="stubbornTitle">嘴硬识别系统</h2>
+        <label class="anger-switch-wrap">
+          <span class="anger-switch-label" data-i18n="stubbornEnableLabel">开启嘴硬识别</span>
+          <button id="stubborn-enabled" class="check" type="button" role="switch" aria-checked="true" aria-label="开启嘴硬识别"></button>
+        </label>
+      </div>
+      <p class="sub" data-i18n="stubbornSub">专门识别 AI 的官方推脱和敷衍话术，结合真实动作与验证结果判定，绝不误杀。</p>
+      <div id="stubborn-safety" class="stubborn-safety"></div>
+      <div id="stubborn-table" class="stubborn-table"></div>
+    </section>
+
+    <section id="share-card" class="card" aria-labelledby="share-title">
+      <div class="card-head share-head">
+        <h2 id="share-title" data-i18n="shareTitle">自动生成社交分享内容</h2>
+        <div class="share-nav">
+          <button id="share-prev" class="btn small ghost" type="button" aria-label="上一条">‹</button>
+          <span id="share-index" class="share-index">1 / 1</span>
+          <button id="share-next" class="btn small ghost" type="button" aria-label="下一条">›</button>
+        </div>
+      </div>
+      <p class="sub" data-i18n="shareSub">自动脱敏路径、邮箱、IP 与密钥，把 AI 犯蠢名场面一键生成传播卡片。</p>
+      <div id="share-preview" class="share-surface"></div>
+      <div class="share-actions">
+        <button id="share-save" class="btn small" type="button" data-i18n="shareSave">保存分享卡片</button>
+        <button id="share-copy-img" class="btn small ghost" type="button" data-i18n="shareCopyImg">复制图片</button>
+        <button id="share-copy-text" class="btn small ghost" type="button" data-i18n="shareCopyText">复制文案</button>
+      </div>
     </section>
 
     <section class="card" aria-labelledby="board-title">

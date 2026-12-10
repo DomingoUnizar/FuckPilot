@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { app, BrowserWindow, globalShortcut, ipcMain, Notification, shell } from 'electron';
+import { app, BrowserWindow, globalShortcut, ipcMain, Notification, screen, shell } from 'electron';
 import {
   bootstrapDesktop,
   getAutostartState,
@@ -11,6 +11,7 @@ import {
   setAutostart,
 } from './bootstrap.mjs';
 import { createTray } from './tray.mjs';
+import { createPetController } from './pet.mjs';
 import { checkForUpdates, downloadAndApplyUpdate } from './updater.mjs';
 import { performDesktopUninstall } from './uninstall.mjs';
 
@@ -49,6 +50,8 @@ if (!allowMulti && !app.requestSingleInstanceLock()) {
 }
 
 let mainWindow = null;
+let petPreviewWindow = null;
+let petCtrl = null;
 let trayCtrl = null;
 let srv = null;
 let isQuitting = false;
@@ -94,6 +97,12 @@ async function closeServer() {
 }
 
 app.on('will-quit', async () => {
+  try {
+    petCtrl?.destroy();
+  } catch {}
+  try {
+    if (petPreviewWindow && !petPreviewWindow.isDestroyed()) petPreviewWindow.destroy();
+  } catch {}
   try {
     trayCtrl?.destroy();
   } catch {}
@@ -151,10 +160,19 @@ async function main() {
     },
     onStateChange: () => {
       trayCtrl?.refresh();
+      if (!isSmokeTest) petCtrl?.sync();
     },
   });
 
   const dashboardOrigin = `http://127.0.0.1:${srv.port}`;
+
+  petCtrl = createPetController({
+    BrowserWindow,
+    screen,
+    dashboardOrigin,
+    getConfig: loadConfig,
+    saveConfig,
+  });
 
   const getTrayState = () => {
     const cfg = loadConfig();
@@ -244,6 +262,20 @@ async function main() {
         showDashboard();
       },
       onRescan: rescanAdapters,
+      onTogglePet: (enabled) => {
+        saveConfig({ desktopPet: Boolean(enabled) });
+        if (!isSmokeTest) petCtrl?.sync();
+        trayCtrl?.refresh();
+      },
+      onTogglePetClickThrough: (clickThrough) => {
+        saveConfig({ desktopPetClickThrough: Boolean(clickThrough) });
+        if (!isSmokeTest) petCtrl?.sync();
+        trayCtrl?.refresh();
+      },
+      onResetPetPosition: () => {
+        petCtrl?.resetPosition();
+        trayCtrl?.refresh();
+      },
       onQuit: () => {
         isQuitting = true;
         app.quit();
@@ -319,6 +351,7 @@ async function main() {
     updateState,
     coreDir,
     dataDir: fpPaths().home,
+    pet: petCtrl?.getStatus?.() || null,
   }));
 
   ipcMain.handle('fp:set-autostart', async (_event, enabled) => {
@@ -414,6 +447,55 @@ async function main() {
     return { ok: true };
   });
 
+  ipcMain.handle('fp:set-pet', (_event, opts = {}) => {
+    const patch = {};
+    if (opts && typeof opts.enabled === 'boolean') patch.desktopPet = opts.enabled;
+    if (opts && typeof opts.clickThrough === 'boolean') patch.desktopPetClickThrough = opts.clickThrough;
+    if (Object.keys(patch).length) saveConfig(patch);
+    if (!isSmokeTest) petCtrl?.sync();
+    trayCtrl?.refresh();
+    return { ok: true, pet: petCtrl?.getStatus?.() || null };
+  });
+
+  ipcMain.handle('fp:reset-pet-position', () => {
+    const position = petCtrl?.resetPosition?.() || null;
+    trayCtrl?.refresh();
+    return { ok: true, position, pet: petCtrl?.getStatus?.() || null };
+  });
+
+  ipcMain.handle('fp:open-pet-preview', async () => {
+    if (petPreviewWindow && !petPreviewWindow.isDestroyed()) {
+      petPreviewWindow.focus();
+      return { ok: true };
+    }
+    petPreviewWindow = new BrowserWindow({
+      width: 454,
+      height: 224,
+      resizable: false,
+      title: 'FuckPilot Pet',
+      icon: resolveWindowIcon(),
+      backgroundColor: '#111113',
+      webPreferences: {
+        contextIsolation: true,
+        nodeIntegration: false,
+        sandbox: true,
+      },
+    });
+    petPreviewWindow.setMenuBarVisibility?.(false);
+    petPreviewWindow.webContents.on('will-navigate', (event, targetUrl) => {
+      try {
+        const u = new URL(targetUrl);
+        if (u.origin !== dashboardOrigin) event.preventDefault();
+      } catch {
+        event.preventDefault();
+      }
+    });
+    petPreviewWindow.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
+    petPreviewWindow.on('closed', () => { petPreviewWindow = null; });
+    await petPreviewWindow.loadURL(`${dashboardOrigin}/pet.html`);
+    return { ok: true };
+  });
+
   const loaded = new Promise((resolve) => {
     mainWindow.webContents.once('did-finish-load', resolve);
   });
@@ -430,10 +512,13 @@ async function main() {
       pingOk = pingRes.ok;
     } catch {}
 
+    const petReady = Boolean(petCtrl && typeof petCtrl.getStatus === 'function' && petCtrl.getStatus());
+
     const report = {
-      ok: Boolean(preloadOk && pingOk),
+      ok: Boolean(preloadOk && pingOk && petReady),
       preloadOk: Boolean(preloadOk),
       pingOk,
+      petReady,
       trayCreated,
       autostartRegistered: getAutostartState({ app, desktopExecutable }),
       port: srv.port,
@@ -448,6 +533,12 @@ async function main() {
 
     isQuitting = true;
     try {
+      petCtrl?.destroy();
+    } catch {}
+    try {
+      if (petPreviewWindow && !petPreviewWindow.isDestroyed()) petPreviewWindow.destroy();
+    } catch {}
+    try {
       if (mainWindow && !mainWindow.isDestroyed()) mainWindow.destroy();
     } catch {}
     try {
@@ -460,6 +551,8 @@ async function main() {
     app.exit(report.ok ? 0 : 1);
     return;
   }
+
+  petCtrl?.sync();
 
   if (loadConfig().autoCheckUpdates !== false) {
     setTimeout(() => {

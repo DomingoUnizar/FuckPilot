@@ -92,6 +92,10 @@ After the roast, **Claude Code** replied "The CLAUDE.md in this project explicit
 - **Rage receipt & Daily Rage Report.** Today's roasts, characters saved, and a per-agent leaderboard card ready to download as a PNG or copy to clipboard, alongside all-time stats.
 - **Progressive Anger Meter.** Optionally ramp fire gradually as an agent keeps screwing up instead of going 5/5 on the first mistake, cooling down over time and on clean turns, with an interactive simulator in the dashboard.
 - **Personal Voice Persona.** Optionally import past AI rants (or pick from local logs with redaction preview) so FuckPilot learns your catchphrases, habits, and patience level as your own `personal` persona.
+- **Desktop Floating Pet.** Optional translucent `alwaysOnTop` mascot showing who FuckPilot is watching, the live roast bubble, and remaining patience; defaults to click-through so it never steals your mouse or keyboard.
+- **Context-Aware Stubbornness Detector.** Flags classic stalling and deflection tropes ("You're right", "Due to permissions", "Do it manually", "Great question", "I made a plan", "Next step") strictly combined with turn context (actual edits, test runs, and user intent) so real completed work never triggers false roasts.
+- **Auto-Generated Social Share Cards.** Turns highlight roasts into numbered moment cards (`#0001`+) with paths, emails, IPs, phones, URLs, and secrets automatically redacted before saving as 2x PNGs or copying text.
+- **Opt-In Personal Voice Evolution.** Off by default; when enabled, privately observes your own prompts locally (scrubbed) to learn your catchphrases and swears, top triggers, length style, per-agent patience tolerance, and quit threshold.
 - **Fire level 1-5, 10+1 personas** if you want it gentler: Snarky, Passive-Aggressive, Grumpy Senior, Mind Games, Drill Sergeant, Hell's Chef, plus your own My Voice.
 
 Works with Claude Code, Codex (CLI, IDE, desktop app), ChatGPT Work local threads, Antigravity, and ChatGPT / Claude in the browser.

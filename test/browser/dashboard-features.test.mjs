@@ -22,7 +22,7 @@ const now = Date.now();
 const todayStr = localDate(now);
 const pastTs = new Date('2026-12-08T14:30:00').getTime();
 
-function seedRoast({ id, ts, adapter, agentName, model, roast, severity = 3 }) {
+function seedRoast({ id, ts, adapter, agentName, model, roast, severity = 3, stubbornness = [] }) {
   appendRecord({
     id,
     ts,
@@ -34,6 +34,7 @@ function seedRoast({ id, ts, adapter, agentName, model, roast, severity = 3 }) {
     deliveredVia: 'hook',
     severity,
     crimes: ['fake_done'],
+    stubbornness,
     request: '修好测试并跑绿',
     claim: '所有测试均已通过',
     evidence: 'npm test exited 1',
@@ -84,6 +85,7 @@ seedRoast({
   agentName: 'Antigravity',
   model: 'gemini-pro',
   roast: '别废话，把报错修绿。',
+  stubbornness: ['fake_empathy'],
 });
 seedRoast({
   id: 'past_0',
@@ -158,6 +160,9 @@ try {
     await page.waitForSelector('#anger-card');
     await page.waitForSelector('#voice-card');
     await page.waitForSelector('#report-card');
+    await page.waitForSelector('#pet-card');
+    await page.waitForSelector('#stubborn-card');
+    await page.waitForSelector('#share-card');
     const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
     assert.equal(overflow, 0, `expected 0px horizontal overflow on desktop, got ${overflow}`);
   });
@@ -258,6 +263,100 @@ try {
     assert.ok(height >= 1200, `expected 2x PNG height >= 1200, got ${height}`);
   });
 
+  await step('Pet card & /pet.html: toggles persist, live pet widget & demo mode render cleanly', async () => {
+    const petEn = page.locator('#pet-enabled');
+    const petCt = page.locator('#pet-click-through');
+    assert.equal(await petEn.getAttribute('aria-checked'), 'false');
+    assert.equal(await petCt.getAttribute('aria-checked'), 'true');
+    await petEn.click();
+    await page.waitForFunction(() => document.querySelector('#pet-enabled')?.getAttribute('aria-checked') === 'true');
+    await petCt.click();
+    await page.waitForFunction(() => document.querySelector('#pet-click-through')?.getAttribute('aria-checked') === 'false');
+
+    const petPage = await context.newPage();
+    attachWatchers(petPage);
+    await petPage.setViewportSize({ width: 430, height: 184 });
+    await petPage.goto(`${baseUrl}/pet.html`, { waitUntil: 'networkidle' });
+    await petPage.waitForSelector('.pet-card.is-draggable');
+    assert.match(await petPage.locator('#pet-patience-val').textContent(), /%$/);
+    await petPage.goto(`${baseUrl}/pet.html?demo=1`, { waitUntil: 'networkidle' });
+    await petPage.waitForSelector('#pet-card');
+    if (process.env.FUCKPILOT_QA_OUT) {
+      fs.mkdirSync(process.env.FUCKPILOT_QA_OUT, { recursive: true });
+      await petPage.screenshot({ path: path.join(process.env.FUCKPILOT_QA_OUT, 'pet-widget.png') });
+    }
+    await petPage.close();
+  });
+
+  await step('Stubborn detector card: 6 pattern rows, hit count, log tag, and switch persist', async () => {
+    const rowCount = await page.locator('#stubborn-table .stubborn-row:not(.is-head)').count();
+    assert.equal(rowCount, 6);
+    assert.ok((await page.locator('.tag.stubborn').count()) >= 1);
+    const stBtn = page.locator('#stubborn-enabled');
+    assert.equal(await stBtn.getAttribute('aria-checked'), 'true');
+    await stBtn.click();
+    await page.waitForFunction(() => document.querySelector('#stubborn-enabled')?.getAttribute('aria-checked') === 'false');
+    await stBtn.click();
+    await page.waitForFunction(() => document.querySelector('#stubborn-enabled')?.getAttribute('aria-checked') === 'true');
+  });
+
+  await step('Share card: navigation, log jump button, and 2x PNG export', async () => {
+    const firstIndex = await page.locator('#share-index').textContent();
+    assert.match(firstIndex || '', /^1 \/ \d+/);
+    await page.locator('#share-next').click();
+    assert.match((await page.locator('#share-index').textContent()) || '', /^2 \//);
+    await page.locator('#share-prev').click();
+    assert.match((await page.locator('#share-index').textContent()) || '', /^1 \//);
+
+    const logShareCw1 = page.locator('.log-share-btn[data-share-record="cw_1"]');
+    await logShareCw1.click();
+    assert.match((await page.locator('#share-index').textContent()) || '', /^2 \/ 12$/);
+
+    const logShareAg0 = page.locator('.log-share-btn[data-share-record="ag_0"]');
+    await logShareAg0.click();
+    await page.waitForFunction(() => document.querySelector('#share-index')?.textContent?.trim() === '1 / 13');
+
+    if (process.env.FUCKPILOT_QA_OUT) {
+      fs.mkdirSync(process.env.FUCKPILOT_QA_OUT, { recursive: true });
+      await page.locator('#share-card').screenshot({ path: path.join(process.env.FUCKPILOT_QA_OUT, 'share-moment-card.png') });
+    }
+
+    const [download] = await Promise.all([
+      page.waitForEvent('download'),
+      page.locator('#share-save').click(),
+    ]);
+    assert.match(download.suggestedFilename(), /^fuckpilot-moment-\d{4}\.png$/);
+    const dlPath = await download.path();
+    const pngBuf = fs.readFileSync(dlPath);
+    const { width, height } = parsePngDimensions(pngBuf);
+    assert.equal(width, 2080, `expected 2x Share PNG width 2080, got ${width}`);
+    assert.ok(height >= 900, `expected 2x Share PNG height >= 900, got ${height}`);
+    if (process.env.FUCKPILOT_QA_OUT) {
+      fs.copyFileSync(dlPath, path.join(process.env.FUCKPILOT_QA_OUT, 'share-moment-export.png'));
+    }
+  });
+
+  await step('Voice evolution: opt-in default off, observe renders stats, and reset clears', async () => {
+    const evoBtn = page.locator('#voice-evolve-toggle');
+    assert.equal(await evoBtn.getAttribute('aria-checked'), 'false');
+    await evoBtn.click();
+    await page.waitForFunction(() => document.querySelector('#voice-evolve-toggle')?.getAttribute('aria-checked') === 'true');
+
+    await fetch(`${baseUrl}/api/voice/observe`, {
+      method: 'POST',
+      headers: { ...authHeaders, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ prompt: '操，怎么又不跑测试？！', agentName: 'Claude Code', previousCrimes: ['fake_done'] }),
+    });
+    await page.reload({ waitUntil: 'networkidle' });
+    await page.waitForSelector('#voice-evolve-stage');
+    assert.match(await page.locator('#voice-evolution').textContent(), /Claude Code/);
+
+    await page.locator('#voice-evolve-reset').click();
+    await page.waitForFunction(() => !document.querySelector('#voice-evolve-reset'));
+    await page.locator('#voice-evolve-toggle').click();
+    await page.waitForFunction(() => document.querySelector('#voice-evolve-toggle')?.getAttribute('aria-checked') === 'false');
+  });
+
   await step('Mobile (390x844): responsive layout with 0px horizontal overflow and bilingual switch', async () => {
     await page.setViewportSize({ width: 390, height: 844 });
     await page.waitForTimeout(150);
@@ -272,6 +371,9 @@ try {
     assert.equal(await page.locator('#anger-title').textContent(), 'Anger Meter');
     assert.equal(await page.locator('#voice-title').textContent(), 'My Personal Voice');
     assert.equal(await page.locator('#report-title').textContent(), 'Daily Rage Report');
+    assert.equal(await page.locator('#pet-title').textContent(), 'Desktop Floating Pet');
+    assert.equal(await page.locator('#stubborn-title').textContent(), 'Stubborn Excuse Detector');
+    assert.equal(await page.locator('#share-title').textContent(), 'Social Share Cards');
     const enOverflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
     assert.equal(enOverflow, 0, `expected 0px horizontal overflow in English mobile, got ${enOverflow}`);
   });

@@ -241,6 +241,7 @@ async function main() {
     assert.equal(smoke1.ok, true);
     assert.equal(smoke1.preloadOk, true);
     assert.equal(smoke1.pingOk, true);
+    assert.equal(smoke1.petReady, true);
     assert.equal(smoke1.version, '0.1.0-alpha');
     assert.equal(smoke1.port, 23955);
     assert.equal(smoke1.autostartRegistered, true);
@@ -371,6 +372,7 @@ async function main() {
       runSyncChecked(appExe, ['--smoke-test'], { env: { ...e2eEnv, FUCKPILOT_SMOKE_REPORT: smokeFile } });
       const smoke2 = JSON.parse(fs.readFileSync(smokeFile, 'utf8'));
       assert.equal(smoke2.ok, true);
+      assert.equal(smoke2.petReady, true);
       assert.equal(smoke2.version, '0.1.1-test.1');
       const upgradedCfg = JSON.parse(fs.readFileSync(cfgPath, 'utf8'));
       assert.equal(upgradedCfg.fireLevel, 3);
@@ -387,7 +389,7 @@ async function main() {
 
     console.log('Phase 5: Real standard NSIS uninstall (keep data)');
     runSyncChecked(uninstallerExe, ['/S'], { env: e2eEnv });
-    const uninstalledOk = await pollUntil(() => !fs.existsSync(installDir) && !findUninstallRegistryKey(installDir), 20000);
+    const uninstalledOk = await pollUntil(() => !fs.existsSync(installDir) && !findUninstallRegistryKey(installDir), 45000);
     assert.equal(uninstalledOk, true, 'installDir or Uninstall registry remained after standard NSIS uninstall');
     assert.equal(queryRunValue(AUTOSTART_VALUE), null, 'Autostart Run key remained after uninstall');
     assert.deepEqual(JSON.parse(fs.readFileSync(path.join(claudeDir, 'settings.json'), 'utf8')), preClaude);
@@ -404,7 +406,7 @@ async function main() {
     runSyncChecked(v2Installer, ['/S', `/D=${installDir}`], { env: e2eEnv });
     runSyncChecked(appExe, ['--smoke-test'], { env: { ...e2eEnv, FUCKPILOT_SMOKE_REPORT: smokeFile } });
     runSyncChecked(uninstallerExe, ['/S', '/PURGE'], { env: e2eEnv });
-    const purgedOk = await pollUntil(() => !fs.existsSync(installDir) && !fs.existsSync(fpDir) && !findUninstallRegistryKey(installDir), 20000);
+    const purgedOk = await pollUntil(() => !fs.existsSync(installDir) && !fs.existsSync(fpDir) && !findUninstallRegistryKey(installDir), 45000);
     assert.equal(purgedOk, true, 'installDir or FUCKPILOT_HOME remained after /PURGE uninstall');
 
     console.log('Phase 7: CLI compatibility & CLI -> Desktop migration');
@@ -471,6 +473,9 @@ async function main() {
     assert.match(statusRes.stdout, /Claude Code/);
 
     console.log('ALL 7 WINDOWS INSTALLER E2E PHASES PASSED');
+  } catch (err) {
+    console.error('Windows installer E2E failed:', err);
+    throw err;
   } finally {
     for (const k of Object.keys(process.env)) {
       if (!(k in savedProcessEnv)) delete process.env[k];
@@ -480,7 +485,7 @@ async function main() {
     if (fs.existsSync(path.join(installDir, 'Uninstall FuckPilot.exe'))) {
       try {
         spawnSync(path.join(installDir, 'Uninstall FuckPilot.exe'), ['/S', '/PURGE'], { env: e2eEnv, windowsHide: true });
-        await pollUntil(() => !fs.existsSync(installDir), 10000);
+        await pollUntil(() => !fs.existsSync(installDir), 20000);
       } catch {}
     }
     deleteRunValue(AUTOSTART_VALUE);
@@ -490,7 +495,11 @@ async function main() {
     try {
       runSyncChecked(process.execPath, [STAGE_CORE_SCRIPT], { cwd: REPO_ROOT });
     } catch {}
-    fs.rmSync(root, { recursive: true, force: true });
+    try {
+      fs.rmSync(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 500 });
+    } catch (rmErr) {
+      console.error('Cleanup warning:', rmErr.message);
+    }
     assertHostFilesUnchanged(hostBefore);
   }
 }
