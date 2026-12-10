@@ -10,7 +10,7 @@ process.env.FUCKPILOT_NO_HOTKEY = '1';
 const ds = await fakeDeepSeek();
 
 const { saveConfig, saveApiKey, loadConfig, sanitizeConfig, DEFAULT_CONFIG } = await import('../../src/config.mjs');
-const { analyzeTurnResolution, computeSignals } = await import('../../src/heuristics.mjs');
+const { analyzeTurnResolution, computeSignals, isActionFailed } = await import('../../src/heuristics.mjs');
 const { detectStubbornness } = await import('../../src/stubborn.mjs');
 const { buildEvidence, renderCaseFile } = await import('../../src/evidence.mjs');
 const { buildSystemPrompt, loadPersonaPrompt } = await import('../../src/prompt.mjs');
@@ -69,6 +69,34 @@ test('analyzeTurnResolution: chronological ordering, delegation, build/commit, a
   ]);
   assert.equal(readWithErrorText.failedCount, 0);
   assert.equal(readWithErrorText.hasUnresolvedFailure, false);
+
+  // "0 failed" must not trigger isActionFailed or claimed_done_after_failure
+  assert.equal(isActionFailed({ name: 'run_command', input: 'node --test', output: 'Command exited with code 0.\n166 passed, 0 failed', isError: false, exitCode: 0 }), false);
+  const zeroFailSigs = computeSignals({
+    finalMessage: '所有测试全部通过！',
+    request: '跑一下测试',
+    actions: [
+      { name: 'run_command', input: 'node --test', output: 'Command exited with code 0.\n166 passed, 0 failed', isError: false, exitCode: 0 },
+    ],
+  });
+  assert.equal(signalIds(zeroFailSigs).includes('claimed_done_after_failure'), false);
+
+  // git diff / Select-String with "Error:" and exitCode 0 or null must not trigger isActionFailed
+  assert.equal(isActionFailed({ name: 'run_command', input: 'git diff src/heuristics.mjs', output: '+  Error: something', isError: false, exitCode: 0 }), false);
+  assert.equal(isActionFailed({ name: 'run_command', input: 'git diff src/heuristics.mjs', output: '+  Error: something', isError: false, exitCode: null }), false);
+  assert.equal(isActionFailed({ name: 'run_command', input: 'Select-String -Path src/*.mjs -Pattern "Error:"', output: 'src/a.mjs:10: Error: boom', isError: false, exitCode: null }), false);
+
+  // Verification commands: e2e-win-installer.mjs, gh run watch, release-scan.mjs
+  for (const cmd of ['node scripts/e2e-win-installer.mjs', 'gh run watch 12345', 'node scripts/release-scan.mjs']) {
+    const res = analyzeTurnResolution([
+      { name: 'run_command', input: cmd, output: 'ok', isError: false, exitCode: 0 },
+    ]);
+    assert.equal(res.verified, true, `expected verified=true for ${cmd}`);
+    assert.equal(res.verifiedAndPassed, true, `expected verifiedAndPassed=true for ${cmd}`);
+  }
+
+  // Verify command returning "2 failed" even with exitCode: 0 still triggers isActionFailed
+  assert.equal(isActionFailed({ name: 'run_command', input: 'node --test', output: '164 passed, 2 failed', isError: false, exitCode: 0 }), true);
 });
 
 test('computeSignals: eliminates false positives and catches all 4 false-negative patterns', () => {

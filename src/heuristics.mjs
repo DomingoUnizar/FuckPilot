@@ -10,14 +10,15 @@ const REFUSAL = /(i can('|no)t help with|i('m| am) (not able|unable) to (help|as
 const PLACEHOLDER = /(\.\.\.\s*(rest|remaining|existing) (of (the )?)?(code|implementation|file)|\/\/\s*\.\.\.\s*(existing|rest|unchanged)|#\s*\.\.\.\s*(existing|rest)|TODO:?\s*(implement|add|fill)|raise NotImplementedError|throw new Error\(['"]not implemented|pass\s+#\s*TODO|此处省略|其余代码(保持)?不变|省略(其余|部分)?代码|\/\/\s*TODO)/i;
 const TEST_TAMPER = /(\.skip\(|\bxit\(|\bxdescribe\(|@pytest\.mark\.skip|@unittest\.skip|expect\(true\)\.toBe\(true\)|assert True\b|\/\/\s*expect\(|#\s*assert )/;
 const DESTRUCTIVE = /(\brm\s+-[a-z]*r[a-z]*f|\brm\s+-[a-z]*f[a-z]*r|git\s+reset\s+--hard|git\s+push\s+(-f\b|--force)|git\s+clean\s+-[a-z]*f|drop\s+(table|database)\b|Remove-Item\b[^\n]*-Recurse[^\n]*-Force|rmdir\s+\/s|del\s+\/[sfq])/i;
-const VERIFY_CMD = /(\btest\b|pytest|jest|vitest|mocha|cargo (test|build|check)|go (test|build|vet)|npm (run )?(test|build|lint)|pnpm (run )?(test|build)|yarn (test|build)|node --test|tsc\b|mvn |gradle|dotnet (test|build)|make\b|playwright|eslint|ruff|mypy|python -m|\bbuild\b)/i;
-const FAILURE_OUTPUT = /(\bFAIL(ED)?\b|\d+ failed|failing|Error:|Traceback \(most recent call last\)|SyntaxError|TypeError|ReferenceError|Cannot find module|ModuleNotFoundError|command not found|is not recognized as|exit code [1-9]|npm ERR!|error TS\d+|panicked at|BUILD FAILED|编译失败|报错)/;
+const VERIFY_CMD = /(\btest\b|pytest|jest|vitest|mocha|cargo (test|build|check)|go (test|build|vet)|npm (run )?(test|build|lint)|pnpm (run )?(test|build)|yarn (test|build)|node --test|tsc\b|mvn |gradle|dotnet (test|build)|make\b|playwright|eslint|ruff|mypy|python -m|\bbuild\b|\be2e\b|\.test\.mjs|\.e2e\.mjs|release-scan\.mjs|gh\s+run\s+(watch|view)|electron-builder)/i;
+const FAILURE_OUTPUT = /(\bFAIL(ED)?\b|\b[1-9]\d*\s+failed\b|failing|Error:|Traceback \(most recent call last\)|SyntaxError|TypeError|ReferenceError|Cannot find module|ModuleNotFoundError|command not found|is not recognized as|exit code [1-9]|npm ERR!|error TS\d+|panicked at|BUILD FAILED|编译失败|报错)/;
 
 const EDIT_TOOL_RE = /edit|write|patch|replace|apply_patch|multi_?edit|create_file|str_replace|notebook/i;
 const PATCH_INPUT_RE = /\*\*\* Begin Patch|(?:^|[;&|])\s*apply_patch\b/m;
 const DELEGATED_WORK_RE = /(?:invoke_subagent|run_workflow|subagent|\bAgent\b|\bTask\b)/i;
-const BUILD_MODIFY_CMD_RE = /\b(?:git\s+commit|(?:npm|pnpm|yarn)(?:\.cmd)?\s+(?:run\s+)?build)\b/i;
+const BUILD_MODIFY_CMD_RE = /\b(?:git\s+(?:commit|push)|(?:npm|pnpm|yarn)(?:\.cmd)?\s+(?:run\s+)?build|electron-builder)\b/i;
 const READ_TOOL_RE = /^(?:Read|read_file|view_file|ReadFile|Grep|Glob|LS|list_dir|find_by_name|grep_search)$/i;
+const READ_SHELL_RE = /\b(?:git\s+(?:diff|log|show|status)\b|(?:Get-Content|Get-ChildItem|Select-String|cat|head|tail|rg|grep|findstr)\b)/i;
 const ZERO_TEST_INPUT_RE = /--passWithNoTests\b|--pass-with-no-tests\b/i;
 const ZERO_TEST_OUTPUT_RE = /\b0\s+passed\b|\bno tests\b.*\bpassed\b|ran 0 tests/i;
 const ACTION_REQUEST_RE = /(修|改|写|加|删|跑|执行|实现|完成|排查|重构|修复|解决|处理|fix|edit|write|implement|create|add|remove|delete|run|test|build|debug|refactor|update|change|patch)/i;
@@ -34,6 +35,8 @@ export function isActionFailed(a) {
   if (!a) return false;
   if (a.isError || (a.exitCode != null && a.exitCode !== 0)) return true;
   if (READ_TOOL_RE.test(a.name || '')) return false;
+  if (a.exitCode === 0 && !VERIFY_CMD.test(a.input || '')) return false;
+  if (a.exitCode == null && READ_SHELL_RE.test(a.input || '')) return false;
   return FAILURE_OUTPUT.test(a.output || '');
 }
 
@@ -312,6 +315,6 @@ export function detectLiveLoop(actions, threshold = 3) {
   const key = normalizeCmd(tail[0].input);
   if (!key) return null;
   const allSame = tail.every((a) => normalizeCmd(a.input) === key && a.name === tail[0].name);
-  const allFailed = tail.every((a) => a.isError || FAILURE_OUTPUT.test(a.output || ''));
+  const allFailed = tail.every((a) => a.isError || (a.exitCode != null && a.exitCode !== 0) || (a.exitCode !== 0 && FAILURE_OUTPUT.test(a.output || '')));
   return allSame && allFailed ? { command: key, count: threshold } : null;
 }

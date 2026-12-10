@@ -106,3 +106,33 @@ test('Antigravity: steps pair tool calls with GENERIC results in order', () => {
   assert.equal(items[1].isError, true);
   assert.equal(items[2].isError, false);
 });
+
+test('Antigravity: extracts "exited with code N" and TargetFile/Role inputs', () => {
+  const lines = [
+    { step_index: 0, source: 'USER_EXPLICIT', type: 'USER_INPUT', status: 'DONE', content: 'run tests' },
+    {
+      step_index: 1,
+      source: 'MODEL',
+      type: 'PLANNER_RESPONSE',
+      status: 'DONE',
+      tool_calls: [
+        { name: 'run_command', args: { CommandLine: 'node --test' } },
+        { name: 'run_command', args: { CommandLine: 'node broken.mjs' } },
+        { name: 'replace_file_content', args: { TargetFile: 'src/a.mjs', Replacement: 'fixed' } },
+        { name: 'invoke_subagent', args: { Role: 'Test Runner' } },
+      ],
+    },
+    { step_index: 2, source: 'MODEL', type: 'GENERIC', status: 'DONE', content: 'Command exited with code 0.\n166 passed, 0 failed' },
+    { step_index: 3, source: 'MODEL', type: 'GENERIC', status: 'DONE', content: 'Command exited with code 1.' },
+    { step_index: 4, source: 'MODEL', type: 'GENERIC', status: 'DONE', content: 'updated' },
+    { step_index: 5, source: 'MODEL', type: 'GENERIC', status: 'DONE', content: 'delegated' },
+  ];
+  const { items } = parseAntigravity(lines);
+  assert.deepEqual(items.map((i) => i.kind), ['user', 'tool', 'tool', 'tool', 'tool']);
+  assert.equal(items[1].exitCode, 0);
+  assert.equal(items[1].isError, false);
+  assert.equal(items[2].exitCode, 1);
+  assert.equal(items[2].isError, true);
+  assert.equal(items[3].input, 'src/a.mjs\nnew: fixed');
+  assert.equal(items[4].input, 'Test Runner');
+});

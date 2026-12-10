@@ -59,7 +59,7 @@ function summarizeInput(input) {
   if (input == null) return '';
   if (typeof input === 'string') return input;
   if (typeof input === 'object') {
-    const pref = input.command ?? input.CommandLine ?? input.cmd ?? input.file_path ?? input.path ?? input.Path ?? input.pattern ?? input.query ?? input.url;
+    const pref = input.command ?? input.CommandLine ?? input.cmd ?? input.file_path ?? input.path ?? input.Path ?? input.TargetFile ?? input.target_file ?? input.pattern ?? input.query ?? input.url ?? input.Role;
     if (typeof pref === 'string') {
       const extra = [];
       if (typeof input.old_string === 'string') extra.push(`old: ${input.old_string}`);
@@ -140,8 +140,8 @@ export function parseClaudeCode(lines) {
           }
           it.output = out;
           it.isError = !!b.is_error;
-          const m = /exit code[:\s]+(-?\d+)/i.exec(out);
-          if (m) it.exitCode = Number(m[1]);
+          const m = /\bexit(?:ed)?(?:\s+with)?\s+(?:code|status)[:\s]+(-?\d+)/i.exec(out);
+          if (m) { it.exitCode = Number(m[1]); if (it.exitCode !== 0) it.isError = true; }
         }
         continue;
       }
@@ -303,7 +303,7 @@ export function parseAntigravity(lines) {
       if (it) {
         it.output = out;
         it.isError = s.status === 'ERROR' || !!s.error;
-        const m = /exit (?:code|status)[:\s]+(-?\d+)/i.exec(out);
+        const m = /\bexit(?:ed)?(?:\s+with)?\s+(?:code|status)[:\s]+(-?\d+)/i.exec(out);
         if (m) { it.exitCode = Number(m[1]); if (it.exitCode !== 0) it.isError = true; }
       }
     }
