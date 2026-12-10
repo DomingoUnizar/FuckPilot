@@ -13,7 +13,7 @@ import { ADAPTER_NAMES, CRIMES, codexAgentName } from './catalog.mjs';
 import { sha1, newId, oneLine, appendLog, localDate } from './util.mjs';
 import { fpPaths } from './paths.mjs';
 import { projectTurnAnger, angerToFireLevel } from './anger.mjs';
-import { loadVoiceProfile } from './voice.mjs';
+import { loadVoiceProfile, effectivePatienceForAgent, observeUserBehavior } from './voice.mjs';
 
 export function sessionKeyOf(adapter, sessionId) {
   return `${adapter}:${sessionId || 'default'}`;
@@ -103,10 +103,39 @@ export async function handleTurn(evt, { fetchImpl, timeoutMs } = {}) {
   const parsed = evt.items ? { items: evt.items, model: evt.model || null } : parseTranscript(adapter, evt.transcriptPath);
   const model = evt.model || parsed.model || '';
   const agentName = evt.agentName || (adapter === 'codex' && parsed.originator ? codexAgentName(parsed.originator) : ADAPTER_NAMES[adapter] || adapter);
-  const ev = buildEvidence({ items: parsed.items, lastAssistantMessage: evt.lastAssistantMessage, lastUserInput: evt.lastUserInput });
+  const ev = buildEvidence({
+    items: parsed.items,
+    lastAssistantMessage: evt.lastAssistantMessage,
+    lastUserInput: evt.lastUserInput,
+    stubbornDetector: config.stubbornDetector,
+  });
   if (!ev.finalMessage && ev.actions.length === 0) return { action: 'pass', reason: 'empty_turn' };
 
   const sessionKey = sessionKeyOf(adapter, evt.sessionId);
+  if (config.voiceEvolution === true && ev.request && !evt.continuation) {
+    const promptHash = sha1(ev.request.trim());
+    const obsCtx = updateState((state) => {
+      const s = (state.sessions[sessionKey] ||= {});
+      if (s.lastObservedPromptHash === promptHash) return null;
+      s.lastObservedPromptHash = promptHash;
+      return {
+        previousCrimes: s.lastTurnCrimes || [],
+        previousSignals: s.lastTurnSignals || [],
+        turnsInSession: (s.turnCount || 0) + 1,
+      };
+    });
+    if (obsCtx) {
+      observeUserBehavior({
+        prompt: ev.request,
+        adapter,
+        agentName,
+        previousCrimes: obsCtx.previousCrimes,
+        previousSignals: obsCtx.previousSignals,
+        turnsInSession: obsCtx.turnsInSession,
+        config,
+      });
+    }
+  }
   const forced = !!evt.forced;
   const continuation = !!evt.continuation;
   if (!forced && !continuation && config.judgeMode === 'suspicious' && ev.signals.length === 0 && evt.trigger !== 'loop') {
@@ -136,7 +165,7 @@ export async function handleTurn(evt, { fetchImpl, timeoutMs } = {}) {
 
   const chain = gate.chain;
   const voiceProfile = loadVoiceProfile();
-  const patience = voiceProfile?.patience || 'normal';
+  const patience = effectivePatienceForAgent(voiceProfile, agentName);
   const agentLabel = `${agentName}${model ? `（模型 ${model}）` : ''}`;
   const history = recordFor({ agentName, model, adapter, sessionId: evt.sessionId, request: ev.request, chase: chain });
   const projectedAnger = config.angerMode === 'progressive'
@@ -168,7 +197,7 @@ export async function handleTurn(evt, { fetchImpl, timeoutMs } = {}) {
 
   let verdict;
   try {
-    verdict = await judge({ config, apiKey, caseFile, fireLevel, forced, chase: chain, priorCrimes: history.priorCrimes, lang, anger: projectedAnger, label: agentName, fetchImpl, timeoutMs });
+    verdict = await judge({ config, apiKey, caseFile, fireLevel, forced, chase: chain, priorCrimes: history.priorCrimes, lang, anger: projectedAnger, label: agentName, agentName, fetchImpl, timeoutMs });
   } catch (err) {
     appendLog(fpPaths().hookLog, `judge failed for ${sessionKey}: ${err.message}`);
     updateState((state) => {
@@ -215,6 +244,8 @@ export async function handleTurn(evt, { fetchImpl, timeoutMs } = {}) {
     request: oneLine(ev.request, 300),
     claim: oneLine(ev.finalMessage, 300),
     signals: ev.signals.map((s) => s.id),
+    stubbornness: (ev.stubbornness || []).map((s) => s.id),
+    turnDurationSec: ev.efficiency?.durationSec ?? null,
     actions: ev.actions.length,
     usage: verdict.usage ? { in: verdict.usage.prompt_tokens || 0, out: verdict.usage.completion_tokens || 0 } : null,
     costUSD: verdict.costUSD,
@@ -222,8 +253,8 @@ export async function handleTurn(evt, { fetchImpl, timeoutMs } = {}) {
     delivered: null,
   };
 
-  record.anger = updateState((state) =>
-    settleCall(state, {
+  record.anger = updateState((state) => {
+    const anger = settleCall(state, {
       sessionKey,
       verdict: record.verdict,
       chain,
@@ -234,8 +265,13 @@ export async function handleTurn(evt, { fetchImpl, timeoutMs } = {}) {
       usage: verdict.usage,
       costUSD: verdict.costUSD,
       extraCalls: (verdict.calls || 1) - 1,
-    })
-  );
+    });
+    const s = (state.sessions[sessionKey] ||= {});
+    s.lastTurnCrimes = record.crimes;
+    s.lastTurnSignals = record.signals;
+    s.turnCount = (s.turnCount || 0) + 1;
+    return anger;
+  });
   appendRecord(record);
 
   if (!roastIt) return { action: 'pass', reason: verdict.verdict === 'roast' ? 'below_min_severity' : 'judge_pass', record };

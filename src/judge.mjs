@@ -123,9 +123,9 @@ function recordSent({ config, payloads, label }) {
   }
 }
 
-export async function judge({ config, apiKey, caseFile, fireLevel, forced = false, chase = 0, priorCrimes = [], lang = 'zh-CN', anger = null, label = '', fetchImpl, timeoutMs }) {
+export async function judge({ config, apiKey, caseFile, fireLevel, forced = false, chase = 0, priorCrimes = [], lang = 'zh-CN', anger = null, label = '', agentName = '', fetchImpl, timeoutMs }) {
   const level = fireLevel || config.fireLevel;
-  const system = buildSystemPrompt(config, { fireLevel: level, lang, anger });
+  const system = buildSystemPrompt(config, { fireLevel: level, lang, anger, agentName: agentName || label });
   const started = Date.now();
   const payloads = [];
   const ask = (user, retries) => {

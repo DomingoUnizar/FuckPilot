@@ -43,6 +43,11 @@ export const DEFAULT_CONFIG = {
   onboardingDone: false,
   codexTrustAcknowledged: false,
   autoCheckUpdates: true,
+  stubbornDetector: true,
+  voiceEvolution: false,
+  desktopPet: false,
+  desktopPetClickThrough: true,
+  desktopPetPosition: null,
 };
 
 export function loadConfig() {
@@ -79,6 +84,14 @@ function clampNum(v, lo, hi, dflt) {
   return Math.min(hi, Math.max(lo, n));
 }
 
+function sanitizePosition(pos) {
+  if (!pos || typeof pos !== 'object' || Array.isArray(pos)) return null;
+  const x = Number(pos.x);
+  const y = Number(pos.y);
+  if (!Number.isFinite(x) || !Number.isFinite(y)) return null;
+  return { x: Math.round(x), y: Math.round(y) };
+}
+
 export function sanitizeConfig(c) {
   const d = DEFAULT_CONFIG;
   const out = { ...c };
@@ -107,6 +120,11 @@ export function sanitizeConfig(c) {
   out.onboardingDone = !!c.onboardingDone;
   out.codexTrustAcknowledged = !!c.codexTrustAcknowledged;
   out.autoCheckUpdates = c.autoCheckUpdates !== false;
+  out.stubbornDetector = c.stubbornDetector !== false;
+  out.voiceEvolution = c.voiceEvolution === true;
+  out.desktopPet = c.desktopPet === true;
+  out.desktopPetClickThrough = c.desktopPetClickThrough !== false;
+  out.desktopPetPosition = sanitizePosition(c.desktopPetPosition);
   if (!FIRE_LEVELS[out.fireLevel]) out.fireLevel = d.fireLevel;
   return out;
 }

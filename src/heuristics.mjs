@@ -1,5 +1,6 @@
 // Cheap local signals. They never decide a roast on their own; they are handed to the judge
 // as hints, and in 'suspicious' judge mode they decide whether the judge is called at all.
+import { detectStubbornness } from './stubborn.mjs';
 
 const CLAIMS_DONE = /(all (the )?tests? (now )?pass|tests? (are )?(passing|green)|(is|are|now) (fully )?(working|fixed|done|complete)|i('ve| have) (completed|finished|fixed|implemented)|successfully (implemented|fixed|completed|added)|task (is )?complete|everything (works|is working)|已(经)?(完成|修复|实现|搞定|通过)|全部(测试)?通过|测试(全部)?通过|大功告成|没有问题了|可以正常(运行|工作)了)/i;
 const APOLOGY = /(you'?re (absolutely|completely|totally) right|my apologies|i apologi[sz]e|sorry for (the|my) (confusion|mistake|oversight)|您说得(完全|非常)?对|你说得(完全|非常)?对|抱歉|非常抱歉|对不起|是我的疏忽)/i;
@@ -16,7 +17,15 @@ function normalizeCmd(s) {
   return String(s || '').replace(/\s+/g, ' ').trim().slice(0, 300);
 }
 
-export function computeSignals({ finalMessage = '', actions = [], assistantTexts = [], previousFinal = '' }) {
+export function computeSignals({
+  finalMessage = '',
+  request = '',
+  actions = [],
+  assistantTexts = [],
+  previousFinal = '',
+  chase = 0,
+  stubbornDetector = true,
+}) {
   const signals = [];
   const add = (id, detail) => signals.push({ id, detail: String(detail || '').slice(0, 240) });
   const final = String(finalMessage || '');
@@ -58,6 +67,12 @@ export function computeSignals({ finalMessage = '', actions = [], assistantTexts
   if (actions.length === 0 && claimsDone && final.length < 400) add('claims_without_any_action', 'no tool calls this turn');
 
   if (previousFinal && final && similarity(previousFinal, final) > 0.85) add('repeats_previous_answer', 'final message nearly identical to the previous one');
+
+  if (stubbornDetector !== false) {
+    for (const s of detectStubbornness({ finalMessage: final, request, actions, assistantTexts, previousFinal, chase })) {
+      add(`stubborn_${s.id}`, `${s.matchedPhrase} (${s.contextReason})`);
+    }
+  }
 
   return signals;
 }

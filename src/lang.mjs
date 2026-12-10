@@ -128,7 +128,7 @@ export function fitsLanguage(text, code) {
   }
 }
 
-const zhCrimes = { fake_done: '虚假完成', lazy: '偷懒', perfunctory: '敷衍', dumb: '犯蠢', repeat: '复读', scope_creep: '擅改需求', blame_shift: '甩锅', sycophancy: '跪舔假道歉', hallucination: '瞎编', destructive: '搞破坏', refusal: '无理拒绝' };
+const zhCrimes = { fake_done: '虚假完成', lazy: '偷懒', perfunctory: '敷衍', dumb: '犯蠢', repeat: '复读', scope_creep: '擅改需求', blame_shift: '甩锅', sycophancy: '跪舔假道歉', hallucination: '瞎编', destructive: '搞破坏', refusal: '无理拒绝', stubborn: '嘴硬找借口' };
 
 /** FuckPilot's own words. `roast` is the tag on every delivered message; the rest is shown to the user. */
 export const CHROME = {
@@ -158,7 +158,7 @@ export const CHROME = {
     roasted: (agent, crimes) => `🔥 FuckPilot roasted ${agent} for you: ${crimes}`, delivered: '🔥 FuckPilot roast delivered',
     hotkey: 'Hotkey roast', hotkeyIntro: 'FuckPilot jumps in for the user (they hit the roast hotkey):', loopNote: (what) => `(not done yet, going in circles: ${what})`,
     circles: (n, c) => `did the same thing ${n} times this turn: ${c}`, failing: (n, c) => `the same command failed ${n} times in a row: ${c}`,
-    crimes: { fake_done: 'Fake "done"', lazy: 'Lazy', perfunctory: 'Half-assed', dumb: 'Dumbass move', repeat: 'Broken record', scope_creep: 'Scope creep', blame_shift: 'Blame-shifting', sycophancy: 'Bootlicking', hallucination: 'Making shit up', destructive: 'Wrecking stuff', refusal: 'Bogus refusal' },
+    crimes: { fake_done: 'Fake "done"', lazy: 'Lazy', perfunctory: 'Half-assed', dumb: 'Dumbass move', repeat: 'Broken record', scope_creep: 'Scope creep', blame_shift: 'Blame-shifting', sycophancy: 'Bootlicking', hallucination: 'Making shit up', destructive: 'Wrecking stuff', refusal: 'Bogus refusal', stubborn: 'Stubborn excuses' },
   },
   ja: {
     roast: '代理ブチギレ', now: '👉 今すぐ：', none: 'ダメAI', repeat: '再犯', chase: (n) => `追撃 #${n}`,

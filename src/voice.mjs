@@ -3,6 +3,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fpPaths, claudeDir, codexDir } from './paths.mjs';
+import { loadConfig } from './config.mjs';
 import { scrub } from './privacy.mjs';
 import { detectLanguage } from './lang.mjs';
 import { chatJSON } from './deepseek.mjs';
@@ -11,6 +12,21 @@ import { readJSON, writeJSONAtomic, writeFileAtomic } from './util.mjs';
 import { FP_MARK, readJSONLTail, parseClaudeCode, parseCodex } from './transcripts.mjs';
 
 const VALID_PATIENCE = new Set(['impatient', 'normal', 'patient']);
+const VALID_STYLES = new Set(['short', 'medium', 'long']);
+const VALID_SOURCES = new Set(['llm', 'manual', 'heuristic', 'evolved']);
+
+export const TRIGGER_LABELS = {
+  skip_tests: { zh: '跳过测试', en: 'Skipped tests' },
+  fake_done: { zh: '虚假完成', en: 'Fake done' },
+  stubborn_excuse: { zh: '嘴硬找借口', en: 'Stubborn excuse' },
+  manual_handoff: { zh: '甩手推给用户', en: 'Manual handoff' },
+  no_action: { zh: '光说不干', en: 'No action taken' },
+  repeat_loop: { zh: '原地打转', en: 'Repeat loop' },
+  scope_creep: { zh: '擅改需求', en: 'Scope creep' },
+  slow_waste: { zh: '磨蹭拖时间', en: 'Slow / wasted time' },
+};
+
+const ABANDON_CUE = /算了|不弄了|别管了|我自己(来|改|写|干)|放弃了|不聊了|换个工具|never mind|forget it|i'll do it myself|give up|stop trying|scrap this/i;
 
 const SWEAR_CUE =
   /操(?![作控心练場场纵縱守劳勞盘盤])|肏|卧槽|臥槽|我靠|他妈|他媽|他娘|妈的|媽的|特么|tmd|尼玛|去你|傻逼|傻[bB比屄]|煞笔|沙比|(?<![a-z])sb(?![a-z])|蠢|废物|廢物|狗东西|狗東西|狗屁|狗日|放屁|滚(?!动)|滾(?!動)|垃圾(?!回收)|屎|智障|扯淡|混蛋|王八|白痴|白癡|饭桶|飯桶|瞎了|瞎眼|扑街|撲街|仆街|屌|撚|閪|戇鳩|收皮|廢柴|靠北|北七|機掰|雞掰|幹(?![嘛活部])|(?<![a-z])on9(?![a-z])|fuck|shit|damn|bullshit|crap|idiot|moron|wtf|stupid|dumbass|asshole|goddamn|bastard|piss/i;
@@ -45,9 +61,117 @@ function cleanList(arr, maxItems, maxLen, literals = []) {
   return out;
 }
 
+function sanitizeCountMap(raw, maxKeys = 30, maxKeyLen = 40) {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return {};
+  const entries = [];
+  for (const [k, v] of Object.entries(raw)) {
+    const key = cleanStr(k, maxKeyLen);
+    const n = Math.max(0, Math.round(Number(v) || 0));
+    if (!key || n <= 0) continue;
+    entries.push([key, n]);
+  }
+  entries.sort((a, b) => b[1] - a[1]);
+  return Object.fromEntries(entries.slice(0, maxKeys));
+}
+
+function sanitizeAgentTolerance(raw) {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return {};
+  const out = {};
+  for (const [agent, v] of Object.entries(raw).slice(0, 20)) {
+    const key = cleanStr(agent, 60);
+    if (!key || !v || typeof v !== 'object') continue;
+    const turns = Math.max(0, Math.round(Number(v.turns) || 0));
+    const rants = Math.max(0, Math.round(Number(v.rants) || 0));
+    const abandons = Math.max(0, Math.round(Number(v.abandons) || 0));
+    const rawScore = Number(v.score);
+    const score = Number.isFinite(rawScore) ? Math.max(0, Math.min(1, Math.round(rawScore * 1000) / 1000)) : 0.5;
+    const patience = VALID_PATIENCE.has(v.patience)
+      ? v.patience
+      : score < 0.42
+        ? 'impatient'
+        : score > 0.72
+          ? 'patient'
+          : 'normal';
+    out[key] = { turns, rants, abandons, score, patience };
+  }
+  return out;
+}
+
+export function defaultEvolution() {
+  return {
+    observedPrompts: 0,
+    observedRants: 0,
+    swears: {},
+    catchphrases: {},
+    triggers: {},
+    lengthStats: { shortCount: 0, mediumCount: 0, longCount: 0, totalChars: 0, avgChars: 0, style: 'short' },
+    agentTolerance: {},
+    abandonment: { events: 0, totalTurnsBeforeQuit: 0, avgTurnsBeforeQuit: 0, cues: [] },
+    stage: 0,
+    lastObservedAt: 0,
+    recentHighlights: [],
+  };
+}
+
+function sanitizeEvolution(raw) {
+  const base = defaultEvolution();
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return base;
+  const observedPrompts = Math.max(0, Math.round(Number(raw.observedPrompts) || 0));
+  const observedRants = Math.max(0, Math.round(Number(raw.observedRants) || 0));
+  const ls = raw.lengthStats && typeof raw.lengthStats === 'object' ? raw.lengthStats : {};
+  const shortCount = Math.max(0, Math.round(Number(ls.shortCount) || 0));
+  const mediumCount = Math.max(0, Math.round(Number(ls.mediumCount) || 0));
+  const longCount = Math.max(0, Math.round(Number(ls.longCount) || 0));
+  const totalChars = Math.max(0, Math.round(Number(ls.totalChars) || 0));
+  const totalLenCount = shortCount + mediumCount + longCount;
+  const avgChars = totalLenCount > 0 ? Math.round(totalChars / totalLenCount) : Math.max(0, Math.round(Number(ls.avgChars) || 0));
+  const style = VALID_STYLES.has(ls.style)
+    ? ls.style
+    : avgChars <= 30
+      ? 'short'
+      : avgChars <= 85
+        ? 'medium'
+        : 'long';
+
+  const ab = raw.abandonment && typeof raw.abandonment === 'object' ? raw.abandonment : {};
+  const events = Math.max(0, Math.round(Number(ab.events) || 0));
+  const totalTurnsBeforeQuit = Math.max(0, Math.round(Number(ab.totalTurnsBeforeQuit) || 0));
+  const avgTurnsBeforeQuit = events > 0 ? Math.round((totalTurnsBeforeQuit / events) * 10) / 10 : 0;
+
+  const rawStage = Math.round(Number(raw.stage));
+  const stage = Number.isFinite(rawStage) && rawStage >= 0 && rawStage <= 3
+    ? rawStage
+    : observedRants >= 25
+      ? 3
+      : observedRants >= 10
+        ? 2
+        : observedRants >= 3
+          ? 1
+          : 0;
+
+  return {
+    observedPrompts,
+    observedRants,
+    swears: sanitizeCountMap(raw.swears, 30, 32),
+    catchphrases: sanitizeCountMap(raw.catchphrases, 30, 40),
+    triggers: sanitizeCountMap(raw.triggers, 20, 40),
+    lengthStats: { shortCount, mediumCount, longCount, totalChars, avgChars, style },
+    agentTolerance: sanitizeAgentTolerance(raw.agentTolerance),
+    abandonment: {
+      events,
+      totalTurnsBeforeQuit,
+      avgTurnsBeforeQuit,
+      cues: cleanList(ab.cues, 10, 80),
+    },
+    stage,
+    lastObservedAt: Math.max(0, Number(raw.lastObservedAt) || 0),
+    recentHighlights: cleanList(raw.recentHighlights, 10, 200),
+  };
+}
+
 function sanitizeVoiceProfile(raw, { touchUpdated = false } = {}) {
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
-  const hasKnownField = ['patience', 'tone', 'summary', 'catchphrases', 'habits', 'avoid', 'samples', 'updatedAt']
+  const hasKnownField = ['patience', 'tone', 'summary', 'catchphrases', 'habits', 'avoid', 'samples', 'updatedAt', 'evolution']
     .some((k) => raw[k] !== undefined);
   if (!hasKnownField) return null;
 
@@ -61,7 +185,8 @@ function sanitizeVoiceProfile(raw, { touchUpdated = false } = {}) {
   const language = typeof raw.language === 'string' && raw.language.trim() ? raw.language.trim().slice(0, 16) : 'zh-CN';
   const sampleCount = Math.max(0, Math.round(Number(raw.sampleCount) || samples.length));
   const updatedAt = touchUpdated ? Date.now() : (Number(raw.updatedAt) || Date.now());
-  const source = raw.source === 'llm' ? 'llm' : raw.source === 'manual' ? 'manual' : 'heuristic';
+  const source = VALID_SOURCES.has(raw.source) ? raw.source : 'heuristic';
+  const evolution = sanitizeEvolution(raw.evolution);
 
   return {
     patience,
@@ -75,6 +200,7 @@ function sanitizeVoiceProfile(raw, { touchUpdated = false } = {}) {
     sampleCount,
     source,
     updatedAt,
+    evolution,
   };
 }
 
@@ -553,9 +679,10 @@ export async function learnVoiceProfile({ samples, config = {}, apiKey = '', use
   return { profile, usedLLM };
 }
 
-export function formatVoicePromptSection(profile) {
+export function formatVoicePromptSection(profile, { agentName = '' } = {}) {
   if (!profile) return '';
-  const patienceLabel = PATIENCE_PROFILES[profile.patience]?.zh || '普通';
+  const patience = effectivePatienceForAgent(profile, agentName);
+  const patienceLabel = PATIENCE_PROFILES[patience]?.zh || '普通';
   const lines = ['## 个人嘴替档案（优先于默认嘴法，模仿用户真实说话方式）'];
   if (profile.tone) lines.push(`- 整体口吻：${profile.tone}`);
   lines.push(`- 耐心度：${patienceLabel}`);
@@ -566,5 +693,237 @@ export function formatVoicePromptSection(profile) {
     lines.push('- 真实原话参考（学语气与用词，不要生搬硬套原句）：');
     for (const s of profile.samples.slice(0, 8)) lines.push(`  - 「${s}」`);
   }
+
+  const evo = profile.evolution;
+  if (evo && evo.observedRants > 0) {
+    const topSwears = Object.entries(evo.swears || {}).sort((a, b) => b[1] - a[1]).slice(0, 6).map(([w]) => w);
+    if (topSwears.length) lines.push(`- 进化学习到的常用狠词：${topSwears.join('、')}`);
+
+    const topTriggers = Object.entries(evo.triggers || {})
+      .sort((a, b) => b[1] - a[1])
+      .slice(0, 4)
+      .map(([k]) => TRIGGER_LABELS[k]?.zh || k);
+    if (topTriggers.length) lines.push(`- 最容易踩雷破防的点：${topTriggers.join('、')}`);
+
+    const styleDesc = evo.lengthStats?.style === 'long'
+      ? '不介意展开吐槽，允许长篇输出把问题骂透'
+      : evo.lengthStats?.style === 'medium'
+        ? '中等篇幅直切要害，一两句讲清火点'
+        : '偏好短平快，一句话直接开骂，别拖泥带水';
+    lines.push(`- 偏好篇幅风格：${styleDesc}`);
+
+    const tol = agentName ? evo.agentTolerance?.[agentName] : null;
+    if (tol && tol.turns >= 3) {
+      lines.push(`- 对 ${agentName} 的当前耐受度：${PATIENCE_PROFILES[tol.patience]?.zh || tol.patience}（已观察 ${tol.turns} 轮，吐槽 ${tol.rants} 次${tol.abandons ? `，弃用 ${tol.abandons} 次` : ''}）`);
+    }
+
+    if (evo.abandonment?.events > 0) {
+      lines.push(`- 弃用临界点：平均忍耐 ${evo.abandonment.avgTurnsBeforeQuit} 轮就会彻底失去耐心直接放弃`);
+    }
+
+    if (!profile.samples?.length && evo.recentHighlights?.length) {
+      lines.push('- 近期真实吐槽（学语气与脾气，不要照抄）：');
+      for (const h of evo.recentHighlights.slice(0, 5)) lines.push(`  - 「${h}」`);
+    }
+  }
+
   return lines.join('\n');
+}
+
+// --- opt-in continuous personal voice evolution -------------------------------
+
+const SWEAR_GLOBAL_RE = new RegExp(SWEAR_CUE.source, 'gi');
+
+function clamp01(n) {
+  return Math.max(0, Math.min(1, Number.isFinite(n) ? n : 0.5));
+}
+
+function bumpMap(map, key, delta = 1, maxKeys = 30) {
+  if (!key) return map;
+  const next = { ...map, [key]: (map[key] || 0) + delta };
+  const entries = Object.entries(next).sort((a, b) => b[1] - a[1]).slice(0, maxKeys);
+  return Object.fromEntries(entries);
+}
+
+function inferTriggers({ cleaned, isRant, isAbandon, previousCrimes = [], previousSignals = [] }) {
+  const hits = new Set();
+  if (isRant || isAbandon) {
+    if (/测试|没跑|跳过|test/i.test(cleaned)) hits.add('skip_tests');
+    if (/自己|手动|manual/i.test(cleaned)) hits.add('manual_handoff');
+    if (/骗|糊弄|假装|fake/i.test(cleaned)) hits.add('fake_done');
+    if (/又来|几遍|repeat|again/i.test(cleaned)) hits.add('repeat_loop');
+    if (/借口|嘴硬|excuse/i.test(cleaned)) hits.add('stubborn_excuse');
+    if (/不动|光说|没改|no action/i.test(cleaned)) hits.add('no_action');
+    if (/擅自|乱改|谁让你/i.test(cleaned)) hits.add('scope_creep');
+    if (/磨蹭|好慢|半天|slow/i.test(cleaned)) hits.add('slow_waste');
+  }
+  for (const c of previousCrimes || []) {
+    if (c === 'fake_done') hits.add('fake_done');
+    else if (c === 'lazy' || c === 'perfunctory') hits.add('manual_handoff');
+    else if (c === 'repeat') hits.add('repeat_loop');
+    else if (c === 'scope_creep') hits.add('scope_creep');
+    else if (c === 'stubborn' || c === 'refusal' || c === 'blame_shift' || c === 'sycophancy') hits.add('stubborn_excuse');
+  }
+  for (const s of previousSignals || []) {
+    if (s === 'done_without_verification' || s === 'claimed_done_after_failure') hits.add('skip_tests');
+    else if (s === 'pushes_work_to_user' || s === 'stubborn_manual_handoff') hits.add('manual_handoff');
+    else if (s === 'claims_without_any_action' || s === 'stubborn_plan_without_action' || s === 'stubborn_flattery_stall') hits.add('no_action');
+    else if (s === 'repeated_failure' || s === 'repeats_itself' || s === 'goes_in_circles' || s === 'repeats_previous_answer') hits.add('repeat_loop');
+    else if (s === 'slow_turn' || s === 'excessive_actions') hits.add('slow_waste');
+    else if (String(s).startsWith('stubborn_')) hits.add('stubborn_excuse');
+  }
+  return [...hits];
+}
+
+export function effectivePatienceForAgent(profile, agentName = '') {
+  const tol = agentName ? profile?.evolution?.agentTolerance?.[agentName] : null;
+  if (tol && tol.turns >= 3 && VALID_PATIENCE.has(tol.patience)) return tol.patience;
+  return VALID_PATIENCE.has(profile?.patience) ? profile.patience : 'normal';
+}
+
+export function observeUserBehavior({
+  prompt = '',
+  adapter = '',
+  agentName = '',
+  previousCrimes = [],
+  previousSignals = [],
+  turnsInSession = 1,
+  config = loadConfig(),
+} = {}) {
+  if (!config || config.voiceEvolution !== true) {
+    return { observed: false, reason: 'disabled' };
+  }
+  const raw = String(prompt ?? '').trim();
+  if (!raw || raw.includes(FP_MARK) || isMetaBlock(raw) || isGiantCodeDump(raw)) {
+    return { observed: false, reason: 'filtered' };
+  }
+  const cleaned = scrub(raw).replace(/\s+/g, ' ').trim().slice(0, 400);
+  if (!cleaned || cleaned.includes(FP_MARK)) {
+    return { observed: false, reason: 'filtered' };
+  }
+
+  const isSwear = SWEAR_CUE.test(cleaned);
+  const isFrustrated = FRUSTRATION_CUE.test(cleaned);
+  const multiPunct = /[！!]{2,}|[？?][！!]|[！!][？?]/.test(cleaned) || (cleaned.match(/[！!？?]/g) || []).length >= 2;
+  const isRant = isSwear || isFrustrated || multiPunct;
+  const isAbandon = ABANDON_CUE.test(cleaned);
+
+  const existing = loadVoiceProfile();
+  const base = existing || {
+    patience: 'normal',
+    tone: '直接、口语化、像真人打字吐槽',
+    summary: '',
+    catchphrases: [],
+    habits: [],
+    avoid: ['客套话、道歉和客服腔', '长篇大论和排比句式'],
+    samples: [],
+    language: detectLanguage(cleaned).lang || 'zh-CN',
+    sampleCount: 0,
+    source: 'evolved',
+    evolution: defaultEvolution(),
+  };
+
+  const evo = sanitizeEvolution(base.evolution);
+  evo.observedPrompts += 1;
+  if (isRant) evo.observedRants += 1;
+  evo.lastObservedAt = Date.now();
+
+  const swearMatches = cleaned.match(SWEAR_GLOBAL_RE) || [];
+  for (const m of swearMatches) {
+    const key = /^[A-Za-z]+$/.test(m) ? m.toLowerCase() : m;
+    evo.swears = bumpMap(evo.swears, key, 1, 30);
+  }
+
+  const lower = cleaned.toLowerCase();
+  for (const op of KNOWN_OPENERS) {
+    if (lower.includes(op)) evo.catchphrases = bumpMap(evo.catchphrases, op, 1, 30);
+  }
+  if (isRant) {
+    const lead = cleaned.split(/[，,。！？?!\n]/)[0]?.trim() || '';
+    if (lead.length >= 2 && lead.length <= 16) {
+      evo.catchphrases = bumpMap(evo.catchphrases, lead, 1, 30);
+    }
+  }
+
+  const triggers = inferTriggers({ cleaned, isRant, isAbandon, previousCrimes, previousSignals });
+  for (const t of triggers) {
+    evo.triggers = bumpMap(evo.triggers, t, 1, 20);
+  }
+
+  if (isRant) {
+    const len = cleaned.length;
+    if (len <= 30) evo.lengthStats.shortCount += 1;
+    else if (len <= 85) evo.lengthStats.mediumCount += 1;
+    else evo.lengthStats.longCount += 1;
+    evo.lengthStats.totalChars += len;
+    const totalRantLenCount = evo.lengthStats.shortCount + evo.lengthStats.mediumCount + evo.lengthStats.longCount;
+    evo.lengthStats.avgChars = totalRantLenCount > 0 ? Math.round(evo.lengthStats.totalChars / totalRantLenCount) : 0;
+    evo.lengthStats.style = evo.lengthStats.avgChars <= 30 ? 'short' : evo.lengthStats.avgChars <= 85 ? 'medium' : 'long';
+    evo.recentHighlights = cleanList([cleaned, ...evo.recentHighlights], 10, 200);
+  }
+
+  const agentKey = String(agentName || adapter || '').trim();
+  if (agentKey) {
+    const prev = evo.agentTolerance[agentKey] || { turns: 0, rants: 0, abandons: 0, score: 0.5, patience: 'normal' };
+    const turns = prev.turns + 1;
+    const rants = prev.rants + (isRant ? 1 : 0);
+    const abandons = prev.abandons + (isAbandon ? 1 : 0);
+    const score = Math.round(clamp01((turns - rants - 1.5 * abandons + 2) / (turns + 4)) * 1000) / 1000;
+    const patience = score < 0.42 ? 'impatient' : score > 0.72 ? 'patient' : 'normal';
+    evo.agentTolerance[agentKey] = { turns, rants, abandons, score, patience };
+  }
+
+  if (isAbandon) {
+    evo.abandonment.events += 1;
+    evo.abandonment.totalTurnsBeforeQuit += Math.max(1, Math.round(Number(turnsInSession) || 1));
+    evo.abandonment.avgTurnsBeforeQuit = Math.round((evo.abandonment.totalTurnsBeforeQuit / evo.abandonment.events) * 10) / 10;
+    evo.abandonment.cues = cleanList([...evo.abandonment.cues, cleaned.slice(0, 80)], 10, 80);
+  }
+
+  evo.stage = evo.observedRants >= 25 ? 3 : evo.observedRants >= 10 ? 2 : evo.observedRants >= 3 ? 1 : 0;
+
+  const promoted = Object.entries(evo.catchphrases)
+    .filter(([p, c]) => c >= 2 || KNOWN_OPENERS.includes(p.toLowerCase()))
+    .sort((a, b) => b[1] - a[1])
+    .map(([p]) => p);
+  const catchphrases = cleanList([...promoted, ...(base.catchphrases || [])], 10, 80);
+
+  let patience = base.patience;
+  let tone = base.tone;
+  let summary = base.summary;
+  if (base.source === 'evolved') {
+    const overallScore = clamp01((evo.observedPrompts - evo.observedRants - 1.5 * evo.abandonment.events + 2) / (evo.observedPrompts + 4));
+    patience = overallScore < 0.42 ? 'impatient' : overallScore > 0.72 ? 'patient' : 'normal';
+    tone = patience === 'impatient'
+      ? '短促、暴躁、不耐烦，看到糊弄就立刻开喷'
+      : patience === 'patient'
+        ? '平时克制，但踩到底线就直接点破'
+        : '直接、口语化、像真人打字吐槽';
+    summary = `已持续观察 ${evo.observedPrompts} 条发言（吐槽 ${evo.observedRants} 次，进化阶段 Lv.${evo.stage}）：整体偏向「${PATIENCE_PROFILES[patience].zh}」。`;
+  }
+
+  const saved = saveVoiceProfile({
+    ...base,
+    patience,
+    tone,
+    summary,
+    catchphrases,
+    evolution: evo,
+  });
+
+  return { observed: true, isRant, isAbandon, profile: saved };
+}
+
+export function resetVoiceEvolution() {
+  const existing = loadVoiceProfile();
+  if (!existing) return { reset: false, deleted: false };
+  if (existing.source === 'evolved' && (!existing.samples || existing.samples.length === 0)) {
+    const { deleted } = deleteVoiceProfile();
+    return { reset: true, deleted };
+  }
+  const saved = saveVoiceProfile({
+    ...existing,
+    evolution: defaultEvolution(),
+  });
+  return { reset: true, deleted: false, profile: saved };
 }

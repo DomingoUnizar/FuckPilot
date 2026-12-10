@@ -11,7 +11,9 @@ import { isValidNodeCommand, defaultScriptPath } from '../adapters/common.mjs';
 import { handleTurn, enqueue, latestSession, sessionKeyOf } from '../engine.mjs';
 import { PERSONAS, FIRE_LEVELS, LANGUAGES, CRIMES, DEFAULT_PERSONA } from '../catalog.mjs';
 import { ANGER_STAGES, angerToFireLevel, currentAngerSummary } from '../anger.mjs';
-import { loadVoiceProfile, saveVoiceProfile, deleteVoiceProfile, parseImportedRants, scanLocalRantCandidates, learnVoiceProfile } from '../voice.mjs';
+import { loadVoiceProfile, saveVoiceProfile, deleteVoiceProfile, parseImportedRants, scanLocalRantCandidates, learnVoiceProfile, TRIGGER_LABELS, resetVoiceEvolution, observeUserBehavior } from '../voice.mjs';
+import { STUBBORN_PATTERNS, stubbornStats } from '../stubborn.mjs';
+import { buildShareCards, buildShareCardForRecord } from '../share.mjs';
 import { verifyKey } from '../deepseek.mjs';
 import { composeMessage } from '../prompt.mjs';
 import { judge } from '../judge.mjs';
@@ -25,7 +27,13 @@ import { SLOGANS } from '../brand.mjs';
 
 const VERSION = JSON.parse(fs.readFileSync(new URL('../../package.json', import.meta.url), 'utf8')).version;
 const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml', '.png': 'image/png', '.ico': 'image/x-icon', '.woff2': 'font/woff2', '.json': 'application/json' };
-const CONFIG_KEYS = ['enabled', 'fireLevel', 'angerMode', 'persona', 'language', 'minSeverity', 'maxChase', 'sessionCooldownSec', 'maxRoastsPerSessionHour', 'dailyCallLimit', 'dailyBudgetUSD', 'judgeMode', 'adapters', 'hotkey', 'uiLanguage', 'privacy', 'onboardingDone', 'codexTrustAcknowledged', 'autoCheckUpdates'];
+const CONFIG_KEYS = [
+  'enabled', 'fireLevel', 'angerMode', 'persona', 'language', 'minSeverity', 'maxChase',
+  'sessionCooldownSec', 'maxRoastsPerSessionHour', 'dailyCallLimit', 'dailyBudgetUSD',
+  'judgeMode', 'adapters', 'hotkey', 'uiLanguage', 'privacy', 'onboardingDone',
+  'codexTrustAcknowledged', 'autoCheckUpdates',
+  'stubbornDetector', 'voiceEvolution', 'desktopPet', 'desktopPetClickThrough', 'desktopPetPosition',
+];
 
 function log(m) {
   appendLog(fpPaths().daemonLog, m);
@@ -79,6 +87,45 @@ function angerSnapshot(config = loadConfig(), state = readState(), voiceProfile 
   };
 }
 
+function petSnapshot(config, state, records, anger, latestSession) {
+  const angerLevel = Math.max(0, Math.min(100, Number(anger?.level) || 0));
+  const patience = Math.max(0, Math.min(100, 100 - angerLevel));
+  const watchingAgent = anger?.activeSession?.agentName || latestSession?.agentName || '';
+  const watchingAdapter = anger?.activeSession?.adapter || latestSession?.adapter || '';
+  const today = localDate();
+  const todayRoasts = (records || []).filter((r) => r && r.source !== 'preview' && r.verdict === 'roast' && r.ts && localDate(r.ts) === today).length;
+
+  let mood = 'calm';
+  if (!config.enabled) mood = 'paused';
+  else if (angerLevel >= 85) mood = 'exploding';
+  else if (angerLevel >= 60) mood = 'furious';
+  else if (angerLevel >= 25) mood = 'annoyed';
+
+  const latestRoast = (records || []).filter((r) => r && r.source !== 'preview' && r.verdict === 'roast' && r.roast).slice(-1)[0] || null;
+  const line = mood === 'paused'
+    ? '已暂停监工，暂不出手。'
+    : angerLevel >= 25 && latestRoast?.roast
+      ? latestRoast.roast
+      : (anger?.stage?.sample?.zh || '盯梢中，敢糊弄就开喷。');
+  const subline = watchingAgent
+    ? `正盯着 ${watchingAgent} · 今日已喷 ${todayRoasts} 次`
+    : `等待智能体开工 · 今日已喷 ${todayRoasts} 次`;
+
+  return {
+    enabled: config.desktopPet === true,
+    clickThrough: config.desktopPetClickThrough !== false,
+    position: config.desktopPetPosition || null,
+    watchingAgent,
+    watchingAdapter,
+    patience,
+    anger: angerLevel,
+    mood,
+    line,
+    subline,
+    todayRoasts,
+  };
+}
+
 export function publicState() {
   const config = loadConfig();
   const state = readState();
@@ -92,6 +139,7 @@ export function publicState() {
     .map(([k, s]) => ({ key: k, adapter: s.adapter, agentName: s.agentName, model: s.model || '', cwd: s.cwd || '', title: s.title || '', lastSeen: s.lastSeen || 0, chain: s.chain || 0, lastAction: s.lastAction || null, anger: s.anger || 0 }))
     .sort((a, b) => b.lastSeen - a.lastSeen)
     .slice(0, 12);
+  const anger = angerSnapshot(config, state, voiceProfile);
   const recent = records.filter((r) => r.source !== 'preview').slice(-80).reverse();
   return {
     version: VERSION,
@@ -103,7 +151,15 @@ export function publicState() {
     key: { present: !!key.key, source: key.source, masked: maskKey(key.key), detected: key.key ? [] : detectKeys() },
     stats: computeStats(records),
     dailyReport: computeDailyReport(records),
-    anger: angerSnapshot(config, state, voiceProfile),
+    anger,
+    pet: petSnapshot(config, state, records, anger, sessions[0]),
+    stubborn: {
+      enabled: config.stubbornDetector !== false,
+      patterns: STUBBORN_PATTERNS,
+      stats: stubbornStats(records),
+    },
+    shareCards: buildShareCards(records, { limit: 12 }),
+    voiceTriggers: TRIGGER_LABELS,
     voiceProfile,
     budget: { today, dailyCallLimit: config.dailyCallLimit, dailyBudgetUSD: config.dailyBudgetUSD },
     adapters,
@@ -474,6 +530,42 @@ export async function startServer({ port: wantedPort, quiet = false, enableHotke
           broadcast('config', {});
           onStateChange?.();
           return json(res, 200, { ok: true });
+        }
+        if (route === 'POST /api/voice/evolve-reset') {
+          const result = resetVoiceEvolution();
+          if (!loadVoiceProfile() && loadConfig().persona === 'personal') saveConfig({ persona: DEFAULT_PERSONA });
+          broadcast('config', {});
+          onStateChange?.();
+          return json(res, 200, { ok: true, ...result, profile: loadVoiceProfile() });
+        }
+        if (route === 'POST /api/voice/observe') {
+          const cfg = loadConfig();
+          const effectiveCfg = body?.force ? { ...cfg, voiceEvolution: true } : cfg;
+          const result = observeUserBehavior({
+            prompt: typeof body?.prompt === 'string' ? body.prompt : '',
+            adapter: typeof body?.adapter === 'string' ? body.adapter : '',
+            agentName: typeof body?.agentName === 'string' ? body.agentName : '',
+            previousCrimes: Array.isArray(body?.previousCrimes) ? body.previousCrimes : [],
+            previousSignals: Array.isArray(body?.previousSignals) ? body.previousSignals : [],
+            turnsInSession: Number(body?.turnsInSession) || 1,
+            config: effectiveCfg,
+          });
+          if (result.observed) {
+            broadcast('config', {});
+            onStateChange?.();
+          }
+          return json(res, 200, { ok: true, ...result });
+        }
+        if (route === 'GET /api/share-cards') {
+          const id = url.searchParams.get('id');
+          const records = readRecords();
+          if (id) {
+            const card = buildShareCardForRecord(records, id);
+            return json(res, card ? 200 : 404, card ? { ok: true, card } : { ok: false, error: 'not found' });
+          }
+          const rawLimit = Number(url.searchParams.get('limit'));
+          const limit = Number.isFinite(rawLimit) && rawLimit > 0 ? Math.min(100, Math.round(rawLimit)) : 20;
+          return json(res, 200, { ok: true, cards: buildShareCards(records, { limit }) });
         }
         if (route === 'GET /api/report') {
           const dateParam = url.searchParams.get('date');

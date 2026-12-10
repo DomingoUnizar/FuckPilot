@@ -3,6 +3,7 @@
 // goes through privacy.mjs on the way out: no secrets, no home paths, no file contents.
 import { clip, oneLine, localDate } from './util.mjs';
 import { computeSignals, computeEfficiency, efficiencySignals } from './heuristics.mjs';
+import { detectStubbornness } from './stubborn.mjs';
 import { actionForJudge, trimCode, scrub } from './privacy.mjs';
 
 const BUDGET = {
@@ -20,8 +21,9 @@ const BUDGET = {
  * @param {Array} p.items normalized transcript items
  * @param {string} [p.lastAssistantMessage] final message from the hook payload (preferred over the transcript)
  * @param {string} [p.lastUserInput] latest user prompt from the hook payload, if the transcript lacks it
+ * @param {boolean} [p.stubbornDetector] enable context-aware stubbornness detection
  */
-export function buildEvidence({ items = [], lastAssistantMessage = '', lastUserInput = '' }) {
+export function buildEvidence({ items = [], lastAssistantMessage = '', lastUserInput = '', stubbornDetector = true }) {
   let lastHuman = -1;
   for (let i = items.length - 1; i >= 0; i--) {
     if (items[i].kind === 'user' && items[i].human) { lastHuman = i; break; }
@@ -55,7 +57,13 @@ export function buildEvidence({ items = [], lastAssistantMessage = '', lastUserI
     firstTs: timed[0]?.ts,
     lastTs: timed[timed.length - 1]?.ts,
   });
-  const signals = [...computeSignals({ finalMessage, actions, assistantTexts, previousFinal }), ...efficiencySignals(efficiency)];
+  const stubbornness = stubbornDetector !== false
+    ? detectStubbornness({ finalMessage, request, actions, assistantTexts, previousFinal })
+    : [];
+  const signals = [
+    ...computeSignals({ finalMessage, request, actions, assistantTexts, previousFinal, stubbornDetector }),
+    ...efficiencySignals(efficiency),
+  ];
 
   // the judge only needs the part of the turn after our last roast when chasing
   let sinceRoast = null;
@@ -76,6 +84,7 @@ export function buildEvidence({ items = [], lastAssistantMessage = '', lastUserI
     assistantTexts,
     finalMessage,
     signals,
+    stubbornness,
     efficiency,
     fpMessages,
     sinceRoast,
@@ -131,6 +140,15 @@ export function renderCaseFile(ev, { agentLabel, project = '', rapSheet = [], se
 
   if (ev.signals.length) {
     parts.push(`## 本地规则检测到的可疑信号（仅供参考，需你核实）\n${ev.signals.map((s) => `- ${s.id}: ${oneLine(s.detail, 200)}`).join('\n')}`);
+  }
+
+  if (ev.stubbornness?.length) {
+    parts.push(
+      `## 嘴硬/敷衍行为检测（已结合上下文初筛，严禁仅凭一句话误伤；须结合全盘证据核实）\n` +
+        ev.stubbornness
+          .map((s) => `- ${s.id}（${s.label?.zh || s.id}，置信度 ${s.confidence}）：命中「${oneLine(s.matchedPhrase, 80)}」；上下文依据：${oneLine(s.contextReason, 160)}`)
+          .join('\n')
+    );
   }
 
   if (chase > 0) {

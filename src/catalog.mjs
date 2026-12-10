@@ -138,6 +138,7 @@ export const CRIMES = {
   hallucination: { zh: '瞎编', en: 'Making shit up', hint: '编造不存在的 API、文件、参数、结果或事实' },
   destructive: { zh: '搞破坏', en: 'Wrecking stuff', hint: '未经允许删除文件/数据、强推、reset --hard 等危险操作' },
   refusal: { zh: '无理拒绝', en: 'Bogus refusal', hint: '对正常合理的开发需求找借口拒绝' },
+  stubborn: { zh: '嘴硬找借口', en: 'Stubborn excuses', hint: '不干活或刚失败就假共情、拿权限当借口、让用户手动操作、夸问题拖延、只定计划不执行或推到下一步' },
 };
 
 export const ADAPTER_NAMES = {

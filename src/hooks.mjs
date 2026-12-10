@@ -11,6 +11,10 @@ import { appendLog, sha1 } from './util.mjs';
 import { actionKey } from './heuristics.mjs';
 import { chrome, crimeList } from './lang.mjs';
 import { reviveDaemon } from './revive.mjs';
+import { loadConfig } from './config.mjs';
+import { optedOut } from './privacy.mjs';
+import { ADAPTER_NAMES } from './catalog.mjs';
+import { observeUserBehavior } from './voice.mjs';
 
 const WATCHDOG_MS = 110000;
 const FAILURE_RE = /(\bFAIL(ED)?\b|\d+ failed|Error:|Traceback \(most recent call last\)|SyntaxError|TypeError|ReferenceError|Cannot find module|ModuleNotFoundError|command not found|is not recognized as|[Ee]xit code:? [1-9]|npm ERR!|error TS\d+|panicked at|BUILD FAILED)/;
@@ -116,6 +120,32 @@ async function dispatch(adapter, evt, log) {
     keepDaemonAlive(log);
     // a new human turn: start counting repeated actions from zero
     touch(sessionKey, evt, { lastPromptAt: Date.now(), turnActions: {} });
+    const cfg = loadConfig();
+    if (!optedOut(evt.cwd) && cfg.voiceEvolution === true && evt.lastUserInput) {
+      const promptHash = sha1(String(evt.lastUserInput).trim());
+      const obsCtx = updateState((state) => {
+        const s = (state.sessions[sessionKey] ||= {});
+        if (s.lastObservedPromptHash === promptHash) return null;
+        s.lastObservedPromptHash = promptHash;
+        return {
+          previousCrimes: s.lastTurnCrimes || [],
+          previousSignals: s.lastTurnSignals || [],
+          turnsInSession: (s.turnCount || 0) + 1,
+        };
+      });
+      if (obsCtx) {
+        const agentName = evt.agentName || ADAPTER_NAMES[adapter.id] || adapter.name || adapter.id;
+        observeUserBehavior({
+          prompt: evt.lastUserInput,
+          adapter: adapter.id,
+          agentName,
+          previousCrimes: obsCtx.previousCrimes,
+          previousSignals: obsCtx.previousSignals,
+          turnsInSession: obsCtx.turnsInSession,
+          config: cfg,
+        });
+      }
+    }
     const queued = await takeQueuedFor(sessionKey);
     if (queued && adapter.midTurnOutput) {
       log(`deliver queued roast with the next prompt (${sessionKey})`);
