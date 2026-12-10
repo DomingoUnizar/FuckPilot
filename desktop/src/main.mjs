@@ -5,10 +5,12 @@ import { app, BrowserWindow, globalShortcut, ipcMain, Notification, screen, shel
 import {
   bootstrapDesktop,
   getAutostartState,
+  registerGlobalShortcut,
   resolveBundledNode,
   resolveCoreDir,
   resolveDesktopExecutable,
   setAutostart,
+  unregisterGlobalShortcuts,
 } from './bootstrap.mjs';
 import { createTray } from './tray.mjs';
 import { createPetController } from './pet.mjs';
@@ -75,9 +77,7 @@ app.on('window-all-closed', (e) => {
 
 app.on('before-quit', () => {
   isQuitting = true;
-  try {
-    globalShortcut.unregisterAll();
-  } catch {}
+  unregisterGlobalShortcuts(globalShortcut);
 });
 
 async function closeServer() {
@@ -286,11 +286,11 @@ async function main() {
     trayCreated = false;
   }
 
-  try {
-    globalShortcut.register('CommandOrControl+Alt+Shift+F', () => {
+  if (!isSmokeTest) {
+    registerGlobalShortcut(globalShortcut, 'CommandOrControl+Alt+Shift+F', () => {
       runRoastNow();
     });
-  } catch {}
+  }
 
   mainWindow = new BrowserWindow({
     width: 720,
@@ -541,9 +541,7 @@ async function main() {
     try {
       if (mainWindow && !mainWindow.isDestroyed()) mainWindow.destroy();
     } catch {}
-    try {
-      globalShortcut.unregisterAll();
-    } catch {}
+    unregisterGlobalShortcuts(globalShortcut);
     try {
       trayCtrl?.destroy();
     } catch {}

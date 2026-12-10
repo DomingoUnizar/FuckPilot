@@ -74,8 +74,45 @@ function queryWinRunValue(name) {
   }
 }
 
-export function getAutostartState({ app, desktopExecutable = resolveDesktopExecutable() } = {}) {
-  if (process.platform === 'win32') {
+export function formatDesktopExec(executable) {
+  const clean = String(executable || '').replace(/[\r\n\0]/g, '');
+  if (!clean) return '';
+  const escaped = clean.replace(/([\\"$`])/g, '\\$1').replace(/%/g, '%%');
+  return `"${escaped}" --background`;
+}
+
+export function registerGlobalShortcut(
+  globalShortcut,
+  accelerator,
+  callback,
+  { env = process.env, platform = process.platform } = {}
+) {
+  if (env.FUCKPILOT_NO_HOTKEY) return { ok: false, skipped: 'env' };
+  if (platform === 'linux' && !env.DISPLAY && !env.WAYLAND_DISPLAY) {
+    return { ok: false, skipped: 'headless' };
+  }
+  if (!globalShortcut || typeof globalShortcut.register !== 'function') {
+    return { ok: false, skipped: 'unavailable' };
+  }
+  try {
+    const ok = Boolean(globalShortcut.register(accelerator, callback));
+    return ok ? { ok: true } : { ok: false, skipped: 'rejected' };
+  } catch (err) {
+    return { ok: false, error: err?.message || String(err) };
+  }
+}
+
+export function unregisterGlobalShortcuts(globalShortcut) {
+  try {
+    globalShortcut?.unregisterAll?.();
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+export function getAutostartState({ app, desktopExecutable = resolveDesktopExecutable(), platform = process.platform } = {}) {
+  if (platform === 'win32') {
     const overrideName = process.env.FUCKPILOT_AUTOSTART_REG_VALUE;
     if (overrideName) {
       return queryWinRunValue(overrideName);
@@ -88,7 +125,7 @@ export function getAutostartState({ app, desktopExecutable = resolveDesktopExecu
       return false;
     }
   }
-  if (process.platform === 'darwin') {
+  if (platform === 'darwin') {
     try {
       return Boolean(app?.getLoginItemSettings?.({ args: ['--background'] })?.openAtLogin);
     } catch {
@@ -105,20 +142,22 @@ export function getAutostartState({ app, desktopExecutable = resolveDesktopExecu
 
 export async function setAutostart(
   enabled,
-  { app, desktopExecutable = resolveDesktopExecutable(), coreDir = resolveCoreDir(app) } = {}
+  { app, desktopExecutable = resolveDesktopExecutable(), coreDir = resolveCoreDir(app), platform = process.platform } = {}
 ) {
   const on = Boolean(enabled);
   const { unregisterCliAutostart } = await importCore(coreDir, 'src/installer.mjs');
 
-  if (process.platform === 'win32') {
+  if (platform === 'win32') {
     const overrideName = process.env.FUCKPILOT_AUTOSTART_REG_VALUE;
     if (overrideName) {
-      if (on) {
-        execFileSync(
-          'reg.exe',
-          ['add', WIN_RUN_KEY, '/v', overrideName, '/t', 'REG_SZ', '/d', `"${desktopExecutable}" --background`, '/f'],
-          { windowsHide: true, stdio: 'ignore' }
-        );
+      if (on && desktopExecutable) {
+        try {
+          execFileSync(
+            'reg.exe',
+            ['add', WIN_RUN_KEY, '/v', overrideName, '/t', 'REG_SZ', '/d', `"${desktopExecutable}" --background`, '/f'],
+            { windowsHide: true, stdio: 'ignore' }
+          );
+        } catch {}
       } else {
         try {
           execFileSync('reg.exe', ['delete', WIN_RUN_KEY, '/v', overrideName, '/f'], {
@@ -128,30 +167,43 @@ export async function setAutostart(
         } catch {}
       }
     } else {
+      try {
+        app?.setLoginItemSettings?.({
+          openAtLogin: on,
+          path: desktopExecutable,
+          args: ['--background'],
+          name: winRegValueName(),
+        });
+      } catch {}
+    }
+    if (on) {
+      try { unregisterCliAutostart(); } catch {}
+    }
+  } else if (platform === 'darwin') {
+    try {
       app?.setLoginItemSettings?.({
         openAtLogin: on,
-        path: desktopExecutable,
+        openAsHidden: true,
         args: ['--background'],
-        name: winRegValueName(),
       });
+    } catch {}
+    if (on) {
+      try { unregisterCliAutostart(); } catch {}
     }
-    if (on) unregisterCliAutostart();
-  } else if (process.platform === 'darwin') {
-    app?.setLoginItemSettings?.({
-      openAtLogin: on,
-      openAsHidden: true,
-      args: ['--background'],
-    });
-    if (on) unregisterCliAutostart();
   } else {
     const file = xdgAutostartFile();
     if (on) {
-      fs.mkdirSync(path.dirname(file), { recursive: true });
-      fs.writeFileSync(
-        file,
-        `[Desktop Entry]\nType=Application\nName=FuckPilot\nExec="${desktopExecutable}" --background\nX-GNOME-Autostart-enabled=true\n`
-      );
-      unregisterCliAutostart();
+      const execLine = formatDesktopExec(desktopExecutable);
+      if (execLine) {
+        try {
+          fs.mkdirSync(path.dirname(file), { recursive: true });
+          fs.writeFileSync(
+            file,
+            `[Desktop Entry]\nType=Application\nName=FuckPilot\nExec=${execLine}\nX-GNOME-Autostart-enabled=true\n`
+          );
+          unregisterCliAutostart();
+        } catch {}
+      }
     } else {
       try {
         fs.unlinkSync(file);
@@ -159,7 +211,7 @@ export async function setAutostart(
     }
   }
 
-  return getAutostartState({ app, desktopExecutable });
+  return getAutostartState({ app, desktopExecutable, platform });
 }
 
 export async function bootstrapDesktop({

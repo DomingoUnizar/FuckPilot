@@ -9,14 +9,20 @@ import { fileURLToPath } from 'node:url';
 import { checkForUpdates, downloadAndApplyUpdate } from '../src/updater.mjs';
 import { bootstrapDesktop } from '../src/bootstrap.mjs';
 
-if (process.platform !== 'win32') {
-  console.error('desktop/test/e2e-win-installer.mjs requires Windows');
-  process.exit(1);
-}
-
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const DESKTOP_DIR = path.resolve(__dirname, '..');
 const REPO_ROOT = path.resolve(DESKTOP_DIR, '..');
+const DESKTOP_PKG = JSON.parse(fs.readFileSync(path.join(DESKTOP_DIR, 'package.json'), 'utf8'));
+const CURRENT_VERSION = DESKTOP_PKG.version;
+
+export function computeNextTestVersion(currentVersion) {
+  const clean = String(currentVersion || '').trim().replace(/^v/i, '');
+  const m = /^(\d+)\.(\d+)\.(\d+)/.exec(clean);
+  if (!m) throw new Error(`Invalid version: ${currentVersion}`);
+  return `${Number(m[1])}.${Number(m[2])}.${Number(m[3]) + 1}-test.1`;
+}
+
+const NEXT_TEST_VERSION = computeNextTestVersion(CURRENT_VERSION);
 const STAGE_CORE_SCRIPT = path.join(DESKTOP_DIR, 'scripts', 'stage-core.mjs');
 const FETCH_RUNTIME_SCRIPT = path.join(DESKTOP_DIR, 'scripts', 'fetch-runtime.mjs');
 const ELECTRON_BUILDER_CLI = path.join(DESKTOP_DIR, 'node_modules', 'electron-builder', 'cli.js');
@@ -154,7 +160,7 @@ async function pollUntil(fn, timeoutMs = 20000, intervalMs = 250) {
 
 function buildInstaller({ version, outDir }) {
   fs.mkdirSync(outDir, { recursive: true });
-  const stageArgs = version === '0.1.0-alpha' ? [STAGE_CORE_SCRIPT] : [STAGE_CORE_SCRIPT, '--version', version];
+  const stageArgs = version === CURRENT_VERSION ? [STAGE_CORE_SCRIPT] : [STAGE_CORE_SCRIPT, '--version', version];
   runSyncChecked(process.execPath, stageArgs, { cwd: REPO_ROOT });
   const builderArgs = [
     ELECTRON_BUILDER_CLI,
@@ -163,7 +169,7 @@ function buildInstaller({ version, outDir }) {
     '--x64',
     `-c.directories.output=${outDir}`,
   ];
-  if (version !== '0.1.0-alpha') {
+  if (version !== CURRENT_VERSION) {
     builderArgs.push(`-c.extraMetadata.version=${version}`);
   }
   runSyncChecked(process.execPath, builderArgs, { cwd: DESKTOP_DIR });
@@ -173,6 +179,10 @@ function buildInstaller({ version, outDir }) {
 }
 
 async function main() {
+  if (process.platform !== 'win32') {
+    console.error('desktop/test/e2e-win-installer.mjs requires Windows');
+    process.exit(1);
+  }
   const hostBefore = snapshotHostFiles();
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'fp-win-e2e-'));
   const distV1 = path.join(root, 'dist-v1');
@@ -221,11 +231,11 @@ async function main() {
       runSyncChecked(process.execPath, [FETCH_RUNTIME_SCRIPT, '--platform', 'win32', '--arch', 'x64'], { cwd: REPO_ROOT });
     }
 
-    console.log('Building v0.1.0-alpha and v0.1.1-test.1 NSIS installers...');
-    const v1Installer = buildInstaller({ version: '0.1.0-alpha', outDir: distV1 });
-    const v2Installer = buildInstaller({ version: '0.1.1-test.1', outDir: distV2 });
+    console.log(`Building v${CURRENT_VERSION} and v${NEXT_TEST_VERSION} NSIS installers...`);
+    const v1Installer = buildInstaller({ version: CURRENT_VERSION, outDir: distV1 });
+    const v2Installer = buildInstaller({ version: NEXT_TEST_VERSION, outDir: distV2 });
 
-    console.log('Phase 1: Silent NSIS install v0.1.0-alpha');
+    console.log(`Phase 1: Silent NSIS install v${CURRENT_VERSION}`);
     runSyncChecked(v1Installer, ['/S', `/D=${installDir}`], { env: e2eEnv });
     const appExe = path.join(installDir, 'FuckPilot.exe');
     const uninstallerExe = path.join(installDir, 'Uninstall FuckPilot.exe');
@@ -242,7 +252,7 @@ async function main() {
     assert.equal(smoke1.preloadOk, true);
     assert.equal(smoke1.pingOk, true);
     assert.equal(smoke1.petReady, true);
-    assert.equal(smoke1.version, '0.1.0-alpha');
+    assert.equal(smoke1.version, CURRENT_VERSION);
     assert.equal(smoke1.port, 23955);
     assert.equal(smoke1.autostartRegistered, true);
     assert.ok(queryRunValue(AUTOSTART_VALUE)?.includes('--background'), 'Autostart Run key missing');
@@ -293,8 +303,8 @@ async function main() {
       if (req.url === '/latest') {
         res.writeHead(200, { 'Content-Type': 'application/json' });
         return res.end(JSON.stringify({
-          tag_name: 'v0.1.1-test.1',
-          html_url: 'https://github.com/DomingoUnizar/FuckPilot/releases/tag/v0.1.1-test.1',
+          tag_name: `v${NEXT_TEST_VERSION}`,
+          html_url: `https://github.com/DomingoUnizar/FuckPilot/releases/tag/v${NEXT_TEST_VERSION}`,
           body: 'Test upgrade',
           assets: [
             {
@@ -330,7 +340,7 @@ async function main() {
     process.env.FUCKPILOT_UPDATE_FEED_URL = `http://127.0.0.1:${feedPort}/latest`;
 
     try {
-      const badUpdate = await checkForUpdates({ currentVersion: '0.1.0-alpha', platform: 'win32', arch: 'x64' });
+      const badUpdate = await checkForUpdates({ currentVersion: CURRENT_VERSION, platform: 'win32', arch: 'x64' });
       assert.equal(badUpdate.status, 'available');
       await assert.rejects(
         downloadAndApplyUpdate({ updateInfo: badUpdate, installDir, platform: 'win32' }),
@@ -339,7 +349,7 @@ async function main() {
       assert.equal(fs.existsSync(path.join(os.tmpdir(), `${v2Name}.part`)), false);
 
       serveWrongSha = false;
-      const goodUpdate = await checkForUpdates({ currentVersion: '0.1.0-alpha', platform: 'win32', arch: 'x64' });
+      const goodUpdate = await checkForUpdates({ currentVersion: CURRENT_VERSION, platform: 'win32', arch: 'x64' });
       assert.equal(goodUpdate.status, 'available');
       assert.equal(goodUpdate.sha256, v2Sha);
 
@@ -373,7 +383,7 @@ async function main() {
       const smoke2 = JSON.parse(fs.readFileSync(smokeFile, 'utf8'));
       assert.equal(smoke2.ok, true);
       assert.equal(smoke2.petReady, true);
-      assert.equal(smoke2.version, '0.1.1-test.1');
+      assert.equal(smoke2.version, NEXT_TEST_VERSION);
       const upgradedCfg = JSON.parse(fs.readFileSync(cfgPath, 'utf8'));
       assert.equal(upgradedCfg.fireLevel, 3);
       assert.equal(upgradedCfg.persona, 'yin_yang');
@@ -504,7 +514,9 @@ async function main() {
   }
 }
 
-main().catch((err) => {
-  console.error(err);
-  process.exit(1);
-});
+if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  main().catch((err) => {
+    console.error(err);
+    process.exit(1);
+  });
+}

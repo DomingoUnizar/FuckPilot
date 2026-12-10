@@ -60,6 +60,52 @@ export function which(cmd) {
   }
 }
 
+function isWindowsPath(p) {
+  return /^[A-Za-z]:(?:[\\/]|$)/.test(p) || /^\\\\/.test(p);
+}
+
+export function normalizeCommandPath(p) {
+  const raw = String(p || '').trim();
+  if (!raw) return '';
+  const win = process.platform === 'win32' || isWindowsPath(raw);
+  const slash = raw.replace(/\\/g, '/');
+  const isUnc = slash.startsWith('//');
+  const norm = isUnc ? `//${path.posix.normalize(slash.slice(2))}` : path.posix.normalize(slash);
+  return win ? norm.toLowerCase() : norm;
+}
+
+function portableCommandPath(p, shell) {
+  const s = String(p || '');
+  if (process.platform === 'win32' || shell === 'powershell' || shell === 'cmd' || isWindowsPath(s)) {
+    return s.replace(/\\/g, '/');
+  }
+  return toPortablePath(s);
+}
+
+function assertSafeQuotedArg(value, label) {
+  const s = String(value || '');
+  if (!s || /["\r\n\0]/.test(s)) {
+    throw new Error(`Unsafe characters in ${label}`);
+  }
+  return s;
+}
+
+function formatQuotedArg(value, shell) {
+  const safe = assertSafeQuotedArg(value, 'hook command path');
+  if (shell === 'powershell') {
+    return `"${safe.replace(/([`$])/g, '`$1')}"`;
+  }
+  return `"${safe}"`;
+}
+
+function sameExecutablePath(a, b) {
+  if (!a || !b) return false;
+  if (isWindowsPath(a) || isWindowsPath(b)) {
+    return normalizeCommandPath(a) === normalizeCommandPath(b);
+  }
+  return normalizeCommandPath(path.resolve(a)) === normalizeCommandPath(path.resolve(b));
+}
+
 /**
  * Build the hook command line. `node "<script>" hook <adapter>` works unchanged in sh, bash,
  * Git Bash, PowerShell and cmd, so we use it whenever `node` on PATH is the same Node we run on.
@@ -68,14 +114,16 @@ export function which(cmd) {
  * @param {{ shell?: 'posix'|'powershell'|'cmd', script?: string, nodePath?: string }} opts
  */
 export function hookCommand(adapterId, opts = {}) {
-  const script = toPortablePath(opts.script || defaultScriptPath());
+  const script = portableCommandPath(opts.script || defaultScriptPath(), opts.shell);
   const nodeOnPath = opts.nodeOnPath !== undefined ? opts.nodeOnPath : whichNode();
   const nodePath = opts.nodePath || process.execPath;
-  const sameNode = nodeOnPath && path.resolve(nodeOnPath).toLowerCase() === path.resolve(nodePath).toLowerCase();
-  if (sameNode || (nodeOnPath && opts.allowAnyNode)) return `node "${script}" hook ${adapterId}`;
-  const exe = toPortablePath(nodePath);
-  if (opts.shell === 'powershell') return `& "${exe}" "${script}" hook ${adapterId}`;
-  return `"${exe}" "${script}" hook ${adapterId}`;
+  const sameNode = sameExecutablePath(nodeOnPath, nodePath);
+  const quotedScript = formatQuotedArg(script, opts.shell);
+  if (sameNode || (nodeOnPath && opts.allowAnyNode)) return `node ${quotedScript} hook ${adapterId}`;
+  const exe = portableCommandPath(nodePath, opts.shell);
+  const quotedExe = formatQuotedArg(exe, opts.shell);
+  if (opts.shell === 'powershell') return `& ${quotedExe} ${quotedScript} hook ${adapterId}`;
+  return `${quotedExe} ${quotedScript} hook ${adapterId}`;
 }
 
 export function defaultScriptPath() {
@@ -130,43 +178,87 @@ export function hasMatcherHooks(hooks, event = 'Stop') {
 }
 
 const nodeVersionCache = new Map();
+const UNQUOTED_UNSAFE_RE = /[;|&<>`$\r\n\0]/;
 
-function normalizeCommandPath(p) {
-  const s = String(p).replace(/\\/g, '/');
-  return process.platform === 'win32' ? s.toLowerCase() : s;
+function tokenizeCommand(cmd) {
+  if (typeof cmd !== 'string' || /[\r\n\0]/.test(cmd)) return null;
+  let s = cmd.trim();
+  if (!s) return null;
+  let hasCallOp = false;
+  if (s.startsWith('&')) {
+    hasCallOp = true;
+    s = s.slice(1).trimStart();
+  }
+  const tokens = [];
+  let i = 0;
+  while (i < s.length) {
+    while (i < s.length && /\s/.test(s[i])) i++;
+    if (i >= s.length) break;
+    const ch = s[i];
+    if (ch === '"' || ch === "'") {
+      const quote = ch;
+      i++;
+      const start = i;
+      while (i < s.length && s[i] !== quote) i++;
+      if (i >= s.length) return null;
+      let val = s.slice(start, i);
+      if (hasCallOp && quote === '"') val = val.replace(/`([`$])/g, '$1');
+      i++;
+      if (i < s.length && !/\s/.test(s[i])) return null;
+      tokens.push({ value: val, quoted: quote });
+    } else {
+      const start = i;
+      while (i < s.length && !/\s/.test(s[i])) i++;
+      const val = s.slice(start, i);
+      if (val.includes('"') || val.includes("'") || UNQUOTED_UNSAFE_RE.test(val)) return null;
+      tokens.push({ value: val, quoted: null });
+    }
+  }
+  return { hasCallOp, tokens };
 }
 
-export function isValidNodeCommand(cmd, expectedScript) {
+function probeNodeMajorVersion(exe) {
+  if (!fs.existsSync(exe)) return false;
+  if (process.platform === 'win32' && /\.(cmd|bat)$/i.test(exe)) {
+    if (/[%"&|<>^;\r\n\0]/.test(exe)) return false;
+    const inner = `"${exe}" -p "process.versions.node.split(String.fromCharCode(46))[0]"`;
+    const out = execFileSync('cmd.exe', ['/d', '/s', '/c', `"${inner}"`], {
+      encoding: 'utf8',
+      timeout: 3000,
+      windowsHide: true,
+      windowsVerbatimArguments: true,
+    });
+    return Number.parseInt(String(out || '').trim(), 10) >= 20;
+  }
+  const out = execFileSync(exe, ['-p', 'process.versions.node.split(".")[0]'], {
+    encoding: 'utf8',
+    timeout: 3000,
+    windowsHide: true,
+  });
+  return Number.parseInt(String(out || '').trim(), 10) >= 20;
+}
+
+export function isValidNodeCommand(cmd, expectedScript, opts = {}) {
   try {
     if (typeof cmd !== 'string' || !expectedScript) return false;
-    const trimmed = cmd.trim();
-    let exe = null;
-    let scriptRef = null;
-    let m = /^node\s+(?:"([^"]+)"|(\S+))/i.exec(trimmed);
-    if (m) {
-      exe = whichNode();
-      scriptRef = m[1] || m[2];
-    } else if ((m = /^(?:&\s+)?"([^"]+)"\s+(?:"([^"]+)"|(\S+))/.exec(trimmed))) {
-      exe = m[1];
-      scriptRef = m[2] || m[3];
-    }
-    if (!exe || !scriptRef) return false;
+    const parsed = tokenizeCommand(cmd);
+    if (!parsed || parsed.tokens.length < 2) return false;
+    const exeToken = parsed.tokens[0].value;
+    const scriptRef = parsed.tokens[1].value;
+    if (!exeToken || !scriptRef) return false;
     if (normalizeCommandPath(scriptRef) !== normalizeCommandPath(expectedScript)) return false;
-    if (nodeVersionCache.has(exe)) return nodeVersionCache.get(exe);
+    const resolveNodeOnPath = typeof opts.whichNode === 'function' ? opts.whichNode : whichNode;
+    const exe = /^node(?:\.exe)?$/i.test(exeToken) ? resolveNodeOnPath() : exeToken;
+    if (!exe) return false;
+    const cacheKey = normalizeCommandPath(exe);
+    if (nodeVersionCache.has(cacheKey)) return nodeVersionCache.get(cacheKey);
     let ok = false;
     try {
-      if (fs.existsSync(exe)) {
-        const out = execFileSync(exe, ['-p', 'process.versions.node.split(".")[0]'], {
-          encoding: 'utf8',
-          timeout: 3000,
-          windowsHide: true,
-        });
-        ok = Number.parseInt(String(out).trim(), 10) >= 20;
-      }
+      ok = probeNodeMajorVersion(exe);
     } catch {
       ok = false;
     }
-    nodeVersionCache.set(exe, ok);
+    nodeVersionCache.set(cacheKey, ok);
     return ok;
   } catch {
     return false;

@@ -166,8 +166,7 @@ async function main(cmd, args) {
       await startServer({ quiet: flag(args, 'quiet') });
       break;
     }
-    case 'status':
-    case 'doctor': {
+    case 'status': {
       const { adapterStatus } = await import('../src/adapters/index.mjs');
       const c = loadConfig();
       const k = getApiKey();
@@ -179,10 +178,38 @@ async function main(cmd, args) {
         if (a.kind === 'browser') continue;
         console.log(`  ${a.installed ? '✅' : a.present ? '⚠️ ' : '➖'} ${a.name.padEnd(12)} ${a.installed ? say('已接管', 'wired') : a.present ? say('检测到但未接管 (fuckpilot install)', 'found, not wired (fuckpilot install)') : say('未安装', 'not installed')}  ${a.configPath}`);
       }
-      if (cmd === 'doctor' && k.key) {
-        const v = await verifyKey({ apiKey: k.key, baseUrl: c.baseUrl, model: c.model });
-        console.log(`DeepSeek ${c.model}: ${v.ok ? '✅ ok' : `❌ ${v.reason} ${v.error || ''}`}`);
+      break;
+    }
+    case 'doctor': {
+      const { runDoctor } = await import('../src/doctor.mjs');
+      const jsonOut = flag(args, 'json');
+      const report = await runDoctor({ verifyRemote: !jsonOut && Boolean(getApiKey().key) });
+      if (jsonOut) {
+        console.log(JSON.stringify(report, null, 2));
+        if (!report.ok) process.exitCode = 1;
+        break;
       }
+      const c = loadConfig();
+      const k = getApiKey();
+      console.log(`FuckPilot v${report.version}  Node ${report.nodeVersion}  Config v${report.configVersion ?? 'invalid'}`);
+      console.log(`${c.enabled ? say('🟢 开骂中', '🟢 roasting') : say('⚪ 已暂停', '⚪ paused')}  ${say('火力', 'fire')} ${c.fireLevel}/5  ${say('人格', 'persona')} ${loc(PERSONAS[c.persona].name)}  ${say('语言', 'language')} ${c.language}  ${say('隐私', 'privacy')} ${c.privacy}`);
+      console.log(`API Key: ${k.key ? `${maskKey(k.key)} (${k.source})` : say('❌ 未设置', '❌ missing')}`);
+      console.log(`Daemon : ${report.daemon.running ? `http://127.0.0.1:${report.daemon.port}/ (pid ${report.daemon.pid})` : '⚪ not running'}`);
+      console.log(`Runtime: ${report.bundledRuntime.present ? report.bundledRuntime.path : say('system node', 'system node')}`);
+      for (const a of report.adapters) {
+        if (a.kind === 'browser') continue;
+        const badge = a.installed ? (a.valid === false ? '❌' : '✅') : a.present ? '⚠️ ' : '➖';
+        const state = a.installed
+          ? (a.valid === false ? say('Hook 异常', 'invalid hook') : say('已接管', 'wired'))
+          : a.present
+            ? say('检测到但未接管 (fuckpilot install)', 'found, not wired (fuckpilot install)')
+            : say('未安装', 'not installed');
+        console.log(`  ${badge} ${a.name.padEnd(12)} ${state}  ${a.configPath}`);
+      }
+      for (const issue of report.issues) {
+        if (issue.severity === 'error') console.log(`  ❌ [${issue.code}] ${issue.message}`);
+      }
+      if (!report.ok) process.exitCode = 1;
       break;
     }
     case 'stats': {

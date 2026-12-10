@@ -4,6 +4,7 @@ import { readJSON, writeJSONAtomic, deepMerge, ensureDir } from './util.mjs';
 import { PERSONAS, FIRE_LEVELS, LANGUAGES, DEFAULT_PERSONA } from './catalog.mjs';
 
 export const DEFAULT_CONFIG = {
+  configVersion: 1,
   enabled: true,
   // full fire from the first offense; repeat offenses get longer and dirtier on top (see rageMultiplier)
   fireLevel: 5,
@@ -50,10 +51,21 @@ export const DEFAULT_CONFIG = {
   desktopPetPosition: null,
 };
 
+/** Migrate stored config (including v0.1.0-alpha without configVersion) without dropping user keys. */
+export function migrateConfig(stored) {
+  const raw = stored && typeof stored === 'object' && !Array.isArray(stored) ? stored : {};
+  const ver = Number(raw.configVersion);
+  const next = {
+    ...raw,
+    configVersion: Number.isFinite(ver) && ver >= 1 ? Math.round(ver) : DEFAULT_CONFIG.configVersion,
+  };
+  return sanitizeConfig(deepMerge(DEFAULT_CONFIG, next));
+}
+
 export function loadConfig() {
   const p = fpPaths();
   const stored = readJSON(p.config, {}) || {};
-  return sanitizeConfig(deepMerge(DEFAULT_CONFIG, stored));
+  return migrateConfig(stored);
 }
 
 export function saveConfig(patch) {
@@ -61,9 +73,9 @@ export function saveConfig(patch) {
   ensureDir(p.home);
   const stored = readJSON(p.config, {}) || {};
   const nextStored = deepMerge(stored, patch || {});
-  const full = sanitizeConfig(deepMerge(DEFAULT_CONFIG, nextStored));
+  const full = migrateConfig(nextStored);
   // persist only what the user actually set, so improved defaults reach existing installs
-  const persisted = {};
+  const persisted = { configVersion: full.configVersion };
   for (const k of Object.keys(nextStored)) if (k in full) persisted[k] = full[k];
   for (const k of ['installedAt', 'installedScript', 'installedRuntime', 'installMode', 'desktopExecutable']) {
     if (nextStored[k] !== undefined) persisted[k] = nextStored[k];
@@ -95,6 +107,7 @@ function sanitizePosition(pos) {
 export function sanitizeConfig(c) {
   const d = DEFAULT_CONFIG;
   const out = { ...c };
+  out.configVersion = clampInt(c.configVersion, 1, 999, d.configVersion);
   out.enabled = c.enabled !== false;
   out.fireLevel = clampInt(c.fireLevel, 1, 5, d.fireLevel);
   out.angerMode = c.angerMode === 'progressive' ? 'progressive' : 'fixed';

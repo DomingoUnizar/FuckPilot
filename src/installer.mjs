@@ -114,7 +114,7 @@ export function writeShim(script = appScript(), { nodePath = process.execPath } 
   const dir = ensureDir(fpPaths().bin);
   if (process.platform === 'win32') {
     const file = path.join(dir, 'fuckpilot.cmd');
-    fs.writeFileSync(file, `@echo off\r\n"${nodePath}" "${script}" %*\r\n`);
+    fs.writeFileSync(file, `@echo off\r\nchcp 65001 >nul 2>nul\r\n"${nodePath}" "${script}" %*\r\n`);
     return { file, dir };
   }
   const file = path.join(dir, 'fuckpilot');
