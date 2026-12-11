@@ -162,6 +162,9 @@ export function publicState({ ttsStatus = null, locale = null } = {}) {
 
   const voiceProfile = loadVoiceProfile();
   const key = getApiKey();
+  const modelProviders = providerStatuses(config);
+  const activeProvider = modelProviders.find((provider) => provider.id === config.provider);
+  const configured = Boolean(activeProvider?.model) && (!activeProvider?.keyRequired || Boolean(key.key));
   const ttsKey = getTtsApiKey();
   const sysTts = detectSystemTts();
   const today = state.daily[todayDate] || { calls: 0, costUSD: 0, roasts: 0, passes: 0, inputTokens: 0, outputTokens: 0 };
@@ -183,8 +186,8 @@ export function publicState({ ttsStatus = null, locale = null } = {}) {
     config: Object.fromEntries(Object.entries(config).filter(([k]) => ![
       'installedScript', 'deepseekApiKey', 'ttsApiKey', 'apiKey', 'providerApiKeys', 'secrets', 'token',
     ].includes(k))),
-    key: { present: !!key.key, source: key.source, masked: maskKey(key.key), detected: key.key ? [] : detectKeys(config.provider) },
-    modelProviders: providerStatuses(config),
+    key: { present: !!key.key, source: key.source, masked: maskKey(key.key), detected: key.key ? [] : detectKeys(config.provider), required: !!activeProvider?.keyRequired, configured },
+    modelProviders,
     stats: statsMemo.stats,
     dailyReport: statsMemo.dailyReport,
     anger,
@@ -207,7 +210,7 @@ export function publicState({ ttsStatus = null, locale = null } = {}) {
     },
     voiceTriggers: TRIGGER_LABELS,
     voiceProfile,
-    budget: { today, dailyCallLimit: config.dailyCallLimit, dailyBudgetUSD: config.dailyBudgetUSD },
+    budget: { today, dailyCallLimit: config.dailyCallLimit, dailyBudgetUSD: config.dailyBudgetUSD, dailyTokenLimit: config.dailyTokenLimit },
     adapters,
     sessions,
     judgeBlocker: activeJudgeQuota(state, judgeQuotaKey(config, key.key)),

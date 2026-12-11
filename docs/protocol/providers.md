@@ -44,6 +44,16 @@ Saves an explicit provider, model, endpoint, optional per-profile tariff, and or
 
 The authenticated `/api/config` patch also accepts `dailyTokenLimit` and `fallbackProviders`. Existing call and dollar budgets remain independent controls.
 
+### `POST /api/v1/providers/key`
+
+Stores a non-empty API key for one explicit provider using the existing atomic, owner-only local secret store. The response contains only `{ ok, provider, keyPresent }`, never the raw or masked key. Saving a credential does not probe a connection, change the active provider, or select a model. The endpoint uses the same daemon authentication as the other provider APIs; rejected requests must not modify stored secrets.
+
+## Dashboard setup
+
+The **Ecosystem & settings → Model provider** panel exposes all eight providers, editable endpoints and models, model discovery, connection status, credential state, an ordered three-hop fallback editor, the latest redacted route/cost source, and daily call/token/dollar budgets. It is implemented with the existing static dashboard and requires no terminal commands or manual JSON edits.
+
+Discovery never sends a paid chat. Editing an endpoint, model, credential, or fallback invalidates the previous probe presentation. Saving without a successful probe is allowed for offline/local setup but is explicitly reported as untested; the UI does not turn a selection into a compatibility or connectivity claim. Ollama and LM Studio use `configured` rather than `hasKey` so a keyless local model is not blocked by the dashboard, preview, or browser extension.
+
 ## Routing and cost controls
 
 The judge and personal-voice learner share one provider-chain builder. Candidates without a required cloud key are excluded before a request. If the active cloud provider has no key but an explicit fallback is usable, the fallback becomes the first actual attempt rather than generating a known `missing_api_key` failure.
@@ -61,4 +71,4 @@ Pricing is deliberately explicit:
 
 ## Validation and cost boundary
 
-Transport and endpoint behavior is tested against controlled local HTTP servers, including native request envelopes, authentication headers, retries, explicit failover, cooldown skips, exact HTTP-attempt accounting, shared voice-learning failover, keyless local engine execution, daemon authentication, selection persistence, token limits, and secret redaction. These tests are not live certification of commercial provider availability, account access, model naming, or current prices. No paid provider call is part of the test suite.
+Transport and endpoint behavior is tested against controlled local HTTP servers, including native request envelopes, authentication headers, retries, explicit failover, cooldown skips, exact HTTP-attempt accounting, shared voice-learning failover, keyless local engine execution, daemon authentication, credential/selection persistence, token limits, and secret redaction. `npm run test:dashboard` drives the real dashboard in headless Chromium through discovery, credential save, fallback selection, budgets, Chinese/English/Spanish rendering, reload persistence, and a keyless local preview; `npm run test:browser` separately covers the extension flows. These tests are not live certification of commercial provider availability, account access, model naming, or current prices. No paid provider call is part of the test suite.

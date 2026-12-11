@@ -54,7 +54,7 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
   (async () => {
     if (msg.type === 'hello') {
       const r = await call('/api/web/hello', { method: 'POST', body: { platform: msg.platform, version: chrome.runtime.getManifest().version } });
-      await remember({ online: r.ok, enabled: r.ok && r.data.enabled, hasKey: r.ok && r.data.hasKey });
+      await remember({ online: r.ok, enabled: r.ok && r.data.enabled, hasKey: r.ok && (r.data.configured ?? r.data.hasKey), configured: r.ok && (r.data.configured ?? r.data.hasKey) });
       return r.ok ? { ok: true, ...r.data } : { ok: false, offline: !!r.offline };
     }
     if (msg.type === 'turn') {

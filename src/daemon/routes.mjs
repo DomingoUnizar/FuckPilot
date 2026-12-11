@@ -1,6 +1,6 @@
 import fs from 'node:fs';
 import { fpPaths } from '../paths.mjs';
-import { loadConfig, saveConfig, getApiKey, getProviderApiKey, saveApiKey, getTtsApiKey, saveTtsApiKey, maskKey, detectedKey, providerStatuses } from '../config.mjs';
+import { loadConfig, saveConfig, getApiKey, getProviderApiKey, saveApiKey, saveProviderApiKey, getTtsApiKey, saveTtsApiKey, maskKey, detectedKey, providerStatuses } from '../config.mjs';
 import { readState, readRecords, computeDailyReport, updateState, updateRecord, todayBucket, setMomentPinned } from '../store.mjs';
 import { adapterStatus, invalidateAdapterCache, HOOK_ADAPTERS } from '../adapters/index.mjs';
 import { isValidNodeCommand, defaultScriptPath } from '../adapters/common.mjs';
@@ -18,7 +18,7 @@ import { sanitizeWebhooks, sendWebhook } from '../webhook.mjs';
 import { exportPortableBundle, importPortableBundle } from '../backup.mjs';
 import { runDoctor } from '../doctor.mjs';
 import { verifyKey } from '../deepseek.mjs';
-import { probeProvider, normalizeProviderBaseUrl } from '../model-client.mjs';
+import { probeProvider, normalizeProviderBaseUrl, configuredProviderChain } from '../model-client.mjs';
 import { isProviderId } from '../providers.mjs';
 import { composeMessage } from '../prompt.mjs';
 import { judge } from '../judge.mjs';
@@ -282,8 +282,9 @@ function resolveSampleKey(rawLang, cfg, locale) {
 
 async function preview(body, locale) {
   const config = loadConfig();
-  const { key } = getApiKey();
-  if (!key) return { ok: false, reason: 'no_key' };
+  const providerCandidates = configuredProviderChain(config, (provider) => getProviderApiKey(provider).key);
+  if (!providerCandidates.length) return { ok: false, reason: 'no_key' };
+  const key = providerCandidates[0].apiKey;
   const cfg = { ...config };
   const personas = allPersonas();
   if (body.persona && personas[body.persona]) cfg.persona = body.persona;
@@ -291,7 +292,7 @@ async function preview(body, locale) {
   if (body.angerMode === 'progressive' || body.angerMode === 'fixed') cfg.angerMode = body.angerMode;
   if (body.language && LANGUAGES[body.language]) cfg.language = body.language;
   const today = readState().daily[localDate()] || { calls: 0, costUSD: 0 };
-  if (today.calls >= cfg.dailyCallLimit || today.costUSD >= cfg.dailyBudgetUSD) return { ok: false, reason: 'daily_budget' };
+  if (today.calls >= cfg.dailyCallLimit || today.costUSD >= cfg.dailyBudgetUSD || ((today.inputTokens || 0) + (today.outputTokens || 0)) >= cfg.dailyTokenLimit) return { ok: false, reason: 'daily_budget' };
 
   const simAnger = body.anger != null && Number.isFinite(Number(body.anger))
     ? Math.min(100, Math.max(0, Math.round(Number(body.anger))))
@@ -306,8 +307,8 @@ async function preview(body, locale) {
   const slang = (lang === 'es' || lang === 'es-ES' || lang === 'es-419')
     ? resolveSpanish(cfg, { text: ev.request, uiLocale: locale }).slang
     : 'neutral';
-  const caseFile = renderCaseFile(ev, { agentLabel: serverT(locale)('previewAgentLabel'), forced: true, fireLevel: effectiveFireLevel, privacy: { mode: cfg.privacy, literals: [key] } });
-  const v = await judge({ config: cfg, apiKey: key, caseFile, fireLevel: effectiveFireLevel, forced: true, lang, slang, anger: cfg.angerMode === 'progressive' ? simAnger : null, label: 'preview' });
+  const caseFile = renderCaseFile(ev, { agentLabel: serverT(locale)('previewAgentLabel'), forced: true, fireLevel: effectiveFireLevel, privacy: { mode: cfg.privacy, literals: providerCandidates.map((candidate) => candidate.apiKey).filter(Boolean) } });
+  const v = await judge({ config: cfg, apiKey: key, providerCandidates, caseFile, fireLevel: effectiveFireLevel, forced: true, lang, slang, anger: cfg.angerMode === 'progressive' ? simAnger : null, label: 'preview' });
   updateState((state) => {
     const b = todayBucket(state);
     b.calls += v.calls || 1;
@@ -356,7 +357,10 @@ export async function handleApiRequest({
   if (route === 'POST /api/web/hello') {
     updateState((state) => { (state.counters.webSeen ||= {})[webAdapterId(body.platform)] = Date.now(); });
     const c = loadConfig();
-    return json(res, 200, { ok: true, enabled: c.enabled && c.adapters[webAdapterId(body.platform)] !== false, hasKey: !!getApiKey().key, version: VERSION }, extHeaders);
+    const key = getApiKey();
+    const activeProvider = providerStatuses(c).find((provider) => provider.id === c.provider);
+    const configured = Boolean(activeProvider?.model) && (!activeProvider?.keyRequired || Boolean(key.key));
+    return json(res, 200, { ok: true, enabled: c.enabled && c.adapters[webAdapterId(body.platform)] !== false, hasKey: !!key.key, configured, keyRequired: !!activeProvider?.keyRequired, version: VERSION }, extHeaders);
   }
   if (route === 'POST /api/web/turn') return json(res, 200, await webTurn(body), extHeaders);
   if (route === 'POST /api/web/delivered') {
@@ -404,6 +408,14 @@ export async function handleApiRequest({
       key: { present: provider.key.present, source: provider.key.source },
     }));
     return json(res, 200, { providers, activeProvider: config.provider });
+  }
+  if (route === 'POST /api/v1/providers/key') {
+    const provider = typeof body?.provider === 'string' ? body.provider : '';
+    if (!isProviderId(provider)) return json(res, 400, { ok: false, code: 'unknown_provider', error: 'Unknown model provider' });
+    const apiKey = typeof body?.apiKey === 'string' ? body.apiKey.trim() : '';
+    if (!apiKey || apiKey.length > 4096) return json(res, 400, { ok: false, code: 'api_key_required', error: 'A non-empty API key of at most 4096 characters is required' });
+    saveProviderApiKey(provider, apiKey);
+    return json(res, 200, { ok: true, provider, keyPresent: true });
   }
   if (route === 'POST /api/v1/providers/probe') {
     const config = loadConfig();

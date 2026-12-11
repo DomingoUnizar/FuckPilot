@@ -61,3 +61,12 @@
 - [2026-12-11T16:25:00] iter 6 DONE T3 接入模型选择、故障切换与供应商感知成本控制 | npm test -> 266 passed; model-client focused -> 14 passed; browser -> 6/6; release scan clean; npm dry-run -> 109 entries including pricing.mjs
 - [2026-12-11T16:25:01] iter 6 (milestone) T3 完成：显式模型选择、三跳故障链、供应商感知定价、真实HTTP调用结算、token预算、脱敏路由审计；判定与人格学习共用候选链。
 - [2026-12-11T16:25:01] iter 6 TICK changed=True progress=True | 推进 T4：免命令行的供应商设置、自动探测、故障链与成本界面
+- [2026-12-11T16:25:59] iter 7 START T4 提供免命令行的模型供应商设置与自动检测界面
+- [2026-12-11T16:50:18] iter 7 TEST fail provider-ui-api-initial | credential route correctly denied the request with daemon policy 403 and preserved secrets; initial test incorrectly expected 401, corrected to the established 403 contract
+- [2026-12-11T16:50:19] iter 7 TEST fail provider-dashboard-initial | full UI flow and preview API succeeded; final assertion looked for demand text although the existing preview renders verdict.roast only; corrected assertion and retained ok/API/request checks
+- [2026-12-11T16:50:19] iter 7 TEST pass provider-dashboard-final | headless Chromium passed discovery without paid chat, credential persistence/clearing, fallback selection, token budget, zh/en/es rendering, reload persistence, keyless LM Studio preview, and zero page errors
+- [2026-12-11T16:50:19] iter 7 TEST pass provider-ui-full-final | 266 passed, 0 failed including catalog parity, localized placeholders, daemon auth, secret redaction, and local configured state
+- [2026-12-11T16:50:19] iter 7 TEST pass provider-ui-release-final | dashboard flow passed; extension 6/6; release scan clean; 110 npm entries including dashboard/js/providers.js; mainline diff clean
+- [2026-12-11T16:50:20] iter 7 DONE T4 提供免命令行的模型供应商设置与自动检测界面 | npm test -> 266 passed; test:dashboard -> full provider flow passed; extension -> 6/6; release scan clean; npm dry-run -> 110 entries including provider UI
+- [2026-12-11T16:50:20] iter 7 (milestone) T4 完成：八供应商免命令行设置、模型发现、分供应商凭据、故障链与预算界面、三语文案、无Key本地预览及扩展configured状态；保存不冒充探测成功。
+- [2026-12-11T16:50:20] iter 7 TICK changed=True progress=True | 推进 T8：OpenCode、Kiro、Aider 真实宿主适配器与证据分级

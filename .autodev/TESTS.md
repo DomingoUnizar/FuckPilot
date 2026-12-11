@@ -4,11 +4,6 @@
 
 | 迭代 | 时间 | 名称 | 结果 | 命令 | 摘要 |
 |---|---|---|---|---|---|
-| 3 | 2026-12-11T14:49:53 | providers-focused-initial | fail | `node --test --test-concurrency=1 providers compat quality-phase2 daemon ecosystem` | 31 passed, 4 failed: incomplete profile persistence and discovered DeepSeek key silently adopted; both product defects fixed |
-| 3 | 2026-12-11T14:49:53 | providers-focused-rerun | pass | `node --test --test-concurrency=1 providers compat quality-phase2 daemon ecosystem` | 35 passed, 0 failed after fixes |
-| 3 | 2026-12-11T14:51:27 | providers-full-unit | pass | `npm test` | 246 passed, 0 failed |
-| 3 | 2026-12-11T15:13:49 | providers-full-final | pass | `npm test` | 247 passed, 0 failed on final code including non-merged legacy bundle recovery |
-| 3 | 2026-12-11T15:13:49 | providers-browser | pass | `npm run test:browser` | 6 passed, 0 failed |
 | 3 | 2026-12-11T15:13:49 | providers-release | pass | `npm run release-scan; npm pack --dry-run --json` | release scan clean; 101 package files including src/providers.mjs |
 | 4 | 2026-12-11T15:24:36 | python-sdk-contract | pass | `node --test --test-concurrency=1 test/unit/python-sdk.test.mjs` | 5 passed, 0 failed; real Node daemon and Python subprocesses; redirect returned 302 with exactly one request |
 | 4 | 2026-12-11T15:24:36 | python-wheel | pass | `pip wheel --no-deps; pip install --target; import fuckpilot_agent` | fuckpilot_agent-0.1.0-py3-none-any.whl built and installed; import and py.typed verified; Python 3.9 grammar parse passed |
@@ -24,3 +19,8 @@
 | 6 | 2026-12-11T16:25:00 | routing-focused-final | pass | `node --test --test-concurrency=1 test/unit/model-client.test.mjs` | 14 passed: tariffs, explicit failover, legacy cooldown compatibility, failed-chain accounting/refund, voice failover, token limit, authenticated selection/probe |
 | 6 | 2026-12-11T16:25:00 | routing-full-final | pass | `npm test` | 266 passed, 0 failed on final product code |
 | 6 | 2026-12-11T16:25:00 | routing-release-final | pass | `npm run test:browser; npm run release-scan; npm pack --dry-run --json; git diff --check excluding parallel .gitignore` | browser 6/6; release scan clean; 109 npm entries including src/pricing.mjs; mainline diff check clean |
+| 7 | 2026-12-11T16:50:18 | provider-ui-api-initial | fail | `node --test test/unit/model-client.test.mjs` | credential route correctly denied the request with daemon policy 403 and preserved secrets; initial test incorrectly expected 401, corrected to the established 403 contract |
+| 7 | 2026-12-11T16:50:19 | provider-dashboard-initial | fail | `npm run test:dashboard` | full UI flow and preview API succeeded; final assertion looked for demand text although the existing preview renders verdict.roast only; corrected assertion and retained ok/API/request checks |
+| 7 | 2026-12-11T16:50:19 | provider-dashboard-final | pass | `npm run test:dashboard` | headless Chromium passed discovery without paid chat, credential persistence/clearing, fallback selection, token budget, zh/en/es rendering, reload persistence, keyless LM Studio preview, and zero page errors |
+| 7 | 2026-12-11T16:50:19 | provider-ui-full-final | pass | `npm test` | 266 passed, 0 failed including catalog parity, localized placeholders, daemon auth, secret redaction, and local configured state |
+| 7 | 2026-12-11T16:50:19 | provider-ui-release-final | pass | `npm run test:dashboard; npm run test:browser; npm run release-scan; npm pack --dry-run --json; git diff --check excluding parallel .gitignore` | dashboard flow passed; extension 6/6; release scan clean; 110 npm entries including dashboard/js/providers.js; mainline diff clean |

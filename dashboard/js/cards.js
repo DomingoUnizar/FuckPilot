@@ -43,7 +43,7 @@ function formatSpeed(bps) {
 export function isOnboardingAvailable(ctx) {
   const { store, LIVE, DESKTOP } = ctx;
   const s = store.state;
-  return Boolean(DESKTOP && LIVE && s && (!s.config.onboardingDone || !s.key.present));
+  return Boolean(DESKTOP && LIVE && s && (!s.config.onboardingDone || !(s.key.configured ?? s.key.present)));
 }
 
 export function renderDesktopOnboarding(ctx) {
@@ -298,7 +298,7 @@ export function renderMain(ctx, flash) {
 
   const pill = $('#status');
   if (!LIVE) { pill.className = 'pill'; pill.textContent = t('snapshotPill'); }
-  else if (!state.key.present) { pill.className = 'pill warn'; pill.textContent = t('noAmmo'); }
+  else if (!(state.key.configured ?? state.key.present)) { pill.className = 'pill warn'; pill.textContent = t(state.key.required === false ? 'providerModelRequired' : 'noAmmo'); }
   else if (c.enabled) { pill.className = 'pill on'; pill.textContent = t('listening'); }
   else { pill.className = 'pill'; pill.textContent = t('paused'); }
 
@@ -336,7 +336,7 @@ export function renderMain(ctx, flash) {
   }
 
   const setup = $('#setup');
-  const needKey = LIVE && !state.key.present;
+  const needKey = LIVE && !state.key.present && state.key.required !== false;
   setup.hidden = !needKey;
   const found = needKey ? state.key.detected || [] : [];
   $('#detected').innerHTML = found
@@ -357,7 +357,7 @@ export function renderMain(ctx, flash) {
   const box = $('#preview');
   box.hidden = needKey;
   const latest = state.recent.find((r) => r.verdict === 'roast');
-  const canTry = LIVE && state.key.present;
+  const canTry = LIVE && (state.key.configured ?? state.key.present);
   const tryBtn = `<button id="try" class="link-btn" type="button" ${canTry ? '' : 'disabled'}>${esc(t('tryOne'))}</button>`;
   if (store.preview) {
     box.innerHTML = `<p class="caption"><span>${esc(t('previewCap'))} · ${esc(t('sampleCase'))}</span>${tryBtn}</p>
@@ -1798,10 +1798,10 @@ export function renderAmmo(ctx) {
   const pct = Math.min(100, Math.round(((b.today.costUSD || 0) / b.dailyBudgetUSD) * 100));
   $('#ammo').innerHTML = `
     <div class="kv">
-      <span>${esc(t('keyRow'))}</span><span class="mono">${esc(state.key.present ? state.key.masked || '••••' : t('keyMissing'))} ${LIVE && state.key.present ? `<button id="key-replace" class="link-btn" type="button">${esc(t('replace'))}</button>` : ''}</span>
+      <span>${esc(t('keyRow'))}</span><span class="mono">${esc(state.key.present ? state.key.masked || '••••' : state.key.required === false ? t('providerNoKeyNeeded') : t('keyMissing'))} ${LIVE && state.key.present ? `<button id="key-replace" class="link-btn" type="button">${esc(t('replace'))}</button>` : ''}</span>
       <span>${esc(t('calls'))}</span><span>${esc(formatNumber(b.today.calls || 0))} / ${esc(formatNumber(b.dailyCallLimit))}</span>
       <span>${esc(t('spend'))}</span><span>${esc(formatUSD(b.today.costUSD || 0))} / ${esc(formatUSD(b.dailyBudgetUSD))}</span>
-      <span>${esc(t('tokens'))}</span><span>${esc(formatNumber(b.today.inputTokens))} / ${esc(formatNumber(b.today.outputTokens))}</span>
+      <span>${esc(t('tokens'))}</span><span>${esc(formatNumber((b.today.inputTokens || 0) + (b.today.outputTokens || 0)))} / ${esc(formatNumber(b.dailyTokenLimit || state.config.dailyTokenLimit || 0))}</span>
       ${state.counters?.lastError ? `<span>${esc(t('lastError'))}</span><span>${esc(ago(state.counters.lastError.at))} · ${esc(state.counters.lastError.message)}</span>` : ''}
       <span>${esc(t('privacy'))}</span><span><select id="privacy" ${LIVE ? '' : 'disabled'}><option value="standard" ${state.config.privacy !== 'strict' ? 'selected' : ''}>${esc(t('privacyStandard'))}</option><option value="strict" ${state.config.privacy === 'strict' ? 'selected' : ''}>${esc(t('privacyStrict'))}</option></select></span>
     </div>
@@ -1825,8 +1825,8 @@ export function renderAmmo(ctx) {
 
   const c = state.config;
   const ro = !LIVE;
-  const fields = [['minSeverity', 1, 5, 1], ['maxChase', 0, 5, 1], ['sessionCooldownSec', 0, 3600, 1], ['maxRoastsPerSessionHour', 1, 200, 1], ['dailyCallLimit', 1, 10000, 1], ['dailyBudgetUSD', 0.01, 100, 0.01]];
-  const labels = { minSeverity: t('minSeverity'), maxChase: t('maxChase'), sessionCooldownSec: t('cooldown'), maxRoastsPerSessionHour: t('perHour'), dailyCallLimit: t('dailyCalls'), dailyBudgetUSD: t('dailyBudget') };
+  const fields = [['minSeverity', 1, 5, 1], ['maxChase', 0, 5, 1], ['sessionCooldownSec', 0, 3600, 1], ['maxRoastsPerSessionHour', 1, 200, 1], ['dailyCallLimit', 1, 10000, 1], ['dailyTokenLimit', 0, 1000000000, 1000], ['dailyBudgetUSD', 0.01, 100, 0.01]];
+  const labels = { minSeverity: t('minSeverity'), maxChase: t('maxChase'), sessionCooldownSec: t('cooldown'), maxRoastsPerSessionHour: t('perHour'), dailyCallLimit: t('dailyCalls'), dailyTokenLimit: t('dailyTokens'), dailyBudgetUSD: t('dailyBudget') };
   $('#adv').innerHTML =
     fields.map(([k, min, max, step]) => `<label>${esc(labels[k])}<input type="number" name="${k}" min="${min}" max="${max}" step="${step}" value="${c[k]}" ${ro ? 'disabled' : ''}></label>`).join('') +
     `<label>${esc(t('judgeMode'))}<select name="judgeMode" ${ro ? 'disabled' : ''}><option value="every_turn" ${c.judgeMode === 'every_turn' ? 'selected' : ''}>${esc(t('everyTurn'))}</option><option value="smart" ${c.judgeMode === 'smart' ? 'selected' : ''}>${esc(t('smart'))}</option><option value="suspicious" ${c.judgeMode === 'suspicious' ? 'selected' : ''}>${esc(t('suspicious'))}</option></select></label>`;

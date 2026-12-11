@@ -39,6 +39,7 @@ import {
   ecoApiSnippet,
   renderEcosystem,
 } from './js/cards.js';
+import { renderProviderSetup } from './js/providers.js';
 
 const tokenMeta = document.querySelector('meta[name="fp-token"]');
 const TOKEN = tokenMeta && !tokenMeta.content.startsWith('__') ? tokenMeta.content : '';
@@ -134,6 +135,11 @@ const store = {
   ecoDoctorReport: null,
   ecoDoctorBusy: false,
   ecoBackupStatus: '',
+  providerDraft: null,
+  providerProbe: null,
+  providerModels: [],
+  providerBusy: null,
+  providerError: '',
 };
 
 const i18n = createI18n(() => store.lang, () => store.state);
@@ -268,9 +274,9 @@ function renderTopbar() {
     } else if (!LIVE) {
       statusEl.className = 'pill top-pill';
       statusEl.textContent = t('snapshotPill');
-    } else if (!state.key?.present) {
+    } else if (!(state.key?.configured ?? state.key?.present)) {
       statusEl.className = 'pill top-pill warn';
-      statusEl.textContent = t('noAmmo');
+      statusEl.textContent = t(state.key?.required === false ? 'providerModelRequired' : 'noAmmo');
     } else if (state.config?.enabled) {
       statusEl.className = 'pill top-pill on';
       statusEl.textContent = t('listening');
@@ -359,6 +365,7 @@ function render(opts = {}) {
   renderBoard(ctx);
   renderLog(ctx);
   renderAgents(ctx);
+  renderProviderSetup(ctx);
   renderAmmo(ctx);
   renderEcosystem(ctx);
   renderDesktopApp(ctx);
@@ -425,9 +432,10 @@ async function refresh(flash) {
 async function triggerQuickRoast() {
   if (!LIVE || !store.state || store.quickRoastBusy) return;
   const { t } = i18n;
-  if (!store.state.key?.present && !store.state.sessions?.[0]?.blockers?.length) {
-    toast(t('quickRoastNeedKey'), 'err');
-    navigateTo('overview', '#key', { focus: true });
+  if (!(store.state.key?.configured ?? store.state.key?.present) && !store.state.sessions?.[0]?.blockers?.length) {
+    const localNeedsModel = store.state.key?.required === false;
+    toast(t(localNeedsModel ? 'providerModelRequired' : 'quickRoastNeedKey'), 'err');
+    navigateTo(localNeedsModel ? 'ecosystem' : 'overview', localNeedsModel ? '#provider-model' : '#key', { focus: true });
     return;
   }
   store.quickRoastBusy = true;

@@ -12,6 +12,7 @@
   "scripts": {
     "test": "node --test --test-concurrency=1 \"test/unit/*.test.mjs\"",
     "test:browser": "node test/browser/extension.test.mjs",
+    "test:dashboard": "node test/browser/dashboard-providers.test.mjs",
     "release-scan": "node scripts/release-scan.mjs",
     "e2e:claude": "node test/e2e/claude-code.e2e.mjs",
     "e2e:codex": "node test/e2e/codex.e2e.mjs"

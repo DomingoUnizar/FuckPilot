@@ -517,6 +517,40 @@ test('versioned provider API authenticates callers, probes without persistence, 
       method: 'POST', headers, body: JSON.stringify({ provider: 'not-a-provider' }),
     });
     assert.equal(unknown.status, 400);
+
+    const uiKey = ['sk', 'dashboardproviderfakekey'].join('-');
+    const deniedKeySave = await fetch(`${api}/api/v1/providers/key`, {
+      method: 'POST', headers: { ...headers, 'x-fuckpilot-token': 'wrong-token' },
+      body: JSON.stringify({ provider: 'gemini', apiKey: uiKey }),
+    });
+    assert.equal(deniedKeySave.status, 403);
+    assert.equal(getProviderApiKey('gemini').key, '');
+    const keySave = await fetch(`${api}/api/v1/providers/key`, {
+      method: 'POST', headers, body: JSON.stringify({ provider: 'gemini', apiKey: uiKey }),
+    });
+    const keySaveBody = await keySave.json();
+    assert.equal(keySave.status, 200);
+    assert.deepEqual(keySaveBody, { ok: true, provider: 'gemini', keyPresent: true });
+    assert.equal(getProviderApiKey('gemini').key, uiKey);
+    assert.equal(JSON.stringify(keySaveBody).includes(uiKey), false);
+    const emptyKey = await fetch(`${api}/api/v1/providers/key`, {
+      method: 'POST', headers, body: JSON.stringify({ provider: 'gemini', apiKey: '' }),
+    });
+    assert.equal(emptyKey.status, 400);
+
+    saveConfig({ provider: 'lmstudio', fallbackProviders: [], providers: { lmstudio: { baseUrl: `${origin}/v1`, model: 'local-test' } } });
+    const stateResponse = await fetch(`${api}/api/state`, { headers });
+    const publicState = await stateResponse.json();
+    assert.equal(publicState.key.present, false);
+    assert.equal(publicState.key.required, false);
+    assert.equal(publicState.key.configured, true);
+    assert.equal(JSON.stringify(publicState).includes(uiKey), false);
+    const helloResponse = await fetch(`${api}/api/web/hello`, {
+      method: 'POST', headers, body: JSON.stringify({ platform: 'chatgpt' }),
+    });
+    const hello = await helloResponse.json();
+    assert.equal(hello.hasKey, false);
+    assert.equal(hello.configured, true);
   } finally {
     await daemon.close();
   }
