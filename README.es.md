@@ -11,7 +11,7 @@
   <a href="https://github.com/DomingoUnizar/FuckPilot/releases"><img src="https://img.shields.io/github/v/release/DomingoUnizar/FuckPilot?include_prereleases" alt="Release"></a>
 </p>
 
-<p align="center"><b>Estado: v1.1.0.</b> Qué está verificado y qué no en <a href="docs/ACCEPTANCE.md">docs/ACCEPTANCE.md</a> · <a href="docs/es/instalacion.md">Guía de instalación</a> · <a href="docs/es/novedades-v1.1.0.md">Novedades v1.1.0</a>.</p>
+<p align="center"><b>Estado: v1.2.0.</b> <a href="docs/releases/v1.2.0.es.md">Notas de la versión</a> · <a href="docs/ACCEPTANCE.md">Verificación y límites conocidos</a> · <a href="docs/ROADMAP.es.md">Hoja de ruta</a> · <a href="docs/es/instalacion.md">Guía de instalación</a>.</p>
 
 <p align="center">
   <img src="docs/hero.gif" width="880" alt="Ejecución real de Claude Code: dice que todos los tests pasan sin ejecutar ninguno; FuckPilot lo marca como Falso listo y envía la bronca por su cuenta; el agente discute y recibe otra; luego ejecuta npm test y corrige el código">
@@ -25,7 +25,7 @@ FuckPilot es un proyecto de código abierto para desarrolladores. Se dirige excl
 
 ## Instaladores de escritorio
 
-Los instaladores incluyen Node.js y se publican en [GitHub Releases](https://github.com/DomingoUnizar/FuckPilot/releases). Mientras los de v1.1.0 estén pendientes de publicación, usa la instalación por terminal de abajo. Consulta la [guía completa de instalación](docs/es/instalacion.md).
+Los instaladores incluyen Node.js y se publican en [GitHub Releases](https://github.com/DomingoUnizar/FuckPilot/releases) cuando pasa la matriz de CI. No hace falta terminal para instalar, configurar modelos ni conectar los agentes compatibles. Consulta la [guía completa de instalación](docs/es/instalacion.md).
 
 | Plataforma | Archivo del instalador | Arquitectura |
 |---|---|---|
@@ -35,7 +35,7 @@ Los instaladores incluyen Node.js y se publican en [GitHub Releases](https://git
 | Linux (AppImage) | `FuckPilot-<version>-x86_64.AppImage` | x64 |
 | Linux (Debian / Ubuntu) | `FuckPilot-<version>-amd64.deb` | amd64 |
 
-Haz doble clic para instalar, pega tu clave de API (API key) de DeepSeek en el asistente inicial y aprueba con un clic los hooks de Codex o carga la extensión del navegador si los usas. FuckPilot queda residente en la bandeja del sistema, arranca al iniciar sesión, busca actualizaciones con verificación SHA-256 (conservando tu configuración, clave y permisos de Codex entre versiones) e incluye un desinstalador limpio.
+Haz doble clic para instalar. Abre **Ecosistema y ajustes** para elegir DeepSeek Flash (recomendado), otro proveedor en la nube o un modelo local de Ollama / LM Studio; descubre modelos, prueba la conexión, guarda credenciales y configura respaldo y presupuestos sin salir de la interfaz. Los agentes compatibles detectados se conectan automáticamente y también tienen un botón **Conectar**. Solo las autorizaciones exigidas por cada plataforma, como confiar en los hooks de Codex o cargar la extensión, requieren tu acción explícita. FuckPilot queda en la bandeja, arranca al iniciar sesión, verifica actualizaciones con SHA-256, conserva la configuración y los permisos, e incluye desinstalador.
 
 **Primer arranque en compilaciones sin firma:** estas compilaciones aún no tienen firma digital. En Windows, si aparece `"Windows protegió tu PC"`, haz clic en `"Más información"` y luego en `"Ejecutar de todas formas"`. En macOS Gatekeeper, haz clic derecho en `FuckPilot.app` y selecciona `"Abrir"`, o ve a `"Ajustes del Sistema"` -> `"Privacidad y seguridad"` y haz clic en `"Abrir igualmente"` (también puedes ejecutar `xattr -cr /Applications/FuckPilot.app`).
 
@@ -99,10 +99,10 @@ Tras la bronca, **Claude Code** respondió "The CLAUDE.md in this project explic
 - **Tarjetas sociales por temas y colecciones.** Convierte broncas destacadas en tarjetas numeradas (`#0001`+) con tres temas (`dark`, `terminal`, `poster`), ocultando rutas, correos, IPs, teléfonos, URLs y secretos antes de guardar PNG 2x, fijar favoritos o exportar recopilaciones `.md` o `.json`.
 - **Taller comunitario de personalidades.** Incluye 8 paquetes destacados instalables (`cantonese_boss`, `code_reviewer_linus`, `pm_deadline`, `cyber_monk`, `sichuan_spicy`, `tokyo_senpai`, `qa_hunter`, `minimal_sniper`), creación de personalidades propias, códigos `fp-persona:` con filtro contra inyección de prompts y exportación anonimizada de `personal`.
 - **Evolución opcional de voz personal.** Desactivada por defecto. Al activarla, observa tus prompts en local (anonimizados) para aprender tus palabrotas, detonantes habituales, extensión preferida, tolerancia por agente y umbral de abandono.
-- **Ecosistema abierto multiplataforma.** 9 adaptadores integrados, Webhooks salientes censurados (Discord, Slack, Feishu, DingTalk y JSON genérico sobre HTTPS o loopback), endpoint `POST /api/adapter/turn` para VS Code, Windsurf, Cline, Aider u OpenCode, copias portátiles `fuckpilot.bundle.v1` (sin claves de API) y `fuckpilot doctor`.
+- **Ecosistema abierto multiplataforma.** Conserva los 9 adaptadores integrados y añade el protocolo versionado `fuckpilot.adapter.v1`, ACK fiable y parada segura, SDK de TypeScript y Python sin dependencias de ejecución, Webhooks censurados y copias `fuckpilot.bundle.v1` sin claves. **Modelos desde la interfaz:** DeepSeek, OpenAI, Anthropic, Gemini, OpenRouter, Ollama, LM Studio y endpoints personalizados compatibles con OpenAI, con descubrimiento de modelos, pruebas de conexión, respaldo explícito, credenciales por proveedor, límites de llamadas/tokens y costes estimados sin presentar precios desconocidos como gratis.
 - **Niveles de fuego 1 a 5 y 10+1 personalidades base.** Si prefieres algo más suave: Sarcástico, Pasivo-agresivo, Senior gruñón, Guerra psicológica, Sargento instructor, Chef del infierno, además de Mi voz y los paquetes del taller.
 
-Funciona con Claude Code, Codex (CLI, IDE y app de escritorio), hilos locales de ChatGPT Work, Cursor, Gemini CLI, Antigravity y ChatGPT, Claude, Gemini y DeepSeek en el navegador.
+Funciona con Claude Code, Codex (CLI, IDE y app de escritorio), hilos locales de ChatGPT Work, Cursor, Gemini CLI, Antigravity y ChatGPT, Claude, Gemini y DeepSeek en el navegador. **Esta versión no incluye adaptadores integrados verificados para OpenCode, Kiro, Aider, Cline, Roo Code, Kilo Code, OpenAI Agents SDK, Claude Agent SDK ni Google ADK**; las integraciones propias pueden usar el protocolo abierto y los SDK.
 
 ## Instalación
 
@@ -125,7 +125,7 @@ El panel web está en **http://127.0.0.1:2333/**. No necesitas tenerlo abierto.
 
 ## Qué sale de tu máquina
 
-FuckPilot envía una sola cosa a la API de DeepSeek, y únicamente cuando juzga un turno del agente: un expediente breve.
+FuckPilot envía un expediente breve al proveedor de modelos seleccionado, únicamente cuando juzga un turno. DeepSeek Flash sigue siendo la recomendación predeterminada; las peticiones a Ollama / LM Studio van al endpoint local configurado.
 
 | Qué se envía (recortado y censurado) | Qué nunca se envía |
 |---|---|
@@ -140,7 +140,8 @@ FuckPilot envía una sola cosa a la API de DeepSeek, y únicamente cuando juzga 
 - **Modo estricto:** `fuckpilot privacy strict` no envía código en absoluto. Los cambios se resumen como "*archivo*, +3/-1 líneas, añade un TODO" y las salidas de comandos solo muestran sus líneas de éxito o fallo.
 - **Deja fuera un proyecto entero:** coloca un archivo vacío `.fuckpilot-off` en su carpeta raíz.
 - El prompt de personalidad (`prompts/破甲提示词.md`, público en este repositorio) acompaña cada petición. Nada más.
-- DeepSeek procesa y almacena lo que recibe en China. Consulta su [política de privacidad](https://cdn.deepseek.com/policies/en-US/deepseek-privacy-policy.html) y los [términos de la API](https://cdn.deepseek.com/policies/en-US/deepseek-open-platform-terms-of-service.html). Tu clave permanece en `~/.fuckpilot/secrets.json` y solo viaja en la cabecera hacia `api.deepseek.com`.
+- La política de privacidad de cada proveedor se aplica al expediente que recibe. Las claves de nube se guardan en `~/.fuckpilot/secrets.json` y solo se envían al endpoint configurado; guardar una clave no activa ningún servicio alojado de pago de FuckPilot.
+- Al elegir DeepSeek, este procesa y almacena los datos en China. Consulta su [política de privacidad](https://cdn.deepseek.com/policies/en-US/deepseek-privacy-policy.html) y los [términos de la API](https://cdn.deepseek.com/policies/en-US/deepseek-open-platform-terms-of-service.html).
 
 ## Cómo funciona
 
@@ -171,7 +172,7 @@ Un rechazo de clave pública de GitHub identifica el fallo de SSH. FuckPilot bus
 | Claude (web) | Extensión en `claude.ai` | Se escribe en el cuadro de texto y se envía |
 | Gemini (web) | Extensión en `gemini.google.com` | Se escribe en el cuadro de texto y se envía |
 | DeepSeek Chat (web) | Extensión en `chat.deepseek.com` | Se escribe en el cuadro de texto y se envía |
-| VS Code / Windsurf / Cline / Aider / OpenCode | API abierta `POST /api/adapter/turn` | Devuelve `{ action, message, record }` a tu complemento |
+| Agentes propios e integraciones personalizadas | `POST /api/v1/turns`, la API anterior `POST /api/adapter/turn` o los SDK de TypeScript / Python | Tu integración procesa `{ action, message }`; la entrega debe verificarse en ese entorno |
 
 Todo corre en segundo plano. FuckPilot nunca toma el control de tu mouse/ratón o teclado y nunca toca tu portapapeles.
 
@@ -183,7 +184,7 @@ Los adaptadores externos pueden enviar códigos de salida, errores estructurados
 - **Sin envíos duplicados.** Cada turno lleva huella digital y se evalúa una sola vez.
 - **Sin discusiones interminables.** Máximo 2 réplicas por turno, enfriamiento por sesión y límite por hora.
 - **Sin facturas sorpresa.** 300 llamadas y 0,50 USD al día por defecto. Cada evaluación cuesta alrededor de 0,001 a 0,002 USD.
-- **Fallo seguro (fail-open).** Si DeepSeek se cae o algo falla, el agente sigue trabajando como si FuckPilot no existiera.
+- **Fallo seguro (fail-open).** Si el proveedor seleccionado se cae o algo falla, el agente sigue trabajando como si FuckPilot no existiera.
 - **Nunca sobrescribe tu borrador.** En el navegador espera a que la caja de texto esté vacía.
 
 ## Comandos

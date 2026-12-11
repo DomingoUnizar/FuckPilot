@@ -70,3 +70,4 @@
 - [2026-12-11T16:50:20] iter 7 DONE T4 提供免命令行的模型供应商设置与自动检测界面 | npm test -> 266 passed; test:dashboard -> full provider flow passed; extension -> 6/6; release scan clean; npm dry-run -> 110 entries including provider UI
 - [2026-12-11T16:50:20] iter 7 (milestone) T4 完成：八供应商免命令行设置、模型发现、分供应商凭据、故障链与预算界面、三语文案、无Key本地预览及扩展configured状态；保存不冒充探测成功。
 - [2026-12-11T16:50:20] iter 7 TICK changed=True progress=True | 推进 T8：OpenCode、Kiro、Aider 真实宿主适配器与证据分级
+- [2026-12-11T16:51:14] iter 8 START T8 接入 OpenCode、Kiro 与 Aider 并实机分级

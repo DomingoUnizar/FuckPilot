@@ -1,6 +1,6 @@
 # MISSION — global-commercial-ecosystem
 
-> 由 `ad_state.py` 于 2026-12-11T16:50:20+01:00 生成，是 `state.json` 的只读投影；改意图请用 CLI，不要只改本文件。
+> 由 `ad_state.py` 于 2026-12-11T17:13:36+01:00 生成，是 `state.json` 的只读投影；改意图请用 CLI，不要只改本文件。
 
 ## 目标
 

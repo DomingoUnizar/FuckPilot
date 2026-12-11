@@ -3,9 +3,9 @@
   "project": "global-commercial-ecosystem",
   "root": "D:\\KiroProjects\\fuckpilot",
   "created": "2026-12-11T14:04:33+01:00",
-  "updated": "2026-12-11T16:50:20+01:00",
+  "updated": "2026-12-11T17:13:36+01:00",
   "goal": "将 FuckPilot 建成全球可用、免费核心不受限、可自动接入智能体与多模型并真实验证反馈闭环的商业级开源 AI 自动嘴替。",
-  "mode": "running",
+  "mode": "stopped",
   "iteration": 7,
   "iteration_budget": 40,
   "scope": [
@@ -258,7 +258,7 @@
       "id": "T8",
       "title": "接入 OpenCode、Kiro 与 Aider 并实机分级",
       "priority": "P1",
-      "status": "pending",
+      "status": "dropped",
       "acceptance": [
         "自动发现配置与日志路径，只安装宿主公开支持的监听机制。",
         "每个宿主分别记录监听、代骂、反馈、停止的真实验证证据；未实机项目保持 experimental。",
@@ -275,19 +275,19 @@
       ],
       "note": "",
       "evidence": null,
-      "block_reason": null,
-      "attempts": 0,
+      "block_reason": "drop: 用户停止本版扩展；转入 v1.2.0 发布收尾，详见 docs/ROADMAP.md",
+      "attempts": 1,
       "created": "2026-12-11T14:07:44+01:00",
-      "updated": "2026-12-11T14:07:44+01:00",
+      "updated": "2026-12-11T17:13:35+01:00",
       "created_iteration": 1,
-      "started_iteration": null,
+      "started_iteration": 8,
       "completed_iteration": null
     },
     {
       "id": "T9",
       "title": "接入 Cline、Roo Code 与 Kilo Code 并实机分级",
       "priority": "P1",
-      "status": "pending",
+      "status": "dropped",
       "acceptance": [
         "复用 VS Code 扩展宿主能力但不假设三个扩展配置完全相同。",
         "每个扩展分别记录监听、代骂、反馈、停止的真实验证证据；未实机项目保持 experimental。",
@@ -304,10 +304,10 @@
       ],
       "note": "",
       "evidence": null,
-      "block_reason": null,
+      "block_reason": "drop: 用户停止本版扩展；转入 v1.2.0 发布收尾，详见 docs/ROADMAP.md",
       "attempts": 0,
       "created": "2026-12-11T14:07:45+01:00",
-      "updated": "2026-12-11T14:07:45+01:00",
+      "updated": "2026-12-11T17:13:35+01:00",
       "created_iteration": 1,
       "started_iteration": null,
       "completed_iteration": null
@@ -316,7 +316,7 @@
       "id": "T10",
       "title": "提供 OpenAI Agents SDK 自动反馈桥接",
       "priority": "P1",
-      "status": "pending",
+      "status": "dropped",
       "acceptance": [
         "通过公开 Agents SDK 生命周期接口提交真实 run/tool 事件并回传 roast，不修改宿主全局配置。",
         "框架未安装时给出可选依赖提示，核心 FuckPilot 不受影响。",
@@ -332,10 +332,10 @@
       ],
       "note": "",
       "evidence": null,
-      "block_reason": null,
+      "block_reason": "drop: 用户停止本版扩展；转入 v1.2.0 发布收尾，详见 docs/ROADMAP.md",
       "attempts": 0,
       "created": "2026-12-11T14:07:45+01:00",
-      "updated": "2026-12-11T14:07:45+01:00",
+      "updated": "2026-12-11T17:13:35+01:00",
       "created_iteration": 1,
       "started_iteration": null,
       "completed_iteration": null
@@ -344,7 +344,7 @@
       "id": "T11",
       "title": "提供 Claude Agent SDK 与 Google ADK 自动反馈桥接",
       "priority": "P1",
-      "status": "pending",
+      "status": "dropped",
       "acceptance": [
         "分别使用公开生命周期接口接入，事件字段与支持等级独立验证。",
         "框架未安装时给出可选依赖提示，核心 FuckPilot 不受影响。",
@@ -360,10 +360,10 @@
       ],
       "note": "",
       "evidence": null,
-      "block_reason": null,
+      "block_reason": "drop: 用户停止本版扩展；转入 v1.2.0 发布收尾，详见 docs/ROADMAP.md",
       "attempts": 0,
       "created": "2026-12-11T14:07:45+01:00",
-      "updated": "2026-12-11T14:07:45+01:00",
+      "updated": "2026-12-11T17:13:35+01:00",
       "created_iteration": 1,
       "started_iteration": null,
       "completed_iteration": null
@@ -372,7 +372,7 @@
       "id": "T12",
       "title": "接入自动化平台与多智能体框架的 P1 通用桥接",
       "priority": "P2",
-      "status": "pending",
+      "status": "dropped",
       "acceptance": [
         "n8n/Dify/Flowise 与 LangGraph/CrewAI/AutoGen 均有明确接入点和独立支持矩阵。",
         "不能自动反馈的平台只标 listen-only，不通过手工复制冒充自动闭环。",
@@ -389,10 +389,10 @@
       ],
       "note": "",
       "evidence": null,
-      "block_reason": null,
+      "block_reason": "drop: 用户停止本版扩展；转入 v1.2.0 发布收尾，详见 docs/ROADMAP.md",
       "attempts": 0,
       "created": "2026-12-11T14:07:45+01:00",
-      "updated": "2026-12-11T14:07:45+01:00",
+      "updated": "2026-12-11T17:13:35+01:00",
       "created_iteration": 1,
       "started_iteration": null,
       "completed_iteration": null
@@ -401,7 +401,7 @@
       "id": "T13",
       "title": "完成一键启用、诊断与异常自愈的桌面引导",
       "priority": "P1",
-      "status": "pending",
+      "status": "dropped",
       "acceptance": [
         "首次启动显示真实检测结果并一键启用可用适配器，不显示未检测项为已检测。",
         "自动修复仅重放安全安装操作，平台授权清晰转交用户，不操作鼠标键盘。",
@@ -418,10 +418,10 @@
       ],
       "note": "",
       "evidence": null,
-      "block_reason": null,
+      "block_reason": "drop: 用户停止本版扩展；转入 v1.2.0 发布收尾，详见 docs/ROADMAP.md",
       "attempts": 0,
       "created": "2026-12-11T14:07:46+01:00",
-      "updated": "2026-12-11T14:07:46+01:00",
+      "updated": "2026-12-11T17:13:35+01:00",
       "created_iteration": 1,
       "started_iteration": null,
       "completed_iteration": null
@@ -430,7 +430,7 @@
       "id": "T14",
       "title": "建立 Community/Pro 商业扩展边界且不加锁免费功能",
       "priority": "P2",
-      "status": "pending",
+      "status": "dropped",
       "acceptance": [
         "文档和类型化接口定义可选云模型、账号、额度、订阅与同步边界，不包含真实支付实现。",
         "无云端配置时全部现有本地功能可用，客户端与示例不存在服务端密钥。",
@@ -445,10 +445,10 @@
       ],
       "note": "",
       "evidence": null,
-      "block_reason": null,
+      "block_reason": "drop: 用户停止本版扩展；转入 v1.2.0 发布收尾，详见 docs/ROADMAP.md",
       "attempts": 0,
       "created": "2026-12-11T14:07:46+01:00",
-      "updated": "2026-12-11T14:07:46+01:00",
+      "updated": "2026-12-11T17:13:35+01:00",
       "created_iteration": 1,
       "started_iteration": null,
       "completed_iteration": null
@@ -457,7 +457,7 @@
       "id": "T15",
       "title": "完成支持矩阵、三语文档与全链路发布验收",
       "priority": "P2",
-      "status": "pending",
+      "status": "dropped",
       "acceptance": [
         "支持矩阵逐项链接真实验证记录，不将 mock 结果标为实机完整支持。",
         "README 中英西、SDK 文档、协议文档和升级指南与最终实现一致。",
@@ -483,10 +483,10 @@
       ],
       "note": "",
       "evidence": null,
-      "block_reason": null,
+      "block_reason": "drop: 用户停止本版扩展；转入 v1.2.0 发布收尾，详见 docs/ROADMAP.md",
       "attempts": 0,
       "created": "2026-12-11T14:07:46+01:00",
-      "updated": "2026-12-11T14:07:46+01:00",
+      "updated": "2026-12-11T17:13:35+01:00",
       "created_iteration": 1,
       "started_iteration": null,
       "completed_iteration": null
@@ -886,7 +886,7 @@
     "p4_streak": 0,
     "last_files": []
   },
-  "next_step": "推进 T8：OpenCode、Kiro、Aider 真实宿主适配器与证据分级",
+  "next_step": "推进 T8：接入 OpenCode、Kiro 与 Aider 并实机分级",
   "events": [
     {
       "ts": "2026-12-11T14:04:33+01:00",
@@ -1031,6 +1031,55 @@
       "iteration": 7,
       "kind": "tick",
       "text": "changed=True progress=True"
+    },
+    {
+      "ts": "2026-12-11T17:13:35+01:00",
+      "iteration": 8,
+      "kind": "drop",
+      "text": "T8 用户停止本版扩展；转入 v1.2.0 发布收尾，详见 docs/ROADMAP.md"
+    },
+    {
+      "ts": "2026-12-11T17:13:35+01:00",
+      "iteration": 8,
+      "kind": "drop",
+      "text": "T9 用户停止本版扩展；转入 v1.2.0 发布收尾，详见 docs/ROADMAP.md"
+    },
+    {
+      "ts": "2026-12-11T17:13:35+01:00",
+      "iteration": 8,
+      "kind": "drop",
+      "text": "T10 用户停止本版扩展；转入 v1.2.0 发布收尾，详见 docs/ROADMAP.md"
+    },
+    {
+      "ts": "2026-12-11T17:13:35+01:00",
+      "iteration": 8,
+      "kind": "drop",
+      "text": "T11 用户停止本版扩展；转入 v1.2.0 发布收尾，详见 docs/ROADMAP.md"
+    },
+    {
+      "ts": "2026-12-11T17:13:35+01:00",
+      "iteration": 8,
+      "kind": "drop",
+      "text": "T12 用户停止本版扩展；转入 v1.2.0 发布收尾，详见 docs/ROADMAP.md"
+    },
+    {
+      "ts": "2026-12-11T17:13:35+01:00",
+      "iteration": 8,
+      "kind": "drop",
+      "text": "T13 用户停止本版扩展；转入 v1.2.0 发布收尾，详见 docs/ROADMAP.md"
+    },
+    {
+      "ts": "2026-12-11T17:13:35+01:00",
+      "iteration": 8,
+      "kind": "drop",
+      "text": "T14 用户停止本版扩展；转入 v1.2.0 发布收尾，详见 docs/ROADMAP.md"
+    },
+    {
+      "ts": "2026-12-11T17:13:35+01:00",
+      "iteration": 8,
+      "kind": "drop",
+      "text": "T15 用户停止本版扩展；转入 v1.2.0 发布收尾，详见 docs/ROADMAP.md"
     }
-  ]
+  ],
+  "pause_reason": "用户要求停止 40 项扩展计划，保留已完成能力并转入 v1.2.0 发布收尾；未验证适配不标正式支持。"
 }
