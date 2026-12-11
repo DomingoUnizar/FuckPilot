@@ -35,3 +35,11 @@
 - [2026-12-11T15:13:50] iter 3 (milestone) [3/40] T1 完成：八类供应商配置、无损迁移、分供应商密钥、快照/备份脱敏。修复部分 profiles 覆盖旧镜像及非合并旧备份迁移问题。全量 247 通过。
 - [2026-12-11T15:13:50] iter 3 TICK changed=True progress=True | 由 task next 选择下一项
 - [2026-12-11T15:14:07] iter 4 (note) AD2 决策：配置 v2 以 provider + providers 为规范结构，baseUrl/model 保留为当前供应商兼容镜像。旧配置按 DeepSeek 语义迁移，不按主机名猜测；环境发现与自动采用分离。
+- [2026-12-11T15:14:54] iter 4 START T7 发布标准库 Python SDK 与契约测试
+- [2026-12-11T15:24:36] iter 4 TEST pass python-sdk-contract | 5 passed, 0 failed; real Node daemon and Python subprocesses; redirect returned 302 with exactly one request
+- [2026-12-11T15:24:36] iter 4 TEST pass python-wheel | fuckpilot_agent-0.1.0-py3-none-any.whl built and installed; import and py.typed verified; Python 3.9 grammar parse passed
+- [2026-12-11T15:24:36] iter 4 TEST pass python-full | 252 passed, 0 failed
+- [2026-12-11T15:24:36] iter 4 TEST pass python-release | browser 6/6; release scan clean; 107 npm files including six Python SDK source/package files
+- [2026-12-11T15:24:36] iter 4 DONE T7 发布标准库 Python SDK 与契约测试 | Python real-daemon contract 5/5 including retry/no-ACK and safe stop; standalone wheel built and installed; Python 3.9 grammar check passed; full 252/252 and browser 6/6; release scan clean.
+- [2026-12-11T15:24:37] iter 4 (milestone) [4/40] T7 完成：标准库 Python SDK、PEP 561 类型标记、后台反馈循环、真实 daemon 契约测试与独立 wheel 安装验收。全量 252 通过，浏览器 6/6。
+- [2026-12-11T15:24:37] iter 4 TICK changed=True progress=True | 由 task next 选择下一项

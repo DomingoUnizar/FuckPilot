@@ -3,10 +3,10 @@
   "project": "global-commercial-ecosystem",
   "root": "D:\\KiroProjects\\fuckpilot",
   "created": "2026-12-11T14:04:33+01:00",
-  "updated": "2026-12-11T15:14:07+01:00",
+  "updated": "2026-12-11T15:24:37+01:00",
   "goal": "将 FuckPilot 建成全球可用、免费核心不受限、可自动接入智能体与多模型并真实验证反馈闭环的商业级开源 AI 自动嘴替。",
   "mode": "running",
-  "iteration": 3,
+  "iteration": 4,
   "iteration_budget": 40,
   "scope": [
     "schema/**"
@@ -231,7 +231,7 @@
       "id": "T7",
       "title": "发布标准库 Python SDK 与契约测试",
       "priority": "P0",
-      "status": "pending",
+      "status": "done",
       "acceptance": [
         "sdk/python 提供类型化客户端、上下文管理器、提交回合、反馈确认与安全停止 API。",
         "支持 Python 3.10+ 且运行时不依赖第三方包。",
@@ -245,14 +245,14 @@
         "D2"
       ],
       "note": "",
-      "evidence": null,
+      "evidence": "Python real-daemon contract 5/5 including retry/no-ACK and safe stop; standalone wheel built and installed; Python 3.9 grammar check passed; full 252/252 and browser 6/6; release scan clean.",
       "block_reason": null,
-      "attempts": 0,
+      "attempts": 1,
       "created": "2026-12-11T14:07:44+01:00",
-      "updated": "2026-12-11T14:07:44+01:00",
+      "updated": "2026-12-11T15:24:36+01:00",
       "created_iteration": 1,
-      "started_iteration": null,
-      "completed_iteration": null
+      "started_iteration": 4,
+      "completed_iteration": 4
     },
     {
       "id": "T8",
@@ -494,8 +494,8 @@
   ],
   "current_task": null,
   "last_completed": {
-    "id": "T1",
-    "title": "建立多模型目录、配置迁移与分供应商密钥存储"
+    "id": "T7",
+    "title": "发布标准库 Python SDK 与契约测试"
   },
   "blockers": [],
   "tests": [
@@ -678,6 +678,42 @@
       "cmd": "npm run release-scan; npm pack --dry-run --json",
       "result": "pass",
       "summary": "release scan clean; 101 package files including src/providers.mjs"
+    },
+    {
+      "ts": "2026-12-11T15:24:36+01:00",
+      "iteration": 4,
+      "task": "T7",
+      "name": "python-sdk-contract",
+      "cmd": "node --test --test-concurrency=1 test/unit/python-sdk.test.mjs",
+      "result": "pass",
+      "summary": "5 passed, 0 failed; real Node daemon and Python subprocesses; redirect returned 302 with exactly one request"
+    },
+    {
+      "ts": "2026-12-11T15:24:36+01:00",
+      "iteration": 4,
+      "task": "T7",
+      "name": "python-wheel",
+      "cmd": "pip wheel --no-deps; pip install --target; import fuckpilot_agent",
+      "result": "pass",
+      "summary": "fuckpilot_agent-0.1.0-py3-none-any.whl built and installed; import and py.typed verified; Python 3.9 grammar parse passed"
+    },
+    {
+      "ts": "2026-12-11T15:24:36+01:00",
+      "iteration": 4,
+      "task": "T7",
+      "name": "python-full",
+      "cmd": "npm test",
+      "result": "pass",
+      "summary": "252 passed, 0 failed"
+    },
+    {
+      "ts": "2026-12-11T15:24:36+01:00",
+      "iteration": 4,
+      "task": "T7",
+      "name": "python-release",
+      "cmd": "npm run test:browser; npm run release-scan; npm pack --dry-run --json",
+      "result": "pass",
+      "summary": "browser 6/6; release scan clean; 107 npm files including six Python SDK source/package files"
     }
   ],
   "decisions": [
@@ -770,6 +806,24 @@
       "iteration": 4,
       "kind": "note",
       "text": "AD2 决策：配置 v2 以 provider + providers 为规范结构，baseUrl/model 保留为当前供应商兼容镜像。旧配置按 DeepSeek 语义迁移，不按主机名猜测；环境发现与自动采用分离。"
+    },
+    {
+      "ts": "2026-12-11T15:24:36+01:00",
+      "iteration": 4,
+      "kind": "done",
+      "text": "T7 发布标准库 Python SDK 与契约测试"
+    },
+    {
+      "ts": "2026-12-11T15:24:37+01:00",
+      "iteration": 4,
+      "kind": "milestone",
+      "text": "[4/40] T7 完成：标准库 Python SDK、PEP 561 类型标记、后台反馈循环、真实 daemon 契约测试与独立 wheel 安装验收。全量 252 通过，浏览器 6/6。"
+    },
+    {
+      "ts": "2026-12-11T15:24:37+01:00",
+      "iteration": 4,
+      "kind": "tick",
+      "text": "changed=True progress=True"
     }
   ]
 }

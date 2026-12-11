@@ -4,10 +4,6 @@
 
 | 迭代 | 时间 | 名称 | 结果 | 命令 | 摘要 |
 |---|---|---|---|---|---|
-| 1 | 2026-12-11T14:07:41 | baseline-unit | pass | `npm test` | 230 tests passed, 0 failed; Node 22.23.2 |
-| 1 | 2026-12-11T14:07:41 | baseline-build | pass | `npm pack --dry-run` | 93 files, package dry-run succeeded |
-| 1 | 2026-12-11T14:07:42 | baseline-release-scan | pass | `npm run release-scan` | release scan: clean |
-| 1 | 2026-12-11T14:22:42 | protocol-first-run | fail | `node --test test/unit/adapter-protocol.test.mjs` | 4 passed, 2 failed: expected legacy reason/action names differed; corrected assertions to existing duplicate and objective_blocker contract. |
 | 1 | 2026-12-11T14:22:43 | protocol-focused-regression | pass | `node --test --test-concurrency=1 test/unit/adapter-protocol.test.mjs test/unit/engine.test.mjs test/unit/daemon.test.mjs test/unit/hook-contract.test.mjs test/unit/blockers.test.mjs` | 56 passed, 0 failed; includes in-flight safe-stop race and legacy hook/daemon regressions. |
 | 1 | 2026-12-11T14:27:04 | protocol-full-unit | pass | `npm test` | 236 passed, 0 failed |
 | 1 | 2026-12-11T14:27:04 | protocol-browser | pass | `npm run test:browser` | 6/6 browser extension flows passed |
@@ -24,3 +20,7 @@
 | 3 | 2026-12-11T15:13:49 | providers-full-final | pass | `npm test` | 247 passed, 0 failed on final code including non-merged legacy bundle recovery |
 | 3 | 2026-12-11T15:13:49 | providers-browser | pass | `npm run test:browser` | 6 passed, 0 failed |
 | 3 | 2026-12-11T15:13:49 | providers-release | pass | `npm run release-scan; npm pack --dry-run --json` | release scan clean; 101 package files including src/providers.mjs |
+| 4 | 2026-12-11T15:24:36 | python-sdk-contract | pass | `node --test --test-concurrency=1 test/unit/python-sdk.test.mjs` | 5 passed, 0 failed; real Node daemon and Python subprocesses; redirect returned 302 with exactly one request |
+| 4 | 2026-12-11T15:24:36 | python-wheel | pass | `pip wheel --no-deps; pip install --target; import fuckpilot_agent` | fuckpilot_agent-0.1.0-py3-none-any.whl built and installed; import and py.typed verified; Python 3.9 grammar parse passed |
+| 4 | 2026-12-11T15:24:36 | python-full | pass | `npm test` | 252 passed, 0 failed |
+| 4 | 2026-12-11T15:24:36 | python-release | pass | `npm run test:browser; npm run release-scan; npm pack --dry-run --json` | browser 6/6; release scan clean; 107 npm files including six Python SDK source/package files |
