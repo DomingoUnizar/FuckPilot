@@ -1,0 +1,9 @@
+
+{"ts": "2026-12-11T14:07:41+01:00", "iteration": 1, "task": null, "name": "baseline-unit", "cmd": "npm test", "result": "pass", "summary": "230 tests passed, 0 failed; Node 22.23.2"}
+{"ts": "2026-12-11T14:07:41+01:00", "iteration": 1, "task": null, "name": "baseline-build", "cmd": "npm pack --dry-run", "result": "pass", "summary": "93 files, package dry-run succeeded"}
+{"ts": "2026-12-11T14:07:42+01:00", "iteration": 1, "task": null, "name": "baseline-release-scan", "cmd": "npm run release-scan", "result": "pass", "summary": "release scan: clean"}
+{"ts": "2026-12-11T14:22:42+01:00", "iteration": 1, "task": "T5", "name": "protocol-first-run", "cmd": "node --test test/unit/adapter-protocol.test.mjs", "result": "fail", "summary": "4 passed, 2 failed: expected legacy reason/action names differed; corrected assertions to existing duplicate and objective_blocker contract."}
+{"ts": "2026-12-11T14:22:43+01:00", "iteration": 1, "task": "T5", "name": "protocol-focused-regression", "cmd": "node --test --test-concurrency=1 test/unit/adapter-protocol.test.mjs test/unit/engine.test.mjs test/unit/daemon.test.mjs test/unit/hook-contract.test.mjs test/unit/blockers.test.mjs", "result": "pass", "summary": "56 passed, 0 failed; includes in-flight safe-stop race and legacy hook/daemon regressions."}
+{"ts": "2026-12-11T14:27:04+01:00", "iteration": 1, "task": "T5", "name": "protocol-full-unit", "cmd": "npm test", "result": "pass", "summary": "236 passed, 0 failed"}
+{"ts": "2026-12-11T14:27:04+01:00", "iteration": 1, "task": "T5", "name": "protocol-browser", "cmd": "npm run test:browser", "result": "pass", "summary": "6/6 browser extension flows passed"}
+{"ts": "2026-12-11T14:27:04+01:00", "iteration": 1, "task": "T5", "name": "protocol-release", "cmd": "npm run release-scan; npm pack --dry-run --json", "result": "pass", "summary": "release scan clean; 95 packaged entries including schema/adapter-v1.schema.json"}

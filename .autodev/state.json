@@ -1,0 +1,625 @@
+{
+  "version": 1,
+  "project": "global-commercial-ecosystem",
+  "root": "D:\\KiroProjects\\fuckpilot",
+  "created": "2026-12-11T14:04:33+01:00",
+  "updated": "2026-12-11T14:27:05+01:00",
+  "goal": "将 FuckPilot 建成全球可用、免费核心不受限、可自动接入智能体与多模型并真实验证反馈闭环的商业级开源 AI 自动嘴替。",
+  "mode": "running",
+  "iteration": 1,
+  "iteration_budget": 40,
+  "scope": [
+    "schema/**"
+  ],
+  "non_goals": [
+    "不实现或宣传真实支付、真实云账号后端，不把现有免费功能改为收费。",
+    "不在缺少真实宿主或凭证时宣称完整兼容，不通过模拟测试冒充实机验证。",
+    "不绕过任何平台权限，不执行抢占前台鼠标键盘的自动化。"
+  ],
+  "constraints": [
+    "保持 Node.js >=20、ES modules 与现有轻依赖风格；新增运行时依赖必须记录决策。",
+    "DeepSeek Flash 保持默认推荐，旧配置、密钥文件和现有预算保护必须平滑迁移。",
+    "支持等级由验证证据决定：full、listen-only、experimental 不得混用。",
+    "每阶段只提交本任务明确修改的文件，提交前检查远端与工作区，禁止 reset、clean、force-push 或覆盖并行智能体成果。"
+  ],
+  "risk_policy": [
+    "真实付费 API 调用、账号登录和平台授权不可代做；缺少条件时记录限制并保持实验或仅监听等级。",
+    "密钥只能写入权限受限的本地 secrets 文件，禁止进入日志、快照、测试夹具、SDK 示例或 Git。",
+    "不执行不可逆删除或覆盖用户数据；配置写入必须保留原子写入和备份行为。"
+  ],
+  "commands": {
+    "build": "npm pack --dry-run",
+    "test": "npm test",
+    "lint": "npm run release-scan",
+    "run": ""
+  },
+  "dod": [
+    {
+      "id": "D1",
+      "text": "D1 多模型运行层支持 DeepSeek/OpenAI/Anthropic/Gemini/OpenRouter/Ollama/LM Studio/自定义接口，默认 DeepSeek Flash；连接探测、模型选择、故障切换和成本计量均有可复核测试，日志与快照不泄露密钥。",
+      "evidence": null
+    },
+    {
+      "id": "D2",
+      "text": "D2 统一适配器协议、开放 REST API、TypeScript SDK 与 Python SDK 具有版本化契约；契约测试覆盖提交回合、监听状态、自动判定、反馈投递和安全停止。",
+      "evidence": null
+    },
+    {
+      "id": "D3",
+      "text": "D3 OpenCode/Cline/Roo Code/Kilo Code/Kiro 及 OpenAI Agents SDK/Claude Agent SDK/Google ADK 均有明确支持等级和验证记录；标为完整支持者必须实测监听、自动代骂、自动反馈和安全停止，自动化平台与多智能体框架按 P1 接入且不得虚标。",
+      "evidence": null
+    },
+    {
+      "id": "D4",
+      "text": "D4 桌面首次启动可自动发现、安装、配置、诊断、更新并自愈；必要平台授权有清晰引导，不绕过授权，正常流程无需复制粘贴或终端命令，全程不抢占鼠标键盘。",
+      "evidence": null
+    },
+    {
+      "id": "D5",
+      "text": "D5 MIT 核心及现有免费功能保持可用；云托管模型、账号、额度、订阅支付和跨设备同步仅有可选扩展边界与文档，客户端不包含服务端密钥，不实现真实支付后端。",
+      "evidence": null
+    },
+    {
+      "id": "D6",
+      "text": "D6 npm 全量单测、浏览器测试、发布扫描与 npm 打包检查通过；中英文西文档、支持矩阵和商业化边界与实现一致，每阶段形成可回溯 Git 提交并保护并行成果。",
+      "evidence": null
+    }
+  ],
+  "tasks": [
+    {
+      "id": "T1",
+      "title": "建立多模型目录、配置迁移与分供应商密钥存储",
+      "priority": "P0",
+      "status": "pending",
+      "acceptance": [
+        "供应商目录包含 DeepSeek/OpenAI/Anthropic/Gemini/OpenRouter/Ollama/LM Studio/custom，默认仍为 DeepSeek Flash。",
+        "旧 model/baseUrl/deepseekApiKey 配置无丢失迁移，新密钥按供应商保存且快照只显示掩码。",
+        "新增配置单测通过，现有配置迁移测试不回归。"
+      ],
+      "area": "providers",
+      "depends": [],
+      "dod_refs": [
+        "D1",
+        "D5"
+      ],
+      "note": "",
+      "evidence": null,
+      "block_reason": null,
+      "attempts": 0,
+      "created": "2026-12-11T14:07:42+01:00",
+      "updated": "2026-12-11T14:07:42+01:00",
+      "created_iteration": 1,
+      "started_iteration": null,
+      "completed_iteration": null
+    },
+    {
+      "id": "T2",
+      "title": "实现统一模型传输、连接探测与模型列表",
+      "priority": "P0",
+      "status": "pending",
+      "acceptance": [
+        "OpenAI 兼容、Anthropic Messages、Gemini generateContent 三类传输均由本地伪服务验证真实 HTTP 请求与响应。",
+        "连接检测和模型列表对八类供应商返回统一结果，超时、401、429 与非 JSON 响应可观察且不泄露密钥。",
+        "DeepSeek 现有请求格式和成本结果保持兼容。"
+      ],
+      "area": "providers",
+      "depends": [
+        "T1"
+      ],
+      "dod_refs": [
+        "D1"
+      ],
+      "note": "",
+      "evidence": null,
+      "block_reason": null,
+      "attempts": 0,
+      "created": "2026-12-11T14:07:42+01:00",
+      "updated": "2026-12-11T14:07:42+01:00",
+      "created_iteration": 1,
+      "started_iteration": null,
+      "completed_iteration": null
+    },
+    {
+      "id": "T3",
+      "title": "接入模型选择、故障切换与供应商感知成本控制",
+      "priority": "P0",
+      "status": "pending",
+      "acceptance": [
+        "判定与人格学习统一通过模型路由层，主模型可配置，故障切换只针对网络/限流/服务错误。",
+        "切换顺序、每模型成本和用量可复核，4xx 配置/鉴权错误不盲目重试。",
+        "全量引擎与人格学习测试通过，无密钥进入 last-sent 或错误日志。"
+      ],
+      "area": "providers",
+      "depends": [
+        "T2"
+      ],
+      "dod_refs": [
+        "D1"
+      ],
+      "note": "",
+      "evidence": null,
+      "block_reason": null,
+      "attempts": 0,
+      "created": "2026-12-11T14:07:43+01:00",
+      "updated": "2026-12-11T14:07:43+01:00",
+      "created_iteration": 1,
+      "started_iteration": null,
+      "completed_iteration": null
+    },
+    {
+      "id": "T4",
+      "title": "提供免命令行的模型供应商设置与自动检测界面",
+      "priority": "P1",
+      "status": "pending",
+      "acceptance": [
+        "驾驶舱可选择供应商与模型、测试连接、保存凭据并配置本地服务，无需用户手改 JSON。",
+        "连接状态、当前模型、故障切换与成本信息以中英西完整显示。",
+        "相关 API、浏览器交互和配置安全测试通过。"
+      ],
+      "area": "onboarding",
+      "depends": [
+        "T3"
+      ],
+      "dod_refs": [
+        "D1",
+        "D4"
+      ],
+      "note": "",
+      "evidence": null,
+      "block_reason": null,
+      "attempts": 0,
+      "created": "2026-12-11T14:07:43+01:00",
+      "updated": "2026-12-11T14:07:43+01:00",
+      "created_iteration": 1,
+      "started_iteration": null,
+      "completed_iteration": null
+    },
+    {
+      "id": "T5",
+      "title": "定义版本化统一适配器协议与能力/验证等级",
+      "priority": "P0",
+      "status": "done",
+      "acceptance": [
+        "协议文档和机器可读 schema 描述 turn/tool/runtime 事件、判定响应、反馈拉取/确认与安全停止。",
+        "full/listen-only/experimental 为明确枚举，完整支持声明需四类能力证据。",
+        "开放 REST 端点通过有效/无效版本、鉴权、幂等和停止语义契约测试。"
+      ],
+      "area": "protocol",
+      "depends": [],
+      "dod_refs": [
+        "D2",
+        "D3"
+      ],
+      "note": "",
+      "evidence": "npm test -> 236 passed; focused contract regression -> 56 passed; browser -> 6/6; package includes adapter-v1 schema; safe-stop race and ACK semantics covered.",
+      "block_reason": null,
+      "attempts": 1,
+      "created": "2026-12-11T14:07:43+01:00",
+      "updated": "2026-12-11T14:27:05+01:00",
+      "created_iteration": 1,
+      "started_iteration": 1,
+      "completed_iteration": 1
+    },
+    {
+      "id": "T6",
+      "title": "发布零依赖 TypeScript SDK 与契约测试",
+      "priority": "P0",
+      "status": "pending",
+      "acceptance": [
+        "sdk/typescript 提供类型化客户端、提交回合、拉取反馈、确认与安全停止 API。",
+        "SDK 可在 Node>=20 无构建直接运行，并声明浏览器/ bundler 使用方式。",
+        "本地真实 daemon 契约测试覆盖成功、鉴权失败、超时与服务端 blocker。"
+      ],
+      "area": "sdk",
+      "depends": [
+        "T5"
+      ],
+      "dod_refs": [
+        "D2"
+      ],
+      "note": "",
+      "evidence": null,
+      "block_reason": null,
+      "attempts": 0,
+      "created": "2026-12-11T14:07:44+01:00",
+      "updated": "2026-12-11T14:07:44+01:00",
+      "created_iteration": 1,
+      "started_iteration": null,
+      "completed_iteration": null
+    },
+    {
+      "id": "T7",
+      "title": "发布标准库 Python SDK 与契约测试",
+      "priority": "P0",
+      "status": "pending",
+      "acceptance": [
+        "sdk/python 提供类型化客户端、上下文管理器、提交回合、反馈确认与安全停止 API。",
+        "支持 Python 3.10+ 且运行时不依赖第三方包。",
+        "本地真实 daemon 契约测试覆盖成功、鉴权失败、超时与服务端 blocker。"
+      ],
+      "area": "sdk",
+      "depends": [
+        "T5"
+      ],
+      "dod_refs": [
+        "D2"
+      ],
+      "note": "",
+      "evidence": null,
+      "block_reason": null,
+      "attempts": 0,
+      "created": "2026-12-11T14:07:44+01:00",
+      "updated": "2026-12-11T14:07:44+01:00",
+      "created_iteration": 1,
+      "started_iteration": null,
+      "completed_iteration": null
+    },
+    {
+      "id": "T8",
+      "title": "接入 OpenCode、Kiro 与 Aider 并实机分级",
+      "priority": "P1",
+      "status": "pending",
+      "acceptance": [
+        "自动发现配置与日志路径，只安装宿主公开支持的监听机制。",
+        "每个宿主分别记录监听、代骂、反馈、停止的真实验证证据；未实机项目保持 experimental。",
+        "安装/卸载保留用户配置，安全停止和异常路径有自动化测试。"
+      ],
+      "area": "agents",
+      "depends": [
+        "T5",
+        "T6"
+      ],
+      "dod_refs": [
+        "D2",
+        "D3"
+      ],
+      "note": "",
+      "evidence": null,
+      "block_reason": null,
+      "attempts": 0,
+      "created": "2026-12-11T14:07:44+01:00",
+      "updated": "2026-12-11T14:07:44+01:00",
+      "created_iteration": 1,
+      "started_iteration": null,
+      "completed_iteration": null
+    },
+    {
+      "id": "T9",
+      "title": "接入 Cline、Roo Code 与 Kilo Code 并实机分级",
+      "priority": "P1",
+      "status": "pending",
+      "acceptance": [
+        "复用 VS Code 扩展宿主能力但不假设三个扩展配置完全相同。",
+        "每个扩展分别记录监听、代骂、反馈、停止的真实验证证据；未实机项目保持 experimental。",
+        "安装/卸载保留用户配置，安全停止和异常路径有自动化测试。"
+      ],
+      "area": "agents",
+      "depends": [
+        "T5",
+        "T6"
+      ],
+      "dod_refs": [
+        "D2",
+        "D3"
+      ],
+      "note": "",
+      "evidence": null,
+      "block_reason": null,
+      "attempts": 0,
+      "created": "2026-12-11T14:07:45+01:00",
+      "updated": "2026-12-11T14:07:45+01:00",
+      "created_iteration": 1,
+      "started_iteration": null,
+      "completed_iteration": null
+    },
+    {
+      "id": "T10",
+      "title": "提供 OpenAI Agents SDK 自动反馈桥接",
+      "priority": "P1",
+      "status": "pending",
+      "acceptance": [
+        "通过公开 Agents SDK 生命周期接口提交真实 run/tool 事件并回传 roast，不修改宿主全局配置。",
+        "框架未安装时给出可选依赖提示，核心 FuckPilot 不受影响。",
+        "契约测试与可运行的最小示例验证停止和异常路径。"
+      ],
+      "area": "frameworks",
+      "depends": [
+        "T6"
+      ],
+      "dod_refs": [
+        "D2",
+        "D3"
+      ],
+      "note": "",
+      "evidence": null,
+      "block_reason": null,
+      "attempts": 0,
+      "created": "2026-12-11T14:07:45+01:00",
+      "updated": "2026-12-11T14:07:45+01:00",
+      "created_iteration": 1,
+      "started_iteration": null,
+      "completed_iteration": null
+    },
+    {
+      "id": "T11",
+      "title": "提供 Claude Agent SDK 与 Google ADK 自动反馈桥接",
+      "priority": "P1",
+      "status": "pending",
+      "acceptance": [
+        "分别使用公开生命周期接口接入，事件字段与支持等级独立验证。",
+        "框架未安装时给出可选依赖提示，核心 FuckPilot 不受影响。",
+        "契约测试与最小示例覆盖反馈、安全停止和异常路径。"
+      ],
+      "area": "frameworks",
+      "depends": [
+        "T7"
+      ],
+      "dod_refs": [
+        "D2",
+        "D3"
+      ],
+      "note": "",
+      "evidence": null,
+      "block_reason": null,
+      "attempts": 0,
+      "created": "2026-12-11T14:07:45+01:00",
+      "updated": "2026-12-11T14:07:45+01:00",
+      "created_iteration": 1,
+      "started_iteration": null,
+      "completed_iteration": null
+    },
+    {
+      "id": "T12",
+      "title": "接入自动化平台与多智能体框架的 P1 通用桥接",
+      "priority": "P2",
+      "status": "pending",
+      "acceptance": [
+        "n8n/Dify/Flowise 与 LangGraph/CrewAI/AutoGen 均有明确接入点和独立支持矩阵。",
+        "不能自动反馈的平台只标 listen-only，不通过手工复制冒充自动闭环。",
+        "最小示例与契约测试覆盖幂等、停止和错误处理。"
+      ],
+      "area": "frameworks",
+      "depends": [
+        "T6",
+        "T7"
+      ],
+      "dod_refs": [
+        "D2",
+        "D3"
+      ],
+      "note": "",
+      "evidence": null,
+      "block_reason": null,
+      "attempts": 0,
+      "created": "2026-12-11T14:07:45+01:00",
+      "updated": "2026-12-11T14:07:45+01:00",
+      "created_iteration": 1,
+      "started_iteration": null,
+      "completed_iteration": null
+    },
+    {
+      "id": "T13",
+      "title": "完成一键启用、诊断与异常自愈的桌面引导",
+      "priority": "P1",
+      "status": "pending",
+      "acceptance": [
+        "首次启动显示真实检测结果并一键启用可用适配器，不显示未检测项为已检测。",
+        "自动修复仅重放安全安装操作，平台授权清晰转交用户，不操作鼠标键盘。",
+        "桌面 E2E 覆盖首次配置、部分失败、自愈、更新与安全停止。"
+      ],
+      "area": "onboarding",
+      "depends": [
+        "T4",
+        "T8",
+        "T9"
+      ],
+      "dod_refs": [
+        "D4"
+      ],
+      "note": "",
+      "evidence": null,
+      "block_reason": null,
+      "attempts": 0,
+      "created": "2026-12-11T14:07:46+01:00",
+      "updated": "2026-12-11T14:07:46+01:00",
+      "created_iteration": 1,
+      "started_iteration": null,
+      "completed_iteration": null
+    },
+    {
+      "id": "T14",
+      "title": "建立 Community/Pro 商业扩展边界且不加锁免费功能",
+      "priority": "P2",
+      "status": "pending",
+      "acceptance": [
+        "文档和类型化接口定义可选云模型、账号、额度、订阅与同步边界，不包含真实支付实现。",
+        "无云端配置时全部现有本地功能可用，客户端与示例不存在服务端密钥。",
+        "许可、备份导出和安全扫描验证核心仍 MIT 且密钥不外发。"
+      ],
+      "area": "commercial",
+      "depends": [
+        "T1"
+      ],
+      "dod_refs": [
+        "D5"
+      ],
+      "note": "",
+      "evidence": null,
+      "block_reason": null,
+      "attempts": 0,
+      "created": "2026-12-11T14:07:46+01:00",
+      "updated": "2026-12-11T14:07:46+01:00",
+      "created_iteration": 1,
+      "started_iteration": null,
+      "completed_iteration": null
+    },
+    {
+      "id": "T15",
+      "title": "完成支持矩阵、三语文档与全链路发布验收",
+      "priority": "P2",
+      "status": "pending",
+      "acceptance": [
+        "支持矩阵逐项链接真实验证记录，不将 mock 结果标为实机完整支持。",
+        "README 中英西、SDK 文档、协议文档和升级指南与最终实现一致。",
+        "npm test、浏览器测试、桌面可用范围测试、release-scan、npm pack --dry-run 全通过并完成阶段提交。"
+      ],
+      "area": "release",
+      "depends": [
+        "T3",
+        "T4",
+        "T8",
+        "T9",
+        "T10",
+        "T11",
+        "T12",
+        "T13",
+        "T14"
+      ],
+      "dod_refs": [
+        "D3",
+        "D4",
+        "D5",
+        "D6"
+      ],
+      "note": "",
+      "evidence": null,
+      "block_reason": null,
+      "attempts": 0,
+      "created": "2026-12-11T14:07:46+01:00",
+      "updated": "2026-12-11T14:07:46+01:00",
+      "created_iteration": 1,
+      "started_iteration": null,
+      "completed_iteration": null
+    }
+  ],
+  "current_task": null,
+  "last_completed": {
+    "id": "T5",
+    "title": "定义版本化统一适配器协议与能力/验证等级"
+  },
+  "blockers": [],
+  "tests": [
+    {
+      "ts": "2026-12-11T14:07:41+01:00",
+      "iteration": 1,
+      "task": null,
+      "name": "baseline-unit",
+      "cmd": "npm test",
+      "result": "pass",
+      "summary": "230 tests passed, 0 failed; Node 22.23.2"
+    },
+    {
+      "ts": "2026-12-11T14:07:41+01:00",
+      "iteration": 1,
+      "task": null,
+      "name": "baseline-build",
+      "cmd": "npm pack --dry-run",
+      "result": "pass",
+      "summary": "93 files, package dry-run succeeded"
+    },
+    {
+      "ts": "2026-12-11T14:07:42+01:00",
+      "iteration": 1,
+      "task": null,
+      "name": "baseline-release-scan",
+      "cmd": "npm run release-scan",
+      "result": "pass",
+      "summary": "release scan: clean"
+    },
+    {
+      "ts": "2026-12-11T14:22:42+01:00",
+      "iteration": 1,
+      "task": "T5",
+      "name": "protocol-first-run",
+      "cmd": "node --test test/unit/adapter-protocol.test.mjs",
+      "result": "fail",
+      "summary": "4 passed, 2 failed: expected legacy reason/action names differed; corrected assertions to existing duplicate and objective_blocker contract."
+    },
+    {
+      "ts": "2026-12-11T14:22:43+01:00",
+      "iteration": 1,
+      "task": "T5",
+      "name": "protocol-focused-regression",
+      "cmd": "node --test --test-concurrency=1 test/unit/adapter-protocol.test.mjs test/unit/engine.test.mjs test/unit/daemon.test.mjs test/unit/hook-contract.test.mjs test/unit/blockers.test.mjs",
+      "result": "pass",
+      "summary": "56 passed, 0 failed; includes in-flight safe-stop race and legacy hook/daemon regressions."
+    },
+    {
+      "ts": "2026-12-11T14:27:04+01:00",
+      "iteration": 1,
+      "task": "T5",
+      "name": "protocol-full-unit",
+      "cmd": "npm test",
+      "result": "pass",
+      "summary": "236 passed, 0 failed"
+    },
+    {
+      "ts": "2026-12-11T14:27:04+01:00",
+      "iteration": 1,
+      "task": "T5",
+      "name": "protocol-browser",
+      "cmd": "npm run test:browser",
+      "result": "pass",
+      "summary": "6/6 browser extension flows passed"
+    },
+    {
+      "ts": "2026-12-11T14:27:04+01:00",
+      "iteration": 1,
+      "task": "T5",
+      "name": "protocol-release",
+      "cmd": "npm run release-scan; npm pack --dry-run --json",
+      "result": "pass",
+      "summary": "release scan clean; 95 packaged entries including schema/adapter-v1.schema.json"
+    }
+  ],
+  "decisions": [
+    {
+      "id": "AD1",
+      "ts": "2026-12-11T14:09:31+01:00",
+      "iteration": 1,
+      "title": "版本化开放协议采用显式反馈确认和会话级安全停止",
+      "context": "现有 /api/adapter/turn 仅同步返回，热键队列读取即删除，无法满足 SDK 的可靠确认与停止语义。",
+      "choice": "保留旧 API；新增 /api/v1 协议，schema 文件随 npm 包发布；反馈轮询不删除，ACK 后删除；停止仅作用于目标会话并使在途判定失效。",
+      "rationale": "向后兼容现有扩展，同时让 TypeScript/Python SDK 共享幂等、可靠投递和安全停止契约。"
+    }
+  ],
+  "signals": {
+    "no_change_streak": 0,
+    "no_progress_streak": 0,
+    "p4_streak": 0,
+    "last_files": []
+  },
+  "next_step": "T1 建立多模型目录、配置迁移与分供应商密钥存储",
+  "events": [
+    {
+      "ts": "2026-12-11T14:04:33+01:00",
+      "iteration": 0,
+      "kind": "init",
+      "text": "初始化，目标：将 FuckPilot 建成全球可用、免费核心不受限、可自动接入智能体与多模型并真实验证反馈闭环的商业级开源 AI 自动嘴替。"
+    },
+    {
+      "ts": "2026-12-11T14:07:42+01:00",
+      "iteration": 1,
+      "kind": "milestone",
+      "text": "基线固定于 7cab25e：230 单测通过，打包与发布扫描通过。开始全球生态、多模型、零配置体验和商业化边界阶段。"
+    },
+    {
+      "ts": "2026-12-11T14:27:05+01:00",
+      "iteration": 1,
+      "kind": "done",
+      "text": "T5 定义版本化统一适配器协议与能力/验证等级"
+    },
+    {
+      "ts": "2026-12-11T14:27:05+01:00",
+      "iteration": 1,
+      "kind": "milestone",
+      "text": "[1/40] T5 完成：版本化协议、schema、可靠反馈 ACK、会话状态与安全停止/恢复，全量 236 测试通过。检测到并行 site/ 未跟踪成果，明确不纳入本阶段提交。"
+    },
+    {
+      "ts": "2026-12-11T14:27:05+01:00",
+      "iteration": 1,
+      "kind": "tick",
+      "text": "changed=True progress=True"
+    }
+  ]
+}

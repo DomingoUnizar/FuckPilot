@@ -4,7 +4,11 @@ import { loadConfig, saveConfig, getApiKey, saveApiKey, getTtsApiKey, saveTtsApi
 import { readState, readRecords, computeDailyReport, updateState, updateRecord, todayBucket, setMomentPinned } from '../store.mjs';
 import { adapterStatus, invalidateAdapterCache, HOOK_ADAPTERS } from '../adapters/index.mjs';
 import { isValidNodeCommand, defaultScriptPath } from '../adapters/common.mjs';
-import { handleTurn, takeQueued, sessionKeyOf } from '../engine.mjs';
+import { handleTurn, takeQueued, sessionKeyOf, enqueue } from '../engine.mjs';
+import {
+  ADAPTER_PROTOCOL, protocolDescriptor, protocolTurn, protocolSession, protocolAck,
+  pendingFeedback, setProtocolStopped,
+} from '../adapter-protocol.mjs';
 import { LANGUAGES, DEFAULT_PERSONA, allPersonas } from '../catalog.mjs';
 import { angerToFireLevel } from '../anger.mjs';
 import { loadVoiceProfile, saveVoiceProfile, deleteVoiceProfile, parseImportedRants, scanLocalRantCandidates, learnVoiceProfile, resetVoiceEvolution, observeUserBehavior } from '../voice.mjs';
@@ -220,6 +224,49 @@ async function adapterTurn(body, t) {
   };
 }
 
+async function protocolTurnV1(body, t) {
+  const input = protocolTurn(body);
+  const result = await adapterTurn(input, t);
+  const response = {
+    schema: ADAPTER_PROTOCOL,
+    ok: true,
+    action: result.action,
+    message: result.message || '',
+    reason: result.reason || '',
+    recordId: result.record?.id || null,
+    ...(result.blocker ? { blocker: result.blocker, guidance: result.guidance } : {}),
+  };
+  if (result.action !== 'roast' || input.delivery === 'sync') return response;
+
+  const key = sessionKeyOf(input.adapter, input.sessionId);
+  const pending = enqueue(key, { text: result.message, recordId: result.record?.id, lang: result.record?.lang });
+  if (!pending) {
+    if (result.record?.id) updateRecord(result.record.id, { delivered: false });
+    const stopped = readState().sessions[key]?.protocolStopped;
+    return { ...response, action: 'pass', message: '', reason: stopped ? 'session_stopped' : 'feedback_blocked' };
+  }
+  if (result.record?.id) updateRecord(result.record.id, { delivered: false, deliveredVia: 'adapter-v1-queue' });
+  return { ...response, message: '', feedback: { mode: 'queue', pending } };
+}
+
+function protocolSessionStatus(body) {
+  const { adapter, sessionId } = protocolSession(body);
+  const key = sessionKeyOf(adapter, sessionId);
+  const state = readState();
+  const session = state.sessions[key];
+  return {
+    schema: ADAPTER_PROTOCOL,
+    ok: true,
+    adapter,
+    sessionId,
+    present: !!session,
+    stopped: !!session?.protocolStopped,
+    stoppedAt: session?.protocolStoppedAt || null,
+    feedback: pendingFeedback(state, key),
+    blockers: (session?.blocks || []).map((block) => ({ kind: block.kind, operation: block.operation })),
+  };
+}
+
 function resolveSampleKey(rawLang, cfg, locale) {
   if (rawLang === 'es-ES' || rawLang === 'es-419' || rawLang === 'en' || rawLang === 'zh') return rawLang;
   if (rawLang === 'es') return resolveSpanish(cfg, { uiLocale: locale }).variant;
@@ -347,6 +394,71 @@ export async function handleApiRequest({
     broadcast('config', {});
     onStateChange?.();
     return json(res, 200, { ok: true, config: updated });
+  }
+  if (route === 'GET /api/v1/protocol') return json(res, 200, { ok: true, ...protocolDescriptor() });
+  if (route === 'POST /api/v1/turns') {
+    try {
+      return json(res, 200, await protocolTurnV1(body, tFor()));
+    } catch (err) {
+      return json(res, err.status || 400, { schema: ADAPTER_PROTOCOL, ok: false, error: err.message, code: err.code || 'adapter_turn_error' });
+    }
+  }
+  if (route === 'POST /api/v1/feedback/poll') {
+    try {
+      const status = protocolSessionStatus(body);
+      return json(res, 200, {
+        schema: status.schema, ok: true, adapter: status.adapter, sessionId: status.sessionId,
+        stopped: status.stopped, stoppedAt: status.stoppedAt, items: status.feedback,
+      });
+    } catch (err) {
+      return json(res, err.status || 400, { schema: ADAPTER_PROTOCOL, ok: false, error: err.message, code: err.code || 'invalid_envelope' });
+    }
+  }
+  if (route === 'POST /api/v1/feedback/ack') {
+    try {
+      const ack = protocolAck(body);
+      const key = sessionKeyOf(ack.adapter, ack.sessionId);
+      const selected = updateState((state) => {
+        const queue = state.queue[key] || [];
+        const wanted = new Set(ack.feedbackIds);
+        const found = queue.filter((item) => wanted.has(item.id));
+        const remaining = queue.filter((item) => !wanted.has(item.id));
+        if (remaining.length) state.queue[key] = remaining;
+        else delete state.queue[key];
+        return found;
+      });
+      for (const item of selected) {
+        if (item.recordId) updateRecord(item.recordId, {
+          delivered: ack.delivered,
+          deliveredVia: ack.via,
+          deliveredAt: Date.now(),
+          deliveryError: ack.delivered ? undefined : ack.error || 'adapter reported delivery failure',
+        });
+      }
+      const acknowledged = selected.map((item) => item.id);
+      return json(res, 200, { schema: ADAPTER_PROTOCOL, ok: true, acknowledged, missing: ack.feedbackIds.filter((id) => !acknowledged.includes(id)) });
+    } catch (err) {
+      return json(res, err.status || 400, { schema: ADAPTER_PROTOCOL, ok: false, error: err.message, code: err.code || 'invalid_envelope' });
+    }
+  }
+  if (route === 'GET /api/v1/session') {
+    try {
+      return json(res, 200, protocolSessionStatus(Object.fromEntries(url.searchParams)));
+    } catch (err) {
+      return json(res, err.status || 400, { schema: ADAPTER_PROTOCOL, ok: false, error: err.message, code: err.code || 'invalid_envelope' });
+    }
+  }
+  if (route === 'POST /api/v1/session/stop' || route === 'POST /api/v1/session/resume') {
+    try {
+      const { adapter, sessionId } = protocolSession(body);
+      const key = sessionKeyOf(adapter, sessionId);
+      const stopping = route.endsWith('/stop');
+      const result = updateState((state) => setProtocolStopped(state, key, stopping));
+      onStateChange?.();
+      return json(res, 200, { schema: ADAPTER_PROTOCOL, ok: true, adapter, sessionId, stopped: stopping, ...result });
+    } catch (err) {
+      return json(res, err.status || 400, { schema: ADAPTER_PROTOCOL, ok: false, error: err.message, code: err.code || 'invalid_envelope' });
+    }
   }
   if (route === 'POST /api/adapter/turn') {
     const t = tFor();

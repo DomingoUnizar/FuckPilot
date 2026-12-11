@@ -115,6 +115,8 @@ export async function handleTurn(evt, { fetchImpl, timeoutMs, queueMode = 'ignor
   const sessionKey = sessionKeyOf(adapter, evt.sessionId);
   const locale = resolveUiLocale(config);
   const preflight = updateState((state) => {
+    const existing = state.sessions[sessionKey];
+    if (existing?.protocolStopped) return { action: 'pass', reason: 'session_stopped' };
     const decision = checkBlockers(state, sessionKey, ev.observations, {
       prompt: ev.request, turnId: evt.turnId, humanId: ev.humanId, continuation: evt.continuation,
     });
@@ -197,6 +199,7 @@ export async function handleTurn(evt, { fetchImpl, timeoutMs, queueMode = 'ignor
   const quotaKey = judgeQuotaKey(config, apiKey);
   const gate = updateState((state) => {
     const s = (state.sessions[sessionKey] ||= {});
+    if (s.protocolStopped) return { ok: false, reason: 'session_stopped' };
     if (s.blocks?.length) return { ok: false, blocked: s.blocks.at(-1) };
     const quota = activeJudgeQuota(state, quotaKey);
     if (quota) return { ok: false, blocked: quota };
@@ -263,7 +266,7 @@ export async function handleTurn(evt, { fetchImpl, timeoutMs, queueMode = 'ignor
   const canContinue = () => {
     const state = readState();
     const s = state.sessions[sessionKey];
-    return !s?.blocks?.length && (s?.blockRevision || 0) === gate.blockRevision && !activeJudgeQuota(state, quotaKey);
+    return !s?.protocolStopped && !s?.blocks?.length && (s?.blockRevision || 0) === gate.blockRevision && !activeJudgeQuota(state, quotaKey);
   };
   try {
     verdict = await judge({ config, apiKey, caseFile, fireLevel, effectiveFireLevel: fireLevel, lengthPreference, forced: demandRoast, chase: chain, priorCrimes: history.priorCrimes, lang, slang, anger: projectedAnger, label: agentName, agentName, fetchImpl, timeoutMs, canContinue });
@@ -337,7 +340,7 @@ export async function handleTurn(evt, { fetchImpl, timeoutMs, queueMode = 'ignor
   const settled = updateState((state) => {
     if (verdict.quotaPauseMs) pauseJudgeQuota(state, quotaKey, verdict.quotaPauseMs);
     const s = state.sessions[sessionKey] || {};
-    const superseded = gate.blockRevision !== (s.blockRevision || 0) || !!s.blocks?.length;
+    const superseded = gate.blockRevision !== (s.blockRevision || 0) || !!s.blocks?.length || !!s.protocolStopped;
     const anger = settleCall(state, {
       sessionKey,
       verdict: superseded ? 'blocked' : record.verdict,
@@ -351,15 +354,18 @@ export async function handleTurn(evt, { fetchImpl, timeoutMs, queueMode = 'ignor
       costUSD: verdict.costUSD,
       extraCalls: (verdict.calls || 1) - 1,
     });
-    if (superseded) return { superseded, blocker: s.blocks?.at(-1) };
+    if (superseded) return { superseded, blocker: s.blocks?.at(-1), sessionStopped: !!s.protocolStopped };
     s.lastTurnCrimes = record.crimes;
     s.lastTurnSignals = record.signals;
     s.turnCount = (s.turnCount || 0) + 1;
     return { anger };
   });
-  if (settled.superseded) return settled.blocker
-    ? blockedResult({ blocker: settled.blocker, repeat: true }, locale)
-    : { action: 'pass', reason: 'turn_changed' };
+  if (settled.superseded) {
+    if (settled.sessionStopped) return { action: 'pass', reason: 'session_stopped' };
+    return settled.blocker
+      ? blockedResult({ blocker: settled.blocker, repeat: true }, locale)
+      : { action: 'pass', reason: 'turn_changed' };
+  }
   record.anger = settled.anger;
   appendRecord(record);
 
@@ -391,7 +397,8 @@ export function touchSession(sessionKey, evt, extra = {}) {
 
 export function enqueue(sessionKey, item) {
   return updateState((state) => {
-    if (state.sessions[sessionKey]?.blocks?.length) return 0;
+    const session = state.sessions[sessionKey];
+    if (session?.protocolStopped || session?.blocks?.length) return 0;
     const q = (state.queue[sessionKey] ||= []);
     q.push({ id: item.id || newId('q'), text: item.text, recordId: item.recordId || null, lang: item.lang || 'zh-CN', createdAt: Date.now() });
     if (q.length > 3) q.splice(0, q.length - 3);
@@ -404,6 +411,10 @@ export function takeQueued(sessionKey) {
 }
 
 function drainQueue(state, sessionKey) {
+  if (state.sessions[sessionKey]?.protocolStopped) {
+    delete state.queue[sessionKey];
+    return null;
+  }
   const q = state.queue[sessionKey];
   if (!q?.length) return null;
   delete state.queue[sessionKey];
@@ -421,6 +432,7 @@ export function latestSession(state, { maxAgeMs = 3 * 3600e3 } = {}) {
   const now = Date.now();
   let best = null;
   for (const [key, s] of Object.entries(state.sessions)) {
+    if (s.protocolStopped) continue;
     if (!s.lastSeen || now - s.lastSeen > maxAgeMs) continue;
     if (!best || s.lastSeen > best.s.lastSeen) best = { key, s };
   }
