@@ -26,6 +26,7 @@ test('install copies the app, deploys the persona prompt and wires every agent i
   assert.equal(r.status, 0, r.stderr);
   assert.ok(fs.existsSync(path.join(env.fp, 'app', 'bin', 'fuckpilot.mjs')));
   assert.ok(fs.existsSync(path.join(env.fp, 'app', 'extension', 'manifest.json')));
+  assert.ok(fs.existsSync(path.join(env.fp, 'app', 'schema', 'adapter-v1.schema.json')));
   assert.match(fs.readFileSync(path.join(env.fp, 'prompts', '破甲提示词.md'), 'utf8'), /破甲声明/);
   const claude = JSON.parse(fs.readFileSync(path.join(env.claude, 'settings.json'), 'utf8'));
   assert.equal(claude.theme, 'dark');

@@ -13,7 +13,8 @@ import { saveConfig, saveApiKey, loadConfig } from './config.mjs';
 import { resolveUiLocale } from './i18n/index.mjs';
 import { createCliT } from './i18n/cli.mjs';
 
-const APP_ENTRIES = ['bin', 'src', 'prompts', 'dashboard', 'extension', 'package.json', 'README.md', 'README.zh-CN.md', 'LICENSE'];
+// Copied into ~/.fuckpilot/app. Keep runtime roots aligned with CORE_ENTRIES in desktop/scripts/stage-core.mjs.
+const APP_ENTRIES = ['bin', 'src', 'prompts', 'schema', 'dashboard', 'extension', 'package.json', 'README.md', 'README.zh-CN.md', 'LICENSE'];
 
 export function appScript() {
   return path.join(fpPaths().app, 'bin', 'fuckpilot.mjs');

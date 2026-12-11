@@ -7,10 +7,13 @@ const DESKTOP_DIR = path.resolve(__dirname, '..');
 const REPO_ROOT = path.resolve(DESKTOP_DIR, '..');
 const STAGE_CORE = path.join(DESKTOP_DIR, 'stage', 'core');
 
+// Copied into resources/core. Runtime siblings opened by src/, bin/, or the desktop
+// shell must also be listed in APP_ENTRIES; test/unit/stage-core.test.mjs checks both.
 const CORE_ENTRIES = [
   'bin',
   'src',
   'prompts',
+  'schema',
   'dashboard',
   'extension',
   'package.json',
