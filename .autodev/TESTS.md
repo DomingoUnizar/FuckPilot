@@ -18,3 +18,9 @@
 | 2 | 2026-12-11T14:37:25 | sdk-focused-contract | pass | `node --test test/unit/typescript-sdk.test.mjs` | 5 passed, 0 failed against real local daemon |
 | 2 | 2026-12-11T14:37:38 | sdk-engine-isolated-rerun | pass | `node --test test/unit/engine.test.mjs` | 13 passed, 0 failed; cleanup ENOTEMPTY did not reproduce |
 | 2 | 2026-12-11T14:39:23 | sdk-full-unit | pass | `npm test` | 241 passed, 0 failed on full rerun |
+| 3 | 2026-12-11T14:49:53 | providers-focused-initial | fail | `node --test --test-concurrency=1 providers compat quality-phase2 daemon ecosystem` | 31 passed, 4 failed: incomplete profile persistence and discovered DeepSeek key silently adopted; both product defects fixed |
+| 3 | 2026-12-11T14:49:53 | providers-focused-rerun | pass | `node --test --test-concurrency=1 providers compat quality-phase2 daemon ecosystem` | 35 passed, 0 failed after fixes |
+| 3 | 2026-12-11T14:51:27 | providers-full-unit | pass | `npm test` | 246 passed, 0 failed |
+| 3 | 2026-12-11T15:13:49 | providers-full-final | pass | `npm test` | 247 passed, 0 failed on final code including non-merged legacy bundle recovery |
+| 3 | 2026-12-11T15:13:49 | providers-browser | pass | `npm run test:browser` | 6 passed, 0 failed |
+| 3 | 2026-12-11T15:13:49 | providers-release | pass | `npm run release-scan; npm pack --dry-run --json` | release scan clean; 101 package files including src/providers.mjs |

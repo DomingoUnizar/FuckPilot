@@ -24,3 +24,14 @@
 - [2026-12-11T14:39:23] iter 2 DONE T6 发布零依赖 TypeScript SDK 与契约测试 | SDK real-daemon contract -> 5 passed; TypeScript 5.9.3 strict declaration check -> exit 0; npm test full rerun -> 241 passed; root and standalone package dry-runs include runtime/types/docs/license.
 - [2026-12-11T14:39:24] iter 2 (milestone) [2/40] T6 完成：零依赖 TypeScript/JavaScript SDK、严格类型声明、自动反馈循环与真实 daemon 契约测试。全量 241 通过；一次旧 engine 测试 Windows ENOTEMPTY 清理竞态复跑消失，未掩盖失败记录。
 - [2026-12-11T14:39:24] iter 2 TICK changed=True progress=True | 由 task next 选择下一项
+- [2026-12-11T14:40:24] iter 3 START T1 建立多模型目录、配置迁移与分供应商密钥存储
+- [2026-12-11T14:49:53] iter 3 TEST fail providers-focused-initial | 31 passed, 4 failed: incomplete profile persistence and discovered DeepSeek key silently adopted; both product defects fixed
+- [2026-12-11T14:49:53] iter 3 TEST pass providers-focused-rerun | 35 passed, 0 failed after fixes
+- [2026-12-11T14:51:27] iter 3 TEST pass providers-full-unit | 246 passed, 0 failed
+- [2026-12-11T15:13:49] iter 3 TEST pass providers-full-final | 247 passed, 0 failed on final code including non-merged legacy bundle recovery
+- [2026-12-11T15:13:49] iter 3 TEST pass providers-browser | 6 passed, 0 failed
+- [2026-12-11T15:13:49] iter 3 TEST pass providers-release | release scan clean; 101 package files including src/providers.mjs
+- [2026-12-11T15:13:50] iter 3 DONE T1 建立多模型目录、配置迁移与分供应商密钥存储 | Focused migration/key/snapshot/backup regression 35/35 plus legacy bundle 12/12; final npm test 247/247; browser 6/6; release scan clean; provider catalog included in npm package. Raw provider keys verified absent from publicState and portable bundles.
+- [2026-12-11T15:13:50] iter 3 (milestone) [3/40] T1 完成：八类供应商配置、无损迁移、分供应商密钥、快照/备份脱敏。修复部分 profiles 覆盖旧镜像及非合并旧备份迁移问题。全量 247 通过。
+- [2026-12-11T15:13:50] iter 3 TICK changed=True progress=True | 由 task next 选择下一项
+- [2026-12-11T15:14:07] iter 4 (note) AD2 决策：配置 v2 以 provider + providers 为规范结构，baseUrl/model 保留为当前供应商兼容镜像。旧配置按 DeepSeek 语义迁移，不按主机名猜测；环境发现与自动采用分离。

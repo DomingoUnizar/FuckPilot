@@ -3,7 +3,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fpPaths, PACKAGE_ROOT } from './paths.mjs';
-import { DEFAULT_CONFIG, loadConfig, saveConfig, migrateConfig } from './config.mjs';
+import { loadConfig, saveConfig, migrateConfig } from './config.mjs';
 import { loadVoiceProfile, saveVoiceProfile } from './voice.mjs';
 import { readState, updateState } from './store.mjs';
 import { listInstalledPersonas, installPersonaPack } from './workshop.mjs';
@@ -20,6 +20,7 @@ const STRIPPED_CONFIG_KEYS = new Set([
   'desktopPetPosition',
   'webhooks',
   'deepseekApiKey',
+  'providerApiKeys',
   'ttsApiKey',
   'apiKey',
   'secrets',
@@ -115,7 +116,7 @@ export function importPortableBundle(bundle, { merge = true } = {}) {
     for (const k of ['installedAt', 'installedScript', 'installedRuntime', 'installMode', 'desktopExecutable', 'desktopPetPosition', 'webhooks']) {
       if (existing[k] !== undefined) preserved[k] = existing[k];
     }
-    const next = migrateConfig({ ...DEFAULT_CONFIG, ...incomingConfig, ...preserved });
+    const next = migrateConfig({ ...incomingConfig, ...preserved });
     writeJSONAtomic(p.config, { ...incomingConfig, ...preserved, configVersion: next.configVersion });
     config = loadConfig();
   }

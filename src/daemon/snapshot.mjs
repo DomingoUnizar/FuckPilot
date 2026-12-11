@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fpPaths, DASHBOARD_DIR, EXTENSION_DIR } from '../paths.mjs';
-import { loadConfig, getApiKey, getTtsApiKey, maskKey, detectKeys } from '../config.mjs';
+import { loadConfig, getApiKey, getTtsApiKey, maskKey, detectKeys, providerStatuses } from '../config.mjs';
 import { readState, readRecords, getRecordsRevision, computeStats, computeDailyReport } from '../store.mjs';
 import { adapterStatus } from '../adapters/index.mjs';
 import { FIRE_LEVELS, LANGUAGES, CRIMES, allPersonas } from '../catalog.mjs';
@@ -180,8 +180,11 @@ export function publicState({ ttsStatus = null, locale = null } = {}) {
     now: Date.now(),
     // <app>/bin/fuckpilot.mjs -> <app>/extension
     extensionDir: config.installedScript ? path.join(path.dirname(path.dirname(config.installedScript)), 'extension') : EXTENSION_DIR,
-    config: Object.fromEntries(Object.entries(config).filter(([k]) => !['installedScript'].includes(k))),
-    key: { present: !!key.key, source: key.source, masked: maskKey(key.key), detected: key.key ? [] : detectKeys() },
+    config: Object.fromEntries(Object.entries(config).filter(([k]) => ![
+      'installedScript', 'deepseekApiKey', 'ttsApiKey', 'apiKey', 'providerApiKeys', 'secrets', 'token',
+    ].includes(k))),
+    key: { present: !!key.key, source: key.source, masked: maskKey(key.key), detected: key.key ? [] : detectKeys(config.provider) },
+    modelProviders: providerStatuses(config),
     stats: statsMemo.stats,
     dailyReport: statsMemo.dailyReport,
     anger,

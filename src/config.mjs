@@ -4,9 +4,10 @@ import { readJSON, readJSONRecoverable, writeJSONAtomic, deepMerge, ensureDir } 
 import { PERSONAS, FIRE_LEVELS, LANGUAGES, DEFAULT_PERSONA, allPersonas } from './catalog.mjs';
 import { SHARE_THEMES } from './share.mjs';
 import { sanitizeWebhooks } from './webhook.mjs';
+import { DEFAULT_PROVIDER, PROVIDER_CATALOG, PROVIDER_IDS, defaultProviderProfiles, isProviderId } from './providers.mjs';
 
 export const DEFAULT_CONFIG = {
-  configVersion: 1,
+  configVersion: 2,
   enabled: true,
   // full fire from the first offense; repeat offenses get longer and dirtier on top (see rageMultiplier)
   fireLevel: 5,
@@ -25,6 +26,8 @@ export const DEFAULT_CONFIG = {
   dailyBudgetUSD: 0.5,
   model: 'deepseek-flash',
   baseUrl: 'https://api.deepseek.com',
+  provider: DEFAULT_PROVIDER,
+  providers: defaultProviderProfiles(),
   requestTimeoutMs: 40000,
   // 'every_turn' asks the judge after every finished agent turn; 'smart' skips clean verified turns; 'suspicious' only when local signals fire.
   judgeMode: 'every_turn',
@@ -78,10 +81,23 @@ export const DEFAULT_CONFIG = {
 export function migrateConfig(stored) {
   const raw = stored && typeof stored === 'object' && !Array.isArray(stored) ? stored : {};
   const ver = Number(raw.configVersion);
+  const hasProfiles = raw.providers && typeof raw.providers === 'object' && !Array.isArray(raw.providers);
   const next = {
     ...raw,
-    configVersion: Number.isFinite(ver) && ver >= 1 ? Math.round(ver) : DEFAULT_CONFIG.configVersion,
+    configVersion: Number.isFinite(ver) && ver >= 1
+      ? Math.max(DEFAULT_CONFIG.configVersion, Math.round(ver))
+      : DEFAULT_CONFIG.configVersion,
   };
+  // v0/v1 had one DeepSeek-compatible baseUrl/model pair. Preserve even custom proxy URLs
+  // under DeepSeek instead of guessing a different provider from a hostname.
+  if (!hasProfiles) {
+    next.provider = DEFAULT_PROVIDER;
+    next.providers = defaultProviderProfiles();
+    next.providers.deepseek = {
+      baseUrl: typeof raw.baseUrl === 'string' ? raw.baseUrl : DEFAULT_CONFIG.baseUrl,
+      model: typeof raw.model === 'string' ? raw.model : DEFAULT_CONFIG.model,
+    };
+  }
   return sanitizeConfig(deepMerge(DEFAULT_CONFIG, next));
 }
 
@@ -97,9 +113,26 @@ export function saveConfig(patch) {
   const raw = readJSONRecoverable(p.config, {});
   const stored = raw && typeof raw === 'object' && !Array.isArray(raw) ? raw : {};
   const nextStored = deepMerge(stored, patch || {});
+  const profiles = nextStored.providers;
+  if (profiles && typeof profiles === 'object' && !Array.isArray(profiles)) {
+    const provider = isProviderId(patch?.provider) ? patch.provider : (isProviderId(nextStored.provider) ? nextStored.provider : DEFAULT_PROVIDER);
+    const legacyMirror = {};
+    if (Object.hasOwn(patch || {}, 'baseUrl')) legacyMirror.baseUrl = patch.baseUrl;
+    if (Object.hasOwn(patch || {}, 'model')) legacyMirror.model = patch.model;
+    if (Object.keys(legacyMirror).length) {
+      nextStored.providers = {
+        ...profiles,
+        [provider]: { ...(profiles[provider] || {}), ...legacyMirror },
+      };
+    }
+  }
   const full = migrateConfig(nextStored);
   // persist only what the user actually set, so improved defaults reach existing installs
   const persisted = { configVersion: full.configVersion };
+  // v2 persists the complete profiles so later patches never mistake a partial
+  // providers object for a legacy single-provider configuration.
+  persisted.provider = full.provider;
+  persisted.providers = full.providers;
   for (const k of Object.keys(nextStored)) if (k in full) persisted[k] = full[k];
   for (const k of ['installedAt', 'installedScript', 'installedRuntime', 'installMode', 'desktopExecutable']) {
     if (nextStored[k] !== undefined) persisted[k] = nextStored[k];
@@ -177,6 +210,23 @@ function sanitizeTts(raw, dflt) {
   };
 }
 
+function sanitizeProviderProfiles(raw) {
+  const input = raw && typeof raw === 'object' && !Array.isArray(raw) ? raw : {};
+  const out = {};
+  for (const id of PROVIDER_IDS) {
+    const profile = input[id] && typeof input[id] === 'object' && !Array.isArray(input[id]) ? input[id] : {};
+    const dflt = PROVIDER_CATALOG[id];
+    const baseUrl = typeof profile.baseUrl === 'string' && /^https?:\/\//.test(profile.baseUrl.trim())
+      ? profile.baseUrl.trim().replace(/\/+$/, '')
+      : dflt.baseUrl;
+    out[id] = {
+      baseUrl,
+      model: typeof profile.model === 'string' ? profile.model.trim().slice(0, 200) : dflt.defaultModel,
+    };
+  }
+  return out;
+}
+
 export function sanitizeConfig(c) {
   const d = DEFAULT_CONFIG;
   const out = { ...c };
@@ -195,8 +245,11 @@ export function sanitizeConfig(c) {
   out.requestTimeoutMs = clampInt(c.requestTimeoutMs, 5000, 120000, d.requestTimeoutMs);
   out.judgeMode = ['every_turn', 'smart', 'suspicious'].includes(c.judgeMode) ? c.judgeMode : 'every_turn';
   out.port = clampInt(c.port, 1024, 65535, d.port);
-  out.model = typeof c.model === 'string' && c.model.trim() ? c.model.trim() : d.model;
-  out.baseUrl = typeof c.baseUrl === 'string' && /^https?:\/\//.test(c.baseUrl) ? c.baseUrl.replace(/\/+$/, '') : d.baseUrl;
+  out.provider = isProviderId(c.provider) ? c.provider : DEFAULT_PROVIDER;
+  out.providers = sanitizeProviderProfiles(c.providers);
+  // Keep the legacy fields as a read/write mirror of the active provider for existing hooks.
+  out.model = out.providers[out.provider].model;
+  out.baseUrl = out.providers[out.provider].baseUrl;
   out.adapters = { ...d.adapters, ...(c.adapters || {}) };
   for (const k of Object.keys(out.adapters)) out.adapters[k] = out.adapters[k] !== false;
   out.hotkey = { ...d.hotkey, ...(c.hotkey || {}) };
@@ -224,41 +277,82 @@ export function sanitizeConfig(c) {
 
 // --- API key -------------------------------------------------------------
 
-export function getApiKey() {
+export function getProviderApiKey(provider = DEFAULT_PROVIDER) {
+  const id = isProviderId(provider) ? provider : DEFAULT_PROVIDER;
   const p = fpPaths();
   const secrets = readJSON(p.secrets, {}) || {};
-  if (secrets.deepseekApiKey) return { key: secrets.deepseekApiKey, source: 'fuckpilot' };
-  if (process.env.DEEPSEEK_API_KEY) return { key: process.env.DEEPSEEK_API_KEY, source: 'env' };
-  return { key: '', source: 'none' };
+  const stored = secrets.providerApiKeys?.[id] || (id === 'deepseek' ? secrets.deepseekApiKey : '');
+  if (stored) return { key: String(stored), source: 'fuckpilot', provider: id };
+  for (const name of (PROVIDER_CATALOG[id].runtimeEnvVars || PROVIDER_CATALOG[id].envVars)) {
+    const value = String(process.env[name] || '').trim();
+    if (value) return { key: value, source: name, provider: id };
+  }
+  return { key: '', source: 'none', provider: id };
 }
 
-// DeepSeek keys already on this machine that the user can adopt with one click (never used silently,
-// except the standard DEEPSEEK_API_KEY which getApiKey() honours as a fallback).
-const KEY_ENV_VARS = ['DEEPSEEK_API_KEY', 'CODEX_DEEPSEEK_OFFICIAL_API_KEY', 'DEEPSEEK_OFFICIAL_API_KEY'];
+// Existing engine/hook callers follow the selected provider; legacy installs select DeepSeek.
+export function getApiKey(provider = loadConfig().provider) {
+  return getProviderApiKey(provider);
+}
 
-export function detectKeys() {
+// Environment keys are discoverable only as masked hints and are never copied silently.
+export function detectKeys(provider = DEFAULT_PROVIDER) {
+  const id = isProviderId(provider) ? provider : DEFAULT_PROVIDER;
   const out = [];
-  for (const name of KEY_ENV_VARS) {
-    const v = process.env[name];
-    if (v && /^sk-[A-Za-z0-9_-]{16,}$/.test(v.trim())) out.push({ source: name, masked: maskKey(v.trim()) });
+  for (const name of PROVIDER_CATALOG[id].envVars) {
+    const value = String(process.env[name] || '').trim();
+    if (value) out.push({ source: name, masked: maskKey(value) });
   }
   return out;
 }
 
 export function detectedKey(source) {
-  if (!KEY_ENV_VARS.includes(source)) return '';
-  const v = (process.env[source] || '').trim();
-  return /^sk-[A-Za-z0-9_-]{16,}$/.test(v) ? v : '';
+  const name = String(source || '');
+  if (!PROVIDER_IDS.some((id) => PROVIDER_CATALOG[id].envVars.includes(name))) return '';
+  return String(process.env[name] || '').trim();
 }
 
-export function saveApiKey(key) {
+export function saveProviderApiKey(provider, key) {
+  const id = isProviderId(provider) ? provider : DEFAULT_PROVIDER;
   const p = fpPaths();
   ensureDir(p.home);
   const secrets = readJSON(p.secrets, {}) || {};
-  if (key) secrets.deepseekApiKey = String(key).trim();
-  else delete secrets.deepseekApiKey;
+  const providerApiKeys = secrets.providerApiKeys && typeof secrets.providerApiKeys === 'object' && !Array.isArray(secrets.providerApiKeys)
+    ? { ...secrets.providerApiKeys }
+    : {};
+  const trimmed = key ? String(key).trim() : '';
+  if (trimmed) providerApiKeys[id] = trimmed;
+  else delete providerApiKeys[id];
+  if (Object.keys(providerApiKeys).length) secrets.providerApiKeys = providerApiKeys;
+  else delete secrets.providerApiKeys;
+  // Preserve the original secret field for old installed hooks and lossless rollback.
+  if (id === 'deepseek') {
+    if (trimmed) secrets.deepseekApiKey = trimmed;
+    else delete secrets.deepseekApiKey;
+  }
   writeJSONAtomic(p.secrets, secrets, 0o600);
   try { fs.chmodSync(p.secrets, 0o600); } catch {}
+}
+
+export function saveApiKey(key, provider = loadConfig().provider) {
+  saveProviderApiKey(provider, key);
+}
+
+export function providerStatuses(config = loadConfig()) {
+  return PROVIDER_IDS.map((id) => {
+    const key = getProviderApiKey(id);
+    return {
+      ...PROVIDER_CATALOG[id],
+      ...config.providers[id],
+      active: config.provider === id,
+      key: {
+        present: Boolean(key.key),
+        source: key.source,
+        masked: maskKey(key.key),
+        detected: key.key ? [] : detectKeys(id),
+      },
+    };
+  });
 }
 
 export function getTtsApiKey() {

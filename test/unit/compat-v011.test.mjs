@@ -167,7 +167,7 @@ test('bootstrap Linux desktop autostart quotes paths with spaces and guards Wind
   assert.equal(unregisterGlobalShortcuts({ unregisterAll: () => { throw new Error('WM unavailable'); } }), false);
 });
 
-test('migrateConfig preserves v0.1.0-alpha settings, initializes missing defaults, and sets configVersion: 1', () => {
+test('migrateConfig preserves v0.1.0-alpha settings, initializes missing defaults, and sets configVersion: 2', () => {
   const legacy = {
     fireLevel: 3,
     persona: 'yin_yang',
@@ -182,8 +182,8 @@ test('migrateConfig preserves v0.1.0-alpha settings, initializes missing default
   };
 
   const migrated = migrateConfig(legacy);
-  assert.equal(migrated.configVersion, 1);
-  assert.equal(DEFAULT_CONFIG.configVersion, 1);
+  assert.equal(migrated.configVersion, 2);
+  assert.equal(DEFAULT_CONFIG.configVersion, 2);
   assert.equal(migrated.fireLevel, 3);
   assert.equal(migrated.persona, 'yin_yang');
   assert.equal(migrated.adapters.codex, false);
@@ -201,7 +201,7 @@ test('migrateConfig preserves v0.1.0-alpha settings, initializes missing default
 
   // Corrupt values are sanitized safely without dropping keys
   const repaired = migrateConfig({ configVersion: 'bad', fireLevel: 99, customTag: 42 });
-  assert.equal(repaired.configVersion, 1);
+  assert.equal(repaired.configVersion, 2);
   assert.equal(repaired.fireLevel, 5);
   assert.equal(repaired.customTag, 42);
 });
@@ -225,7 +225,7 @@ test('runDoctor and CLI doctor --json diagnose isolated environment, wired adapt
   assert.equal(report.ok, true, JSON.stringify(report.issues));
   assert.equal(report.version, JSON.parse(fs.readFileSync(path.join(REPO_ROOT, 'package.json'), 'utf8')).version);
   assert.equal(report.nodeVersion, process.versions.node);
-  assert.equal(report.configVersion, 1);
+  assert.equal(report.configVersion, 2);
   assert.equal(report.keyPresent, false);
   assert.equal(report.daemon.running, false);
   assert.equal(typeof report.bundledRuntime.present, 'boolean');
@@ -239,7 +239,7 @@ test('runDoctor and CLI doctor --json diagnose isolated environment, wired adapt
   assert.equal(codexAdapter?.valid, true);
   assert.equal(geminiAdapter?.installed, true);
   assert.equal(geminiAdapter?.valid, true);
-  assert.equal(loadConfig().configVersion, 1);
+  assert.equal(loadConfig().configVersion, 2);
 
   const cliOk = spawnSync(process.execPath, [CLI, 'doctor', '--json'], {
     env: { ...process.env, ...env.env },
@@ -248,7 +248,7 @@ test('runDoctor and CLI doctor --json diagnose isolated environment, wired adapt
   assert.equal(cliOk.status, 0, cliOk.stderr);
   const parsedCli = JSON.parse(cliOk.stdout);
   assert.equal(parsedCli.ok, true);
-  assert.equal(parsedCli.configVersion, 1);
+  assert.equal(parsedCli.configVersion, 2);
   assert.equal(parsedCli.version, report.version);
 
   // Break Claude hook command and verify doctor catches it
