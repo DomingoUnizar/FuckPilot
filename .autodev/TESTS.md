@@ -12,3 +12,9 @@
 | 1 | 2026-12-11T14:27:04 | protocol-full-unit | pass | `npm test` | 236 passed, 0 failed |
 | 1 | 2026-12-11T14:27:04 | protocol-browser | pass | `npm run test:browser` | 6/6 browser extension flows passed |
 | 1 | 2026-12-11T14:27:04 | protocol-release | pass | `npm run release-scan; npm pack --dry-run --json` | release scan clean; 95 packaged entries including schema/adapter-v1.schema.json |
+| 2 | 2026-12-11T14:37:24 | sdk-full-first-run | fail | `npm test` | 241 passed, 1 failed: pre-existing engine.test cleanup hook hit Windows ENOTEMPTY after tests; no product assertion failed. Investigating with isolated rerun. |
+| 2 | 2026-12-11T14:37:24 | sdk-types | pass | `npm exec --yes --package typescript@5.9.3 -- tsc --noEmit --strict --skipLibCheck false --lib ES2022,DOM --module NodeNext --moduleResolution NodeNext --target ES2022 sdk/typescript/index.d.ts` | TypeScript 5.9.3 strict declaration check passed |
+| 2 | 2026-12-11T14:37:25 | sdk-package | pass | `npm pack --dry-run --json; npm pack --dry-run ./sdk/typescript --json` | root package includes SDK runtime/types/docs/license; standalone SDK has 5 files |
+| 2 | 2026-12-11T14:37:25 | sdk-focused-contract | pass | `node --test test/unit/typescript-sdk.test.mjs` | 5 passed, 0 failed against real local daemon |
+| 2 | 2026-12-11T14:37:38 | sdk-engine-isolated-rerun | pass | `node --test test/unit/engine.test.mjs` | 13 passed, 0 failed; cleanup ENOTEMPTY did not reproduce |
+| 2 | 2026-12-11T14:39:23 | sdk-full-unit | pass | `npm test` | 241 passed, 0 failed on full rerun |

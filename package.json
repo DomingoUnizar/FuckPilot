@@ -35,6 +35,7 @@
     "src/",
     "prompts/",
     "schema/",
+    "sdk/",
     "dashboard/",
     "extension/",
     "scripts/",

@@ -1,6 +1,6 @@
 # TASKS — global-commercial-ecosystem
 
-> 由 `ad_state.py` 于 2026-12-11T14:27:05+01:00 生成；状态以 `state.json` 为准。
+> 由 `ad_state.py` 于 2026-12-11T14:39:24+01:00 生成；状态以 `state.json` 为准。
 
 | ID | 状态 | 优先级 | 任务 | DoD | 依赖 | 验收 | 证据 |
 |---|---|---|---|---|---|---|---|
@@ -9,7 +9,7 @@
 | T3 | 待办 | P0 | 接入模型选择、故障切换与供应商感知成本控制 | D1 | T2 | 3 条 |  |
 | T4 | 待办 | P1 | 提供免命令行的模型供应商设置与自动检测界面 | D1, D4 | T3 | 3 条 |  |
 | T5 | 完成 | P0 | 定义版本化统一适配器协议与能力/验证等级 | D2, D3 | - | 3 条 | npm test -> 236 passed; focused contract regression -> 56 pa |
-| T6 | 待办 | P0 | 发布零依赖 TypeScript SDK 与契约测试 | D2 | T5 | 3 条 |  |
+| T6 | 完成 | P0 | 发布零依赖 TypeScript SDK 与契约测试 | D2 | T5 | 3 条 | SDK real-daemon contract -> 5 passed; TypeScript 5.9.3 stric |
 | T7 | 待办 | P0 | 发布标准库 Python SDK 与契约测试 | D2 | T5 | 3 条 |  |
 | T8 | 待办 | P1 | 接入 OpenCode、Kiro 与 Aider 并实机分级 | D2, D3 | T5, T6 | 3 条 |  |
 | T9 | 待办 | P1 | 接入 Cline、Roo Code 与 Kilo Code 并实机分级 | D2, D3 | T5, T6 | 3 条 |  |
@@ -52,11 +52,11 @@
 - [x] full/listen-only/experimental 为明确枚举，完整支持声明需四类能力证据。
 - [x] 开放 REST 端点通过有效/无效版本、鉴权、幂等和停止语义契约测试。
 
-### T6 发布零依赖 TypeScript SDK 与契约测试（pending）
+### T6 发布零依赖 TypeScript SDK 与契约测试（done）
 
-- [ ] sdk/typescript 提供类型化客户端、提交回合、拉取反馈、确认与安全停止 API。
-- [ ] SDK 可在 Node>=20 无构建直接运行，并声明浏览器/ bundler 使用方式。
-- [ ] 本地真实 daemon 契约测试覆盖成功、鉴权失败、超时与服务端 blocker。
+- [x] sdk/typescript 提供类型化客户端、提交回合、拉取反馈、确认与安全停止 API。
+- [x] SDK 可在 Node>=20 无构建直接运行，并声明浏览器/ bundler 使用方式。
+- [x] 本地真实 daemon 契约测试覆盖成功、鉴权失败、超时与服务端 blocker。
 
 ### T7 发布标准库 Python SDK 与契约测试（pending）
 

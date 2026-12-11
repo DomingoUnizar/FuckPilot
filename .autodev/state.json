@@ -3,10 +3,10 @@
   "project": "global-commercial-ecosystem",
   "root": "D:\\KiroProjects\\fuckpilot",
   "created": "2026-12-11T14:04:33+01:00",
-  "updated": "2026-12-11T14:27:05+01:00",
+  "updated": "2026-12-11T14:39:24+01:00",
   "goal": "将 FuckPilot 建成全球可用、免费核心不受限、可自动接入智能体与多模型并真实验证反馈闭环的商业级开源 AI 自动嘴替。",
   "mode": "running",
-  "iteration": 1,
+  "iteration": 2,
   "iteration_budget": 40,
   "scope": [
     "schema/**"
@@ -204,7 +204,7 @@
       "id": "T6",
       "title": "发布零依赖 TypeScript SDK 与契约测试",
       "priority": "P0",
-      "status": "pending",
+      "status": "done",
       "acceptance": [
         "sdk/typescript 提供类型化客户端、提交回合、拉取反馈、确认与安全停止 API。",
         "SDK 可在 Node>=20 无构建直接运行，并声明浏览器/ bundler 使用方式。",
@@ -218,14 +218,14 @@
         "D2"
       ],
       "note": "",
-      "evidence": null,
+      "evidence": "SDK real-daemon contract -> 5 passed; TypeScript 5.9.3 strict declaration check -> exit 0; npm test full rerun -> 241 passed; root and standalone package dry-runs include runtime/types/docs/license.",
       "block_reason": null,
-      "attempts": 0,
+      "attempts": 1,
       "created": "2026-12-11T14:07:44+01:00",
-      "updated": "2026-12-11T14:07:44+01:00",
+      "updated": "2026-12-11T14:39:23+01:00",
       "created_iteration": 1,
-      "started_iteration": null,
-      "completed_iteration": null
+      "started_iteration": 2,
+      "completed_iteration": 2
     },
     {
       "id": "T7",
@@ -494,8 +494,8 @@
   ],
   "current_task": null,
   "last_completed": {
-    "id": "T5",
-    "title": "定义版本化统一适配器协议与能力/验证等级"
+    "id": "T6",
+    "title": "发布零依赖 TypeScript SDK 与契约测试"
   },
   "blockers": [],
   "tests": [
@@ -570,6 +570,60 @@
       "cmd": "npm run release-scan; npm pack --dry-run --json",
       "result": "pass",
       "summary": "release scan clean; 95 packaged entries including schema/adapter-v1.schema.json"
+    },
+    {
+      "ts": "2026-12-11T14:37:24+01:00",
+      "iteration": 2,
+      "task": "T6",
+      "name": "sdk-full-first-run",
+      "cmd": "npm test",
+      "result": "fail",
+      "summary": "241 passed, 1 failed: pre-existing engine.test cleanup hook hit Windows ENOTEMPTY after tests; no product assertion failed. Investigating with isolated rerun."
+    },
+    {
+      "ts": "2026-12-11T14:37:24+01:00",
+      "iteration": 2,
+      "task": "T6",
+      "name": "sdk-types",
+      "cmd": "npm exec --yes --package typescript@5.9.3 -- tsc --noEmit --strict --skipLibCheck false --lib ES2022,DOM --module NodeNext --moduleResolution NodeNext --target ES2022 sdk/typescript/index.d.ts",
+      "result": "pass",
+      "summary": "TypeScript 5.9.3 strict declaration check passed"
+    },
+    {
+      "ts": "2026-12-11T14:37:25+01:00",
+      "iteration": 2,
+      "task": "T6",
+      "name": "sdk-package",
+      "cmd": "npm pack --dry-run --json; npm pack --dry-run ./sdk/typescript --json",
+      "result": "pass",
+      "summary": "root package includes SDK runtime/types/docs/license; standalone SDK has 5 files"
+    },
+    {
+      "ts": "2026-12-11T14:37:25+01:00",
+      "iteration": 2,
+      "task": "T6",
+      "name": "sdk-focused-contract",
+      "cmd": "node --test test/unit/typescript-sdk.test.mjs",
+      "result": "pass",
+      "summary": "5 passed, 0 failed against real local daemon"
+    },
+    {
+      "ts": "2026-12-11T14:37:38+01:00",
+      "iteration": 2,
+      "task": "T6",
+      "name": "sdk-engine-isolated-rerun",
+      "cmd": "node --test test/unit/engine.test.mjs",
+      "result": "pass",
+      "summary": "13 passed, 0 failed; cleanup ENOTEMPTY did not reproduce"
+    },
+    {
+      "ts": "2026-12-11T14:39:23+01:00",
+      "iteration": 2,
+      "task": "T6",
+      "name": "sdk-full-unit",
+      "cmd": "npm test",
+      "result": "pass",
+      "summary": "241 passed, 0 failed on full rerun"
     }
   ],
   "decisions": [
@@ -589,7 +643,7 @@
     "p4_streak": 0,
     "last_files": []
   },
-  "next_step": "T1 建立多模型目录、配置迁移与分供应商密钥存储",
+  "next_step": "由 task next 选择下一项",
   "events": [
     {
       "ts": "2026-12-11T14:04:33+01:00",
@@ -618,6 +672,24 @@
     {
       "ts": "2026-12-11T14:27:05+01:00",
       "iteration": 1,
+      "kind": "tick",
+      "text": "changed=True progress=True"
+    },
+    {
+      "ts": "2026-12-11T14:39:23+01:00",
+      "iteration": 2,
+      "kind": "done",
+      "text": "T6 发布零依赖 TypeScript SDK 与契约测试"
+    },
+    {
+      "ts": "2026-12-11T14:39:24+01:00",
+      "iteration": 2,
+      "kind": "milestone",
+      "text": "[2/40] T6 完成：零依赖 TypeScript/JavaScript SDK、严格类型声明、自动反馈循环与真实 daemon 契约测试。全量 241 通过；一次旧 engine 测试 Windows ENOTEMPTY 清理竞态复跑消失，未掩盖失败记录。"
+    },
+    {
+      "ts": "2026-12-11T14:39:24+01:00",
+      "iteration": 2,
       "kind": "tick",
       "text": "changed=True progress=True"
     }
