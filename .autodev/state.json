@@ -3,10 +3,10 @@
   "project": "global-commercial-ecosystem",
   "root": "D:\\KiroProjects\\fuckpilot",
   "created": "2026-12-11T14:04:33+01:00",
-  "updated": "2026-12-11T15:24:37+01:00",
+  "updated": "2026-12-11T15:42:36+01:00",
   "goal": "将 FuckPilot 建成全球可用、免费核心不受限、可自动接入智能体与多模型并真实验证反馈闭环的商业级开源 AI 自动嘴替。",
   "mode": "running",
-  "iteration": 4,
+  "iteration": 5,
   "iteration_budget": 40,
   "scope": [
     "schema/**"
@@ -96,7 +96,7 @@
       "id": "T2",
       "title": "实现统一模型传输、连接探测与模型列表",
       "priority": "P0",
-      "status": "pending",
+      "status": "done",
       "acceptance": [
         "OpenAI 兼容、Anthropic Messages、Gemini generateContent 三类传输均由本地伪服务验证真实 HTTP 请求与响应。",
         "连接检测和模型列表对八类供应商返回统一结果，超时、401、429 与非 JSON 响应可观察且不泄露密钥。",
@@ -110,14 +110,14 @@
         "D1"
       ],
       "note": "",
-      "evidence": null,
+      "evidence": "Controlled HTTP contracts cover OpenAI-compatible, Anthropic and Gemini requests, all eight provider model lists, retry, keyless LM Studio engine path, cloud no-key gate, authenticated probe API and redaction. Full 259/259, browser 6/6, release scan clean. No live paid provider certification claimed.",
       "block_reason": null,
-      "attempts": 0,
+      "attempts": 1,
       "created": "2026-12-11T14:07:42+01:00",
-      "updated": "2026-12-11T14:07:42+01:00",
+      "updated": "2026-12-11T15:42:35+01:00",
       "created_iteration": 1,
-      "started_iteration": null,
-      "completed_iteration": null
+      "started_iteration": 5,
+      "completed_iteration": 5
     },
     {
       "id": "T3",
@@ -494,8 +494,8 @@
   ],
   "current_task": null,
   "last_completed": {
-    "id": "T7",
-    "title": "发布标准库 Python SDK 与契约测试"
+    "id": "T2",
+    "title": "实现统一模型传输、连接探测与模型列表"
   },
   "blockers": [],
   "tests": [
@@ -714,6 +714,42 @@
       "cmd": "npm run test:browser; npm run release-scan; npm pack --dry-run --json",
       "result": "pass",
       "summary": "browser 6/6; release scan clean; 107 npm files including six Python SDK source/package files"
+    },
+    {
+      "ts": "2026-12-11T15:42:35+01:00",
+      "iteration": 5,
+      "task": "T2",
+      "name": "model-client-initial",
+      "cmd": "node --test test/unit/model-client.test.mjs",
+      "result": "fail",
+      "summary": "5 passed, 1 failed: native transport normalization omitted system/user; fixed and rerun"
+    },
+    {
+      "ts": "2026-12-11T15:42:35+01:00",
+      "iteration": 5,
+      "task": "T2",
+      "name": "model-client-focused",
+      "cmd": "model-client + adapter-protocol + daemon",
+      "result": "pass",
+      "summary": "24 passed, 0 failed; transport, engine, versioned authenticated provider API"
+    },
+    {
+      "ts": "2026-12-11T15:42:35+01:00",
+      "iteration": 5,
+      "task": "T2",
+      "name": "model-client-full",
+      "cmd": "npm test",
+      "result": "pass",
+      "summary": "259 passed, 0 failed"
+    },
+    {
+      "ts": "2026-12-11T15:42:35+01:00",
+      "iteration": 5,
+      "task": "T2",
+      "name": "model-client-release",
+      "cmd": "npm run test:browser; npm run release-scan; npm pack --dry-run --json",
+      "result": "pass",
+      "summary": "browser 6/6; release scan clean; 108 npm files including model-client"
     }
   ],
   "decisions": [
@@ -822,6 +858,24 @@
     {
       "ts": "2026-12-11T15:24:37+01:00",
       "iteration": 4,
+      "kind": "tick",
+      "text": "changed=True progress=True"
+    },
+    {
+      "ts": "2026-12-11T15:42:35+01:00",
+      "iteration": 5,
+      "kind": "done",
+      "text": "T2 实现统一模型传输、连接探测与模型列表"
+    },
+    {
+      "ts": "2026-12-11T15:42:36+01:00",
+      "iteration": 5,
+      "kind": "milestone",
+      "text": "[5/40] T2 完成：三类统一传输、八供应商模型列表、认证探测 REST、真实本地引擎接入。全量 259 通过，浏览器 6/6；线上付费服务未调用，支持证据边界写入文档。"
+    },
+    {
+      "ts": "2026-12-11T15:42:36+01:00",
+      "iteration": 5,
       "kind": "tick",
       "text": "changed=True progress=True"
     }

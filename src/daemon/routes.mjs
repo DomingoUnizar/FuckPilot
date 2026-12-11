@@ -1,6 +1,6 @@
 import fs from 'node:fs';
 import { fpPaths } from '../paths.mjs';
-import { loadConfig, saveConfig, getApiKey, saveApiKey, getTtsApiKey, saveTtsApiKey, maskKey, detectedKey } from '../config.mjs';
+import { loadConfig, saveConfig, getApiKey, getProviderApiKey, saveApiKey, getTtsApiKey, saveTtsApiKey, maskKey, detectedKey, providerStatuses } from '../config.mjs';
 import { readState, readRecords, computeDailyReport, updateState, updateRecord, todayBucket, setMomentPinned } from '../store.mjs';
 import { adapterStatus, invalidateAdapterCache, HOOK_ADAPTERS } from '../adapters/index.mjs';
 import { isValidNodeCommand, defaultScriptPath } from '../adapters/common.mjs';
@@ -18,6 +18,8 @@ import { sanitizeWebhooks, sendWebhook } from '../webhook.mjs';
 import { exportPortableBundle, importPortableBundle } from '../backup.mjs';
 import { runDoctor } from '../doctor.mjs';
 import { verifyKey } from '../deepseek.mjs';
+import { probeProvider } from '../model-client.mjs';
+import { isProviderId } from '../providers.mjs';
 import { composeMessage } from '../prompt.mjs';
 import { judge } from '../judge.mjs';
 import { resolveLanguage } from '../lang.mjs';
@@ -394,6 +396,31 @@ export async function handleApiRequest({
     broadcast('config', {});
     onStateChange?.();
     return json(res, 200, { ok: true, config: updated });
+  }
+  if (route === 'GET /api/v1/providers') {
+    const config = loadConfig();
+    const providers = providerStatuses(config).map((provider) => ({
+      ...provider,
+      key: { present: provider.key.present, source: provider.key.source },
+    }));
+    return json(res, 200, { providers, activeProvider: config.provider });
+  }
+  if (route === 'POST /api/v1/providers/probe') {
+    const config = loadConfig();
+    const provider = typeof body?.provider === 'string' ? body.provider : config.provider;
+    if (!isProviderId(provider)) return json(res, 400, { ok: false, code: 'unknown_provider', error: 'Unknown model provider' });
+    const profile = config.providers[provider];
+    const suppliedKey = typeof body?.apiKey === 'string' ? body.apiKey.trim() : '';
+    const apiKey = suppliedKey || getProviderApiKey(provider).key;
+    const timeoutMs = Math.min(30000, Math.max(1000, Number(body?.timeoutMs) || 15000));
+    const result = await probeProvider({
+      provider,
+      apiKey,
+      baseUrl: typeof body?.baseUrl === 'string' ? body.baseUrl : profile.baseUrl,
+      model: typeof body?.model === 'string' ? body.model : profile.model,
+      timeoutMs,
+    });
+    return json(res, 200, result);
   }
   if (route === 'GET /api/v1/protocol') return json(res, 200, { ok: true, ...protocolDescriptor() });
   if (route === 'POST /api/v1/turns') {

@@ -1,11 +1,11 @@
 # TASKS — global-commercial-ecosystem
 
-> 由 `ad_state.py` 于 2026-12-11T15:24:37+01:00 生成；状态以 `state.json` 为准。
+> 由 `ad_state.py` 于 2026-12-11T15:42:36+01:00 生成；状态以 `state.json` 为准。
 
 | ID | 状态 | 优先级 | 任务 | DoD | 依赖 | 验收 | 证据 |
 |---|---|---|---|---|---|---|---|
 | T1 | 完成 | P0 | 建立多模型目录、配置迁移与分供应商密钥存储 | D1, D5 | - | 3 条 | Focused migration/key/snapshot/backup regression 35/35 plus  |
-| T2 | 待办 | P0 | 实现统一模型传输、连接探测与模型列表 | D1 | T1 | 3 条 |  |
+| T2 | 完成 | P0 | 实现统一模型传输、连接探测与模型列表 | D1 | T1 | 3 条 | Controlled HTTP contracts cover OpenAI-compatible, Anthropic |
 | T3 | 待办 | P0 | 接入模型选择、故障切换与供应商感知成本控制 | D1 | T2 | 3 条 |  |
 | T4 | 待办 | P1 | 提供免命令行的模型供应商设置与自动检测界面 | D1, D4 | T3 | 3 条 |  |
 | T5 | 完成 | P0 | 定义版本化统一适配器协议与能力/验证等级 | D2, D3 | - | 3 条 | npm test -> 236 passed; focused contract regression -> 56 pa |
@@ -28,11 +28,11 @@
 - [x] 旧 model/baseUrl/deepseekApiKey 配置无丢失迁移，新密钥按供应商保存且快照只显示掩码。
 - [x] 新增配置单测通过，现有配置迁移测试不回归。
 
-### T2 实现统一模型传输、连接探测与模型列表（pending）
+### T2 实现统一模型传输、连接探测与模型列表（done）
 
-- [ ] OpenAI 兼容、Anthropic Messages、Gemini generateContent 三类传输均由本地伪服务验证真实 HTTP 请求与响应。
-- [ ] 连接检测和模型列表对八类供应商返回统一结果，超时、401、429 与非 JSON 响应可观察且不泄露密钥。
-- [ ] DeepSeek 现有请求格式和成本结果保持兼容。
+- [x] OpenAI 兼容、Anthropic Messages、Gemini generateContent 三类传输均由本地伪服务验证真实 HTTP 请求与响应。
+- [x] 连接检测和模型列表对八类供应商返回统一结果，超时、401、429 与非 JSON 响应可观察且不泄露密钥。
+- [x] DeepSeek 现有请求格式和成本结果保持兼容。
 
 ### T3 接入模型选择、故障切换与供应商感知成本控制（pending）
 

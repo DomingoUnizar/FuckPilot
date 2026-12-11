@@ -16,6 +16,7 @@ import { sha1, newId, oneLine, appendLog, localDate } from './util.mjs';
 import { fpPaths } from './paths.mjs';
 import { projectTurnAnger, angerToFireLevel } from './anger.mjs';
 import { loadVoiceProfile, effectivePatienceForAgent, observeUserBehavior, formatTurnVoiceContext } from './voice.mjs';
+import { providerInfo } from './providers.mjs';
 
 export function sessionKeyOf(adapter, sessionId) {
   return `${adapter}:${sessionId || 'default'}`;
@@ -138,7 +139,7 @@ export async function handleTurn(evt, { fetchImpl, timeoutMs, queueMode = 'ignor
   });
   if (preflight) return preflight;
   const { key: apiKey } = getApiKey();
-  if (!apiKey) return { action: 'pass', reason: 'no_key' };
+  if (!apiKey && providerInfo(config.provider).keyRequired) return { action: 'pass', reason: 'no_key' };
   if (!ev.finalMessage && ev.actions.length === 0) return { action: 'pass', reason: 'empty_turn' };
   if (config.voiceEvolution === true && ev.request && !evt.continuation) {
     const promptHash = sha1(ev.request.trim());
@@ -299,6 +300,8 @@ export async function handleTurn(evt, { fetchImpl, timeoutMs, queueMode = 'ignor
     adapter,
     agentName,
     model,
+    judgeProvider: verdict.provider || config.provider || 'deepseek',
+    judgeModel: verdict.model || config.model,
     sessionId: evt.sessionId || '',
     cwd: evt.cwd || '',
     platform: evt.platform || '',

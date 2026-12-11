@@ -43,3 +43,11 @@
 - [2026-12-11T15:24:36] iter 4 DONE T7 发布标准库 Python SDK 与契约测试 | Python real-daemon contract 5/5 including retry/no-ACK and safe stop; standalone wheel built and installed; Python 3.9 grammar check passed; full 252/252 and browser 6/6; release scan clean.
 - [2026-12-11T15:24:37] iter 4 (milestone) [4/40] T7 完成：标准库 Python SDK、PEP 561 类型标记、后台反馈循环、真实 daemon 契约测试与独立 wheel 安装验收。全量 252 通过，浏览器 6/6。
 - [2026-12-11T15:24:37] iter 4 TICK changed=True progress=True | 由 task next 选择下一项
+- [2026-12-11T15:26:19] iter 5 START T2 实现统一模型传输、连接探测与模型列表
+- [2026-12-11T15:42:35] iter 5 TEST fail model-client-initial | 5 passed, 1 failed: native transport normalization omitted system/user; fixed and rerun
+- [2026-12-11T15:42:35] iter 5 TEST pass model-client-focused | 24 passed, 0 failed; transport, engine, versioned authenticated provider API
+- [2026-12-11T15:42:35] iter 5 TEST pass model-client-full | 259 passed, 0 failed
+- [2026-12-11T15:42:35] iter 5 TEST pass model-client-release | browser 6/6; release scan clean; 108 npm files including model-client
+- [2026-12-11T15:42:35] iter 5 DONE T2 实现统一模型传输、连接探测与模型列表 | Controlled HTTP contracts cover OpenAI-compatible, Anthropic and Gemini requests, all eight provider model lists, retry, keyless LM Studio engine path, cloud no-key gate, authenticated probe API and redaction. Full 259/259, browser 6/6, release scan clean. No live paid provider certification claimed.
+- [2026-12-11T15:42:36] iter 5 (milestone) [5/40] T2 完成：三类统一传输、八供应商模型列表、认证探测 REST、真实本地引擎接入。全量 259 通过，浏览器 6/6；线上付费服务未调用，支持证据边界写入文档。
+- [2026-12-11T15:42:36] iter 5 TICK changed=True progress=True | 由 task next 选择下一项

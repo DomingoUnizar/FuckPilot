@@ -1,0 +1,342 @@
+// Unified provider transport and cost-free connection/model discovery.
+import { chatJSON as openAIChatJSON, DeepSeekError, parseJSONLoose, providerErrorCode } from './deepseek.mjs';
+import { providerInfo, isProviderId } from './providers.mjs';
+import { scrub } from './privacy.mjs';
+
+const MAX_MODELS = 2000;
+
+function providerId(value) {
+  const id = value || 'deepseek';
+  if (!isProviderId(id)) throw new DeepSeekError(`Unknown model provider: ${id}`, { code: 'unknown_provider' });
+  return id;
+}
+
+export function normalizeProviderBaseUrl(value, provider = 'deepseek') {
+  const info = providerInfo(providerId(provider));
+  const raw = String(value ?? info.baseUrl).trim();
+  if (!raw) throw new DeepSeekError(`${info.label} requires a base URL`, { code: 'base_url_required', provider: info.id });
+  let parsed;
+  try { parsed = new URL(raw); } catch {
+    throw new DeepSeekError(`${info.label} base URL is invalid`, { code: 'invalid_base_url', provider: info.id });
+  }
+  if (!['http:', 'https:'].includes(parsed.protocol) || parsed.username || parsed.password || parsed.search || parsed.hash) {
+    throw new DeepSeekError('Provider URLs must be HTTP(S) without credentials, query strings, or fragments', {
+      code: 'invalid_base_url', provider: info.id,
+    });
+  }
+  const pathname = parsed.pathname.replace(/\/+$/, '');
+  return `${parsed.origin}${pathname === '/' ? '' : pathname}`;
+}
+
+function selectedOptions(options) {
+  const id = providerId(options.provider);
+  const info = providerInfo(id);
+  const apiKey = String(options.apiKey || '').trim();
+  if (!apiKey && info.keyRequired) {
+    throw new DeepSeekError(`missing ${info.label} API key`, { code: 'missing_api_key', provider: id });
+  }
+  const model = String(options.model ?? info.defaultModel).trim();
+  if (!model) throw new DeepSeekError(`Select a model for ${info.label}`, { code: 'model_required', provider: id });
+  return {
+    id,
+    info,
+    apiKey,
+    model,
+    baseUrl: normalizeProviderBaseUrl(options.baseUrl, id),
+    system: options.system,
+    user: options.user,
+    temperature: options.temperature ?? 1.1,
+    maxTokens: options.maxTokens ?? 900,
+    timeoutMs: options.timeoutMs ?? 40000,
+    fetchImpl: options.fetchImpl || globalThis.fetch,
+    deferRateLimit: Boolean(options.deferRateLimit),
+  };
+}
+
+function retryAfterMs(headers) {
+  const after = headers?.get?.('retry-after');
+  const delay = after && (/^\d+$/.test(after) ? Number(after) * 1000 : Date.parse(after) - Date.now());
+  return Number.isFinite(delay) ? Math.max(0, delay) : 0;
+}
+
+async function fetchJSON(url, {
+  method = 'GET', headers = {}, body, timeoutMs = 20000, fetchImpl = globalThis.fetch,
+  provider, deferRateLimit = false,
+}) {
+  const res = await fetchImpl(url, {
+    method,
+    headers,
+    body: body === undefined ? undefined : JSON.stringify(body),
+    signal: AbortSignal.timeout(timeoutMs),
+    redirect: 'error',
+  });
+  const text = await res.text();
+  if (!res.ok) {
+    const afterMs = retryAfterMs(res.headers);
+    const retryable = res.status >= 500 || (res.status === 429 && !deferRateLimit && !afterMs);
+    throw new DeepSeekError(`${providerInfo(provider).label} HTTP ${res.status}: ${text.slice(0, 300)}`, {
+      status: res.status, body: text, retryable, retryAfterMs: afterMs,
+      code: providerErrorCode(res.status), provider,
+    });
+  }
+  try { return JSON.parse(text); } catch {
+    throw new DeepSeekError(`${providerInfo(provider).label} returned invalid JSON`, {
+      code: 'invalid_response', provider, retryable: true,
+    });
+  }
+}
+
+async function withRetries(operation, { provider, retries = 0, canContinue }) {
+  let lastErr;
+  for (let attempt = 0; attempt <= retries; attempt++) {
+    if (attempt > 0 && canContinue && !canContinue()) break;
+    try {
+      return await operation();
+    } catch (err) {
+      lastErr = err instanceof DeepSeekError
+        ? err
+        : new DeepSeekError(err.message || String(err), { retryable: true, code: 'network_error', provider });
+      if (!lastErr.retryable || attempt >= retries) break;
+      await new Promise((resolve) => setTimeout(resolve, 800 * (attempt + 1)));
+    }
+  }
+  throw lastErr;
+}
+
+function normalizedUsage(usage) {
+  if (!usage) return null;
+  const prompt = Number(usage.prompt_tokens) || 0;
+  const completion = Number(usage.completion_tokens) || 0;
+  return {
+    prompt_tokens: prompt,
+    completion_tokens: completion,
+    total_tokens: Number(usage.total_tokens) || prompt + completion,
+  };
+}
+
+function parsedResult({ json, content, model, provider, usage, started }) {
+  const data = parseJSONLoose(content);
+  if (!data) {
+    throw new DeepSeekError(`${providerInfo(provider).label} returned non-JSON content: ${String(content).slice(0, 200)}`, {
+      code: 'invalid_response', provider, retryable: true,
+    });
+  }
+  return {
+    data,
+    raw: content,
+    usage: normalizedUsage(usage),
+    model: json.model || json.modelVersion || model,
+    provider,
+    latencyMs: Date.now() - started,
+    costUSD: 0,
+    costEstimated: false,
+  };
+}
+
+async function anthropicChat(options) {
+  const started = Date.now();
+  const json = await fetchJSON(`${options.baseUrl}/v1/messages`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      'x-api-key': options.apiKey,
+      'anthropic-version': '2023-06-01',
+    },
+    body: {
+      model: options.model,
+      system: options.system,
+      messages: [{ role: 'user', content: options.user }],
+      temperature: options.temperature,
+      max_tokens: options.maxTokens,
+      stream: false,
+    },
+    timeoutMs: options.timeoutMs,
+    fetchImpl: options.fetchImpl,
+    provider: options.id,
+    deferRateLimit: options.deferRateLimit,
+  });
+  const content = (json.content || []).filter((part) => part?.type === 'text').map((part) => part.text || '').join('\n');
+  return parsedResult({
+    json, content, model: options.model, provider: options.id, started,
+    usage: {
+      prompt_tokens: json.usage?.input_tokens,
+      completion_tokens: json.usage?.output_tokens,
+      total_tokens: (Number(json.usage?.input_tokens) || 0) + (Number(json.usage?.output_tokens) || 0),
+    },
+  });
+}
+
+async function geminiChat(options) {
+  const started = Date.now();
+  const model = options.model.replace(/^models\//, '');
+  const generationConfig = {
+    temperature: options.temperature,
+    maxOutputTokens: options.maxTokens,
+    responseMimeType: 'application/json',
+  };
+  const json = await fetchJSON(`${options.baseUrl}/v1beta/models/${encodeURIComponent(model)}:generateContent`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', 'x-goog-api-key': options.apiKey },
+    body: {
+      ...(options.system ? { systemInstruction: { parts: [{ text: options.system }] } } : {}),
+      contents: [{ role: 'user', parts: [{ text: options.user }] }],
+      generationConfig,
+    },
+    timeoutMs: options.timeoutMs,
+    fetchImpl: options.fetchImpl,
+    provider: options.id,
+    deferRateLimit: options.deferRateLimit,
+  });
+  const content = (json.candidates?.[0]?.content?.parts || []).map((part) => part?.text || '').join('\n');
+  return parsedResult({
+    json, content, model, provider: options.id, started,
+    usage: {
+      prompt_tokens: json.usageMetadata?.promptTokenCount,
+      completion_tokens: json.usageMetadata?.candidatesTokenCount,
+      total_tokens: json.usageMetadata?.totalTokenCount,
+    },
+  });
+}
+
+export async function chatJSON(options) {
+  const selected = selectedOptions(options);
+  const args = {
+    ...options,
+    provider: selected.id,
+    apiKey: selected.apiKey,
+    model: selected.model,
+    baseUrl: selected.baseUrl,
+  };
+  if (selected.info.transport === 'openai') {
+    const result = await openAIChatJSON(args);
+    return { ...result, costEstimated: selected.id === 'deepseek' };
+  }
+  return withRetries(async () => {
+    if (selected.info.transport === 'anthropic') return anthropicChat(selectedOptions(args));
+    if (selected.info.transport === 'gemini') return geminiChat(selectedOptions(args));
+    throw new DeepSeekError(`Unsupported transport: ${selected.info.transport}`, { code: 'unsupported_transport', provider: selected.id });
+  }, { ...args, retries: args.retries ?? 1 });
+}
+
+function cleanModels(models, truncate = true) {
+  const seen = new Set();
+  const out = [];
+  for (const model of models) {
+    const id = String(model.id || '').replace(/[\x00-\x1f\x7f]/g, '').trim().slice(0, 200);
+    if (!id || seen.has(id)) continue;
+    seen.add(id);
+    out.push({ id, name: String(model.name || id).trim().slice(0, 240) });
+    if (truncate && out.length >= MAX_MODELS) break;
+  }
+  return out;
+}
+
+async function modelList(options) {
+  const common = {
+    timeoutMs: options.timeoutMs,
+    fetchImpl: options.fetchImpl,
+    provider: options.id,
+  };
+  if (options.info.transport === 'openai') {
+    const headers = {};
+    if (options.apiKey) headers.Authorization = `Bearer ${options.apiKey}`;
+    const json = await fetchJSON(`${options.baseUrl}/models`, { ...common, headers });
+    const rows = Array.isArray(json.data) ? json.data : [];
+    return { models: cleanModels(rows.map((row) => ({ id: row.id, name: row.id }))), truncated: rows.length > MAX_MODELS };
+  }
+  if (options.info.transport === 'anthropic') {
+    const json = await fetchJSON(`${options.baseUrl}/v1/models?limit=100`, {
+      ...common,
+      headers: { 'x-api-key': options.apiKey, 'anthropic-version': '2023-06-01' },
+    });
+    const rows = Array.isArray(json.data) ? json.data : [];
+    return {
+      models: cleanModels(rows.map((row) => ({ id: row.id, name: row.display_name || row.id }))),
+      truncated: Boolean(json.has_more) || rows.length > MAX_MODELS,
+    };
+  }
+  if (options.info.transport === 'gemini') {
+    const json = await fetchJSON(`${options.baseUrl}/v1beta/models`, {
+      ...common,
+      headers: { 'x-goog-api-key': options.apiKey },
+    });
+    const rows = (Array.isArray(json.models) ? json.models : []).filter((row) =>
+      !Array.isArray(row.supportedGenerationMethods) || row.supportedGenerationMethods.includes('generateContent'));
+    return {
+      models: cleanModels(rows.map((row) => ({ id: String(row.name || '').replace(/^models\//, ''), name: row.displayName || row.name }))),
+      truncated: Boolean(json.nextPageToken) || rows.length > MAX_MODELS,
+    };
+  }
+  throw new DeepSeekError(`Unsupported transport: ${options.info.transport}`, { code: 'unsupported_transport', provider: options.id });
+}
+
+export async function listModels(options = {}) {
+  const id = providerId(options.provider);
+  const info = providerInfo(id);
+  const apiKey = String(options.apiKey || '').trim();
+  if (!apiKey && info.keyRequired) throw new DeepSeekError(`missing ${info.label} API key`, { code: 'missing_api_key', provider: id });
+  return modelList({
+    id, info, apiKey,
+    baseUrl: normalizeProviderBaseUrl(options.baseUrl, id),
+    timeoutMs: options.timeoutMs || 15000,
+    fetchImpl: options.fetchImpl || globalThis.fetch,
+  });
+}
+
+export async function probeProvider(options = {}) {
+  const id = isProviderId(options.provider || 'deepseek') ? (options.provider || 'deepseek') : 'unknown';
+  const started = Date.now();
+  try {
+    const selectedModel = String(options.model ?? providerInfo(id).defaultModel).trim();
+    const listed = await listModels(options);
+    const matched = selectedModel && listed.models.some((model) => model.id === selectedModel);
+    const selectedModelAvailable = matched ? true : (listed.truncated && selectedModel ? null : false);
+    const reason = !listed.models.length
+      ? 'no_models'
+      : !selectedModel
+        ? 'model_required'
+        : selectedModelAvailable === null
+          ? 'selected_model_unverified'
+          : !selectedModelAvailable
+            ? 'selected_model_unavailable'
+            : null;
+    return {
+      ok: true,
+      ready: !reason,
+      reason,
+      provider: id,
+      baseUrl: normalizeProviderBaseUrl(options.baseUrl, id),
+      models: listed.models,
+      modelCount: listed.models.length,
+      truncated: listed.truncated,
+      selectedModel,
+      selectedModelAvailable,
+      latencyMs: Date.now() - started,
+      checkedAt: new Date().toISOString(),
+    };
+  } catch (err) {
+    const apiKey = String(options.apiKey || '');
+    const message = scrub(String(err.message || err).split(apiKey).join('[redacted]')).slice(0, 500);
+    return {
+      ok: false,
+      ready: false,
+      provider: id,
+      code: err.code || providerErrorCode(err.status || 0),
+      status: err.status || 0,
+      error: message,
+      latencyMs: Date.now() - started,
+      checkedAt: new Date().toISOString(),
+    };
+  }
+}
+
+export function providerConfig(config, provider = config?.provider) {
+  const id = providerId(provider);
+  const profile = config?.providers?.[id] || {};
+  return {
+    provider: id,
+    apiKey: undefined,
+    baseUrl: profile.baseUrl || providerInfo(id).baseUrl,
+    model: profile.model ?? providerInfo(id).defaultModel,
+  };
+}

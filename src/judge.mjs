@@ -2,7 +2,8 @@
 // A roast is sent back once for a rewrite when it is in the wrong language (any persona) or, for the
 // rage personas, when it fails the human check (src/tone.mjs). The verdict itself is never re-decided,
 // and a rewrite that slips into another language is thrown away.
-import { chatJSON } from './deepseek.mjs';
+import { chatJSON } from './model-client.mjs';
+import { providerInfo } from './providers.mjs';
 import { buildSystemPrompt } from './prompt.mjs';
 import { CRIMES, FIRE_LEVELS, rageMultiplier, resolvePersona } from './catalog.mjs';
 import { LANG_INFO, fitsLanguage } from './lang.mjs';
@@ -119,8 +120,10 @@ function addUsage(a, b) {
 /** Keep an exact copy of what left the machine, so the user can check it (`fuckpilot sent`, dashboard). */
 function recordSent({ config, payloads, label }) {
   try {
+    const provider = providerInfo(config.provider).label;
+    const destination = config.provider && config.provider !== 'deepseek' ? `${provider} API` : 'DeepSeek API';
     const head = [
-      '# FuckPilot · the last thing sent to the DeepSeek API',
+      `# FuckPilot · the last thing sent to the ${destination}`,
       `# ${new Date().toLocaleString()} · ${config.baseUrl} · model ${config.model}${label ? ` · ${label}` : ''}`,
       '# Also sent each time: the persona prompt 破甲提示词.md (public, in the FuckPilot repo). Nothing else.',
       '',
@@ -143,6 +146,7 @@ export async function judge({ config, apiKey, caseFile, fireLevel, effectiveFire
     payloads.push(user);
     return chatJSON({
       apiKey,
+      provider: config.provider || 'deepseek',
       baseUrl: config.baseUrl,
       model: config.model,
       system,
@@ -211,7 +215,7 @@ export async function judge({ config, apiKey, caseFile, fireLevel, effectiveFire
         // keep the first roast; a soft roast beats no roast
       }
     }
-    return { ...verdict, usage, costUSD, calls, rewritten, quotaPauseMs, latencyMs: Date.now() - started, model: res.model };
+    return { ...verdict, usage, costUSD, calls, rewritten, quotaPauseMs, latencyMs: Date.now() - started, model: res.model, provider: res.provider || config.provider || 'deepseek' };
   } finally {
     recordSent({ config, payloads, label });
   }

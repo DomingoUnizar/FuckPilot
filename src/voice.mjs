@@ -6,7 +6,8 @@ import { fpPaths, claudeDir, codexDir } from './paths.mjs';
 import { loadConfig } from './config.mjs';
 import { scrub } from './privacy.mjs';
 import { detectLanguage } from './lang.mjs';
-import { chatJSON } from './deepseek.mjs';
+import { chatJSON } from './model-client.mjs';
+import { providerInfo } from './providers.mjs';
 import { PATIENCE_PROFILES } from './anger.mjs';
 import { localize, normalizeUiLocale, resolveUiLocale, resolveSpanish } from './i18n/index.mjs';
 import { readJSON, writeJSONAtomic, writeFileAtomic } from './util.mjs';
@@ -637,8 +638,10 @@ export function analyzeVoiceLocally(samples, { locale = null, config = {} } = {}
 
 function recordVoiceSent({ config, userPayload }) {
   try {
+    const provider = providerInfo(config?.provider).label;
+    const destination = config?.provider && config.provider !== 'deepseek' ? `${provider} API` : 'DeepSeek API';
     const head = [
-      '# FuckPilot · the last thing sent to the DeepSeek API',
+      `# FuckPilot · the last thing sent to the ${destination}`,
       `# ${new Date().toLocaleString()} · ${config?.baseUrl || 'https://api.deepseek.com'} · model ${config?.model || 'deepseek-flash'} · voice-learn`,
       '# Only scrubbed user rant samples were sent.',
       '',
@@ -671,7 +674,7 @@ export async function learnVoiceProfile({ samples, config = {}, apiKey = '', use
   let merged = local;
   let usedLLM = false;
 
-  if (useLLM && apiKey) {
+  if (useLLM && (apiKey || !providerInfo(config.provider).keyRequired)) {
     const forLLM = cleaned.slice(0, 40).map((s) => scrub(s));
     const system = [
       '你是语言风格分析师。用户给你一些他过去骂 AI 编程助手的真实原话（已脱敏）。',
@@ -692,6 +695,7 @@ export async function learnVoiceProfile({ samples, config = {}, apiKey = '', use
     try {
       const res = await chatJSON({
         apiKey,
+        provider: config.provider || 'deepseek',
         baseUrl: config.baseUrl || 'https://api.deepseek.com',
         model: config.model || 'deepseek-flash',
         system,
