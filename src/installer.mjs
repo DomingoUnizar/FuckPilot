@@ -13,7 +13,7 @@ import { saveConfig, saveApiKey, loadConfig } from './config.mjs';
 import { resolveUiLocale } from './i18n/index.mjs';
 import { createCliT } from './i18n/cli.mjs';
 
-const APP_ENTRIES = ['bin', 'src', 'prompts', 'schema', 'dashboard', 'extension', 'package.json', 'README.md', 'README.zh-CN.md', 'LICENSE'];
+const APP_ENTRIES = ['bin', 'src', 'prompts', 'schema', 'dashboard', 'extension', 'package.json', 'README.md', 'README.zh-CN.md', 'README.es.md', 'LICENSE'];
 
 export function appScript() {
   return path.join(fpPaths().app, 'bin', 'fuckpilot.mjs');
@@ -352,7 +352,7 @@ export async function install({
   log(t('installerLogPrompt', { file: summary.prompt.file }) + (summary.prompt.backup ? t('installerLogPromptBackup', { backup: summary.prompt.backup }) : ''));
 
   if (!fs.existsSync(p.config)) saveConfig({});
-  if (apiKey) saveApiKey(apiKey);
+  if (apiKey) saveApiKey(apiKey, 'deepseek');
 
   for (const a of Object.values(HOOK_ADAPTERS)) {
     const wanted = adapters ? adapters.includes(a.id) : a.detect().present;

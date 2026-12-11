@@ -1,13 +1,13 @@
 import fs from 'node:fs';
 import { fpPaths } from '../paths.mjs';
-import { loadConfig, saveConfig, getApiKey, getProviderApiKey, saveApiKey, saveProviderApiKey, getTtsApiKey, saveTtsApiKey, maskKey, detectedKey, providerStatuses } from '../config.mjs';
-import { readState, readRecords, computeDailyReport, updateState, updateRecord, todayBucket, setMomentPinned } from '../store.mjs';
+import { loadConfig, saveConfig, getApiKey, getProviderApiKey, providerStatuses, saveApiKey, saveProviderApiKey, getTtsApiKey, saveTtsApiKey, maskKey, detectedKey, availableProviders } from '../config.mjs';
+import { readState, readRecords, computeDailyReport, updateState, updateRecord, setMomentPinned } from '../store.mjs';
 import { adapterStatus, invalidateAdapterCache, HOOK_ADAPTERS } from '../adapters/index.mjs';
 import { isValidNodeCommand, defaultScriptPath } from '../adapters/common.mjs';
 import { handleTurn, takeQueued, sessionKeyOf, enqueue } from '../engine.mjs';
 import {
   ADAPTER_PROTOCOL, protocolDescriptor, protocolTurn, protocolSession, protocolAck,
-  pendingFeedback, setProtocolStopped,
+  pendingFeedback, setProtocolStopped, FEEDBACK_MAX_AGE_MS,
 } from '../adapter-protocol.mjs';
 import { LANGUAGES, DEFAULT_PERSONA, allPersonas } from '../catalog.mjs';
 import { angerToFireLevel } from '../anger.mjs';
@@ -18,14 +18,16 @@ import { sanitizeWebhooks, sendWebhook } from '../webhook.mjs';
 import { exportPortableBundle, importPortableBundle } from '../backup.mjs';
 import { runDoctor } from '../doctor.mjs';
 import { verifyKey } from '../deepseek.mjs';
-import { probeProvider, normalizeProviderBaseUrl, configuredProviderChain } from '../model-client.mjs';
-import { isProviderId } from '../providers.mjs';
+import { probeProvider, normalizeProviderBaseUrl } from '../model-client.mjs';
+import { isProviderId, providerInfo } from '../providers.mjs';
 import { composeMessage } from '../prompt.mjs';
 import { judge } from '../judge.mjs';
 import { resolveLanguage } from '../lang.mjs';
 import { FP_MARK, runtimeEvent, summarizeInput, toolResult } from '../transcripts.mjs';
 import { buildEvidence, renderCaseFile } from '../evidence.mjs';
 import { localDate } from '../util.mjs';
+import { modelBudget, budgetLimit } from '../guard.mjs';
+import { scrub } from '../privacy.mjs';
 import { openExtensionSetup } from '../installer.mjs';
 import { detectSystemTts, listVoices, hasVoiceForVariant } from '../tts.mjs';
 import { intlTag, normalizeUiLocale, requestLocale, resolveSpanish } from '../i18n/index.mjs';
@@ -180,7 +182,7 @@ function normalizeAdapterItems(body) {
   return items;
 }
 
-async function adapterTurn(body, t) {
+async function adapterTurn(body, t, protocolV1 = false) {
   const adapter = String(body?.adapter || '').trim().slice(0, 64);
   if (!adapter) {
     const err = new Error(t('errAdapterRequired'));
@@ -193,7 +195,7 @@ async function adapterTurn(body, t) {
   const finalMsg = String(body.finalMessage ?? body.lastAssistantMessage ?? '');
   const reqText = String(body.request ?? body.lastUserInput ?? '');
   const result = await handleTurn({
-    adapter,
+    adapter, protocolV1,
     agentName: typeof body.agentName === 'string' && body.agentName.trim() ? body.agentName.trim().slice(0, 80) : undefined,
     sessionId,
     items,
@@ -228,7 +230,7 @@ async function adapterTurn(body, t) {
 
 async function protocolTurnV1(body, t) {
   const input = protocolTurn(body);
-  const result = await adapterTurn(input, t);
+  const result = await adapterTurn(input, t, true);
   const response = {
     schema: ADAPTER_PROTOCOL,
     ok: true,
@@ -241,7 +243,7 @@ async function protocolTurnV1(body, t) {
   if (result.action !== 'roast' || input.delivery === 'sync') return response;
 
   const key = sessionKeyOf(input.adapter, input.sessionId);
-  const pending = enqueue(key, { text: result.message, recordId: result.record?.id, lang: result.record?.lang });
+  const pending = enqueue(key, { text: result.message, recordId: result.record?.id, lang: result.record?.lang, requiresAck: true });
   if (!pending) {
     if (result.record?.id) updateRecord(result.record.id, { delivered: false });
     const stopped = readState().sessions[key]?.protocolStopped;
@@ -282,7 +284,7 @@ function resolveSampleKey(rawLang, cfg, locale) {
 
 async function preview(body, locale) {
   const config = loadConfig();
-  const providerCandidates = configuredProviderChain(config, (provider) => getProviderApiKey(provider).key);
+  const providerCandidates = availableProviders(config);
   if (!providerCandidates.length) return { ok: false, reason: 'no_key' };
   const key = providerCandidates[0].apiKey;
   const cfg = { ...config };
@@ -292,7 +294,7 @@ async function preview(body, locale) {
   if (body.angerMode === 'progressive' || body.angerMode === 'fixed') cfg.angerMode = body.angerMode;
   if (body.language && LANGUAGES[body.language]) cfg.language = body.language;
   const today = readState().daily[localDate()] || { calls: 0, costUSD: 0 };
-  if (today.calls >= cfg.dailyCallLimit || today.costUSD >= cfg.dailyBudgetUSD || ((today.inputTokens || 0) + (today.outputTokens || 0)) >= cfg.dailyTokenLimit) return { ok: false, reason: 'daily_budget' };
+  if (budgetLimit(today, cfg)) return { ok: false, reason: 'daily_budget' };
 
   const simAnger = body.anger != null && Number.isFinite(Number(body.anger))
     ? Math.min(100, Math.max(0, Math.round(Number(body.anger))))
@@ -308,14 +310,7 @@ async function preview(body, locale) {
     ? resolveSpanish(cfg, { text: ev.request, uiLocale: locale }).slang
     : 'neutral';
   const caseFile = renderCaseFile(ev, { agentLabel: serverT(locale)('previewAgentLabel'), forced: true, fireLevel: effectiveFireLevel, privacy: { mode: cfg.privacy, literals: providerCandidates.map((candidate) => candidate.apiKey).filter(Boolean) } });
-  const v = await judge({ config: cfg, apiKey: key, providerCandidates, caseFile, fireLevel: effectiveFireLevel, forced: true, lang, slang, anger: cfg.angerMode === 'progressive' ? simAnger : null, label: 'preview' });
-  updateState((state) => {
-    const b = todayBucket(state);
-    b.calls += v.calls || 1;
-    b.costUSD = Math.round((b.costUSD + (v.costUSD || 0)) * 1e6) / 1e6;
-    b.inputTokens += v.usage?.prompt_tokens || 0;
-    b.outputTokens += v.usage?.completion_tokens || 0;
-  });
+  const v = await judge({ config: cfg, budget: modelBudget(cfg), apiKey: key, providerCandidates, caseFile, fireLevel: effectiveFireLevel, forced: true, lang, slang, anger: cfg.angerMode === 'progressive' ? simAnger : null, label: 'preview' });
   const verdict = { verdict: v.verdict, severity: v.severity, crimes: v.crimes, roast: v.roast, whyMad: v.whyMad, evidence: v.evidence, summary: v.summary, rewritten: v.rewritten, lang };
   return { ok: true, sample: true, message: composeMessage({ roast: v.roast, lang }), verdict, costUSD: v.costUSD };
 }
@@ -358,8 +353,8 @@ export async function handleApiRequest({
     updateState((state) => { (state.counters.webSeen ||= {})[webAdapterId(body.platform)] = Date.now(); });
     const c = loadConfig();
     const key = getApiKey();
-    const activeProvider = providerStatuses(c).find((provider) => provider.id === c.provider);
-    const configured = Boolean(activeProvider?.model) && (!activeProvider?.keyRequired || Boolean(key.key));
+    const activeProvider = providerInfo(c.provider);
+    const configured = availableProviders(c).length > 0;
     return json(res, 200, { ok: true, enabled: c.enabled && c.adapters[webAdapterId(body.platform)] !== false, hasKey: !!key.key, configured, keyRequired: !!activeProvider?.keyRequired, version: VERSION }, extHeaders);
   }
   if (route === 'POST /api/web/turn') return json(res, 200, await webTurn(body), extHeaders);
@@ -423,12 +418,22 @@ export async function handleApiRequest({
     if (!isProviderId(provider)) return json(res, 400, { ok: false, code: 'unknown_provider', error: 'Unknown model provider' });
     const profile = config.providers[provider];
     const suppliedKey = typeof body?.apiKey === 'string' ? body.apiKey.trim() : '';
-    const apiKey = suppliedKey || getProviderApiKey(provider).key;
+    const storedKey = getProviderApiKey(provider).key;
+    let baseUrl;
+    try {
+      baseUrl = normalizeProviderBaseUrl(body?.baseUrl ?? profile.baseUrl, provider);
+    } catch (error) {
+      return json(res, 200, { ok: false, ready: false, provider, code: error.code, error: error.message });
+    }
+    if (storedKey && !suppliedKey && baseUrl !== profile.baseUrl) {
+      return json(res, 200, { ok: false, ready: false, provider, code: 'endpoint_key_required' });
+    }
+    const apiKey = suppliedKey || storedKey;
     const timeoutMs = Math.min(30000, Math.max(1000, Number(body?.timeoutMs) || 15000));
     const result = await probeProvider({
       provider,
       apiKey,
-      baseUrl: typeof body?.baseUrl === 'string' ? body.baseUrl : profile.baseUrl,
+      baseUrl,
       model: typeof body?.model === 'string' ? body.model : profile.model,
       timeoutMs,
     });
@@ -447,7 +452,14 @@ export async function handleApiRequest({
     } catch (error) {
       return json(res, 400, { ok: false, code: error.code || 'invalid_base_url', error: error.message });
     }
-    const next = saveConfig({
+    if (model.length > 200 || /[\x00-\x1f]/.test(model)) return json(res, 400, { ok: false, code: 'invalid_model', error: 'Invalid model ID' });
+    const newKey = typeof body?.apiKey === 'string' ? body.apiKey.trim() : '';
+    if (newKey.length > 4096 || /[\r\n]/.test(newKey)) return json(res, 400, { ok: false, code: 'invalid_key', error: 'Invalid API key' });
+    const oldKey = getProviderApiKey(provider);
+    if (oldKey.key && !newKey && baseUrl !== current.baseUrl) {
+      return json(res, 400, { ok: false, code: 'endpoint_key_required', error: 'Enter the key for the changed endpoint' });
+    }
+    const patch = {
       provider,
       providers: {
         [provider]: {
@@ -457,7 +469,18 @@ export async function handleApiRequest({
         },
       },
       ...(Array.isArray(body?.fallbackProviders) ? { fallbackProviders: body.fallbackProviders } : {}),
-    });
+    };
+    // Validate the entire selection before replacing a working credential.
+    if (newKey) saveProviderApiKey(provider, newKey);
+    let next;
+    try {
+      next = saveConfig(patch);
+    } catch (error) {
+      if (newKey) saveProviderApiKey(provider, oldKey.source === 'fuckpilot' ? oldKey.key : '');
+      throw error;
+    }
+    broadcast('config', {});
+    onStateChange?.();
     return json(res, 200, {
       ok: true,
       activeProvider: next.provider,
@@ -490,7 +513,7 @@ export async function handleApiRequest({
       const ack = protocolAck(body);
       const key = sessionKeyOf(ack.adapter, ack.sessionId);
       const selected = updateState((state) => {
-        const queue = state.queue[key] || [];
+        const queue = (state.queue[key] || []).filter((item) => Date.now() - item.createdAt < FEEDBACK_MAX_AGE_MS);
         const wanted = new Set(ack.feedbackIds);
         const found = queue.filter((item) => wanted.has(item.id));
         const remaining = queue.filter((item) => !wanted.has(item.id));
@@ -501,9 +524,9 @@ export async function handleApiRequest({
       for (const item of selected) {
         if (item.recordId) updateRecord(item.recordId, {
           delivered: ack.delivered,
-          deliveredVia: ack.via,
+          deliveredVia: scrub(ack.via),
           deliveredAt: Date.now(),
-          deliveryError: ack.delivered ? undefined : ack.error || 'adapter reported delivery failure',
+          deliveryError: ack.delivered ? undefined : scrub(ack.error) || 'adapter reported delivery failure',
         });
       }
       const acknowledged = selected.map((item) => item.id);
@@ -648,9 +671,10 @@ export async function handleApiRequest({
     const apiKey = String(body.apiKey || '').trim();
     if (!/^sk-[A-Za-z0-9_-]{16,}$/.test(apiKey)) return json(res, 200, { ok: false, reason: 'format' });
     const cfg = loadConfig();
-    const v = await verifyKey({ apiKey, baseUrl: cfg.baseUrl, model: cfg.model });
+    if (!cfg.providers.deepseek.baseUrl) return json(res, 200, { ok: false, reason: 'invalid_base_url' });
+    const v = await verifyKey({ apiKey, ...cfg.providers.deepseek });
     if (!v.ok) return json(res, 200, { ok: false, reason: v.reason, status: v.status });
-    saveApiKey(apiKey);
+    saveApiKey(apiKey, 'deepseek');
     broadcast('config', {});
     onStateChange?.();
     return json(res, 200, { ok: true, masked: maskKey(apiKey) });
@@ -659,15 +683,16 @@ export async function handleApiRequest({
     const apiKey = detectedKey(String(body.source || ''));
     if (!apiKey) return json(res, 200, { ok: false, reason: 'format' });
     const cfg = loadConfig();
-    const v = await verifyKey({ apiKey, baseUrl: cfg.baseUrl, model: cfg.model });
+    if (!cfg.providers.deepseek.baseUrl) return json(res, 200, { ok: false, reason: 'invalid_base_url' });
+    const v = await verifyKey({ apiKey, ...cfg.providers.deepseek });
     if (!v.ok) return json(res, 200, { ok: false, reason: v.reason, status: v.status });
-    saveApiKey(apiKey);
+    saveApiKey(apiKey, 'deepseek');
     broadcast('config', {});
     onStateChange?.();
     return json(res, 200, { ok: true, masked: maskKey(apiKey) });
   }
   if (route === 'POST /api/key/delete') {
-    saveApiKey('');
+    saveApiKey('', 'deepseek');
     onStateChange?.();
     return json(res, 200, { ok: true });
   }

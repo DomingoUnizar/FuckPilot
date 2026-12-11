@@ -64,7 +64,7 @@ test('staged core and the installed app include every runtime sibling the code o
   assert.ok(roots.includes('extension'));
   assert.ok(roots.includes('package.json'));
 
-  const { stageDir } = stageCore();
+  const { stageDir } = stageCore({ stageDir: path.join(env.root, 'staged') });
   const { copyApp } = await import('../../src/installer.mjs');
   const copied = copyApp({ sourceRoot: stageDir });
   const schemaRel = path.join('schema', 'adapter-v1.schema.json');

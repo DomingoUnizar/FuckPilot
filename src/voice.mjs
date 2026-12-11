@@ -8,6 +8,7 @@ import { scrub } from './privacy.mjs';
 import { detectLanguage } from './lang.mjs';
 import { chatJSON, configuredProviderChain } from './model-client.mjs';
 import { providerInfo } from './providers.mjs';
+import { modelBudget } from './guard.mjs';
 import { PATIENCE_PROFILES } from './anger.mjs';
 import { localize, normalizeUiLocale, resolveUiLocale, resolveSpanish } from './i18n/index.mjs';
 import { readJSON, writeJSONAtomic, writeFileAtomic } from './util.mjs';
@@ -651,13 +652,19 @@ function recordVoiceSent({ config, userPayload }) {
 }
 
 export async function learnVoiceProfile({ samples, config = {}, apiKey = '', useLLM = true, fetchImpl } = {}) {
+  const activeProvider = config.provider || 'deepseek';
+  const providerCandidates = useLLM ? configuredProviderChain(
+    { ...config, provider: activeProvider },
+    (provider) => provider === activeProvider && apiKey ? apiKey : getProviderApiKey(provider).key,
+  ) : [];
+  const literals = providerCandidates.map((candidate) => candidate.apiKey).filter(Boolean);
   const rawList = Array.isArray(samples)
     ? samples.map((s) => (typeof s === 'string' ? s : s?.text ?? ''))
     : [];
   const seen = new Set();
   const cleaned = [];
   for (const raw of rawList) {
-    const s = cleanStr(raw, 240);
+    const s = cleanStr(raw, 240, literals);
     if (!s || s.includes(FP_MARK) || isMetaBlock(s)) continue;
     const key = s.toLowerCase();
     if (seen.has(key)) continue;
@@ -674,11 +681,6 @@ export async function learnVoiceProfile({ samples, config = {}, apiKey = '', use
   let merged = local;
   let usedLLM = false;
 
-  const activeProvider = config.provider || 'deepseek';
-  const providerCandidates = useLLM ? configuredProviderChain(
-    { ...config, provider: activeProvider },
-    (provider) => provider === activeProvider && apiKey ? apiKey : getProviderApiKey(provider).key,
-  ) : [];
   if (providerCandidates.length) {
     const [primaryProvider, ...fallbackProviders] = providerCandidates;
     const forLLM = cleaned.slice(0, 40).map((s) => scrub(s));
@@ -697,11 +699,12 @@ export async function learnVoiceProfile({ samples, config = {}, apiKey = '', use
       '只输出 JSON，不要编造原话里没有的口头禅；提取的 catchphrases 和 best_samples 必须保留用户原话的语言（如西班牙语原词不要翻译成中文或英文）。',
     ].join('\n');
     const userPayload = forLLM.map((s, i) => `${i + 1}. ${s}`).join('\n');
-    recordVoiceSent({ config: { ...config, ...primaryProvider }, userPayload });
     try {
       const res = await chatJSON({
         ...primaryProvider,
         fallbackProviders,
+        budget: modelBudget(config),
+        onRequest: (route) => recordVoiceSent({ config: route, userPayload }),
         system,
         user: userPayload,
         temperature: 0.4,
@@ -710,11 +713,10 @@ export async function learnVoiceProfile({ samples, config = {}, apiKey = '', use
         retries: 0,
         fetchImpl,
       });
-      recordVoiceSent({
-        config: { ...config, provider: res.provider, baseUrl: res.baseUrl, model: res.model },
-        userPayload,
-      });
       const d = res.data || {};
+      if (!d.tone && !VALID_PATIENCE.has(d.patience) && ![d.catchphrases, d.best_samples, d.habits].some(Array.isArray)) {
+        throw new Error('Model returned no voice profile');
+      }
       const llmCatch = cleanList(d.catchphrases, 10, 80);
       const llmHabits = cleanList(d.habits, 6, 120);
       const llmAvoid = cleanList(d.avoid, 6, 120);

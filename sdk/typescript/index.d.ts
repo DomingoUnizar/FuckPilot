@@ -76,7 +76,7 @@ export interface ExecutionBlocker {
 export interface TurnResult {
   schema: AdapterSchema;
   ok: true;
-  action: 'roast' | 'pass' | string;
+  action: 'roast' | 'pass';
   message: string;
   reason: string;
   recordId: string | null;

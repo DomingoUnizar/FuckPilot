@@ -1,6 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import http from 'node:http';
+import { once } from 'node:events';
 import { isolate, fakeDeepSeek, ROAST } from './helpers.mjs';
 import { FuckPilotClient, FuckPilotError, ADAPTER_PROTOCOL } from '../../sdk/typescript/index.js';
 
@@ -88,6 +90,39 @@ test('manual queue delivery acknowledges the real daemon record', async () => {
   const status = await client.getSessionStatus();
   assert.equal(status.present, true);
   assert.equal(status.stopped, false);
+});
+
+test('default port matches the daemon and local redirects are not followed', async () => {
+  const { DEFAULT_CONFIG } = await import('../../src/config.mjs');
+  assert.equal(new URL(new FuckPilotClient({ token: srv.token }).baseUrl).port, String(DEFAULT_CONFIG.port));
+  const paths = [];
+  const redirect = http.createServer((req, res) => {
+    paths.push(req.url);
+    if (paths.length === 1) res.writeHead(302, { Location: '/unexpected' });
+    res.end();
+  });
+  redirect.listen(0, '127.0.0.1');
+  await once(redirect, 'listening');
+  try {
+    const sdk = new FuckPilotClient({ baseUrl: 'http://127.0.0.1:' + redirect.address().port, token: 'fixture' });
+    await assert.rejects(sdk.protocol(), { code: 'network_error' });
+    assert.deepEqual(paths, ['/api/v1/protocol']);
+  } finally {
+    redirect.close();
+  }
+});
+
+test('stopping in a delivery callback discards the rest of the polled batch', async () => {
+  const sdk = new FuckPilotClient({ baseUrl, token: srv.token, adapter: 'sdk-agent', sessionId: 'batch' });
+  for (const id of ['one', 'two']) {
+    ds.push(ROAST);
+    await sdk.submitTurn(turn(id));
+  }
+  assert.equal((await sdk.pollFeedback()).items.length, 2);
+  const outcome = await sdk.startFeedbackLoop({
+    deliver: async () => { await sdk.stopSession(); }, pollIntervalMs: 50, signal: AbortSignal.timeout(3000),
+  });
+  assert.deepEqual(outcome, { reason: 'session_stopped', delivered: 1 });
 });
 
 test('automatic feedback loop ACKs only after host delivery and can be aborted', async () => {

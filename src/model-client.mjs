@@ -3,6 +3,7 @@ import { chatJSON as openAIChatJSON, DeepSeekError, parseJSONLoose, providerErro
 import { providerInfo, isProviderId } from './providers.mjs';
 import { scrub } from './privacy.mjs';
 import { priceUsage } from './pricing.mjs';
+import { sha1 } from './util.mjs';
 
 const MAX_MODELS = 2000;
 
@@ -75,23 +76,28 @@ async function fetchJSON(url, {
   if (!res.ok) {
     const afterMs = retryAfterMs(res.headers);
     const retryable = res.status >= 500 || (res.status === 429 && !deferRateLimit && !afterMs);
-    throw new DeepSeekError(`${providerInfo(provider).label} HTTP ${res.status}: ${text.slice(0, 300)}`, {
-      status: res.status, body: text, retryable, retryAfterMs: afterMs,
+    throw new DeepSeekError(`${providerInfo(provider).label} HTTP ${res.status}`, {
+      status: res.status, retryable, retryAfterMs: afterMs,
       code: providerErrorCode(res.status), provider,
     });
   }
   try { return JSON.parse(text); } catch {
     throw new DeepSeekError(`${providerInfo(provider).label} returned invalid JSON`, {
-      code: 'invalid_response', provider, retryable: true,
+      code: 'invalid_response', provider,
     });
   }
 }
 
-async function withRetries(operation, { provider, retries = 0, canContinue }) {
+async function withRetries(operation, { provider, retries = 1, canContinue, budget, onRequest }) {
   let lastErr;
   let httpAttempts = 0;
   for (let attempt = 0; attempt <= retries; attempt++) {
-    if (attempt > 0 && canContinue && !canContinue()) break;
+    const reason = canContinue && !canContinue() ? 'turn_changed' : budget?.reserve();
+    if (reason) {
+      lastErr = new DeepSeekError(reason, { code: reason, provider });
+      break;
+    }
+    onRequest?.();
     httpAttempts++;
     try {
       const result = await operation();
@@ -100,7 +106,7 @@ async function withRetries(operation, { provider, retries = 0, canContinue }) {
     } catch (err) {
       lastErr = err instanceof DeepSeekError
         ? err
-        : new DeepSeekError(err.message || String(err), { retryable: true, code: 'network_error', provider });
+        : new DeepSeekError(`${providerInfo(provider).label} request failed`, { retryable: true, code: 'network_error', provider });
       if (!lastErr.retryable || attempt >= retries) break;
       await new Promise((resolve) => setTimeout(resolve, 800 * (attempt + 1)));
     }
@@ -109,23 +115,27 @@ async function withRetries(operation, { provider, retries = 0, canContinue }) {
   throw lastErr;
 }
 
+const tokenCount = (value) => Number.isSafeInteger(Number(value)) && Number(value) > 0 ? Number(value) : 0;
+
 function normalizedUsage(usage) {
   if (!usage) return null;
-  const prompt = Number(usage.prompt_tokens) || 0;
-  const completion = Number(usage.completion_tokens) || 0;
+  const prompt = tokenCount(usage.prompt_tokens);
+  const completion = tokenCount(usage.completion_tokens);
   return {
     prompt_tokens: prompt,
     completion_tokens: completion,
-    total_tokens: Number(usage.total_tokens) || prompt + completion,
+    total_tokens: Math.max(tokenCount(usage.total_tokens), prompt + completion),
+    ...(usage.prompt_cache_hit_tokens != null ? { prompt_cache_hit_tokens: tokenCount(usage.prompt_cache_hit_tokens) } : {}),
+    ...(usage.prompt_cache_miss_tokens != null ? { prompt_cache_miss_tokens: tokenCount(usage.prompt_cache_miss_tokens) } : {}),
   };
 }
 
 function parsedResult({ json, content, model, provider, usage, started }) {
   const data = parseJSONLoose(content);
-  if (!data) {
-    throw new DeepSeekError(`${providerInfo(provider).label} returned non-JSON content: ${String(content).slice(0, 200)}`, {
-      code: 'invalid_response', provider, retryable: true,
-    });
+  if (!data || typeof data !== 'object' || Array.isArray(data)) {
+    const error = new DeepSeekError(`${providerInfo(provider).label} returned invalid content`, { code: 'invalid_response', provider });
+    error.usage = usage;
+    throw error;
   }
   return {
     data,
@@ -152,7 +162,6 @@ async function anthropicChat(options) {
       model: options.model,
       system: options.system,
       messages: [{ role: 'user', content: options.user }],
-      temperature: options.temperature,
       max_tokens: options.maxTokens,
       stream: false,
     },
@@ -161,13 +170,12 @@ async function anthropicChat(options) {
     provider: options.id,
     deferRateLimit: options.deferRateLimit,
   });
-  const content = (json.content || []).filter((part) => part?.type === 'text').map((part) => part.text || '').join('\n');
+  const content = (Array.isArray(json?.content) ? json.content : []).filter((part) => part?.type === 'text').map((part) => part.text || '').join('\n');
   return parsedResult({
     json, content, model: options.model, provider: options.id, started,
     usage: {
-      prompt_tokens: json.usage?.input_tokens,
-      completion_tokens: json.usage?.output_tokens,
-      total_tokens: (Number(json.usage?.input_tokens) || 0) + (Number(json.usage?.output_tokens) || 0),
+      prompt_tokens: tokenCount(json?.usage?.input_tokens) + tokenCount(json?.usage?.cache_read_input_tokens) + tokenCount(json?.usage?.cache_creation_input_tokens),
+      completion_tokens: json?.usage?.output_tokens,
     },
   });
 }
@@ -193,51 +201,51 @@ async function geminiChat(options) {
     provider: options.id,
     deferRateLimit: options.deferRateLimit,
   });
-  const content = (json.candidates?.[0]?.content?.parts || []).map((part) => part?.text || '').join('\n');
+  const parts = json?.candidates?.[0]?.content?.parts;
+  const content = (Array.isArray(parts) ? parts : []).filter((part) => !part?.thought).map((part) => part?.text || '').join('\n');
   return parsedResult({
     json, content, model, provider: options.id, started,
     usage: {
-      prompt_tokens: json.usageMetadata?.promptTokenCount,
-      completion_tokens: json.usageMetadata?.candidatesTokenCount,
-      total_tokens: json.usageMetadata?.totalTokenCount,
+      prompt_tokens: tokenCount(json?.usageMetadata?.promptTokenCount) + tokenCount(json?.usageMetadata?.toolUsePromptTokenCount),
+      completion_tokens: tokenCount(json?.usageMetadata?.candidatesTokenCount) + tokenCount(json?.usageMetadata?.thoughtsTokenCount),
+      total_tokens: json?.usageMetadata?.totalTokenCount,
     },
   });
 }
 
-async function chatSingle(options) {
-  const selected = selectedOptions(options);
-  const args = {
-    ...options,
-    provider: selected.id,
-    apiKey: selected.apiKey,
-    model: selected.model,
-    baseUrl: selected.baseUrl,
-  };
-  let result;
-  if (selected.info.transport === 'openai') {
-    result = await openAIChatJSON(args);
-  } else {
-    result = await withRetries(async () => {
-      if (selected.info.transport === 'anthropic') return anthropicChat(selectedOptions(args));
-      if (selected.info.transport === 'gemini') return geminiChat(selectedOptions(args));
-      throw new DeepSeekError(`Unsupported transport: ${selected.info.transport}`, { code: 'unsupported_transport', provider: selected.id });
-    }, { ...args, retries: args.retries ?? 1 });
-  }
-  return {
-    ...result,
-    baseUrl: selected.baseUrl,
-    ...priceUsage({
+async function chatSingle(options, selected) {
+  const account = (result) => {
+    const usage = normalizedUsage(result.usage);
+    const pricing = priceUsage({
       provider: selected.id,
       model: result.model || selected.model,
-      usage: result.usage,
+      usage,
       profile: options.profile,
       reportedCostUSD: result.reportedCostUSD,
-    }),
+    });
+    options.budget?.charge({ usage, ...pricing });
+    return { usage, ...pricing };
   };
+  let result;
+  try {
+    result = await withRetries(() => {
+      if (selected.info.transport === 'anthropic') return anthropicChat(selected);
+      if (selected.info.transport === 'gemini') return geminiChat(selected);
+      return openAIChatJSON({ ...selected, provider: selected.id, retries: 0 });
+    }, {
+      ...options, provider: selected.id,
+      onRequest: () => options.onRequest?.({ provider: selected.id, baseUrl: selected.baseUrl, model: selected.model }),
+    });
+  } catch (error) {
+    if (error.usage || error.reportedCostUSD != null) Object.assign(error, account(error));
+    throw error;
+  }
+  if (typeof result.model !== 'string' || (selected.apiKey && result.model.includes(selected.apiKey))) result.model = selected.model;
+  return { ...result, baseUrl: selected.baseUrl, ...account(result) };
 }
 
 const providerCooldowns = new Map();
-const healthKey = (options) => `${options.provider || options.id || 'deepseek'}|${options.baseUrl}|${options.model}`;
+const healthKey = (options) => sha1(JSON.stringify([options.id, options.baseUrl, options.model, options.apiKey]));
 
 function markProviderFailure(options, err) {
   if (!mayFailover(err)) return;
@@ -246,14 +254,12 @@ function markProviderFailure(options, err) {
 }
 
 function mayFailover(err) {
-  if (Number(err.status) >= 400 && Number(err.status) < 500) return err.status === 408 || err.status === 429;
-  if (['missing_api_key', 'model_required', 'base_url_required', 'invalid_base_url', 'unknown_provider', 'invalid_request', 'not_found'].includes(err.code)) return false;
-  return true;
+  return err.code === 'network_error' || err.status === 408 || err.status === 429 || err.status >= 500;
 }
 
 function attemptMetadata(options, started, result) {
   return {
-    provider: options.provider || 'deepseek',
+    provider: options.provider || options.id || 'deepseek',
     model: options.model || '',
     ok: Boolean(result?.ok),
     code: result?.code || '',
@@ -272,8 +278,8 @@ export function configuredProviderChain(config, keyForProvider) {
   const ids = [active, ...(Array.isArray(config.fallbackProviders) ? config.fallbackProviders : [])];
   return [...new Set(ids)].map((provider) => {
     const profile = config.providers?.[provider] || (provider === active ? {
-      baseUrl: config.baseUrl,
-      model: config.model,
+      baseUrl: config.baseUrl ?? providerInfo(provider).baseUrl,
+      model: config.model ?? providerInfo(provider).defaultModel,
       pricing: config.pricing || null,
     } : null);
     if (!profile) return null;
@@ -284,7 +290,7 @@ export function configuredProviderChain(config, keyForProvider) {
       model: profile.model,
       profile,
     };
-  }).filter((candidate) => candidate && (candidate.apiKey || !providerInfo(candidate.provider).keyRequired));
+  }).filter((candidate) => candidate?.model && candidate.baseUrl && (candidate.apiKey || !providerInfo(candidate.provider).keyRequired));
 }
 
 export function resetProviderHealth() {
@@ -292,7 +298,9 @@ export function resetProviderHealth() {
 }
 
 export async function chatJSON(options) {
-  const candidates = [options, ...(Array.isArray(options.fallbackProviders) ? options.fallbackProviders.slice(0, 3) : [])];
+  // Share the job, never the active provider's credentials, endpoint or tariff.
+  const { provider, apiKey, baseUrl, model, profile, fallbackProviders, ...job } = options;
+  const candidates = [options, ...(Array.isArray(fallbackProviders) ? fallbackProviders.slice(0, 3).map((route) => ({ ...job, ...route })) : [])];
   const hasFallback = candidates.length > 1;
   const attempts = [];
   let lastErr;
@@ -318,7 +326,7 @@ export async function chatJSON(options) {
       continue;
     }
     try {
-      const result = await chatSingle(candidate);
+      const result = await chatSingle(candidate, normalizedCandidate);
       providerCooldowns.delete(key);
       attempts.push(attemptMetadata(candidate, started, {
         ok: true,
@@ -332,7 +340,7 @@ export async function chatJSON(options) {
     } catch (err) {
       lastErr = err;
       if (hasFallback) markProviderFailure(normalizedCandidate, err);
-      attempts.push(attemptMetadata(candidate, started, { code: err.code, status: err.status, httpAttempts: err.httpAttempts }));
+      attempts.push(attemptMetadata(candidate, started, err));
       if (!mayFailover(err)) break;
     }
   }
@@ -402,19 +410,22 @@ export async function listModels(options = {}) {
   const info = providerInfo(id);
   const apiKey = String(options.apiKey || '').trim();
   if (!apiKey && info.keyRequired) throw new DeepSeekError(`missing ${info.label} API key`, { code: 'missing_api_key', provider: id });
-  return modelList({
+  const listed = await modelList({
     id, info, apiKey,
     baseUrl: normalizeProviderBaseUrl(options.baseUrl, id),
     timeoutMs: options.timeoutMs || 15000,
     fetchImpl: options.fetchImpl || globalThis.fetch,
   });
+  if (apiKey) listed.models = listed.models.filter((model) => !model.id.includes(apiKey) && !model.name.includes(apiKey));
+  return listed;
 }
 
 export async function probeProvider(options = {}) {
   const id = isProviderId(options.provider || 'deepseek') ? (options.provider || 'deepseek') : 'unknown';
   const started = Date.now();
   try {
-    const selectedModel = String(options.model ?? providerInfo(id).defaultModel).trim();
+    const rawModel = String(options.model ?? providerInfo(id).defaultModel).trim();
+    const selectedModel = id === 'gemini' ? rawModel.replace(/^models\//, '') : rawModel;
     const listed = await listModels(options);
     const matched = selectedModel && listed.models.some((model) => model.id === selectedModel);
     const selectedModelAvailable = matched ? true : (listed.truncated && selectedModel ? null : false);
@@ -442,13 +453,13 @@ export async function probeProvider(options = {}) {
       checkedAt: new Date().toISOString(),
     };
   } catch (err) {
-    const apiKey = String(options.apiKey || '');
-    const message = scrub(String(err.message || err).split(apiKey).join('[redacted]')).slice(0, 500);
+    const code = err.code && err instanceof DeepSeekError ? err.code : err.name === 'TimeoutError' ? 'timeout' : 'network_error';
+    const message = err instanceof DeepSeekError ? scrub(err.message) : code;
     return {
       ok: false,
       ready: false,
       provider: id,
-      code: err.code || providerErrorCode(err.status || 0),
+      code,
       status: err.status || 0,
       error: message,
       latencyMs: Date.now() - started,

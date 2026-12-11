@@ -248,7 +248,7 @@ async function main() {
 
   const [
     { startServer, roastNow },
-    { loadConfig, saveConfig, getApiKey },
+    { loadConfig, saveConfig, availableProviders },
     { fpPaths },
     { readState },
     { HOOK_ADAPTERS, adapterStatus },
@@ -310,7 +310,7 @@ async function main() {
     const vp = loadVoiceProfile();
     const today = st.daily[localDate()] || { roasts: 0 };
     return {
-      hasKey: Boolean(getApiKey().key),
+      hasKey: availableProviders(cfg).length > 0,
       todayRoasts: today.roasts || 0,
       anger: currentAngerSummary(st, { patience: vp?.patience || 'normal', ceiling: cfg.fireLevel }),
     };

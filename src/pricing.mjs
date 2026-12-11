@@ -32,9 +32,11 @@ export function priceUsage({ provider, model, usage, profile, reportedCostUSD, d
   if (Number.isFinite(reported) && reported >= 0) return { costUSD: reported, costEstimated: false, pricingSource: 'provider_reported' };
   if (provider === 'ollama' || provider === 'lmstudio') return { costUSD: 0, costEstimated: true, pricingSource: 'local_no_api_charge' };
   const custom = sanitizePricing(profile?.pricing);
-  const builtin = DEFAULT_MODEL_PRICES[provider]?.[String(model || '').replace(/^models\//, '')];
+  const table = DEFAULT_MODEL_PRICES[provider];
+  const id = String(model || '').replace(/^models\//, '');
+  const builtin = table && Object.hasOwn(table, id) ? table[id] : null;
   const price = custom || builtin;
-  if (!price) return { costUSD: 0, costEstimated: false, pricingSource: 'unpriced' };
+  if (!price || !usage) return { costUSD: 0, costEstimated: false, pricingSource: 'unpriced' };
   const input = Number(usage?.prompt_tokens) || 0;
   const output = Number(usage?.completion_tokens) || 0;
   const costUSD = ((input * (price.inputPerMillion ?? price.input)) + (output * (price.outputPerMillion ?? price.output))) / 1e6;

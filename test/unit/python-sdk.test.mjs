@@ -211,6 +211,24 @@ print(json.dumps({"recordId": r["recordId"], "outcome": outcome, "delivered": de
   assert.equal(readRecords().find((item) => item.id === out.recordId).deliveredVia, 'python-loop-host');
 });
 
+test('Python context stops polling locally and session stop invalidates stale batches', async () => {
+  ds.push(ROAST);
+  ds.push(ROAST);
+  const out = await python(String.raw`
+assert FuckPilotClient(token=TOKEN).base_url == "http://127.0.0.1:2333"
+with make_client("python-context") as c:
+    loop = c.start_feedback_loop(lambda *_: None, poll_interval=60)
+assert loop.done and not c.get_session_status()["stopped"]
+with make_client("python-batch") as client:
+    client.submit_turn(turn("first"))
+    client.submit_turn(turn("second"))
+    assert len(client.poll_feedback()["items"]) == 2
+    loop = client.start_feedback_loop(lambda *_: client.stop_session(), poll_interval=0.05)
+    print(json.dumps(loop.join(3)))
+`);
+  assert.deepEqual(out, { reason: 'session_stopped', delivered: 1 });
+});
+
 test('Python failed host delivery is not ACKed and remains available for retry', async () => {
   ds.push(ROAST);
   const out = await python(String.raw`

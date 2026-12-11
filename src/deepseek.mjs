@@ -117,15 +117,23 @@ export async function chatJSON({
         const delay = after && (/^\d+$/.test(after) ? Number(after) * 1000 : Date.parse(after) - Date.now());
         const retryAfterMs = Number.isFinite(delay) ? Math.max(0, delay) : 0;
         const retryable = res.status >= 500 || (res.status === 429 && !deferRateLimit && !retryAfterMs);
-        throw new DeepSeekError(`${info.label} HTTP ${res.status}: ${text.slice(0, 300)}`, {
-          status: res.status, body: text, retryable, retryAfterMs,
+        throw new DeepSeekError(`${info.label} HTTP ${res.status}`, {
+          status: res.status, retryable, retryAfterMs,
           code: providerErrorCode(res.status), provider: info.id,
         });
       }
-      const json = JSON.parse(text);
-      const content = json.choices?.[0]?.message?.content ?? '';
+      let json;
+      try { json = JSON.parse(text); } catch {
+        throw new DeepSeekError(`${info.label} returned invalid JSON`, { code: 'invalid_response', provider: info.id });
+      }
+      const content = json?.choices?.[0]?.message?.content ?? '';
       const data = parseJSONLoose(content);
-      if (!data) throw new DeepSeekError(`${info.label} returned non-JSON content: ${content.slice(0, 200)}`, { retryable: true, code: 'invalid_response', provider: info.id });
+      if (!data || typeof data !== 'object' || Array.isArray(data)) {
+        const error = new DeepSeekError(`${info.label} returned invalid content`, { code: 'invalid_response', provider: info.id });
+        error.usage = json?.usage;
+        error.reportedCostUSD = json?.usage?.cost ?? json?.cost;
+        throw error;
+      }
       return {
         data,
         raw: content,
@@ -138,7 +146,7 @@ export async function chatJSON({
         reportedCostUSD: json.usage?.cost ?? json.cost,
       };
     } catch (err) {
-      lastErr = err instanceof DeepSeekError ? err : new DeepSeekError(err.message || String(err), { retryable: true, code: 'network_error', provider: info.id });
+      lastErr = err instanceof DeepSeekError ? err : new DeepSeekError(`${info.label} request failed`, { retryable: true, code: 'network_error', provider: info.id });
       if (!lastErr.retryable || attempt >= retries) break;
       await new Promise((r) => setTimeout(r, 800 * (attempt + 1)));
     }

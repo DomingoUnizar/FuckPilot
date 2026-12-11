@@ -2,7 +2,15 @@
 
 All notable changes to FuckPilot are documented in this file.
 
-## Unreleased
+## v1.2.1
+
+- Preserve prompt content, privacy filters and stop checks when changing providers. Account for each attempt across retries, rewrites, previews and voice learning.
+- Preserve the original DeepSeek profile on first migration. Require explicit credentials when changing an authenticated endpoint. Keep provider URL and key hints out of shared, redacted dashboards.
+- Keep queued feedback until ACK, expiry, an objective blocker or an explicit stop. Prevent forced replays, stale SDK deliveries and automatic resumption of dormant stopped sessions.
+- Align SDK port defaults with the daemon. Reject redirects in the TypeScript client and stop local Python polling threads on context exit.
+- Correct keyless setup, diagnostics, provider selection and budget displays across the desktop and dashboard. See the [independent acceptance report](docs/acceptance-v1.2.1.md) for evidence and outstanding checks.
+
+## v1.2.0
 
 - Add the versioned `fuckpilot.adapter.v1` protocol with a published JSON Schema, synchronous or queued turns, at-least-once feedback polling with explicit acknowledgement, session status, explicit resume, and race-safe per-session stop. Keep the legacy `/api/adapter/turn` API compatible.
 - Add the zero-dependency `@fuckpilot/agent` TypeScript/JavaScript SDK with Node 20+ ESM runtime, strict type declarations, automatic feedback loops, delivery-aware acknowledgement, timeout handling, and session stop/resume controls.

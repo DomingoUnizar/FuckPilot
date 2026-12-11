@@ -32,7 +32,7 @@ function parseVersionArg(argv) {
   return null;
 }
 
-export function stageCore({ versionOverride = null } = {}) {
+export function stageCore({ versionOverride = null, stageDir = STAGE_CORE } = {}) {
   const rootPkg = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, 'package.json'), 'utf8'));
   const desktopPkg = JSON.parse(fs.readFileSync(path.join(DESKTOP_DIR, 'package.json'), 'utf8'));
 
@@ -40,26 +40,27 @@ export function stageCore({ versionOverride = null } = {}) {
     throw new Error(`Version mismatch: root package.json (${rootPkg.version}) !== desktop/package.json (${desktopPkg.version})`);
   }
 
-  fs.rmSync(STAGE_CORE, { recursive: true, force: true });
-  fs.mkdirSync(STAGE_CORE, { recursive: true });
+  if (stageDir === STAGE_CORE) fs.rmSync(STAGE_CORE, { recursive: true, force: true });
+  else if (fs.existsSync(stageDir)) throw new Error('Custom staging directory must be new');
+  fs.mkdirSync(stageDir, { recursive: true });
 
   for (const entry of CORE_ENTRIES) {
     const src = path.join(REPO_ROOT, entry);
     if (!fs.existsSync(src)) {
       throw new Error(`Missing core entry: ${src}`);
     }
-    fs.cpSync(src, path.join(STAGE_CORE, entry), { recursive: true });
+    fs.cpSync(src, path.join(stageDir, entry), { recursive: true });
   }
 
   if (versionOverride) {
-    const stagedPkgPath = path.join(STAGE_CORE, 'package.json');
+    const stagedPkgPath = path.join(stageDir, 'package.json');
     const stagedPkg = JSON.parse(fs.readFileSync(stagedPkgPath, 'utf8'));
     stagedPkg.version = versionOverride;
     fs.writeFileSync(stagedPkgPath, JSON.stringify(stagedPkg, null, 2) + '\n');
   }
 
-  console.log(`Staged core (${versionOverride || rootPkg.version}) -> ${STAGE_CORE}`);
-  return { stageDir: STAGE_CORE, version: versionOverride || rootPkg.version };
+  console.log(`Staged core (${versionOverride || rootPkg.version}) -> ${stageDir}`);
+  return { stageDir, version: versionOverride || rootPkg.version };
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {

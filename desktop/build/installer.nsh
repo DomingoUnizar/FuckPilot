@@ -32,7 +32,7 @@
       ${orIf} $LANGUAGE == 3076
       ${orIf} $LANGUAGE == 4100
       ${orIf} $LANGUAGE == 5124
-        MessageBox MB_YESNO|MB_ICONQUESTION|MB_DEFBUTTON2 "是否同时删除用户配置、DeepSeek API Key 和历史记录 (~/.fuckpilot)？$\r$\n$\r$\n点击「是」彻底清除所有数据；点击「否」仅卸载应用并保留配置。" IDNO fpSkipPurgePrompt
+        MessageBox MB_YESNO|MB_ICONQUESTION|MB_DEFBUTTON2 "是否同时删除用户配置、所有服务的 API 密钥和历史记录 (~/.fuckpilot)？$\r$\n$\r$\n点击「是」彻底清除所有数据；点击「否」仅卸载应用并保留配置。" IDNO fpSkipPurgePrompt
           StrCpy $R2 "1"
       ${elseIf} $LANGUAGE == 1034
       ${orIf} $LANGUAGE == 3082
@@ -55,10 +55,10 @@
       ${orIf} $LANGUAGE == 19466
       ${orIf} $LANGUAGE == 20490
       ${orIf} $LANGUAGE == 21514
-        MessageBox MB_YESNO|MB_ICONQUESTION|MB_DEFBUTTON2 "¿Eliminar también la configuración, la clave API de DeepSeek y el historial (~/.fuckpilot)?$\r$\n$\r$\nHaz clic en «Sí» para borrar todos los datos; haz clic en «No» para desinstalar solo la aplicación y conservar la configuración." IDNO fpSkipPurgePrompt
+        MessageBox MB_YESNO|MB_ICONQUESTION|MB_DEFBUTTON2 "¿Eliminar también la configuración, las claves de API de todos los proveedores y el historial (~/.fuckpilot)?$\r$\n$\r$\nHaz clic en «Sí» para borrar todos los datos; haz clic en «No» para desinstalar solo la aplicación y conservar la configuración." IDNO fpSkipPurgePrompt
           StrCpy $R2 "1"
       ${else}
-        MessageBox MB_YESNO|MB_ICONQUESTION|MB_DEFBUTTON2 "Delete user config, DeepSeek API key, and history (~/.fuckpilot) as well?$\r$\n$\r$\nClick $\"Yes$\" to delete all data permanently; click $\"No$\" to uninstall the app only and keep your config." IDNO fpSkipPurgePrompt
+        MessageBox MB_YESNO|MB_ICONQUESTION|MB_DEFBUTTON2 "Delete user config, all provider API keys, and history (~/.fuckpilot) as well?$\r$\n$\r$\nClick $\"Yes$\" to delete all data permanently; click $\"No$\" to uninstall the app only and keep your config." IDNO fpSkipPurgePrompt
           StrCpy $R2 "1"
       ${endif}
       fpSkipPurgePrompt:

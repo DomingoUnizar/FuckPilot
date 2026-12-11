@@ -6,6 +6,7 @@ import { SHARE_THEMES } from './share.mjs';
 import { sanitizeWebhooks } from './webhook.mjs';
 import { DEFAULT_PROVIDER, PROVIDER_CATALOG, PROVIDER_IDS, defaultProviderProfiles, isProviderId } from './providers.mjs';
 import { sanitizePricing } from './pricing.mjs';
+import { configuredProviderChain, normalizeProviderBaseUrl } from './model-client.mjs';
 
 export const DEFAULT_CONFIG = {
   configVersion: 2,
@@ -115,7 +116,10 @@ export function saveConfig(patch) {
   ensureDir(p.home);
   const raw = readJSONRecoverable(p.config, {});
   const stored = raw && typeof raw === 'object' && !Array.isArray(raw) ? raw : {};
-  const nextStored = deepMerge(stored, patch || {});
+  // Migrate before merging a partial v2 patch. The first provider switch on
+  // an old installation must not replace its custom DeepSeek profile.
+  const previous = migrateConfig(stored);
+  const nextStored = deepMerge({ ...stored, provider: previous.provider, providers: previous.providers }, patch || {});
   const profiles = nextStored.providers;
   if (profiles && typeof profiles === 'object' && !Array.isArray(profiles)) {
     const provider = isProviderId(patch?.provider) ? patch.provider : (isProviderId(nextStored.provider) ? nextStored.provider : DEFAULT_PROVIDER);
@@ -219,9 +223,10 @@ function sanitizeProviderProfiles(raw) {
   for (const id of PROVIDER_IDS) {
     const profile = input[id] && typeof input[id] === 'object' && !Array.isArray(input[id]) ? input[id] : {};
     const dflt = PROVIDER_CATALOG[id];
-    const baseUrl = typeof profile.baseUrl === 'string' && /^https?:\/\//.test(profile.baseUrl.trim())
-      ? profile.baseUrl.trim().replace(/\/+$/, '')
-      : dflt.baseUrl;
+    let baseUrl = '';
+    try { baseUrl = normalizeProviderBaseUrl(profile.baseUrl ?? dflt.baseUrl, id); } catch {
+      // Do not expose malformed URLs or switch a broken private proxy to a public service.
+    }
     out[id] = {
       baseUrl,
       model: typeof profile.model === 'string' ? profile.model.trim().slice(0, 200) : dflt.defaultModel,
@@ -303,6 +308,10 @@ export function getApiKey(provider = loadConfig().provider) {
   return getProviderApiKey(provider);
 }
 
+export function availableProviders(config = loadConfig()) {
+  return configuredProviderChain(config, (id) => getProviderApiKey(id).key);
+}
+
 // Environment keys are discoverable only as masked hints and are never copied silently.
 export function detectKeys(provider = DEFAULT_PROVIDER) {
   const id = isProviderId(provider) ? provider : DEFAULT_PROVIDER;
@@ -314,9 +323,9 @@ export function detectKeys(provider = DEFAULT_PROVIDER) {
   return out;
 }
 
-export function detectedKey(source) {
+export function detectedKey(source, provider = DEFAULT_PROVIDER) {
   const name = String(source || '');
-  if (!PROVIDER_IDS.some((id) => PROVIDER_CATALOG[id].envVars.includes(name))) return '';
+  if (!isProviderId(provider) || !PROVIDER_CATALOG[provider].envVars.includes(name)) return '';
   return String(process.env[name] || '').trim();
 }
 

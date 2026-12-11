@@ -362,6 +362,7 @@ pre.sent { margin: 8px 0 0; max-height: 360px; overflow: auto; padding: 12px 14p
 .adv-grid label { display: grid; gap: 4px; font-size: 13px; color: var(--muted); }
 .adv-grid input, .adv-grid select { width: 100%; }
 
+.provider-current .pill { white-space: normal; overflow-wrap: anywhere; min-width: 0; }
 .provider-current { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 14px; }
 .provider-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
 .provider-grid label { display: grid; gap: 5px; color: var(--muted); font-size: 13px; }
@@ -831,7 +832,9 @@ pre.sent { margin: 8px 0 0; max-height: 360px; overflow: auto; padding: 12px 14p
   bottom: 22px;
   transform: translate(-50%, 160%);
   z-index: 60;
+  width: max-content;
   max-width: min(520px, calc(100vw - 32px));
+  pointer-events: none;
   visibility: hidden;
   background: var(--ink);
   color: var(--on-ink);
@@ -856,6 +859,9 @@ body:not(.ready) #lang { opacity: 0; }
 
 @media (max-width: 540px) {
   .topbar-inner { padding: 8px 12px; gap: 6px; }
+  .topbar-controls { flex: 1 1 100%; }
+  .topbar-controls .top-lang-select { flex: 1; min-width: 62px; width: 0; }
+  .topbar-controls .top-roast-btn, .topbar-controls .top-theme-btn { padding: 5px 8px; font-size: 12px; }
   .topbar-row { gap: 6px 8px; }
   .topbar-name { font-size: 15px; }
   .top-theme-label { display: none; }

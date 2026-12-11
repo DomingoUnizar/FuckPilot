@@ -15,6 +15,7 @@ const ENV_NAMES = [
 const savedEnv = Object.fromEntries(ENV_NAMES.map((name) => [name, process.env[name]]));
 for (const name of ENV_NAMES) delete process.env[name];
 test.after(() => {
+  env.cleanup();
   for (const name of ENV_NAMES) {
     if (savedEnv[name] === undefined) delete process.env[name];
     else process.env[name] = savedEnv[name];
@@ -146,6 +147,8 @@ test('public state and portable bundles expose configuration but never raw provi
 });
 
 test('non-merged legacy bundles retain their DeepSeek-compatible endpoint and model', () => {
+  // A new installation has no credentials to bind to the old endpoint.
+  saveProviderApiKey('deepseek', '');
   const restored = importPortableBundle({
     schema: BUNDLE_SCHEMA,
     config: {

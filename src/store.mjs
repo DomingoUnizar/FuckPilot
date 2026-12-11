@@ -5,6 +5,7 @@ import path from 'node:path';
 import { fpPaths } from './paths.mjs';
 import { ensureDir, readJSONRecoverable, writeFileAtomic, writeJSONAtomic, sleepSync, localDate, isPidAlive } from './util.mjs';
 import { ADAPTER_NAMES } from './catalog.mjs';
+import { FEEDBACK_MAX_AGE_MS } from './adapter-protocol.mjs';
 
 const LOCK_STALE_MS = 20000;
 const LOCK_DEAD_PID_MIN_AGE_MS = 100;
@@ -81,7 +82,12 @@ export function writeState(state) {
   const cutoff = Date.now() - 14 * 86400e3;
   for (const [k, s] of Object.entries(state.sessions)) {
     if (!s.lastSeen) s.lastSeen = Date.now();
-    else if (s.lastSeen < cutoff) delete state.sessions[k];
+    else if (!s.protocolStopped && s.lastSeen < cutoff) delete state.sessions[k];
+  }
+  for (const [key, queue] of Object.entries(state.queue)) {
+    const fresh = queue.filter((item) => Date.now() - item.createdAt < FEEDBACK_MAX_AGE_MS);
+    if (fresh.length) state.queue[key] = fresh;
+    else delete state.queue[key];
   }
   const days = Object.keys(state.daily).sort();
   while (days.length > 60) delete state.daily[days.shift()];

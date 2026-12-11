@@ -41,7 +41,7 @@ const yes = (a, dflt) => {
 
 async function main(cmd, args) {
   const installer = await import('../src/installer.mjs');
-  const { loadConfig, saveConfig, getApiKey, saveApiKey, maskKey } = await import('../src/config.mjs');
+  const { loadConfig, saveConfig, getApiKey, saveApiKey, maskKey, availableProviders } = await import('../src/config.mjs');
   const { verifyKey } = await import('../src/deepseek.mjs');
   const { LANGUAGES, FIRE_LEVELS, allPersonas, resolvePersona } = await import('../src/catalog.mjs');
   const {
@@ -93,8 +93,8 @@ async function main(cmd, args) {
       for (const n of summary.notes) console.log(`\n  ⚠️  ${n}`);
 
       const interactive = process.stdin.isTTY && !flag(args, 'no-key-prompt');
-      let key = keyArg || getApiKey().key;
-      if (!key && interactive) {
+      let key = keyArg;
+      if (!key && interactive && !availableProviders().length && loadConfig().provider === 'deepseek') {
         // a DeepSeek key may already be on this machine (e.g. set up for Codex); offer it, never take it silently
         const { detectKeys, detectedKey } = await import('../src/config.mjs');
         for (const d of detectKeys()) {
@@ -119,7 +119,7 @@ async function main(cmd, args) {
         if (want) extensionHelp(installer.openExtensionSetup());
       }
 
-      if (!getApiKey().key) {
+      if (!availableProviders().length) {
         console.log(t('installNoKeyYet', { target: url || 'fuckpilot open' }));
         if (url && interactive && !flag(args, 'no-open')) await openUrl(url);
       } else if (firstInstall && url && interactive && !flag(args, 'no-open')) {
@@ -202,7 +202,8 @@ async function main(cmd, args) {
       const { blockedResult } = await import('../src/blockers.mjs');
       const { activeJudgeQuota, judgeQuotaKey } = await import('../src/guard.mjs');
       const c = loadConfig();
-      const k = getApiKey();
+      const [route] = availableProviders(c);
+      const k = getApiKey(route?.provider || c.provider);
       const info = installer.daemonInfo();
       console.log(
         `FuckPilot ${c.enabled ? t('stateRoasting') : t('statePaused')}  ${t('labelFire')} ${formatNumber(c.fireLevel, locale)}/${formatNumber(5, locale)}  ${t('labelPersona')} ${loc(resolvePersona(c.persona).name)}  ${t('labelLanguage')} ${c.language}  ${t('labelUi')} ${c.uiLanguage}  ${t('labelPrivacy')} ${c.privacy}  ${t('labelJudge')} ${c.judgeMode}  ${t('labelBudget')} ${formatUSD(c.dailyBudgetUSD, locale)}`
@@ -210,7 +211,7 @@ async function main(cmd, args) {
       if (c.installedAt) {
         console.log(`${t('labelInstalledAt')}: ${formatDate(c.installedAt, locale, { dateStyle: 'medium' })}`);
       }
-      console.log(`${t('labelApiKey')}: ${k.key ? `${maskKey(k.key)} (${k.source})` : t('apiKeyMissing')}`);
+      console.log(`${route?.provider || c.provider} · ${route?.model || c.model} · ${t('labelApiKey')}: ${k.key ? `${maskKey(k.key)} (${k.source})` : route ? t('apiKeyOptional') : t('apiKeyMissing')}`);
       console.log(`${t('labelDaemon')}: ${info ? `http://127.0.0.1:${info.port}/ (pid ${info.pid})` : t('daemonNotRunningBadge')}`);
       for (const a of adapterStatus()) {
         if (a.kind === 'browser') continue;
@@ -222,7 +223,7 @@ async function main(cmd, args) {
         console.log(`  ${a.installed ? '✅' : a.present ? '⚠️ ' : '➖'} ${a.name.padEnd(12)} ${state}  ${a.configPath}`);
       }
       const st = readState();
-      const quota = activeJudgeQuota(st, judgeQuotaKey(c, k.key));
+      const quota = activeJudgeQuota(st, judgeQuotaKey(route || c, k.key));
       if (quota) console.log('  · ' + blockedResult({ blocker: quota }, locale).guidance);
       for (const s of Object.values(st.sessions)) {
         for (const blocker of s.blocks || []) console.log('  · ' + (s.agentName || s.adapter) + ' · ' + blockedResult({ blocker }, locale).guidance);
@@ -232,14 +233,15 @@ async function main(cmd, args) {
     case 'doctor': {
       const { runDoctor } = await import('../src/doctor.mjs');
       const jsonOut = flag(args, 'json');
-      const report = await runDoctor({ verifyRemote: !jsonOut && Boolean(getApiKey().key) });
+      const report = await runDoctor({ verifyRemote: !jsonOut && availableProviders().length > 0 });
       if (jsonOut) {
         console.log(JSON.stringify(report, null, 2));
         if (!report.ok) process.exitCode = 1;
         break;
       }
       const c = loadConfig();
-      const k = getApiKey();
+      const [route] = availableProviders(c);
+      const k = getApiKey(route?.provider || c.provider);
       console.log(
         t('doctorHeader', {
           version: report.version,
@@ -253,7 +255,7 @@ async function main(cmd, args) {
       if (c.installedAt) {
         console.log(`${t('labelInstalledAt')}: ${formatDate(c.installedAt, locale, { dateStyle: 'medium' })}`);
       }
-      console.log(`${t('labelApiKey')}: ${k.key ? `${maskKey(k.key)} (${k.source})` : t('apiKeyMissing')}`);
+      console.log(`${route?.provider || c.provider} · ${route?.model || c.model} · ${t('labelApiKey')}: ${k.key ? `${maskKey(k.key)} (${k.source})` : route ? t('apiKeyOptional') : t('apiKeyMissing')}`);
       console.log(
         `${t('labelDaemon')}: ${report.daemon.running ? `http://127.0.0.1:${report.daemon.port}/ (pid ${report.daemon.pid})` : t('daemonNotRunningBadge')}`
       );
@@ -1023,13 +1025,13 @@ async function main(cmd, args) {
   async function setKey(key) {
     const c = loadConfig();
     process.stdout.write(t('keyChecking'));
-    const v = await verifyKey({ apiKey: key, baseUrl: c.baseUrl, model: c.model });
+    const v = c.providers.deepseek.baseUrl ? await verifyKey({ apiKey: key, ...c.providers.deepseek }) : { ok: false, reason: 'invalid_base_url' };
     if (!v.ok) {
       console.log(`❌ ${v.reason}${v.status ? ` (HTTP ${v.status})` : ''}`);
       process.exitCode = 1;
       return;
     }
-    saveApiKey(key);
+    saveApiKey(key, 'deepseek');
     console.log(`✅ ${maskKey(key)} — ${t('keyAmmoLoaded')}`);
   }
 

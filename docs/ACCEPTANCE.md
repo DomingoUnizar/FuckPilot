@@ -1,4 +1,8 @@
-# Acceptance report · 2026-12-09
+# Acceptance reports
+
+See the [independent v1.2.1 acceptance report](acceptance-v1.2.1.md) for the latest source validation, corrected claims and remaining release checks. The runs below are historical.
+
+## Original acceptance report · 2026-12-09
 
 Core criterion: a real agent screws up, and FuckPilot generates a roast and delivers it, with nobody touching anything.
 Every run below used the real agent CLI, the installed FuckPilot hooks and the real DeepSeek V4.1 Flash API.

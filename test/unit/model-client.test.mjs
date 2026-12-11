@@ -140,6 +140,7 @@ test('Anthropic Messages and Gemini GenerateContent use native envelopes and nor
   assert.equal(aReq.body.system, 'Return the requested verdict JSON.');
   assert.deepEqual(aReq.body.messages, [{ role: 'user', content: 'A failing test was claimed as passing.' }]);
   assert.equal(aReq.body.max_tokens, 123);
+  assert.equal(Object.hasOwn(aReq.body, 'temperature'), false);
 
   const gemini = await chatJSON(options('gemini', GEMINI_KEY, 'gemini-test'));
   assert.equal(gemini.data.verdict, 'roast');
@@ -151,6 +152,30 @@ test('Anthropic Messages and Gemini GenerateContent use native envelopes and nor
   assert.equal(gReq.body.generationConfig.responseMimeType, 'application/json');
   assert.equal(gReq.body.generationConfig.maxOutputTokens, 123);
   assert.equal(gReq.body.contents[0].role, 'user');
+});
+
+test('native usage includes thought tokens, cache reads and cache writes without leaking response metadata', async () => {
+  overrides.push({
+    body: {
+      candidates: [{ content: { parts: [{ thought: true, text: 'private' }, { text: '{"verdict":"pass"}' }] } }],
+      usageMetadata: { promptTokenCount: 7, candidatesTokenCount: 3, thoughtsTokenCount: 8, totalTokenCount: 18 },
+    },
+  });
+  const gemini = await chatJSON(options('gemini', GEMINI_KEY, 'gemini-2.5-flash'));
+  assert.deepEqual(gemini.usage, { prompt_tokens: 7, completion_tokens: 11, total_tokens: 18 });
+  assert.equal(gemini.raw.includes('private'), false);
+  overrides.push({
+    body: {
+      content: [{ type: 'text', text: '{"verdict":"pass"}' }],
+      usage: { input_tokens: 5, cache_creation_input_tokens: 7, cache_read_input_tokens: 12, output_tokens: 3 },
+    },
+  });
+  const claude = await chatJSON(options('anthropic', ANTHROPIC_KEY, 'claude-test'));
+  assert.deepEqual(claude.usage, { prompt_tokens: 24, completion_tokens: 3, total_tokens: 27 });
+  overrides.push({ body: { data: [{ id: OPENAI_KEY }, { id: 'public' }] } });
+  const probe = await probeProvider(options('openai', OPENAI_KEY, 'public'));
+  assert.equal(probe.ready, true);
+  assert.equal(JSON.stringify(probe).includes(OPENAI_KEY), false);
 });
 
 test('model discovery covers all OpenAI-compatible providers plus Anthropic and Gemini', async () => {
@@ -420,14 +445,18 @@ test('voice learning uses the same failover chain and audits the actual destinat
     },
   });
   resetProviderHealth();
-  overrides.push({ status: 500, body: { error: 'voice primary unavailable' } });
+  overrides.push({ status: 500, body: { error: 'voice primary unavailable' } }, {
+    body: { choices: [{ message: { content: JSON.stringify({ tone: '直接', patience: 'impatient' }) } }], usage: { prompt_tokens: 15, completion_tokens: 5 } },
+  });
   const before = requests.length;
   const learned = await learnVoiceProfile({
     samples: ['你又没跑测试就说全过，先把测试跑完。', '别道歉，去把问题修好。'],
     config,
   });
   assert.equal(learned.usedLLM, true);
+  assert.equal(learned.profile.tone, '直接');
   assert.equal(requests.length, before + 2);
+  assert.match(requests.at(-1).body.messages[1].content, /先把测试跑完/);
   const sent = readFileSync(fpPaths().lastSent, 'utf8');
   assert.match(sent, /LM Studio API/);
   assert.match(sent, /model local-test · voice-learn/);

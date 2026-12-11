@@ -49,6 +49,7 @@ const zh = {
   labelInstalledAt: '安装时间',
   labelApiKey: 'API Key',
   apiKeyMissing: '❌ 未设置',
+  apiKeyOptional: '无需密钥',
   labelDaemon: 'Daemon',
   daemonNotRunningBadge: '⚪ 未运行',
   adapterFoundNotWired: '检测到但未接管 (fuckpilot install)',
@@ -90,7 +91,7 @@ const zh = {
   labelAvoid: '避开',
   voiceNoSamples: '❌ 没从文件里提取到可用的用户吐槽样本。',
   voiceLearned: '✅ 已学习 {count} 条样本并启用「个人嘴替」（{method}）',
-  voiceMethodLlm: 'DeepSeek 提炼',
+  voiceMethodLlm: '模型提炼',
   voiceMethodHeuristic: '本地启发式',
   voiceScanNone: '本地对话记录里没扫到明显的骂人/催促发言。',
   voiceScanFound: '扫到 {count} 条疑似吐槽发言：',
@@ -199,7 +200,7 @@ const zh = {
   fuckpilot slang <region>     西语地区口癖（auto | neutral | MX | AR | CO | CL）
   fuckpilot privacy [mode]     standard 或 strict（不发送任何代码）
   fuckpilot mode [mode]        审查方式：every_turn | smart | suspicious
-  fuckpilot sent               看最近一次发给 DeepSeek 的完整内容
+  fuckpilot sent               看最近一次发给模型的内容
   fuckpilot extension          打开浏览器扩展页和扩展文件夹
   fuckpilot on | off           开骂 / 暂停
   fuckpilot anger [on|off|reset|status]  渐进愤怒值开关、清零与状态
@@ -222,7 +223,7 @@ const zh = {
   docBundledRuntimeMissing: '内置 Node 运行时缺失：{path}',
   docDaemonNotRunning: '后台守护进程未运行',
   docMissingApiKey: '尚未配置 DeepSeek API Key',
-  docInvalidApiKey: 'DeepSeek Key 验证失败：{reason}{detail}',
+  docInvalidApiKey: '模型服务检测失败：{reason}{detail}',
   docAdapterConfigInvalid: '{name} 配置无效：{error}',
   docMissingInstalledScript: 'Hook 目标脚本缺失：{path}',
   docAdapterMissingCommand: '{name} 的 hook 配置缺少执行命令',
@@ -296,6 +297,7 @@ const en = {
   labelInstalledAt: 'installed',
   labelApiKey: 'API Key',
   apiKeyMissing: '❌ missing',
+  apiKeyOptional: 'optional',
   labelDaemon: 'Daemon',
   daemonNotRunningBadge: '⚪ not running',
   adapterFoundNotWired: 'found, not wired (fuckpilot install)',
@@ -337,7 +339,7 @@ const en = {
   labelAvoid: 'Avoid',
   voiceNoSamples: '❌ No usable rant samples found in that file.',
   voiceLearned: '✅ Learned from {count} samples and activated My Voice ({method})',
-  voiceMethodLlm: 'DeepSeek',
+  voiceMethodLlm: 'model',
   voiceMethodHeuristic: 'local heuristic',
   voiceScanNone: 'No frustrated prompts found in local agent transcripts.',
   voiceScanFound: 'Found {count} candidate rant prompts:',
@@ -446,7 +448,7 @@ You make the requests. The agent does the work. FuckPilot does the yelling.
   fuckpilot slang <region>     Spanish slang preference (auto | neutral | MX | AR | CO | CL)
   fuckpilot privacy [mode]     standard, or strict (no code leaves the machine)
   fuckpilot mode [mode]        judge mode: every_turn | smart | suspicious
-  fuckpilot sent               the exact text of the last DeepSeek request
+  fuckpilot sent               the last model request
   fuckpilot extension          open the browser's extensions page and the extension folder
   fuckpilot on | off           roast / pause
   fuckpilot anger [on|off|reset|status]  progressive anger mode, reset and status
@@ -469,7 +471,7 @@ You make the requests. The agent does the work. FuckPilot does the yelling.
   docBundledRuntimeMissing: 'Bundled Node runtime missing at {path}',
   docDaemonNotRunning: 'Background daemon is not running',
   docMissingApiKey: 'DeepSeek API key is not configured',
-  docInvalidApiKey: 'DeepSeek verification failed: {reason}{detail}',
+  docInvalidApiKey: 'Model provider check failed: {reason}{detail}',
   docAdapterConfigInvalid: '{name} config is invalid: {error}',
   docMissingInstalledScript: 'Hook target script missing: {path}',
   docAdapterMissingCommand: '{name} hook entry missing command',
@@ -543,6 +545,7 @@ const es = {
   labelInstalledAt: 'instalado',
   labelApiKey: 'Clave de API',
   apiKeyMissing: '❌ falta',
+  apiKeyOptional: 'opcional',
   labelDaemon: 'Servicio',
   daemonNotRunningBadge: '⚪ detenido',
   adapterFoundNotWired: 'detectado, sin conectar (fuckpilot install)',
@@ -584,7 +587,7 @@ const es = {
   labelAvoid: 'Evitar',
   voiceNoSamples: '❌ No se encontraron muestras útiles en ese archivo.',
   voiceLearned: '✅ Perfil «Mi voz» entrenado con {count} muestras y activado ({method})',
-  voiceMethodLlm: 'con DeepSeek',
+  voiceMethodLlm: 'con modelo',
   voiceMethodHeuristic: 'heurística local',
   voiceScanNone: 'No se encontraron mensajes frustrados en los registros locales.',
   voiceScanFound: 'Se encontraron {count} mensajes candidatos:',
@@ -693,7 +696,7 @@ Tú pides. El agente trabaja. FuckPilot se encarga de echar la bronca.
   fuckpilot slang <region>     modismo de español (auto | neutral | MX | AR | CO | CL)
   fuckpilot privacy [mode]     standard, o strict (no sale código del equipo)
   fuckpilot mode [mode]        modo de juez: every_turn | smart | suspicious
-  fuckpilot sent               texto exacto de la última petición a DeepSeek
+  fuckpilot sent               texto de la última petición al modelo
   fuckpilot extension          abre la página de extensiones y la carpeta de la extensión
   fuckpilot on | off           activar / pausar
   fuckpilot anger [on|off|reset|status]  modo de ira progresiva, reinicio y estado
@@ -716,7 +719,7 @@ Tú pides. El agente trabaja. FuckPilot se encarga de echar la bronca.
   docBundledRuntimeMissing: 'Falta el entorno Node incluido en {path}',
   docDaemonNotRunning: 'El servicio en segundo plano no está en ejecución',
   docMissingApiKey: 'La clave de API (API key) de DeepSeek no está configurada',
-  docInvalidApiKey: 'Falló la verificación de DeepSeek: {reason}{detail}',
+  docInvalidApiKey: 'Falló la comprobación del proveedor: {reason}{detail}',
   docAdapterConfigInvalid: 'La configuración de {name} no es válida: {error}',
   docMissingInstalledScript: 'Falta el script del hook: {path}',
   docAdapterMissingCommand: 'Al hook de {name} le falta el comando',
@@ -759,7 +762,7 @@ const esES = {
   voiceScanFound: 'Se han encontrado {count} mensajes candidatos:',
   voiceCleared: '🧹 Se ha eliminado el perfil de voz personal.',
   ttsPolicyLine: '  Censura de palabrotas: {sfw}  ·  Horas de silencio: {quiet}',
-  docInvalidApiKey: 'La verificación de DeepSeek ha fallado: {reason}{detail}',
+  docInvalidApiKey: 'La comprobación del proveedor ha fallado: {reason}{detail}',
   docAdapterInvalidCommand: 'El comando del hook de {name} no ha pasado la validación: {cmd}',
   docRedactionSelfTestFailed: 'La autocomprobación de anonimización no ha eliminado los secretos o rutas de prueba',
   installerDaemonStartFailed: 'el servicio no ha arrancado; revisa {log}',
@@ -819,7 +822,7 @@ Tú pides. El agente trabaja. FuckPilot los putea por ti.
   fuckpilot slang <region>     jerga en español (auto | neutral | MX | AR | CO | CL)
   fuckpilot privacy [mode]     standard, o strict (no sale código del equipo)
   fuckpilot mode [mode]        modo de juez: every_turn | smart | suspicious
-  fuckpilot sent               texto exacto de la última petición a DeepSeek
+  fuckpilot sent               texto de la última petición al modelo
   fuckpilot extension          abre la página de extensiones y la carpeta de la extensión
   fuckpilot on | off           activar / pausar
   fuckpilot anger [on|off|reset|status]  modo de ira progresiva, reinicio y estado

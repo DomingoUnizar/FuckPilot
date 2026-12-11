@@ -37,7 +37,7 @@
       "type": "string",
       "pattern": "^[a-z0-9][a-z0-9._-]{0,63}$"
     },
-    "sessionId": { "type": "string", "minLength": 1, "maxLength": 120 },
+    "sessionId": { "type": "string", "pattern": "\\S", "minLength": 1, "maxLength": 120 },
     "sessionEnvelope": {
       "type": "object",
       "additionalProperties": false,
@@ -61,14 +61,14 @@
           "minItems": 1,
           "maxItems": 20,
           "uniqueItems": true,
-          "items": { "type": "string", "minLength": 1, "maxLength": 120 }
+          "items": { "type": "string", "pattern": "\\S", "minLength": 1, "maxLength": 120 }
         },
         "delivered": { "type": "boolean", "default": true },
         "via": { "type": "string", "maxLength": 40 },
         "error": { "type": "string", "maxLength": 300 }
       }
     },
-    "text": { "type": "string", "minLength": 1, "maxLength": 20000 },
+    "text": { "type": "string", "pattern": "\\S", "minLength": 1, "maxLength": 20000 },
     "jsonInput": {
       "type": ["string", "object", "array", "number", "boolean", "null"]
     },
@@ -103,7 +103,7 @@
       "required": ["kind", "name"],
       "properties": {
         "kind": { "const": "tool" },
-        "name": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "name": { "type": "string", "pattern": "\\S", "minLength": 1, "maxLength": 80 },
         "id": { "type": "string", "maxLength": 160 },
         "ts": { "type": "integer", "minimum": 0 },
         "input": { "$ref": "#/$defs/jsonInput" },
@@ -127,6 +127,71 @@
           "enum": ["workspace_initializing", "workspace_ready", "quota_exhausted", "quota_restored"]
         },
         "ts": { "type": "integer", "minimum": 0 }
+      }
+    },
+    "blocker": {
+      "type": "object",
+      "required": ["kind", "operation"],
+      "properties": { "kind": { "type": "string" }, "operation": { "type": "string" } }
+    },
+    "turnResult": {
+      "type": "object",
+      "required": ["schema", "ok", "action", "message", "reason", "recordId"],
+      "properties": {
+        "schema": { "const": "fuckpilot.adapter.v1" },
+        "ok": { "const": true },
+        "action": { "enum": ["pass", "roast"] },
+        "message": { "type": "string" },
+        "reason": { "type": "string" },
+        "recordId": { "type": ["string", "null"] },
+        "blocker": { "$ref": "#/$defs/blocker" },
+        "guidance": { "type": "string" },
+        "feedback": {
+          "type": "object",
+          "required": ["mode", "pending"],
+          "properties": { "mode": { "const": "queue" }, "pending": { "type": "integer", "minimum": 1 } }
+        }
+      }
+    },
+    "feedbackItem": {
+      "type": "object",
+      "required": ["id", "text", "recordId", "lang", "createdAt"],
+      "properties": {
+        "id": { "type": "string" },
+        "text": { "type": "string" },
+        "recordId": { "type": ["string", "null"] },
+        "lang": { "type": "string" },
+        "createdAt": { "type": "integer" }
+      }
+    },
+    "sessionResult": {
+      "type": "object",
+      "required": ["schema", "ok", "adapter", "sessionId", "stopped", "stoppedAt"],
+      "properties": {
+        "schema": { "const": "fuckpilot.adapter.v1" },
+        "ok": { "const": true },
+        "adapter": { "$ref": "#/$defs/adapterId" },
+        "sessionId": { "$ref": "#/$defs/sessionId" },
+        "stopped": { "type": "boolean" },
+        "stoppedAt": { "type": ["integer", "null"] },
+        "discarded": { "type": "integer", "minimum": 0 },
+        "present": { "type": "boolean" },
+        "items": { "type": "array", "items": { "$ref": "#/$defs/feedbackItem" } },
+        "feedback": { "type": "array", "items": { "$ref": "#/$defs/feedbackItem" } },
+        "blockers": { "type": "array", "items": { "$ref": "#/$defs/blocker" } }
+      }
+    },
+    "pollResult": { "allOf": [{ "$ref": "#/$defs/sessionResult" }, { "required": ["items"] }] },
+    "sessionStatus": { "allOf": [{ "$ref": "#/$defs/sessionResult" }, { "required": ["present", "feedback", "blockers"] }] },
+    "sessionControlResult": { "allOf": [{ "$ref": "#/$defs/sessionResult" }, { "required": ["discarded"] }] },
+    "ackResult": {
+      "type": "object",
+      "required": ["schema", "ok", "acknowledged", "missing"],
+      "properties": {
+        "schema": { "const": "fuckpilot.adapter.v1" },
+        "ok": { "const": true },
+        "acknowledged": { "type": "array", "items": { "type": "string" } },
+        "missing": { "type": "array", "items": { "type": "string" } }
       }
     },
     "supportLevel": { "enum": ["full", "listen-only", "experimental"] },

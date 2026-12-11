@@ -2,13 +2,13 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fpPaths, PACKAGE_ROOT } from './paths.mjs';
 import { readJSON } from './util.mjs';
-import { DEFAULT_CONFIG, migrateConfig, getApiKey, loadConfig } from './config.mjs';
+import { DEFAULT_CONFIG, migrateConfig, getApiKey, loadConfig, availableProviders } from './config.mjs';
 import { resolveUiLocale } from './i18n/index.mjs';
 import { createCliT } from './i18n/cli.mjs';
 import { daemonInfo, ping } from './installer.mjs';
 import { HOOK_ADAPTERS, WEB_ADAPTERS } from './adapters/index.mjs';
 import { defaultScriptPath, isOurCommand, isValidNodeCommand, readConfigJSON } from './adapters/common.mjs';
-import { verifyKey } from './deepseek.mjs';
+import { probeProvider } from './model-client.mjs';
 import { detectSystemTts } from './tts.mjs';
 import { listInstalledPersonas } from './workshop.mjs';
 import { scrub } from './privacy.mjs';
@@ -159,19 +159,22 @@ export async function runDoctor({ verifyRemote = false, locale = null } = {}) {
 
   const keyInfo = getApiKey();
   const keyPresent = Boolean(keyInfo.key);
-  if (!keyPresent) {
+  const [route] = availableProviders(cfg);
+  if (!route) {
     issues.push({
       severity: 'warning',
-      code: 'missing_api_key',
-      message: t('docMissingApiKey'),
+      code: cfg.provider === 'deepseek' && !keyPresent ? 'missing_api_key' : 'provider_not_ready',
+      message: cfg.provider === 'deepseek' && !keyPresent
+        ? t('docMissingApiKey')
+        : t('docInvalidApiKey', { reason: cfg.provider, detail: ' (' + (!cfg.baseUrl ? 'URL' : !cfg.model ? 'model' : 'API key') + ')' }),
     });
   } else if (verifyRemote) {
-    const res = await verifyKey({ apiKey: keyInfo.key, baseUrl: cfg.baseUrl, model: cfg.model });
-    if (!res.ok) {
+    const res = await probeProvider(route);
+    if (!res.ready) {
       issues.push({
-        severity: 'error',
-        code: 'invalid_api_key',
-        message: t('docInvalidApiKey', { reason: res.reason, detail: res.error ? ` (${res.error})` : '' }),
+        severity: res.ok ? 'warning' : 'error',
+        code: res.code === 'invalid_key' ? 'invalid_api_key' : 'provider_not_ready',
+        message: t('docInvalidApiKey', { reason: res.reason || res.code, detail: ` (${route.provider})` }),
       });
     }
   }
@@ -309,6 +312,7 @@ export async function runDoctor({ verifyRemote = false, locale = null } = {}) {
     bundledRuntime,
     daemon,
     keyPresent,
+    configured: Boolean(route),
     configVersion,
     tts,
     workshop,

@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fpPaths, DASHBOARD_DIR, EXTENSION_DIR } from '../paths.mjs';
-import { loadConfig, getApiKey, getTtsApiKey, maskKey, detectKeys, providerStatuses } from '../config.mjs';
+import { loadConfig, getApiKey, getTtsApiKey, maskKey, detectKeys, providerStatuses, availableProviders } from '../config.mjs';
 import { readState, readRecords, getRecordsRevision, computeStats, computeDailyReport } from '../store.mjs';
 import { adapterStatus } from '../adapters/index.mjs';
 import { FIRE_LEVELS, LANGUAGES, CRIMES, allPersonas } from '../catalog.mjs';
@@ -164,7 +164,8 @@ export function publicState({ ttsStatus = null, locale = null } = {}) {
   const key = getApiKey();
   const modelProviders = providerStatuses(config);
   const activeProvider = modelProviders.find((provider) => provider.id === config.provider);
-  const configured = Boolean(activeProvider?.model) && (!activeProvider?.keyRequired || Boolean(key.key));
+  const [route] = availableProviders(config);
+  const configured = Boolean(route);
   const ttsKey = getTtsApiKey();
   const sysTts = detectSystemTts();
   const today = state.daily[todayDate] || { calls: 0, costUSD: 0, roasts: 0, passes: 0, inputTokens: 0, outputTokens: 0 };
@@ -213,7 +214,7 @@ export function publicState({ ttsStatus = null, locale = null } = {}) {
     budget: { today, dailyCallLimit: config.dailyCallLimit, dailyBudgetUSD: config.dailyBudgetUSD, dailyTokenLimit: config.dailyTokenLimit },
     adapters,
     sessions,
-    judgeBlocker: activeJudgeQuota(state, judgeQuotaKey(config, key.key)),
+    judgeBlocker: route ? activeJudgeQuota(state, judgeQuotaKey(route, route.apiKey)) : null,
     recent,
     counters: Object.fromEntries(Object.entries(state.counters).filter(([k]) => k !== 'webSeen')),
     catalog: catalog(),
@@ -229,9 +230,17 @@ export function exportSnapshot(outDir, { redact = false, dashboardDir = DASHBOAR
   fs.mkdirSync(outDir, { recursive: true });
   fs.cpSync(dashboardDir, outDir, { recursive: true });
   const st = publicState();
-  st.key = { present: st.key.present, source: st.key.present ? 'set' : 'none', masked: '', detected: [] };
+  const publicKey = ({ present, required, configured }) => ({ present, required, configured, source: present ? 'set' : 'none', masked: '', detected: [] });
+  st.key = publicKey(st.key);
+  for (const provider of st.modelProviders) provider.key = publicKey(provider.key);
   st.snapshot = { generatedAt: Date.now(), redacted: redact };
   if (redact) {
+    for (const provider of st.modelProviders) provider.baseUrl = '';
+    for (const profile of Object.values(st.config.providers)) profile.baseUrl = '';
+    st.config.baseUrl = '';
+    delete st.config.installedRuntime;
+    delete st.config.desktopExecutable;
+    delete st.counters.lastError;
     st.recent = st.recent.map(({ request, claim, evidence, cwd, sessionId, ...r }) => ({
       ...r,
       request: '',

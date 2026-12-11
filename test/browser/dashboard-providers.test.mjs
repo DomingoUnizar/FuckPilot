@@ -32,7 +32,7 @@ await new Promise((resolve) => provider.listen(0, '127.0.0.1', resolve));
 const baseUrl = `http://127.0.0.1:${provider.address().port}/v1`;
 const apiKey = ['sk', 'dashboardbrowserfakekey'].join('-');
 const { saveConfig, saveProviderApiKey, loadConfig, getProviderApiKey } = await import('../../src/config.mjs');
-saveConfig({ provider: 'deepseek', uiLanguage: 'en', port: 23978, providers: { deepseek: { baseUrl, model: 'deepseek-flash' } } });
+saveConfig({ provider: 'deepseek', uiLanguage: 'en', port: 23978, providers: { deepseek: { baseUrl, model: 'deepseek-flash' }, lmstudio: { baseUrl, model: 'local-test' } } });
 saveProviderApiKey('deepseek', ['sk', 'initialdashboardfakekey'].join('-'));
 const { startServer } = await import('../../src/daemon/server.mjs');
 const daemon = await startServer({ quiet: true });

@@ -195,6 +195,15 @@ function applyTabVisibility() {
     btn.setAttribute('aria-selected', String(active));
     btn.tabIndex = active ? 0 : -1;
   }
+  const tabs = $('#workspace-tabs');
+  const current = tabs.querySelector('[aria-selected="true"]');
+  if (current && tabs.scrollWidth > tabs.clientWidth) {
+    const bounds = tabs.getBoundingClientRect();
+    const active = current.getBoundingClientRect();
+    if (active.left < bounds.left || active.right > bounds.right) {
+      tabs.scrollLeft += (active.left + active.right - bounds.left - bounds.right) / 2;
+    }
+  }
   for (const sec of document.querySelectorAll('section[data-tab]')) {
     const visible = isTabVisible(sec.dataset.tab);
     sec.classList.toggle('is-tab-hidden', !visible);
@@ -237,11 +246,13 @@ async function api(path, body) {
   });
   if (!res.ok) {
     let msg = `HTTP ${res.status}`;
+    let code;
     try {
       const errJson = await res.json();
       if (errJson?.error) msg = errJson.error;
+      code = errJson?.code;
     } catch {}
-    throw new Error(msg);
+    throw Object.assign(new Error(msg), { code });
   }
   return res.json();
 }
@@ -365,8 +376,8 @@ function render(opts = {}) {
   renderBoard(ctx);
   renderLog(ctx);
   renderAgents(ctx);
-  renderProviderSetup(ctx);
-  renderAmmo(ctx);
+  if (!$('#provider-setup')?.contains(document.activeElement)) renderProviderSetup(ctx);
+  if (!$('#adv')?.contains(document.activeElement)) renderAmmo(ctx);
   renderEcosystem(ctx);
   renderDesktopApp(ctx);
   applyTabVisibility();
@@ -435,7 +446,7 @@ async function triggerQuickRoast() {
   if (!(store.state.key?.configured ?? store.state.key?.present) && !store.state.sessions?.[0]?.blockers?.length) {
     const localNeedsModel = store.state.key?.required === false;
     toast(t(localNeedsModel ? 'providerModelRequired' : 'quickRoastNeedKey'), 'err');
-    navigateTo(localNeedsModel ? 'ecosystem' : 'overview', localNeedsModel ? '#provider-model' : '#key', { focus: true });
+    navigateTo('ecosystem', localNeedsModel ? '#provider-model' : '#provider-api-key', { focus: true });
     return;
   }
   store.quickRoastBusy = true;
@@ -939,6 +950,7 @@ function bindControls() {
       try {
         const parsed = JSON.parse(String(reader.result || '{}'));
         const r = await api('/api/backup/import', { bundle: parsed, merge: true });
+        Object.assign(store, { providerDraft: null, providerModels: [], providerProbe: null, providerError: '', preview: null });
         store.ecoBackupStatus = i18n.t('ecoBackupImportOk', { p: r.personasInstalled?.length || 0, m: r.pinnedCount || 0 });
         toast(store.ecoBackupStatus, 'ok');
         await load();

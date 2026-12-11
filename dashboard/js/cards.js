@@ -58,7 +58,7 @@ export function renderDesktopOnboarding(ctx) {
   if (!available) return;
 
   const state = store.state;
-  const step1Done = Boolean(state.key?.present);
+  const step1Done = Boolean(state.key?.configured ?? state.key?.present);
   const wired = (state.adapters || []).filter((a) => a.kind !== 'browser' && a.installed);
   const seenWeb = (state.adapters || []).some((a) => a.kind === 'browser' && a.lastSeen);
   const step2Done = wired.length > 0 || seenWeb;
@@ -88,7 +88,7 @@ export function renderDesktopOnboarding(ctx) {
           <span>${esc(t('dtStep1Title'))}</span>
           <span class="tag ${step1Done ? 'pass' : 'grey'}">${esc(step1Done ? t('dtKeyReady') : t('dtKeyNeed'))}</span>
         </div>
-        ${step1Done ? '' : `<div class="desktop-step-body"><span>${esc(t('setupText'))}</span><button id="dt-go-key" class="btn small" type="button">${esc(t('dtGoKey'))}</button></div>`}
+        ${step1Done ? '' : `<div class="desktop-step-body"><span>${esc(t('providerChoose'))}</span><button id="dt-go-key" class="btn small" type="button">${esc(t('dtGoKey'))}</button></div>`}
       </li>
       <li class="${step2Done ? 'is-done' : ''}">
         <div class="desktop-step-head">
@@ -127,14 +127,14 @@ export function renderDesktopOnboarding(ctx) {
     try { await desktop.rescanAgents(); } finally { await load(); }
   };
   const goKey = $('#dt-go-key');
-  if (goKey) goKey.onclick = () => navigateTo('overview', '#key', { focus: true });
+  if (goKey) goKey.onclick = () => navigateTo('ecosystem', '#provider-id', { focus: true });
   const goAgents = $('#dt-go-agents');
   if (goAgents) goAgents.onclick = () => navigateTo('ecosystem', '#agents-card');
   const tryRoast = $('#dt-try-roast');
   if (tryRoast) tryRoast.onclick = () => {
     navigateTo('overview', '#main-card');
-    if (store.state?.key?.present) tryOne(ctx);
-    else $('#key')?.focus();
+    if (step1Done) tryOne(ctx);
+    else navigateTo('ecosystem', '#provider-id', { focus: true });
   };
   const goVoice = $('#dt-go-voice');
   if (goVoice) goVoice.onclick = () => navigateTo('voice', '#voice-card', { focusSelector: '#voice-input' });
@@ -281,7 +281,7 @@ export async function tryOne(ctx) {
   b.textContent = i18n.t('trying');
   try {
     const r = await api('/api/preview', { lang: store.lang });
-    store.preview = r.ok ? { text: r.verdict?.roast || r.message } : { text: `✗ ${r.reason}${r.error ? `: ${r.error}` : ''}` };
+    store.preview = r.ok ? { text: r.verdict?.roast || r.message || i18n.t('quickRoastNothing') } : { text: `✗ ${r.reason}${r.error ? `: ${r.error}` : ''}` };
   } catch (err) {
     store.preview = { text: `✗ ${err.message}` };
   }
@@ -336,7 +336,11 @@ export function renderMain(ctx, flash) {
   }
 
   const setup = $('#setup');
-  const needKey = LIVE && !state.key.present && state.key.required !== false;
+  const configured = state.key.configured ?? state.key.present;
+  const choose = $('#choose-provider');
+  choose.hidden = !LIVE || configured;
+  choose.onclick = () => navigateTo('ecosystem', '#provider-id', { focus: true });
+  const needKey = LIVE && !configured && (!c.provider || c.provider === 'deepseek') && !state.key.present;
   setup.hidden = !needKey;
   const found = needKey ? state.key.detected || [] : [];
   $('#detected').innerHTML = found
@@ -757,7 +761,7 @@ export function renderVoice(ctx) {
     learnBtn.disabled = true;
     learnBtn.textContent = t('voiceLearning');
     try {
-      await api('/api/voice/learn', { samples, useLLM: Boolean(state.key?.present), activate: true });
+      await api('/api/voice/learn', { samples, useLLM: Boolean(state.key?.configured ?? state.key?.present), activate: true });
       store.voiceEditing = false;
       store.voiceDraft = '';
       store.voiceCandidates = [];
@@ -1801,7 +1805,7 @@ export function renderAmmo(ctx) {
       <span>${esc(t('keyRow'))}</span><span class="mono">${esc(state.key.present ? state.key.masked || '••••' : state.key.required === false ? t('providerNoKeyNeeded') : t('keyMissing'))} ${LIVE && state.key.present ? `<button id="key-replace" class="link-btn" type="button">${esc(t('replace'))}</button>` : ''}</span>
       <span>${esc(t('calls'))}</span><span>${esc(formatNumber(b.today.calls || 0))} / ${esc(formatNumber(b.dailyCallLimit))}</span>
       <span>${esc(t('spend'))}</span><span>${esc(formatUSD(b.today.costUSD || 0))} / ${esc(formatUSD(b.dailyBudgetUSD))}</span>
-      <span>${esc(t('tokens'))}</span><span>${esc(formatNumber((b.today.inputTokens || 0) + (b.today.outputTokens || 0)))} / ${esc(formatNumber(b.dailyTokenLimit || state.config.dailyTokenLimit || 0))}</span>
+      <span>${esc(t('tokens'))}</span><span>${esc(formatNumber((b.today.inputTokens || 0) + (b.today.outputTokens || 0)))} / ${esc(b.dailyTokenLimit === 0 ? '∞' : formatNumber(b.dailyTokenLimit ?? state.config.dailyTokenLimit ?? 0))}</span>
       ${state.counters?.lastError ? `<span>${esc(t('lastError'))}</span><span>${esc(ago(state.counters.lastError.at))} · ${esc(state.counters.lastError.message)}</span>` : ''}
       <span>${esc(t('privacy'))}</span><span><select id="privacy" ${LIVE ? '' : 'disabled'}><option value="standard" ${state.config.privacy !== 'strict' ? 'selected' : ''}>${esc(t('privacyStandard'))}</option><option value="strict" ${state.config.privacy === 'strict' ? 'selected' : ''}>${esc(t('privacyStrict'))}</option></select></span>
     </div>
@@ -1810,9 +1814,7 @@ export function renderAmmo(ctx) {
     ${LIVE ? `<button id="sent-toggle" class="link-btn" type="button">${esc(store.sentText == null ? t('sentShow') : t('sentHide'))}</button>${store.sentText == null ? '' : `<pre class="sent">${esc(store.sentText)}</pre>`}` : ''}`;
   const rep = $('#key-replace');
   if (rep) rep.onclick = () => {
-    state.key.present = false;
-    renderMain(ctx);
-    navigateTo('overview', '#key', { focus: true });
+    navigateTo('ecosystem', '#provider-api-key', { focus: true });
   };
   const pv = $('#privacy');
   if (pv) pv.onchange = () => save({ privacy: pv.value });

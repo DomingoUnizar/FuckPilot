@@ -2,7 +2,7 @@
 
 Status: **implemented for generic API adapters**. A transport implementation does not, by itself, make a host agent fully supported.
 
-The daemon listens on `127.0.0.1` only. Every request requires the existing `x-fuckpilot-token` header. The token is created locally by FuckPilot; desktop and SDK clients read it through the local connection-info flow. Never place it in source code, logs, or a public web application.
+The daemon listens on `127.0.0.1` only. Every request requires the existing `x-fuckpilot-token` header. The daemon writes its actual port and token to `daemon.json` under `FUCKPILOT_HOME` (default `~/.fuckpilot`). Supply both to the SDK. Port 2333 is the default and may be occupied. Never place it in source code, logs, or a public web application.
 
 - Schema identifier: `fuckpilot.adapter.v1`
 - Machine-readable schema: [`schema/adapter-v1.schema.json`](../../schema/adapter-v1.schema.json)
@@ -43,7 +43,7 @@ The four item families are `user`, `assistant`/`system`, `tool`, and `runtime`. 
 - `sync`: the response contains `message` when the verdict is `roast`. The host delivers that exact message as a user-role instruction.
 - `queue`: a roast is placed in the session queue; the host polls and acknowledges it. Queue mode is recommended for unattended adapters.
 
-Responses use a small stable surface: `action`, `message`, `reason`, `recordId`, and, when applicable, `blocker` and `guidance`. Internal prompt and case-file fields are not exposed. Reusing a `turnId` for an already processed turn does not create another roast; a client that lost the original response can recover a queued roast by polling.
+Responses use a small stable surface: `action`, `message`, `reason`, `recordId`, and, when applicable, `blocker` and `guidance`. Internal prompt and case-file fields are not exposed. The last 800 deduplication entries across sessions are retained locally. A supplied `turnId` identifies the turn within an adapter and session even for forced turns. Keep the same ID on retries. Within this window a processed turn cannot create another roast, and a client that lost the original response can recover a queued roast by polling.
 
 ## Reliable feedback
 
@@ -61,7 +61,7 @@ Responses use a small stable surface: `action`, `message`, `reason`, `recordId`,
 
 Returns `items`, `stopped`, and `stoppedAt`. Each item has an opaque `id`, `text`, `recordId`, `lang`, and `createdAt`. Polling does **not** remove feedback. Delivery is at least once: a host may see the same item again until it acknowledges it, so it must deduplicate by `id`.
 
-Feedback expires after six hours. No feedback is returned while the session is stopped or has an objective execution blocker. In the latter case the host must resolve the blocker through its native runtime; it must not keep polling as a substitute for fixing the agent.
+Poll returns up to 20 items. Feedback expires after six hours. An explicit stop or a confirmed execution blocker discards stale feedback. No feedback is returned while the session is stopped or has an objective execution blocker. In the latter case the host must resolve the blocker through its native runtime; it must not keep polling as a substitute for fixing the agent.
 
 ### Acknowledge terminal delivery
 
@@ -109,5 +109,7 @@ A stopped session remains stopped after a new host turn. Only explicit resume re
 | `experimental` | Discovery, installation, parsing, or contracts may work, but the required real-host loop has not been verified. |
 
 A `full` declaration must include evidence for `listen`, `roast`, `feedback`, and `safeStop`. Each entry requires `status: verified`, `kind: host-e2e`, a timestamp, and a link to the verification record. Unit tests, mocks, screenshots of a settings page, or a successful HTTP call are useful contract evidence but are **not** host-level proof. `validateSupportDeclaration()` in `src/adapter-protocol.mjs` rejects unsupported declarations.
+
+The schema root validates turn requests. Its `$defs` include `sessionEnvelope`, `ackEnvelope`, `turnResult`, `pollResult`, `ackResult`, `sessionStatus`, and `sessionControlResult`.
 
 The protocol itself does not grant permission to control a host. Install only through documented host extension points, preserve existing user configuration, and surface any required platform authorization to the user.

@@ -1,4 +1,4 @@
-// One DeepSeek call that both decides whether the agent screwed up and, if so, writes the roast.
+// One model call that both decides whether the agent screwed up and, if so, writes the roast.
 // A roast is sent back once for a rewrite when it is in the wrong language (any persona) or, for the
 // rage personas, when it fails the human check (src/tone.mjs). The verdict itself is never re-decided,
 // and a rewrite that slips into another language is thrown away.
@@ -133,17 +133,19 @@ function recordSent({ config, payloads, label }) {
     const head = [
       `# FuckPilot · the last thing sent to the ${destination}`,
       `# ${new Date().toLocaleString()} · ${config.baseUrl} · model ${config.model}${label ? ` · ${label}` : ''}`,
-      '# Also sent each time: the persona prompt 破甲提示词.md (public, in the FuckPilot repo). Nothing else.',
+      '# The system prompt, persona and enabled voice settings are not included in this view.',
       '',
     ];
-    const body = payloads.map((p, i) => (payloads.length > 1 ? `# ---- call ${i + 1} ----\n${p}` : p)).join('\n\n');
+    const body = payloads.map(({ user, route }, i) => payloads.length > 1
+      ? `# ---- call ${i + 1} · ${providerInfo(route.provider).label} · ${route.baseUrl} · ${route.model} ----\n${user}`
+      : user).join('\n\n');
     writeFileAtomic(fpPaths().lastSent, `${head.join('\n')}\n${body}\n`);
   } catch {
     // never let bookkeeping break a hook
   }
 }
 
-export async function judge({ config, apiKey, providerCandidates = null, caseFile, fireLevel, effectiveFireLevel, lengthPreference = 'medium', forced = false, chase = 0, priorCrimes = [], lang = 'zh-CN', slang, anger = null, label = '', agentName = '', fetchImpl, timeoutMs, canContinue }) {
+export async function judge({ config, apiKey, providerCandidates = null, budget, caseFile, fireLevel, effectiveFireLevel, lengthPreference = 'medium', forced = false, chase = 0, priorCrimes = [], lang = 'zh-CN', slang, anger = null, label = '', agentName = '', fetchImpl, timeoutMs, canContinue }) {
   const level = effectiveFireLevel || fireLevel || config.fireLevel;
   const resolvedSlang = slang || ((lang === 'es' || lang === 'es-ES' || lang === 'es-419') ? resolveSpanish(config, { text: caseFile }).slang : 'neutral');
   const system = buildSystemPrompt(config, { fireLevel: level, lang, slang: resolvedSlang, anger, agentName: agentName || label });
@@ -151,7 +153,6 @@ export async function judge({ config, apiKey, providerCandidates = null, caseFil
   const payloads = [];
   const maxTokens = chase > 0 || lengthPreference === 'long' ? 780 : 550;
   const ask = (user, retries) => {
-    payloads.push(user);
     const candidates = providerCandidates?.length ? providerCandidates : [{
       provider: config.provider || 'deepseek', apiKey, baseUrl: config.baseUrl, model: config.model,
       profile: config.providers?.[config.provider || 'deepseek'],
@@ -160,6 +161,11 @@ export async function judge({ config, apiKey, providerCandidates = null, caseFil
     return chatJSON({
       ...primary,
       fallbackProviders,
+      budget,
+      onRequest: (route) => {
+        usedRoute = route;
+        payloads.push({ user, route });
+      },
       system,
       user,
       // loose and emotional, but still coherent and on the facts (the facts come from the case file)
@@ -182,8 +188,10 @@ export async function judge({ config, apiKey, providerCandidates = null, caseFil
   };
   try {
     const res = await ask(caseFile, 1);
-    usedRoute = { provider: res.provider, baseUrl: res.baseUrl, model: res.model };
     captureRoute(res, 'initial');
+    if (!/^(pass|roast)$/i.test(String(res.data?.verdict || '').trim()) && !res.data?.roast) {
+      throw Object.assign(new Error('Model returned no verdict'), { code: 'invalid_response' });
+    }
     let verdict = normalizeVerdict(res.data, opts);
     let usage = res.usage;
     let costUSD = res.costUSD || 0;
@@ -213,7 +221,6 @@ export async function judge({ config, apiKey, providerCandidates = null, caseFil
       try {
         calls++;
         const res2 = await ask(`${caseFile}\n\n${rewriteNote(verdict, problems, { rage: rage && !!tone?.soft, lang, slang: resolvedSlang, header })}`, 0);
-        usedRoute = { provider: res2.provider, baseUrl: res2.baseUrl, model: res2.model };
         captureRoute(res2, 'rewrite');
         calls += attemptedCalls(res2) - 1;
         usage = addUsage(usage, res2.usage);
@@ -250,6 +257,6 @@ export async function judge({ config, apiKey, providerCandidates = null, caseFil
       latencyMs: Date.now() - started, model: res.model, provider: res.provider || config.provider || 'deepseek',
     };
   } finally {
-    recordSent({ config: { ...config, ...usedRoute }, payloads, label });
+    if (payloads.length) recordSent({ config: { ...config, ...usedRoute }, payloads, label });
   }
 }

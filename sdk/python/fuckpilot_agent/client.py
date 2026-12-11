@@ -1,6 +1,7 @@
 """Loopback-only, zero-runtime-dependency FuckPilot protocol client."""
 
 import json
+import math
 import re
 import socket
 import threading
@@ -8,6 +9,7 @@ import urllib.error
 import urllib.parse
 import urllib.request
 import uuid
+import weakref
 from typing import Any, Callable, Dict, Mapping, Optional, Sequence
 
 ADAPTER_PROTOCOL = "fuckpilot.adapter.v1"
@@ -111,13 +113,13 @@ class FeedbackLoop:
 class FuckPilotClient:
     """Synchronous protocol client with an optional background automatic feedback loop."""
 
-    __slots__ = ("base_url", "adapter", "session_id", "agent_name", "timeout", "__token", "_opener")
+    __slots__ = ("_base_url", "adapter", "session_id", "agent_name", "timeout", "__token", "_opener", "_loops")
 
     def __init__(
         self,
         *,
         token: str,
-        base_url: str = "http://127.0.0.1:3333",
+        base_url: str = "http://127.0.0.1:2333",
         adapter: Optional[str] = None,
         session_id: Optional[str] = None,
         agent_name: Optional[str] = None,
@@ -130,15 +132,32 @@ class FuckPilotClient:
             timeout_value = float(timeout)
         except (TypeError, ValueError) as exc:
             raise FuckPilotError("timeout must be a positive number", code="invalid_timeout") from exc
-        if timeout_value <= 0:
+        if not math.isfinite(timeout_value) or timeout_value <= 0:
             raise FuckPilotError("timeout must be a positive number", code="invalid_timeout")
-        self.base_url = _base_url(base_url)
+        self._base_url = _base_url(base_url)
+        self._loops: weakref.WeakSet[FeedbackLoop] = weakref.WeakSet()
         self.__token = token
         self.adapter = adapter
         self.session_id = session_id
         self.agent_name = agent_name
         self.timeout = timeout_value
         self._opener = opener or urllib.request.build_opener(urllib.request.ProxyHandler({}), _NoRedirect())
+
+    @property
+    def base_url(self) -> str:
+        return self._base_url
+
+    def __enter__(self) -> "FuckPilotClient":
+        return self
+
+    def __exit__(self, exc_type: Any, exc: Any, traceback: Any) -> None:
+        """Stop local pollers without changing the daemon's session state."""
+        loops = list(self._loops)
+        for loop in loops:
+            loop.stop()
+        for loop in loops:
+            if loop._thread is not None and loop._thread is not threading.current_thread():
+                loop._thread.join(self.timeout)
 
     def __repr__(self) -> str:
         return "FuckPilotClient(base_url={!r}, adapter={!r}, session_id={!r})".format(
@@ -167,7 +186,10 @@ class FuckPilotClient:
         timeout_value = self.timeout if timeout is None else float(timeout)
         try:
             with self._opener.open(request, timeout=timeout_value) as response:
-                return _json_response(response, int(getattr(response, "status", 200)))
+                data = _json_response(response, int(getattr(response, "status", 200)))
+                if data.get("schema") != ADAPTER_PROTOCOL or data.get("ok") is not True:
+                    raise FuckPilotError("Unexpected daemon response", code="invalid_response")
+                return data
         except urllib.error.HTTPError as exc:
             try:
                 data = _json_response(exc, exc.code)
@@ -203,8 +225,8 @@ class FuckPilotClient:
         envelope: Optional[Mapping[str, Any]] = None,
     ) -> Dict[str, str]:
         data = envelope or {}
-        adapter_value = adapter or data.get("adapter") or self.adapter
-        session_value = session_id or data.get("sessionId") or self.session_id
+        adapter_value = adapter if adapter is not None else data.get("adapter", self.adapter)
+        session_value = session_id if session_id is not None else data.get("sessionId", self.session_id)
         if not isinstance(adapter_value, str) or not _ADAPTER_ID.fullmatch(adapter_value):
             raise FuckPilotError("A valid adapter ID is required", code="invalid_adapter")
         if not isinstance(session_value, str) or not session_value.strip() or len(session_value) > 120:
@@ -222,6 +244,8 @@ class FuckPilotClient:
         session_id: Optional[str] = None,
     ) -> Dict[str, Any]:
         body = dict(envelope or {})
+        if body.get("schema", ADAPTER_PROTOCOL) != ADAPTER_PROTOCOL:
+            raise FuckPilotError("Unsupported protocol version", code="unsupported_protocol_version")
         body.update(self._session(adapter=adapter, session_id=session_id, envelope=body))
         body["turnId"] = body.get("turnId") or str(uuid.uuid4())
         body["delivery"] = body.get("delivery") or "queue"
@@ -278,7 +302,10 @@ class FuckPilotClient:
             result = self.poll_feedback(adapter=identity["adapter"], session_id=identity["sessionId"])
             if result.get("stopped"):
                 return {"reason": "session_stopped", "delivered": delivered_count}
-            for item in result.get("items") or []:
+            items = result.get("items") or []
+            if items:
+                # The host can stop the session inside deliver(). Discard stale batches.
+                item = items[0]
                 if stopped.is_set():
                     break
                 try:
@@ -291,6 +318,8 @@ class FuckPilotClient:
                         session_id=identity["sessionId"],
                     )
                     delivered_count += 1
+                    if len(items) > 1:
+                        continue
                 except Exception as exc:
                     if stopped.is_set():
                         return {"reason": "aborted", "delivered": delivered_count}
@@ -307,7 +336,10 @@ class FuckPilotClient:
     ) -> FeedbackLoop:
         """Start run_feedback_loop in a daemon thread and return a stoppable handle."""
         stop_event = options.pop("stop_event", None) or threading.Event()
+        identity = self._session(adapter=options.get("adapter"), session_id=options.get("session_id"))
+        options.update(adapter=identity["adapter"], session_id=identity["sessionId"])
         handle = FeedbackLoop(stop_event)
+        self._loops.add(handle)
         return handle._start(lambda: self.run_feedback_loop(deliver, stop_event=stop_event, **options))
 
 

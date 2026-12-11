@@ -178,7 +178,9 @@ test('NSIS installer and electron-builder.yml configure zh, en, and es languages
   assert.match(nsh, /\$LANGUAGE == 3082/);
   assert.match(nsh, /\$LANGUAGE == 2058/);
   assert.match(nsh, /Haz clic en «Sí»/);
-  assert.match(nsh, /Delete user config, DeepSeek API key, and history/);
+  assert.match(nsh, /Delete user config, all provider API keys, and history/);
+  assert.match(nsh, /所有服务的 API 密钥/);
+  assert.match(nsh, /las claves de API de todos los proveedores/);
 });
 
 test('extension manifest and _locales/{en,zh_CN,es,es_419}/messages.json are valid and complete', () => {

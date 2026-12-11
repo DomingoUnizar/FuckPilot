@@ -1,6 +1,6 @@
 // The brain: agent turn in, roast (or silence) out. Used by hooks, the daemon and the CLI.
 import path from 'node:path';
-import { loadConfig, getProviderApiKey } from './config.mjs';
+import { loadConfig, availableProviders } from './config.mjs';
 import { parseTranscript } from './transcripts.mjs';
 import { buildEvidence, renderCaseFile } from './evidence.mjs';
 import { judge } from './judge.mjs';
@@ -9,14 +9,14 @@ import { resolveLanguage } from './lang.mjs';
 import { resolveSpanish, resolveUiLocale } from './i18n/index.mjs';
 import { blockedResult, checkBlockers, githubAuthHint } from './blockers.mjs';
 import { optedOut, scrub } from './privacy.mjs';
-import { activeJudgeQuota, checkGuards, judgeQuotaKey, pauseJudgeQuota, reconcileFailedCall, reserveCall, settleCall } from './guard.mjs';
+import { activeJudgeQuota, checkGuards, judgeQuotaKey, pauseJudgeQuota, modelBudget, reserveCall, settleCall } from './guard.mjs';
 import { updateState, appendRecord, readRecords, readState, agentKey } from './store.mjs';
 import { ADAPTER_NAMES, CRIMES, codexAgentName } from './catalog.mjs';
 import { sha1, newId, oneLine, appendLog, localDate } from './util.mjs';
 import { fpPaths } from './paths.mjs';
 import { projectTurnAnger, angerToFireLevel } from './anger.mjs';
+import { FEEDBACK_MAX_AGE_MS } from './adapter-protocol.mjs';
 import { loadVoiceProfile, effectivePatienceForAgent, observeUserBehavior, formatTurnVoiceContext } from './voice.mjs';
-import { configuredProviderChain } from './model-client.mjs';
 
 export function sessionKeyOf(adapter, sessionId) {
   return `${adapter}:${sessionId || 'default'}`;
@@ -114,10 +114,13 @@ export async function handleTurn(evt, { fetchImpl, timeoutMs, queueMode = 'ignor
     triggers: initialVoiceProfile?.evolution?.triggers,
   });
   const sessionKey = sessionKeyOf(adapter, evt.sessionId);
+  const protocolId = evt.protocolV1 && evt.turnId ? sha1(JSON.stringify(['adapter-v1', sessionKey, evt.turnId])) : null;
   const locale = resolveUiLocale(config);
   const preflight = updateState((state) => {
     const existing = state.sessions[sessionKey];
     if (existing?.protocolStopped) return { action: 'pass', reason: 'session_stopped' };
+    // A replay of an old turn must not clear a newer execution blocker.
+    if (protocolId && state.dedupe.includes(protocolId)) return { action: 'pass', reason: 'duplicate' };
     const decision = checkBlockers(state, sessionKey, ev.observations, {
       prompt: ev.request, turnId: evt.turnId, humanId: ev.humanId, continuation: evt.continuation,
     });
@@ -138,7 +141,7 @@ export async function handleTurn(evt, { fetchImpl, timeoutMs, queueMode = 'ignor
     return null;
   });
   if (preflight) return preflight;
-  const providerCandidates = configuredProviderChain(config, (provider) => getProviderApiKey(provider).key);
+  const providerCandidates = availableProviders(config);
   if (!providerCandidates.length) return { action: 'pass', reason: 'no_key' };
   const apiKey = providerCandidates[0].apiKey;
   if (!ev.finalMessage && ev.actions.length === 0) return { action: 'pass', reason: 'empty_turn' };
@@ -194,11 +197,10 @@ export async function handleTurn(evt, { fetchImpl, timeoutMs, queueMode = 'ignor
     return { action: 'pass', reason: 'smart_clean_pass' };
   }
 
-  const dedupeKey = forced
-    ? null
-    : sha1([sessionKey, evt.turnId || '', evt.trigger || 'stop', ev.finalMessage, ev.actions.length, ev.request.slice(0, 200)].join('|'));
+  const dedupeKey = protocolId || (forced ? null
+    : sha1([sessionKey, evt.turnId || '', evt.trigger || 'stop', ev.finalMessage, ev.actions.length, ev.request.slice(0, 200)].join('|')));
 
-  const quotaKey = judgeQuotaKey(config, apiKey);
+  const quotaKey = judgeQuotaKey(providerCandidates[0], apiKey);
   const gate = updateState((state) => {
     const s = (state.sessions[sessionKey] ||= {});
     if (s.protocolStopped) return { ok: false, reason: 'session_stopped' };
@@ -220,6 +222,8 @@ export async function handleTurn(evt, { fetchImpl, timeoutMs, queueMode = 'ignor
   if (gate.blocked) return blockedResult({ blocker: gate.blocked, repeat: true }, locale);
   if (!gate.ok) return { action: 'pass', reason: gate.reason };
 
+  const budget = modelBudget(config, { reserved: true });
+  const literals = providerCandidates.map((candidate) => candidate.apiKey).filter(Boolean);
   const chain = gate.chain;
   const voiceProfile = loadVoiceProfile();
   const patience = effectivePatienceForAgent(voiceProfile, agentName);
@@ -261,7 +265,7 @@ export async function handleTurn(evt, { fetchImpl, timeoutMs, queueMode = 'ignor
     chase: chain,
     forced: demandRoast,
     platform: evt.platform || '',
-    privacy: { mode: config.privacy, literals: [apiKey] },
+    privacy: { mode: config.privacy, literals },
   });
 
   let verdict;
@@ -271,15 +275,16 @@ export async function handleTurn(evt, { fetchImpl, timeoutMs, queueMode = 'ignor
     return !s?.protocolStopped && !s?.blocks?.length && (s?.blockRevision || 0) === gate.blockRevision && !activeJudgeQuota(state, quotaKey);
   };
   try {
-    verdict = await judge({ config, apiKey, providerCandidates, caseFile, fireLevel, effectiveFireLevel: fireLevel, lengthPreference, forced: demandRoast, chase: chain, priorCrimes: history.priorCrimes, lang, slang, anger: projectedAnger, label: agentName, agentName, fetchImpl, timeoutMs, canContinue });
+    verdict = await judge({ config, apiKey, budget, providerCandidates, caseFile, fireLevel, effectiveFireLevel: fireLevel, lengthPreference, forced: demandRoast, chase: chain, priorCrimes: history.priorCrimes, lang, slang, anger: projectedAnger, label: agentName, agentName, fetchImpl, timeoutMs, canContinue });
   } catch (err) {
-    const error = scrub(err.message, { literals: providerCandidates.map((candidate) => candidate.apiKey).filter(Boolean) });
-    const httpAttempts = Array.isArray(err.attempts)
-      ? err.attempts.reduce((sum, attempt) => sum + (attempt.skipped ? 0 : (Number(attempt.httpAttempts) || 0)), 0)
-      : NaN;
-    appendLog(fpPaths().hookLog, `judge failed for ${sessionKey}: ${error}`);
+    const error = scrub(err.message, { literals });
     const stopped = updateState((state) => {
-      reconcileFailedCall(state, { httpAttempts });
+      budget.refundUnused(state);
+      if (protocolId) state.dedupe = state.dedupe.filter((id) => id !== protocolId);
+      const session = state.sessions[sessionKey];
+      if (session?.protocolStopped) return { action: 'pass', reason: 'session_stopped' };
+      if (session?.blocks?.length) return blockedResult({ blocker: session.blocks.at(-1), repeat: true }, locale);
+      if (err.code === 'turn_changed' || err.code?.startsWith('daily_')) return { action: 'pass', reason: err.code };
       state.counters.judge_error = (state.counters.judge_error || 0) + 1;
       state.counters.lastError = { at: Date.now(), message: error.slice(0, 300), status: err.status || 0 };
       if (err.status === 402 || err.status === 429) {
@@ -289,10 +294,9 @@ export async function handleTurn(evt, { fetchImpl, timeoutMs, queueMode = 'ignor
         if (s) { s.chain = 0; if (s.lastAction === 'roast') s.lastAction = 'pass'; }
         return blockedResult({ blocker: activeJudgeQuota(state, quotaKey), repeat }, locale);
       }
-      const block = state.sessions[sessionKey]?.blocks?.at(-1);
-      if (block) return blockedResult({ blocker: block, repeat: true }, locale);
     });
     if (stopped) return stopped;
+    appendLog(fpPaths().hookLog, scrub(`judge failed for ${sessionKey}: ${error}`, { literals }));
     return { action: 'pass', reason: 'judge_error', error };
   }
 
@@ -336,8 +340,8 @@ export async function handleTurn(evt, { fetchImpl, timeoutMs, queueMode = 'ignor
     language: config.language,
     lang,
     ...(lang === 'es-ES' || lang === 'es-419' ? { slang } : {}),
-    request: oneLine(ev.request, 300),
-    claim: oneLine(ev.finalMessage, 300),
+    request: oneLine(scrub(ev.request, { literals }), 300),
+    claim: oneLine(scrub(ev.finalMessage, { literals }), 300),
     signals: ev.signals.map((s) => s.id),
     stubbornness: (ev.stubbornness || []).map((s) => s.id),
     turnDurationSec: ev.efficiency?.durationSec ?? null,
@@ -361,9 +365,6 @@ export async function handleTurn(evt, { fetchImpl, timeoutMs, queueMode = 'ignor
       forced,
       patience,
       stubbornCount,
-      usage: verdict.usage,
-      costUSD: verdict.costUSD,
-      extraCalls: (verdict.calls || 1) - 1,
     });
     if (superseded) return { superseded, blocker: s.blocks?.at(-1), sessionStopped: !!s.protocolStopped };
     s.lastTurnCrimes = record.crimes;
@@ -410,9 +411,16 @@ export function enqueue(sessionKey, item) {
   return updateState((state) => {
     const session = state.sessions[sessionKey];
     if (session?.protocolStopped || session?.blocks?.length) return 0;
-    const q = (state.queue[sessionKey] ||= []);
-    q.push({ id: item.id || newId('q'), text: item.text, recordId: item.recordId || null, lang: item.lang || 'zh-CN', createdAt: Date.now() });
-    if (q.length > 3) q.splice(0, q.length - 3);
+    const now = Date.now();
+    const q = (state.queue[sessionKey] || []).filter((entry) => now - entry.createdAt < FEEDBACK_MAX_AGE_MS);
+    q.push({ id: item.id || newId('q'), text: item.text, recordId: item.recordId || null, lang: item.lang || 'zh-CN', createdAt: now,
+      ...(item.requiresAck ? { requiresAck: true } : {}) });
+    // Hotkey bursts keep their old three-item cap. Protocol feedback must survive
+    // both a fourth message and an unrelated hook draining hotkey messages.
+    if (!item.requiresAck && q.filter((entry) => !entry.requiresAck).length > 3) {
+      q.splice(q.findIndex((entry) => !entry.requiresAck), 1);
+    }
+    state.queue[sessionKey] = q;
     return q.length;
   });
 }
@@ -430,12 +438,15 @@ function drainQueue(state, sessionKey) {
   if (!q?.length) return null;
   delete state.queue[sessionKey];
   if (state.sessions[sessionKey]?.blocks?.length) return null;
-  const fresh = q.filter((x) => Date.now() - x.createdAt < 6 * 3600e3);
+  const pending = q.filter((x) => Date.now() - x.createdAt < FEEDBACK_MAX_AGE_MS);
+  const reliable = pending.filter((x) => x.requiresAck);
+  if (reliable.length) state.queue[sessionKey] = reliable;
+  const fresh = pending.filter((x) => !x.requiresAck);
   return fresh.length ? fresh : null;
 }
 
 export function hasQueued(state, sessionKey) {
-  return !!(state.queue[sessionKey] && state.queue[sessionKey].length);
+  return !!state.queue[sessionKey]?.some((entry) => !entry.requiresAck);
 }
 
 /** Most recently active session, for the roast-now hotkey. */

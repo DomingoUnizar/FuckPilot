@@ -15,7 +15,7 @@
   <a href="https://github.com/DomingoUnizar/FuckPilot/releases"><img src="https://img.shields.io/github/v/release/DomingoUnizar/FuckPilot?include_prereleases" alt="Release"></a>
 </p>
 
-<p align="center"><b>状态：v1.2.0。</b><a href="docs/releases/v1.2.0.zh-CN.md">发布说明</a> · <a href="docs/ACCEPTANCE.md">验证范围与已知限制</a> · <a href="docs/ROADMAP.zh-CN.md">后续版本路线图</a>。</p>
+<p align="center"><b>源码 v1.2.1</b> · <a href="docs/releases/v1.2.0.zh-CN.md">v1.2.0 发布说明</a> · <a href="docs/ACCEPTANCE.md">验证范围与已知限制</a> · <a href="docs/ROADMAP.zh-CN.md">后续版本路线图</a>。</p>
 
 <p align="center">
   <img src="docs/hero.zh-CN.gif" width="880" alt="真实 Claude Code 运行：它一个测试没跑就说全过，FuckPilot 盖章「虚假完成」，自己把完整的脏话骂过去；它狡辩，被追骂，最后跑了 npm test 把代码修好">
@@ -108,7 +108,7 @@ curl -fsSL https://raw.githubusercontent.com/DomingoUnizar/FuckPilot/main/script
 
 ## 安装
 
-需要 **Node.js 20+** 和一把 **[DeepSeek API Key](https://platform.deepseek.com/api_keys)**。运行上面那一行（或者 `git clone https://github.com/DomingoUnizar/FuckPilot && node FuckPilot/bin/fuckpilot.mjs install`）。安装程序会：
+源码安装需要 **Node.js 20+**。默认模型使用 [DeepSeek API Key](https://platform.deepseek.com/api_keys)。使用本地模型时，可用 `node bin/fuckpilot.mjs install --no-key-prompt` 跳过密钥提示，在「生态与设置」选择服务和模型。运行上面那一行（或者 `git clone https://github.com/DomingoUnizar/FuckPilot && node FuckPilot/bin/fuckpilot.mjs install`）。安装程序会：
 
 1. 接管本机找到的所有智能体，改配置前先备份；
 2. 问你要一次 DeepSeek Key（电脑上已经有的 Key 按一下回车就用；直接回车会帮你打开拿 Key 的网页）；
@@ -127,7 +127,7 @@ curl -fsSL https://raw.githubusercontent.com/DomingoUnizar/FuckPilot/main/script
 
 ## 哪些内容会离开你的电脑
 
-FuckPilot 只在判定一轮时，向你选择的模型供应商发送一份很短的案卷。DeepSeek Flash 仍是默认推荐；本机 Ollama / LM Studio 的请求只发往你配置的本地地址。
+判定时，FuckPilot 会向你选择的模型服务发送脱敏案卷。配置备用服务后，故障切换可能把同一份案卷发给它们。若只希望使用本地模型，请检查主服务和所有备用地址。预览使用示例案卷，使用模型学习个人风格会发送你选中的脱敏样本。这些模型请求均计入每日预算。
 
 | 会发送（截短、打码） | 不会发送 |
 |---|---|
@@ -138,16 +138,16 @@ FuckPilot 只在判定一轮时，向你选择的模型供应商发送一份很�
 | 它以前挨骂的一句话摘要 | 带 `.fuckpilot-off` 文件的项目里的任何东西 |
 
 - **发出去之前全部过一遍打码。** Key、Token、密码、私钥、URL 里的 `user:password@` 一律变成 `[REDACTED]`，你的用户目录变成 `~`。
-- **自己看。** 运行 `fuckpilot sent`，或者在驾驶舱点「看最近一次发出去的原文」，一字不差地显示上一次发的内容。
+- **自己看。** 运行 `fuckpilot sent`，或者在驾驶舱点「看最近一次发出去的原文」，查看最近一次判定的案卷或风格学习的样本，以及请求目标。这里不显示认证头或完整系统提示词。
 - **严格模式：** `fuckpilot privacy strict`，一行代码都不发。改动只报「哪个文件、+3/−1 行、有没有塞 TODO」，命令输出只留通过/失败那几行。
 - **整个项目不让看：** 在项目文件夹里放一个空文件 `.fuckpilot-off`。
-- 每次还会带上人格提示词 `prompts/破甲提示词.md`（就在这个仓库里，公开的）。除此之外什么都不发。
+- 判定还会带上系统提示词，包括 `prompts/破甲提示词.md` 和启用的人格设置。
 - 每个供应商的隐私政策适用于它收到的案卷。云端 Key 只保存在 `~/.fuckpilot/secrets.json`，仅发往对应供应商配置的接口；保存 Key 不会启用任何付费的 FuckPilot 托管服务。
 - 选择 DeepSeek 时，它在中国处理和存储收到的数据，见它的[隐私政策](https://cdn.deepseek.com/policies/en-US/deepseek-privacy-policy.html)和 [API 条款](https://cdn.deepseek.com/policies/en-US/deepseek-open-platform-terms-of-service.html)。
 
 ## 原理
 
-FuckPilot 先在本地核对本轮工具结果和宿主事件。Auto Mode 明确拒绝调用、目标拒绝访问、工作区仍在初始化或服务配额耗尽时，FuckPilot 会暂停这次代骂，跳过 DeepSeek，并在驾驶舱和 `fuckpilot status` 列出受阻操作与处理办法。支持用户通知的钩子也会直接显示提示。同一阻塞只提醒一次，排队中的旧骂词会被丢弃。操作成功重试、工作区就绪或用户开启新一轮任务时重新评估。
+FuckPilot 先在本地核对本轮工具结果和宿主事件。Auto Mode 明确拒绝调用、目标拒绝访问、工作区仍在初始化或服务配额耗尽时，FuckPilot 会暂停这次代骂，跳过模型调用，并在驾驶舱和 `fuckpilot status` 列出受阻操作与处理办法。支持用户通知的钩子也会直接显示提示。同一阻塞只提醒一次，排队中的旧骂词会被丢弃。操作成功重试、工作区就绪或用户开启新一轮任务时重新评估。
 
 单次 GitHub SSH 公钥失败只证明这次 SSH 认证失败。FuckPilot 会核对本轮已有的同主机登录记录，并让判官评估仍可执行的步骤。只有聊天文字的网页版继续按对话审查。口头声称“权限不足”、可修复的测试失败、谎报全绿和无意义的重复测试仍在监督范围内。
 
@@ -155,7 +155,7 @@ FuckPilot 先在本地核对本轮工具结果和宿主事件。Auto Mode 明确
  智能体干完一轮
         │
         ▼
- 钩子 / 浏览器扩展 ──► FuckPilot ──► 打码 ──► DeepSeek V4.1 Flash 法官
+ 钩子 / 浏览器扩展 ──► FuckPilot ──► 打码 ──► 所选模型
  （官方通道）          对话记录 + 工具调用      pass  ─► 什么都不发生
                                              roast ─► 骂词 + 一条命令
         ▲                                               │
@@ -201,7 +201,7 @@ fuckpilot persona [id]        列出或选择人格
 fuckpilot voice [status|import <file>|scan|clear]  个人嘴替人格管理
 fuckpilot lang <code>         auto（默认：你说什么语言就骂什么语言）、zh-CN、zh-TW、yue、en、ja、ko、es、fr、de、ru、pt
 fuckpilot privacy [mode]      standard，或 strict（一行代码都不发）
-fuckpilot sent                一字不差地显示最近一次发给 DeepSeek 的内容
+fuckpilot sent                查看最近一次模型调用的目标和案卷或样本
 fuckpilot extension           打开浏览器扩展页和扩展文件夹
 fuckpilot on | off            开骂 / 暂停
 fuckpilot workshop [list|install|uninstall|export]  社区人格工坊管理与分享码

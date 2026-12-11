@@ -3,7 +3,9 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fpPaths, PACKAGE_ROOT } from './paths.mjs';
-import { loadConfig, saveConfig, migrateConfig } from './config.mjs';
+import { loadConfig, saveConfig, migrateConfig, getProviderApiKey } from './config.mjs';
+import { PROVIDER_IDS } from './providers.mjs';
+import { normalizeProviderBaseUrl } from './model-client.mjs';
 import { loadVoiceProfile, saveVoiceProfile } from './voice.mjs';
 import { readState, updateState } from './store.mjs';
 import { listInstalledPersonas, installPersonaPack } from './workshop.mjs';
@@ -45,6 +47,49 @@ function sanitizeBundleConfig(raw) {
   return clean;
 }
 
+function importConfig(raw, merge) {
+  const incoming = sanitizeBundleConfig(raw);
+  if (!incoming.providers && (incoming.baseUrl !== undefined || incoming.model !== undefined)) {
+    incoming.provider = 'deepseek';
+    incoming.providers = { deepseek: {
+      ...(incoming.baseUrl !== undefined ? { baseUrl: incoming.baseUrl } : {}),
+      ...(incoming.model !== undefined ? { model: incoming.model } : {}),
+    } };
+  }
+  // The v2 profiles are authoritative. Never apply a legacy mirror to a different
+  // active provider or let an imported file redirect a key already on this machine.
+  delete incoming.baseUrl;
+  delete incoming.model;
+  const current = loadConfig();
+  if (incoming.providers !== undefined && (!incoming.providers || typeof incoming.providers !== 'object' || Array.isArray(incoming.providers))) {
+    throw new Error('Invalid provider profiles in backup');
+  }
+  for (const id of PROVIDER_IDS) {
+    const profile = incoming.providers?.[id];
+    if (profile !== undefined && (!profile || typeof profile !== 'object' || Array.isArray(profile))) {
+      throw new Error(`Invalid ${id} profile in backup`);
+    }
+    const url = profile?.baseUrl;
+    if (url === undefined) continue;
+    if (typeof url !== 'string') throw new Error(`Invalid ${id} endpoint in backup`);
+    const baseUrl = url === '' ? '' : normalizeProviderBaseUrl(url, id);
+    if (baseUrl !== current.providers[id].baseUrl && getProviderApiKey(id).key) {
+      throw new Error(`Configure the new ${id} endpoint in Model settings before importing this backup`);
+    }
+  }
+  if (!merge) {
+    const normalized = migrateConfig(incoming);
+    // Omitted profiles must not move existing credentials back to default hosts.
+    for (const id of PROVIDER_IDS) {
+      if (incoming.providers?.[id]?.baseUrl === undefined && getProviderApiKey(id).key) {
+        normalized.providers[id].baseUrl = current.providers[id].baseUrl;
+      }
+    }
+    incoming.providers = normalized.providers;
+  }
+  return incoming;
+}
+
 export function exportPortableBundle({ version } = {}) {
   const fullConfig = loadConfig();
   const config = sanitizeBundleConfig(fullConfig);
@@ -72,6 +117,7 @@ export function importPortableBundle(bundle, { merge = true } = {}) {
     throw new Error(`Unsupported bundle schema: ${String(bundle.schema || '(missing)')}`);
   }
 
+  const incomingConfig = importConfig(bundle.config, merge);
   const personasInstalled = [];
   const personasSkipped = [];
   if (Array.isArray(bundle.personas)) {
@@ -104,7 +150,6 @@ export function importPortableBundle(bundle, { merge = true } = {}) {
     pinnedCount = readState().pinnedMoments.length;
   }
 
-  const incomingConfig = sanitizeBundleConfig(bundle.config);
   let config;
   if (merge) {
     config = saveConfig(incomingConfig);

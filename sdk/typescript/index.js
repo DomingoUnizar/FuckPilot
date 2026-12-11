@@ -42,7 +42,7 @@ export class FuckPilotClient {
   #fetch;
 
   constructor({
-    baseUrl = 'http://127.0.0.1:3333',
+    baseUrl = 'http://127.0.0.1:2333',
     token,
     adapter,
     sessionId,
@@ -52,7 +52,7 @@ export class FuckPilotClient {
   } = {}) {
     if (typeof token !== 'string' || !token.trim()) throw new FuckPilotError('A local daemon token is required', { code: 'token_required' });
     if (typeof fetchImpl !== 'function') throw new FuckPilotError('A Fetch API implementation is required', { code: 'fetch_required' });
-    this.baseUrl = baseUrlOf(baseUrl);
+    Object.defineProperty(this, 'baseUrl', { value: baseUrlOf(baseUrl), enumerable: true });
     this.#token = token;
     this.adapter = adapter;
     this.sessionId = sessionId;
@@ -70,6 +70,7 @@ export class FuckPilotClient {
     try {
       const response = await this.#fetch(this.baseUrl + path, {
         method,
+        redirect: 'error',
         headers: {
           Accept: 'application/json',
           'Content-Type': 'application/json',
@@ -84,9 +85,12 @@ export class FuckPilotClient {
         try { data = JSON.parse(raw); } catch { throw new FuckPilotError('The daemon returned a non-JSON response', { code: 'invalid_response', status: response.status }); }
       }
       if (!response.ok) {
-        throw new FuckPilotError(data.error || `FuckPilot daemon returned HTTP ${response.status}`, {
-          code: data.code || 'http_error', status: response.status, details: data,
+        throw new FuckPilotError(data?.error || `FuckPilot daemon returned HTTP ${response.status}`, {
+          code: data?.code || 'http_error', status: response.status, details: data,
         });
+      }
+      if (data?.schema !== ADAPTER_PROTOCOL || data.ok !== true) {
+        throw new FuckPilotError('Unexpected daemon response', { code: 'invalid_response', status: response.status });
       }
       return data;
     } catch (error) {
@@ -119,6 +123,9 @@ export class FuckPilotClient {
   }
 
   async submitTurn(envelope = {}, { signal } = {}) {
+    if (envelope.schema !== undefined && envelope.schema !== ADAPTER_PROTOCOL) {
+      throw new FuckPilotError('Unsupported protocol version', { code: 'unsupported_protocol_version' });
+    }
     const session = this._session(envelope);
     const body = {
       ...envelope,
@@ -170,14 +177,24 @@ export class FuckPilotClient {
     const interval = Math.min(60000, Math.max(50, Number(pollIntervalMs) || 1000));
     let delivered = 0;
     while (!signal?.aborted) {
-      const result = await this.pollFeedback(identity, { signal });
+      let result;
+      try {
+        result = await this.pollFeedback(identity, { signal });
+      } catch (error) {
+        if (signal?.aborted) break;
+        throw error;
+      }
       if (result.stopped) return { reason: 'session_stopped', delivered };
-      for (const item of result.items || []) {
+      // Re-poll after delivery. A host callback may have stopped the session,
+      // invalidating every other item in the original batch.
+      const item = result.items?.[0];
+      if (item) {
         if (signal?.aborted) break;
         try {
           await deliver(item.text, item);
-          await this.acknowledge([item.id], { ...identity, delivered: true, via, signal });
+          await this.acknowledge([item.id], { ...identity, delivered: true, via });
           delivered += 1;
+          if (result.items.length > 1) continue;
         } catch (error) {
           if (signal?.aborted) return { reason: 'aborted', delivered };
           if (typeof onError !== 'function') throw error;

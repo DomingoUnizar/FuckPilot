@@ -11,7 +11,7 @@
   <a href="https://github.com/DomingoUnizar/FuckPilot/releases"><img src="https://img.shields.io/github/v/release/DomingoUnizar/FuckPilot?include_prereleases" alt="Release"></a>
 </p>
 
-<p align="center"><b>Estado: v1.2.0.</b> <a href="docs/releases/v1.2.0.es.md">Notas de la versión</a> · <a href="docs/ACCEPTANCE.md">Verificación y límites conocidos</a> · <a href="docs/ROADMAP.es.md">Hoja de ruta</a> · <a href="docs/es/instalacion.md">Guía de instalación</a>.</p>
+<p align="center"><b>Código fuente v1.2.1</b> · <a href="docs/releases/v1.2.0.es.md">Notas de la versión v1.2.0</a> · <a href="docs/ACCEPTANCE.md">Verificación y límites conocidos</a> · <a href="docs/ROADMAP.es.md">Hoja de ruta</a> · <a href="docs/es/instalacion.md">Guía de instalación</a>.</p>
 
 <p align="center">
   <img src="docs/hero.gif" width="880" alt="Ejecución real de Claude Code: dice que todos los tests pasan sin ejecutar ninguno; FuckPilot lo marca como Falso listo y envía la bronca por su cuenta; el agente discute y recibe otra; luego ejecuta npm test y corrige el código">
@@ -106,7 +106,7 @@ Funciona con Claude Code, Codex (CLI, IDE y app de escritorio), hilos locales de
 
 ## Instalación
 
-Necesitas **Node.js 20+** y una **[clave de API (API key) de DeepSeek](https://platform.deepseek.com/api_keys)** (si usas el instalador de escritorio, Node.js ya viene incluido). Ejecuta el comando de terminal de arriba (o `git clone https://github.com/DomingoUnizar/FuckPilot && node FuckPilot/bin/fuckpilot.mjs install`). El instalador realiza tres pasos:
+Necesitas **Node.js 20+** para instalar desde el código fuente. El modelo predeterminado usa una [clave de DeepSeek](https://platform.deepseek.com/api_keys). Para un modelo local, ejecuta `node bin/fuckpilot.mjs install --no-key-prompt` desde el repositorio y elige el proveedor y el modelo en Ecosistema. Ejecuta el comando de terminal de arriba (o `git clone https://github.com/DomingoUnizar/FuckPilot && node FuckPilot/bin/fuckpilot.mjs install`). El instalador realiza tres pasos:
 
 1. Conecta todos los agentes que encuentra tras hacer copia de seguridad de cada archivo de configuración.
 2. Te pide una vez tu clave de DeepSeek (si ya hay una en tu equipo, te ofrece usarla con una tecla; si presionas Enter sin escribir nada, abre la página para crear una).
@@ -125,7 +125,7 @@ El panel web está en **http://127.0.0.1:2333/**. No necesitas tenerlo abierto.
 
 ## Qué sale de tu máquina
 
-FuckPilot envía un expediente breve al proveedor de modelos seleccionado, únicamente cuando juzga un turno. DeepSeek Flash sigue siendo la recomendación predeterminada; las peticiones a Ollama / LM Studio van al endpoint local configurado.
+Al evaluar un turno, FuckPilot envía un expediente breve al proveedor seleccionado. Los proveedores de respaldo pueden recibirlo si falla el principal. Para trabajar solo en local, revisa todas las URL de la cadena. La vista previa usa ejemplos. El aprendizaje con modelo envía las muestras seleccionadas con los datos sensibles ocultos. Todas estas llamadas cuentan para el presupuesto diario.
 
 | Qué se envía (recortado y censurado) | Qué nunca se envía |
 |---|---|
@@ -136,16 +136,16 @@ FuckPilot envía un expediente breve al proveedor de modelos seleccionado, únic
 | Resúmenes de una línea de broncas pasadas de ese agente | Cualquier dato de un proyecto que tenga un archivo `.fuckpilot-off` |
 
 - **La censura se ejecuta antes de que salga nada.** Claves, tokens, contraseñas, claves privadas y `usuario:contraseña@` en URLs se sustituyen por `[REDACTED]`. Tu carpeta personal pasa a `~`.
-- **Compruébalo tú mismo.** `fuckpilot sent`, o *Ver la última petición enviada* en el panel, imprime palabra por palabra el último envío.
+- **Compruébalo tú mismo.** `fuckpilot sent`, o *Ver la última petición enviada* en el panel, muestra los destinos y el expediente o las muestras de la última operación. Omite las credenciales y el mensaje completo del sistema.
 - **Modo estricto:** `fuckpilot privacy strict` no envía código en absoluto. Los cambios se resumen como "*archivo*, +3/-1 líneas, añade un TODO" y las salidas de comandos solo muestran sus líneas de éxito o fallo.
 - **Deja fuera un proyecto entero:** coloca un archivo vacío `.fuckpilot-off` en su carpeta raíz.
-- El prompt de personalidad (`prompts/破甲提示词.md`, público en este repositorio) acompaña cada petición. Nada más.
+- El modelo evaluador recibe también las instrucciones del sistema, incluido `prompts/破甲提示词.md` y los ajustes de personalidad activados.
 - La política de privacidad de cada proveedor se aplica al expediente que recibe. Las claves de nube se guardan en `~/.fuckpilot/secrets.json` y solo se envían al endpoint configurado; guardar una clave no activa ningún servicio alojado de pago de FuckPilot.
 - Al elegir DeepSeek, este procesa y almacena los datos en China. Consulta su [política de privacidad](https://cdn.deepseek.com/policies/en-US/deepseek-privacy-policy.html) y los [términos de la API](https://cdn.deepseek.com/policies/en-US/deepseek-open-platform-terms-of-service.html).
 
 ## Cómo funciona
 
-Antes de consultar a DeepSeek, FuckPilot comprueba los resultados de las herramientas y los eventos del turno. Si el agente recibe una denegación, el espacio de trabajo sigue iniciándose o se agota la cuota del servicio, la bronca se pausa en local. El panel y `fuckpilot status` muestran la operación afectada y el paso que requiere atención. Los hooks compatibles también muestran un aviso. Si se repite el bloqueo, se descartan las broncas en cola sin repetir el aviso. La situación se vuelve a evaluar al completarse la operación, al quedar listo el entorno o al empezar otro turno del usuario.
+Antes de consultar al modelo, FuckPilot comprueba los resultados de las herramientas y los eventos del turno. Si el agente recibe una denegación, el espacio de trabajo sigue iniciándose o se agota la cuota del servicio, la bronca se pausa en local. El panel y `fuckpilot status` muestran la operación afectada y el paso que requiere atención. Los hooks compatibles también muestran un aviso. Si se repite el bloqueo, se descartan las broncas en cola sin repetir el aviso. La situación se vuelve a evaluar al completarse la operación, al quedar listo el entorno o al empezar otro turno del usuario.
 
 Un rechazo de clave pública de GitHub identifica el fallo de SSH. FuckPilot busca pruebas de una sesión iniciada en ese servidor antes de pedir al juez que valore las opciones. Los chats web que solo aportan texto siguen bajo supervisión, al igual que las excusas sin pruebas, los fallos de tests reparables, los falsos positivos de éxito y las repeticiones innecesarias.
 
@@ -153,7 +153,7 @@ Un rechazo de clave pública de GitHub identifica el fallo de SSH. FuckPilot bus
  el agente termina un turno
         │
         ▼
- hook / extensión ──► FuckPilot ──► censurar ──► DeepSeek V4.1 Flash
+ hook / extensión ──► FuckPilot ──► censurar ──► modelo elegido
  (canal oficial)      registro +                  "pass"  ─► no pasa nada
                       llamadas a herramientas     "roast" ─► bronca enviada
         ▲                                                │
@@ -203,7 +203,7 @@ fuckpilot ui <locale>         idioma de la interfaz (auto | zh | en | es-ES | es
 fuckpilot slang <region>      jerga regional en español (auto | neutral | MX | AR | CO | CL)
 fuckpilot privacy [mode]      standard, o strict (no sale código del equipo)
 fuckpilot mode [mode]         modo de juez: every_turn | smart | suspicious
-fuckpilot sent                muestra palabra por palabra la última petición a DeepSeek
+fuckpilot sent                destinos y expediente o muestras de la última petición al modelo
 fuckpilot extension           abre la página de extensiones y la carpeta de la extensión
 fuckpilot on | off            activar / pausar
 fuckpilot workshop [list|install|uninstall|export]  taller comunitario y códigos

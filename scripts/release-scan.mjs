@@ -9,7 +9,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const git = (...args) => execFileSync('git', args, { cwd: root, encoding: 'utf8', maxBuffer: 512 * 1024 * 1024 });
+const git = (...args) => execFileSync('git', ['-c', 'core.quotePath=false', ...args], { cwd: root, encoding: 'utf8', maxBuffer: 512 * 1024 * 1024 });
 
 // obviously fake keys used by the unit tests
 const ALLOWED = new Set(['sk-testkeytestkeytestkey', 'sk-abcdefghijklmnopqrstuvwx', 'sk-detecteddetecteddetected']);
@@ -63,8 +63,7 @@ for (const f of git('ls-files', '-co', '--exclude-standard').split('\n').filter(
   scan(`tree:${f}`, text, findings);
 }
 // 2. every patch and commit message in the history
-let history = '';
-try { history = git('log', '--all', '-p', '--no-color', '--format=COMMIT %H %an <%ae>%n%B'); } catch {}
+const history = git('log', '--all', '-p', '--no-color', '--format=COMMIT %H %an <%ae>%n%B');
 scan('history', history, findings);
 // 3. commit identities
 for (const id of new Set(git('log', '--all', '--format=%an <%ae>|%cn <%ce>').split('\n').filter(Boolean).flatMap((l) => l.split('|')))) {

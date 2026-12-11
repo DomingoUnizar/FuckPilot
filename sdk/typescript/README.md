@@ -7,7 +7,7 @@ Zero-dependency TypeScript/JavaScript client for `fuckpilot.adapter.v1`.
 - The client uses standard `fetch`, `URL`, `AbortSignal`, and `crypto.randomUUID`, so bundlers can package it for trusted Node/Electron plugin hosts.
 - It connects only to a loopback HTTP daemon. Remote daemon URLs and embedded URL credentials are rejected.
 
-This package is a transport SDK. It does not claim that a host supports automatic feedback until that host has real end-to-end evidence. See [Adapter Protocol v1](../../docs/protocol/adapter-v1.md).
+This package is a transport SDK. It does not claim that a host supports automatic feedback until that host has real end-to-end evidence. See [Adapter Protocol v1](https://github.com/DomingoUnizar/FuckPilot/blob/main/docs/protocol/adapter-v1.md).
 
 ## Create a client
 
@@ -28,7 +28,7 @@ export function createAgentPilot(connection: LocalConnection) {
 }
 ```
 
-The host integration must obtain the token through FuckPilot's local connection-info flow. Never hard-code it, commit it, send it to another service, or expose it in a public web page.
+The default port is 2333. Read the actual port and token from the local `daemon.json` under `FUCKPILOT_HOME` (default `~/.fuckpilot`) and use `http://127.0.0.1` with that port. Never hard-code it, commit it, send it to another service, or expose it in a public web page.
 
 ## Submit a turn
 

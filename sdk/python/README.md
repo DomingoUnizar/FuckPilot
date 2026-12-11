@@ -15,12 +15,16 @@ The import package is `fuckpilot_agent`; the distribution is `fuckpilot-agent`.
 ## Automatic user-role feedback
 
 ```python
+import json
 import os
+from pathlib import Path
 from fuckpilot_agent import FuckPilotClient
 
+home = Path(os.environ.get("FUCKPILOT_HOME", Path.home() / ".fuckpilot"))
+connection = json.loads((home / "daemon.json").read_text(encoding="utf-8"))
 client = FuckPilotClient(
-    base_url="http://127.0.0.1:3333",
-    token=os.environ["FUCKPILOT_DAEMON_TOKEN"],
+    base_url=f"http://127.0.0.1:{connection['port']}",
+    token=connection["token"],
     adapter="my-agent",
     session_id="project-42",
     agent_name="My Agent",
@@ -46,6 +50,8 @@ loop.join(5)
 ```
 
 `deliver(text, item)` runs in a background daemon thread. Do not block it on the host UI thread. `on_error(exc, item)` may handle delivery failures; without it, `loop.join()` re-raises the failure.
+
+The default port is 2333. Use the actual port in the local daemon file when the default is occupied. A `with FuckPilotClient(...) as client:` block stops its local background loops on exit. Use `loop.join()` to retrieve errors and `stop_session()` for a persistent stop.
 
 ## Manual polling and ACK
 

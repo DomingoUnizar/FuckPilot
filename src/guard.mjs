@@ -1,5 +1,5 @@
 // Safety valves: no duplicate sends, no endless shouting matches, no runaway API bills.
-import { todayBucket } from './store.mjs';
+import { todayBucket, updateState } from './store.mjs';
 import { localDate, sha1 } from './util.mjs';
 import { nextAnger } from './anger.mjs';
 
@@ -38,13 +38,52 @@ export function checkGuards({ state, sessionKey, dedupeKey, config, continuation
   const recent = (session.roastTimes || []).filter((t) => t > hourAgo);
   if (recent.length >= config.maxRoastsPerSessionHour) return { ok: false, reason: 'session_hour_limit' };
 
-  const bucket = state.daily[localDate(now)] || { calls: 0, costUSD: 0, inputTokens: 0, outputTokens: 0 };
-  if (bucket.calls >= config.dailyCallLimit) return { ok: false, reason: 'daily_call_limit' };
-  if (bucket.costUSD >= config.dailyBudgetUSD) return { ok: false, reason: 'daily_budget' };
-  const usedTokens = (bucket.inputTokens || 0) + (bucket.outputTokens || 0);
-  if (config.dailyTokenLimit > 0 && usedTokens >= config.dailyTokenLimit) return { ok: false, reason: 'daily_token_limit' };
+  const reason = budgetLimit(state.daily[localDate(now)], config);
+  return reason ? { ok: false, reason } : { ok: true, chain };
+}
 
-  return { ok: true, chain };
+export function budgetLimit(bucket, config) {
+  if (!bucket) return null;
+  if (bucket.calls >= config.dailyCallLimit) return 'daily_call_limit';
+  if (bucket.costUSD >= config.dailyBudgetUSD) return 'daily_budget';
+  const usedTokens = (bucket.inputTokens || 0) + (bucket.outputTokens || 0);
+  return config.dailyTokenLimit > 0 && usedTokens >= config.dailyTokenLimit ? 'daily_token_limit' : null;
+}
+
+// The engine already reserved the first request with its dedupe lock. Every other
+// HTTP attempt (including previews, retries and rewrites) competes for the same cap.
+export function modelBudget(config, { reserved = false } = {}) {
+  let started = Date.now();
+  return {
+    reserve() {
+      if (reserved) {
+        reserved = false;
+        return null;
+      }
+      started = Date.now();
+      return updateState((state) => {
+        const bucket = todayBucket(state, started);
+        const limit = budgetLimit(bucket, config);
+        if (!limit) bucket.calls++;
+        return limit;
+      });
+    },
+    charge({ usage, costUSD }) {
+      updateState((state) => {
+        const bucket = todayBucket(state, started);
+        bucket.inputTokens = (bucket.inputTokens || 0) + (usage?.prompt_tokens || 0);
+        bucket.outputTokens = (bucket.outputTokens || 0) + (usage?.completion_tokens || 0);
+        bucket.costUSD = Math.round(((bucket.costUSD || 0) + (costUSD || 0)) * 1e9) / 1e9;
+      });
+    },
+    refundUnused(state) {
+      if (reserved) {
+        const bucket = todayBucket(state, started);
+        bucket.calls = Math.max(0, bucket.calls - 1);
+        reserved = false;
+      }
+    },
+  };
 }
 
 /** Reserve one API call before the request so parallel hooks cannot overshoot the daily cap. */
@@ -56,19 +95,8 @@ export function reserveCall(state, { sessionKey, dedupeKey, now = Date.now() }) 
   s.lastJudgedAt = now;
 }
 
-export function reconcileFailedCall(state, { httpAttempts, now = Date.now() }) {
-  if (!Number.isFinite(httpAttempts)) return;
+export function settleCall(state, { sessionKey, verdict, chain, severity = 3, repeat = false, forced = false, patience = 'normal', stubbornCount = 0, now = Date.now() }) {
   const bucket = todayBucket(state, now);
-  bucket.calls = Math.max(0, bucket.calls + Math.max(0, Math.floor(httpAttempts)) - 1);
-}
-
-export function settleCall(state, { sessionKey, verdict, chain, severity = 3, repeat = false, forced = false, patience = 'normal', stubbornCount = 0, usage, costUSD, extraCalls = 0, now = Date.now() }) {
-  const bucket = todayBucket(state, now);
-  // a tone rewrite is a second API call and counts against the daily call cap
-  bucket.calls += Math.max(0, extraCalls | 0);
-  bucket.inputTokens += usage?.prompt_tokens || 0;
-  bucket.outputTokens += usage?.completion_tokens || 0;
-  bucket.costUSD = Math.round((bucket.costUSD + (costUSD || 0)) * 1e6) / 1e6;
   const s = (state.sessions[sessionKey] ||= {});
   const elapsedMs = s.angerUpdatedAt ? Math.max(0, now - s.angerUpdatedAt) : 0;
   if (verdict === 'blocked') return s.anger || 0; // the in-flight call was billed, its verdict was discarded

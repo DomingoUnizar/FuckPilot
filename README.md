@@ -11,7 +11,7 @@
   <a href="https://github.com/DomingoUnizar/FuckPilot/releases"><img src="https://img.shields.io/github/v/release/DomingoUnizar/FuckPilot?include_prereleases" alt="Release"></a>
 </p>
 
-<p align="center"><b>Status: v1.2.0.</b> <a href="docs/releases/v1.2.0.md">Release notes</a> · <a href="docs/ACCEPTANCE.md">Verification and known limits</a> · <a href="docs/ROADMAP.md">Later-version roadmap</a>.</p>
+<p align="center"><b>Source v1.2.1</b> · <a href="docs/releases/v1.2.0.md">v1.2.0 release notes</a> · <a href="docs/ACCEPTANCE.md">Verification and known limits</a> · <a href="docs/ROADMAP.md">Later-version roadmap</a>.</p>
 
 <p align="center">
   <img src="docs/hero.gif" width="880" alt="A real Claude Code run: it says all tests pass without running one; FuckPilot stamps it Fake done and sends a full, filthy roast by itself; the agent argues and gets chased; then it runs npm test and fixes the code">
@@ -104,7 +104,7 @@ Works with Claude Code, Codex (CLI, IDE, desktop app), ChatGPT Work local thread
 
 ## Install
 
-You need **Node.js 20+** and a **[DeepSeek API key](https://platform.deepseek.com/api_keys)**. Run the one-liner above (or `git clone https://github.com/DomingoUnizar/FuckPilot && node FuckPilot/bin/fuckpilot.mjs install`). The installer:
+Source installs need **Node.js 20+**. The default model uses a [DeepSeek API key](https://platform.deepseek.com/api_keys). For a local service, use `node bin/fuckpilot.mjs install --no-key-prompt` from the checkout and choose the provider and model in Ecosystem. Run the one-liner above (or `git clone https://github.com/DomingoUnizar/FuckPilot && node FuckPilot/bin/fuckpilot.mjs install`). The installer:
 
 1. wires every agent it finds, backing up each config file first;
 2. asks for your DeepSeek key once (a key already on your machine is offered with one keypress; press Enter and it opens the page where you get one);
@@ -123,7 +123,7 @@ The dashboard lives at **http://127.0.0.1:2333/**. You never have to open it.
 
 ## What leaves your machine
 
-FuckPilot sends one thing to your selected model provider, and only when it judges an agent turn: a short case file. DeepSeek Flash remains the default recommendation; local Ollama / LM Studio requests stay on the configured local endpoint.
+Judging sends a short, redacted case file to the selected provider. Configured fallbacks may receive the same case on failure. For local-only processing, check every endpoint in the chain. Preview uses sample cases. Model-assisted voice learning sends your selected, scrubbed samples. Each of these model requests counts toward the daily budget.
 
 | Sent (cut short, secrets masked) | Never sent |
 |---|---|
@@ -134,16 +134,16 @@ FuckPilot sends one thing to your selected model provider, and only when it judg
 | One-line summaries of the agent's past roasts | Anything from a project with a `.fuckpilot-off` file |
 
 - **Redaction runs on everything before it leaves.** Keys, tokens, passwords, private keys and `user:password@` in URLs become `[REDACTED]`; your home folder becomes `~`.
-- **Check it yourself.** `fuckpilot sent`, or *Show the last request* in the dashboard, prints the last request word for word.
+- **Check it yourself.** `fuckpilot sent`, or *Show the last request* in the dashboard, shows the destinations and case text or samples from the most recent operation. It omits credentials and the complete system prompt.
 - **Strict mode:** `fuckpilot privacy strict` sends no code at all. Edits are reported as "*file*, +3/−1 lines, adds a TODO", command output only as its pass/fail lines.
 - **Keep a project out entirely:** put an empty `.fuckpilot-off` file in its folder.
-- The persona prompt (`prompts/破甲提示词.md`, public in this repo) goes along with each request. Nothing else does.
+- The judge also receives system instructions, including `prompts/破甲提示词.md` and the enabled persona settings.
 - Each provider's own privacy policy applies to the case file it receives. Cloud keys stay in `~/.fuckpilot/secrets.json` and are sent only to that provider's configured endpoint; saving a key never enables a paid hosted FuckPilot service.
 - When DeepSeek is selected, it processes and stores what it receives in China. See its [privacy policy](https://cdn.deepseek.com/policies/en-US/deepseek-privacy-policy.html) and [API terms](https://cdn.deepseek.com/policies/en-US/deepseek-open-platform-terms-of-service.html).
 
 ## How it works
 
-Before contacting DeepSeek, FuckPilot checks tool results and host events for the current turn. A denied operation, a workspace still starting up, or an exhausted service quota pauses roasting locally. The dashboard and `fuckpilot status` show the operation and what needs attention. Supported hooks also display a user notice. Repeated reports of the same block stay quiet and discard queued roasts. A successful retry, a ready event, or a new human turn triggers a fresh assessment.
+Before contacting the model provider, FuckPilot checks tool results and host events for the current turn. A denied operation, a workspace still starting up, or an exhausted service quota pauses roasting locally. The dashboard and `fuckpilot status` show the operation and what needs attention. Supported hooks also display a user notice. Repeated reports of the same block stay quiet and discard queued roasts. A successful retry, a ready event, or a new human turn triggers a fresh assessment.
 
 A GitHub SSH public-key failure establishes which authentication method failed. FuckPilot checks the turn for evidence of an existing login on that host before asking the judge to assess the remaining options. Text-only web conversations still use the judge. An unsupported permission claim, fixable test failure, false report of passing tests, or needless retesting remains eligible for review.
 
@@ -151,7 +151,7 @@ A GitHub SSH public-key failure establishes which authentication method failed. 
  agent finishes a turn
         │
         ▼
- hook / extension ──► FuckPilot ──► redact ──► DeepSeek V4.1 Flash
+ hook / extension ──► FuckPilot ──► redact ──► selected model
  (official channel)   transcript +            "pass"  ─► nothing happens
                       tool calls              "roast" ─► roast + one order
         ▲                                                │
@@ -197,7 +197,7 @@ fuckpilot persona [id]        list or pick a persona
 fuckpilot voice [status|import <file>|scan|clear]  manage personal voice persona
 fuckpilot lang <code>         auto (default: whatever you write in), en, zh-CN, zh-TW, yue, ja, ko, es, fr, de, ru, pt
 fuckpilot privacy [mode]      standard, or strict (no code leaves the machine)
-fuckpilot sent                the last request sent to DeepSeek, word for word
+fuckpilot sent                destinations and case text or samples from the latest model request
 fuckpilot extension           open the browser's extensions page and the extension folder
 fuckpilot on | off            roast / pause
 fuckpilot workshop [list|install|uninstall|export]  community persona packs & share codes

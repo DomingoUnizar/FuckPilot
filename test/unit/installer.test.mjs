@@ -43,10 +43,15 @@ test('install copies the app, deploys the persona prompt and wires every agent i
 
 test('the installed hook command actually runs from the copied app', () => {
   const codex = JSON.parse(fs.readFileSync(path.join(env.codex, 'hooks.json'), 'utf8'));
-  const cmd = codex.hooks.Stop[0].hooks[0].command; // node "<app>/bin/fuckpilot.mjs" hook codex
-  const script = /"([^"]+)"/.exec(cmd)[1];
-  const r = spawnSync(process.execPath, [script, 'hook', 'codex'], { input: JSON.stringify({ hook_event_name: 'Stop', session_id: 'x', last_assistant_message: 'hi' }), env: { ...process.env, ...env.env }, encoding: 'utf8' });
-  assert.equal(r.status, 0);
+  const cmd = codex.hooks.Stop[0].hooks[0].command;
+  // When the installing Node differs from PATH, the first quoted path is the runtime.
+  const match = /^(?:node|(?:& )?"([^"]+)") "([^"]+)" hook codex$/.exec(cmd);
+  assert.ok(match, cmd);
+  const [, runtime = 'node', script] = match;
+  if (runtime !== 'node') assert.equal(path.resolve(runtime), path.resolve(process.execPath));
+  assert.equal(path.resolve(script), path.join(env.fp, 'app', 'bin', 'fuckpilot.mjs'));
+  const r = spawnSync(runtime, [script, 'hook', 'codex'], { input: JSON.stringify({ hook_event_name: 'Stop', session_id: 'x', last_assistant_message: 'hi' }), env: { ...process.env, ...env.env }, encoding: 'utf8' });
+  assert.equal(r.status, 0, r.stderr);
   assert.equal(r.stdout, '{}');
 });
 

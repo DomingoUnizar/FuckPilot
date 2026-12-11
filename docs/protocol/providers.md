@@ -34,15 +34,15 @@ Returns the catalog, active provider, connection profiles, and only boolean/sour
 }
 ```
 
-The supplied key is used only for this request. If omitted, the daemon resolves the selected provider's locally stored key or standard runtime environment fallback. The endpoint does not save a key, profile, or model selection.
+The supplied key is used only for this request. If omitted, the daemon uses the selected provider's stored or environment key only for its configured endpoint. Changing that endpoint requires an explicit key when credentials are already present. The endpoint does not save a key, profile, or model selection.
 
 A probe performs model discovery, not a paid chat request. `ok` reports whether the endpoint responded successfully. `ready` additionally requires models, a selected model, and evidence that the selected model is in the discovered list. Possible non-ready reasons are `no_models`, `model_required`, `selected_model_unavailable`, and `selected_model_unverified` for a truncated list. Authentication and transport failures return `ok: false` with a structured code and status; secrets are removed from error text.
 
 ### `POST /api/v1/providers/select`
 
-Saves an explicit provider, model, endpoint, optional per-profile tariff, and ordered `fallbackProviders`. Endpoints are validated before persistence; URLs with credentials, query strings, or fragments are rejected without changing the active configuration. The active provider is removed from the fallback chain, duplicates and unknown IDs are discarded, and at most three fallbacks are retained. Selection does **not** save an API key and does not claim that a probe succeeded; clients should present probe evidence separately before enabling a route.
+Saves an explicit provider, model, endpoint, optional per-profile tariff, and ordered `fallbackProviders`. Endpoints are validated before persistence; URLs with credentials, query strings, or fragments are rejected without changing the active configuration. The active provider is removed from the fallback chain, duplicates and unknown IDs are discarded, and at most three fallbacks are retained. Omitting `apiKey` leaves the existing credential untouched. The dashboard can include a replacement `apiKey` in the same request so invalid model or URL input is rejected before the credential changes. A changed endpoint with an existing key requires explicit re-entry (`endpoint_key_required`). Importing a backup cannot redirect stored credentials. Configure the new endpoint first. Selection alone provides no evidence of connectivity.
 
-The authenticated `/api/config` patch also accepts `dailyTokenLimit` and `fallbackProviders`. Existing call and dollar budgets remain independent controls.
+The authenticated `/api/config` patch also accepts `dailyTokenLimit` and `fallbackProviders`. A zero token limit disables that limit. The engine, previews and model-assisted voice learning reserve each HTTP attempt under the same lock, including retries, rewrites and fallbacks. Usage and spend can only be checked after a response arrives. A single response or concurrent calls may cross those limits. Legacy DeepSeek key verification is a separate short chat request.
 
 ### `POST /api/v1/providers/key`
 
@@ -58,7 +58,7 @@ Discovery never sends a paid chat. Editing an endpoint, model, credential, or fa
 
 The judge and personal-voice learner share one provider-chain builder. Candidates without a required cloud key are excluded before a request. If the active cloud provider has no key but an explicit fallback is usable, the fallback becomes the first actual attempt rather than generating a known `missing_api_key` failure.
 
-Failover is limited to network failures, request timeouts, HTTP 408/429, and server failures. Authentication, permission, billing, invalid-model, and other configuration 4xx responses are not blindly retried or routed to another account. A failed route has a short cooldown; a cooldown skip emits no HTTP request and does not consume the daily call budget. Provider-internal retries and fallback requests are included in the recorded call count. Judgment records retain ordered, redacted `providerAttempts` with per-attempt HTTP counts and successful-response usage/cost metadata, plus the aggregate pricing source; credentials, request headers, URLs, and error bodies are not added to that audit trail.
+Failover is limited to network failures, request timeouts, HTTP 408/429, and server failures. Authentication, permission, billing, invalid-model, and other configuration 4xx responses are not blindly retried or routed to another account. Cooldowns are local to the current process and scoped to the endpoint, model, provider and credential. Skipping a route on cooldown emits no HTTP request and does not consume the daily call budget. Provider-internal retries and fallback requests are included in the recorded call count. Judgment records retain ordered, redacted `providerAttempts` with per-attempt HTTP counts and successful-response usage/cost metadata, plus the aggregate pricing source; credentials, request headers, URLs, and error bodies are not added to that audit trail.
 
 Pricing is deliberately explicit:
 

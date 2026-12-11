@@ -131,6 +131,7 @@ export function protocolAck(body) {
     throw new ProtocolError('invalid_feedback_ids', 'feedbackIds must contain between 1 and 20 IDs');
   }
   const feedbackIds = [...new Set(body.feedbackIds.map((id, i) => text(id, `feedbackIds[${i}]`, { max: 120 })))];
+  if (feedbackIds.length !== body.feedbackIds.length) throw new ProtocolError('invalid_feedback_ids', 'feedbackIds must be unique');
   boolean(body.delivered, 'delivered');
   optionalText(body.via, 'via', 40);
   optionalText(body.error, 'error', 300);
@@ -145,7 +146,9 @@ export function validateSupportDeclaration(declaration) {
   const required = declaration.level === 'full' ? FULL_SUPPORT_CAPABILITIES : declaration.level === 'listen-only' ? ['listen'] : [];
   for (const capability of required) {
     const item = evidence[capability];
-    if (!item || item.status !== 'verified' || item.kind !== 'host-e2e' || typeof item.reference !== 'string' || !item.reference.trim() || !Number.isFinite(Date.parse(item.verifiedAt))) {
+    if (!item || item.status !== 'verified' || item.kind !== 'host-e2e' || typeof item.reference !== 'string' || !item.reference.trim() ||
+      typeof item.verifiedAt !== 'string' || !/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:\.\d+)?(?:Z|[+-]\d\d:\d\d)$/i.test(item.verifiedAt) ||
+      !Number.isFinite(Date.parse(item.verifiedAt))) {
       throw new ProtocolError('missing_support_evidence', `${declaration.level} requires host-e2e evidence for ${capability}`);
     }
   }
@@ -183,7 +186,9 @@ export function protocolDescriptor() {
 export function pendingFeedback(state, sessionKey, now = Date.now()) {
   const session = state.sessions?.[sessionKey];
   if (session?.protocolStopped || session?.blocks?.length) return [];
-  return (state.queue?.[sessionKey] || []).filter((item) => now - item.createdAt < FEEDBACK_MAX_AGE_MS);
+  return (state.queue?.[sessionKey] || [])
+    .filter((item) => now - item.createdAt < FEEDBACK_MAX_AGE_MS)
+    .slice(0, 20).map(({ requiresAck, ...item }) => item);
 }
 
 export function setProtocolStopped(state, sessionKey, stopped, now = Date.now()) {
