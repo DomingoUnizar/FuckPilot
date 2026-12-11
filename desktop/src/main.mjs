@@ -320,7 +320,8 @@ async function main() {
     const t = desktopT(activeLocale);
     try {
       const res = await roastNow();
-      if (res?.ok) {
+      if (res?.guidance) notifyUser('FuckPilot', res.guidance);
+      else if (res?.ok) {
         notifyUser(
           t('notify.roastTitle'),
           res.message || t('notify.roastDelivered', {

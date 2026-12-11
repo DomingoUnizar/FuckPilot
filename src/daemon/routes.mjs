@@ -17,7 +17,7 @@ import { verifyKey } from '../deepseek.mjs';
 import { composeMessage } from '../prompt.mjs';
 import { judge } from '../judge.mjs';
 import { resolveLanguage } from '../lang.mjs';
-import { FP_MARK } from '../transcripts.mjs';
+import { FP_MARK, runtimeEvent, summarizeInput, toolResult } from '../transcripts.mjs';
 import { buildEvidence, renderCaseFile } from '../evidence.mjs';
 import { localDate } from '../util.mjs';
 import { openExtensionSetup } from '../installer.mjs';
@@ -131,28 +131,29 @@ async function webTurn(body) {
   return { action: result.action, message: result.message || '', reason: result.reason || '', recordId: result.record?.id || null };
 }
 
+function adapterTool(it) {
+  const result = toolResult(it.output, { ...it, stringifyBody: true });
+  return {
+    kind: 'tool', name: String(it.name || 'tool').slice(0, 80),
+    id: it.id, ts: it.ts, input: summarizeInput(it.input), workdir: it.workdir ?? it.input?.workdir ?? it.input?.cwd,
+    ...result, pending: it.pending === true || (it.output == null && !result.isError && result.exitCode == null && !it.status),
+  };
+}
+
 function normalizeAdapterItems(body) {
   if (Array.isArray(body.items) && body.items.length > 0) {
     return body.items
       .filter((it) => it && typeof it === 'object')
       .map((it) => {
-        if (it.kind === 'tool') {
-          return {
-            kind: 'tool',
-            name: String(it.name || 'tool').slice(0, 80),
-            input: typeof it.input === 'string' ? it.input : JSON.stringify(it.input ?? ''),
-            output: typeof it.output === 'string' ? it.output : JSON.stringify(it.output ?? ''),
-            isError: Boolean(it.isError),
-            exitCode: it.exitCode != null ? Number(it.exitCode) : null,
-          };
-        }
+        if (it.kind === 'tool') return adapterTool(it);
+        if (it.kind === 'runtime') return runtimeEvent(it.status, null, it.ts);
         const text = String(it.text || '');
         if (it.kind === 'user') {
           const isFp = Boolean(it.fromFuckPilot) || text.includes(FP_MARK);
-          return { kind: 'user', text, human: it.human !== undefined ? Boolean(it.human) && !isFp : !isFp, fromFuckPilot: isFp };
+          return { kind: 'user', text, id: it.id, ts: it.ts, human: it.human !== undefined ? Boolean(it.human) && !isFp : !isFp, fromFuckPilot: isFp };
         }
         return { kind: it.kind === 'system' ? 'system' : 'assistant', text, fromFuckPilot: Boolean(it.fromFuckPilot) || text.includes(FP_MARK) };
-      });
+      }).filter(Boolean);
   }
   const items = [];
   const reqText = String(body.request ?? body.lastUserInput ?? '').slice(0, 12000);
@@ -161,16 +162,9 @@ function normalizeAdapterItems(body) {
     items.push({ kind: 'user', text: reqText, human: !isFp, fromFuckPilot: isFp });
   }
   if (Array.isArray(body.actions)) {
-    for (const a of body.actions.slice(-40)) {
+    for (const a of body.actions) {
       if (!a || typeof a !== 'object') continue;
-      items.push({
-        kind: 'tool',
-        name: String(a.name || 'tool').slice(0, 80),
-        input: typeof a.input === 'string' ? a.input : JSON.stringify(a.input ?? ''),
-        output: typeof a.output === 'string' ? a.output : JSON.stringify(a.output ?? ''),
-        isError: Boolean(a.isError) || (a.exitCode != null && Number(a.exitCode) !== 0),
-        exitCode: a.exitCode != null ? Number(a.exitCode) : null,
-      });
+      items.push(adapterTool(a));
     }
   }
   const finalMsg = String(body.finalMessage ?? body.lastAssistantMessage ?? '').slice(0, 20000);
@@ -222,6 +216,7 @@ async function adapterTurn(body, t) {
     message: result.message || '',
     reason: result.reason || '',
     record: result.record || null,
+    ...(result.blocker ? { blocker: result.blocker, guidance: result.guidance } : {}),
   };
 }
 

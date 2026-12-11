@@ -126,6 +126,26 @@ test('export writes a read-only snapshot; redaction strips prompts and paths', a
   assert.equal(st.key.masked, '');
 });
 
+test('adapter API returns user guidance outside the agent message and exposes the blocker in local status', async () => {
+  const before = ds.requests.length;
+  const post = (body) => fetch(base + '/api/adapter/turn', {
+    method: 'POST', headers: H, body: JSON.stringify({ adapter: 'external', sessionId: 'denied', request: 'edit settings', ...body }),
+  }).then((r) => r.json());
+  const action = { name: 'Write', input: { file_path: 'settings.json', content: 'private edit' }, output: { status: 'denied' } };
+  const r = await post({ actions: [action], finalMessage: 'Please approve this edit.' });
+  assert.equal(r.action, 'pass');
+  assert.equal(r.message, '');
+  assert.equal(r.record, null);
+  assert.match(r.guidance, /settings\.json/);
+  assert.deepEqual(r.blocker, { kind: 'approval', operation: 'Write · settings.json' });
+  assert.equal((await post({ actions: [action], continuation: true, forced: true })).reason, 'repeated_blocker');
+  const state = await (await fetch(base + '/api/state', { headers: H })).json();
+  assert.deepEqual(state.sessions.find((s) => s.key === 'external:denied').blockers, [r.blocker]);
+  const quota = await post({ turnId: 'new', items: [{ kind: 'runtime', status: 'quota_exhausted' }] });
+  assert.equal(quota.blocker.kind, 'quota');
+  assert.equal(ds.requests.length, before);
+});
+
 test.after(async () => {
   await srv.close();
   await ds.close();

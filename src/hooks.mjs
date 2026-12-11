@@ -5,7 +5,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { getHookAdapter, HOOK_ADAPTERS } from './adapters/index.mjs';
 import { readStdin } from './adapters/common.mjs';
-import { updateState, updateRecord } from './store.mjs';
+import { readState, updateState, updateRecord } from './store.mjs';
 import { fpPaths } from './paths.mjs';
 import { appendLog, sha1 } from './util.mjs';
 import { actionKey } from './heuristics.mjs';
@@ -17,6 +17,8 @@ import { loadConfig } from './config.mjs';
 import { optedOut } from './privacy.mjs';
 import { ADAPTER_NAMES } from './catalog.mjs';
 import { observeUserBehavior } from './voice.mjs';
+import { FP_MARK, summarizeInput, toolResult } from './transcripts.mjs';
+import { blockedResult, checkBlockers, observeTool, resetBlockers } from './blockers.mjs';
 
 const WATCHDOG_MS = 110000;
 const FAILURE_RE = /(\bFAIL(ED)?\b|\d+ failed|Error:|Traceback \(most recent call last\)|SyntaxError|TypeError|ReferenceError|Cannot find module|ModuleNotFoundError|command not found|is not recognized as|[Ee]xit code:? [1-9]|npm ERR!|error TS\d+|panicked at|BUILD FAILED)/;
@@ -113,18 +115,34 @@ function finish(text) {
 async function dispatch(adapter, evt, log) {
   const { sessionKeyOf } = await import('./engine.mjs');
   const sessionKey = sessionKeyOf(adapter.id, evt.sessionId);
+  if (evt.hookEvent === 'Stop' || evt.hookEvent === 'UserPromptSubmit') keepDaemonAlive(log);
+  const cfg = loadConfig();
+  if (!cfg.enabled || cfg.adapters[adapter.id] === false || optedOut(evt.cwd)) return neutral(adapter.id, evt.hookEvent);
+  const notice = (result) => {
+    if (result.notify && ['claude-code', 'codex', 'gemini-cli'].includes(adapter.id)) {
+      return JSON.stringify({ systemMessage: 'FuckPilot · ' + result.guidance });
+    }
+    return neutral(adapter.id, evt.hookEvent);
+  };
+
+  if (evt.hookEvent === 'StopFailure') {
+    if (evt.runtime) {
+      const { handleTurn } = await import('./engine.mjs');
+      await handleTurn({ ...evt, items: [evt.runtime], lastAssistantMessage: '', trigger: 'stop_failure' });
+    }
+    return neutral(adapter.id, evt.hookEvent);
+  }
 
   if (evt.hookEvent === 'Stop') {
-    keepDaemonAlive(log);
     if (adapter.shouldJudgeStop && !adapter.shouldJudgeStop(evt)) return adapter.stopOutput({ action: 'pass' });
-    const queued = await takeQueuedFor(sessionKey);
-    if (queued) {
-      log(`deliver queued roast at Stop (${sessionKey})`);
-      return adapter.stopOutput({ action: 'roast', message: queued.text, statusLine: deliveredLine(queued.lang) });
-    }
     const { handleTurn } = await import('./engine.mjs');
-    const result = await handleTurn({ ...evt, trigger: 'stop' });
+    const result = await handleTurn({ ...evt, trigger: 'stop' }, { queueMode: 'prefer' });
     log(`stop ${sessionKey}: ${result.action}${result.reason ? ` (${result.reason})` : ''}`);
+    if (result.blocker) return notice(result);
+    if (result.queued) {
+      for (const q of result.queued) if (q.recordId) markDelivered(q.recordId, 'hook');
+      return adapter.stopOutput({ ...result, statusLine: deliveredLine(result.queued.at(-1).lang) });
+    }
     if (result.action === 'roast') {
       markDelivered(result.record.id, 'hook');
       return adapter.stopOutput({ ...result, statusLine: statusLine(adapter, result.record) });
@@ -133,11 +151,12 @@ async function dispatch(adapter, evt, log) {
   }
 
   if (evt.hookEvent === 'UserPromptSubmit') {
-    keepDaemonAlive(log);
+    const queued = await takeQueuedFor(sessionKey, evt);
     // a new human turn: start counting repeated actions from zero
-    touch(sessionKey, evt, { lastPromptAt: Date.now(), turnActions: {} });
-    const cfg = loadConfig();
-    if (!optedOut(evt.cwd) && cfg.voiceEvolution === true && evt.lastUserInput) {
+    if (!evt.continuation && !evt.lastUserInput?.includes(FP_MARK)) {
+      touch(sessionKey, evt, { lastPromptAt: Date.now(), turnActions: {}, recentTools: [] }, true);
+    }
+    if (cfg.voiceEvolution === true && evt.lastUserInput) {
       const promptHash = sha1(String(evt.lastUserInput).trim());
       const obsCtx = updateState((state) => {
         const s = (state.sessions[sessionKey] ||= {});
@@ -162,7 +181,7 @@ async function dispatch(adapter, evt, log) {
         });
       }
     }
-    const queued = await takeQueuedFor(sessionKey);
+    if (queued?.blocker) return notice(queued);
     if (queued && adapter.midTurnOutput) {
       log(`deliver queued roast with the next prompt (${sessionKey})`);
       return adapter.midTurnOutput(`${hotkeyIntroLine(queued.lang)}\n${queued.text}`, 'UserPromptSubmit', deliveredLine(queued.lang));
@@ -170,14 +189,17 @@ async function dispatch(adapter, evt, log) {
     return neutral(adapter.id, 'UserPromptSubmit');
   }
 
-  if (evt.hookEvent === 'PostToolUse') {
-    const queued = adapter.deliversQueuedAfterTools === false ? null : await takeQueuedFor(sessionKey);
+  if (['PostToolUse', 'PostToolUseFailure', 'PermissionDenied'].includes(evt.hookEvent)) {
+    const loop = trackTool(sessionKey, evt);
+    if (loop?.blocker) return notice(blockedResult(loop, resolveUiLocale(cfg)));
+    if (evt.hookEvent !== 'PostToolUse') return neutral(adapter.id, evt.hookEvent);
+    const queued = adapter.deliversQueuedAfterTools === false ? null : await takeQueuedFor(sessionKey, evt);
+    if (queued?.blocker) return notice(queued);
     if (queued && adapter.midTurnOutput) {
       log(`deliver queued roast after a tool call (${sessionKey})`);
       touch(sessionKey, evt);
       return adapter.midTurnOutput(queued.text, 'PostToolUse', deliveredLine(queued.lang));
     }
-    const loop = trackTool(sessionKey, evt);
     if (loop && adapter.midTurnOutput) {
       const { handleTurn } = await import('./engine.mjs');
       // the judge reads Chinese case files; the roast itself comes back in the user's language
@@ -185,6 +207,7 @@ async function dispatch(adapter, evt, log) {
       const what = loop.kind === 'circles' ? c.circles(loop.count, loop.command) : c.failing(loop.count, loop.command);
       const result = await handleTurn({ ...evt, trigger: 'loop', lastAssistantMessage: c.loopNote(what) });
       log(`loop ${sessionKey}: ${result.action}${result.reason ? ` (${result.reason})` : ''}`);
+      if (result.blocker) return notice(result);
       if (result.action === 'roast') {
         markDelivered(result.record.id, 'hook');
         return adapter.midTurnOutput(result.message, 'PostToolUse', deliveredLine(result.record.lang));
@@ -196,10 +219,18 @@ async function dispatch(adapter, evt, log) {
   return neutral(adapter.id, evt.hookEvent);
 }
 
-function touch(sessionKey, evt, extra = {}) {
+function touch(sessionKey, evt, extra = {}, newPrompt = false) {
   try {
     updateState((state) => {
       const s = (state.sessions[sessionKey] ||= {});
+      if (newPrompt) {
+        resetBlockers(s);
+        if (evt.turnId) s.blockTurn = evt.turnId;
+        if (evt.lastUserInput) {
+          s.blockPrompt = sha1(evt.lastUserInput);
+          s.pendingPrompt = s.blockPrompt;
+        }
+      }
       s.lastSeen = Date.now();
       s.adapter = evt.adapter;
       if (evt.transcriptPath) s.transcriptPath = evt.transcriptPath;
@@ -211,12 +242,14 @@ function touch(sessionKey, evt, extra = {}) {
   } catch {}
 }
 
-async function takeQueuedFor(sessionKey) {
-  const { takeQueued } = await import('./engine.mjs');
-  const items = takeQueued(sessionKey);
-  if (!items || !items.length) return null;
-  for (const it of items) if (it.recordId) markDelivered(it.recordId, 'hook');
-  return { text: items.map((i) => i.text).join('\n\n'), lang: items[items.length - 1].lang || resolveUiLocale(loadConfig()) };
+async function takeQueuedFor(sessionKey, evt) {
+  const { handleTurn, hasQueued } = await import('./engine.mjs');
+  if (!hasQueued(readState(), sessionKey)) return null;
+  const result = await handleTurn({ ...evt, trigger: 'queue' }, { queueMode: 'only' });
+  if (result.blocker) return result;
+  if (!result.queued) return null;
+  for (const it of result.queued) if (it.recordId) markDelivered(it.recordId, 'hook');
+  return { text: result.message, lang: result.queued.at(-1).lang };
 }
 
 function markDelivered(recordId, via) {
@@ -228,8 +261,14 @@ function trackTool(sessionKey, evt) {
   if (!evt.tool) return null;
   const input = evt.tool.input;
   const cmd = typeof input === 'string' ? input : input?.command ?? input?.CommandLine ?? JSON.stringify(input ?? '');
-  const resp = typeof evt.tool.response === 'string' ? evt.tool.response : JSON.stringify(evt.tool.response ?? '');
-  const failed = /"is_?error"\s*:\s*true/i.test(resp) || FAILURE_RE.test(resp.slice(0, 20000));
+  const action = {
+    name: evt.tool.name, input: summarizeInput(input), workdir: input?.workdir ?? input?.cwd, id: evt.raw.tool_use_id,
+    ...toolResult(evt.tool.response, {
+      name: evt.tool.name, isError: evt.hookEvent === 'PostToolUseFailure', error: evt.raw.error,
+      exitCode: evt.raw.exit_code, status: evt.hookEvent === 'PermissionDenied' ? 'denied' : evt.raw.status,
+    }),
+  };
+  const failed = action.isError || FAILURE_RE.test(action.output.slice(0, 20000));
   const key = sha1(`${evt.tool.name}|${String(cmd).replace(/\s+/g, ' ').trim()}`).slice(0, 16);
   const filePath = typeof input === 'object' ? input?.file_path ?? input?.path ?? input?.Path : null;
   const circleKey = actionKey(evt.tool.name, filePath || String(cmd));
@@ -239,6 +278,14 @@ function trackTool(sessionKey, evt) {
     s.adapter = evt.adapter;
     if (evt.transcriptPath) s.transcriptPath = evt.transcriptPath;
     if (evt.cwd) s.cwd = evt.cwd;
+    if (evt.sessionId) s.sessionId = evt.sessionId;
+    const observed = evt.tool.response != null || action.isError ? [observeTool(action, evt.cwd)] : [];
+    const decision = checkBlockers(state, sessionKey, observed, { live: true, turnId: evt.turnId });
+    if (decision) {
+      s.recentTools = [];
+      return decision;
+    }
+    if (evt.hookEvent !== 'PostToolUse') return null;
     s.loopRoasted ||= {};
     const fresh = (k) => Date.now() - (s.loopRoasted[k] || 0) >= 15 * 60e3;
 

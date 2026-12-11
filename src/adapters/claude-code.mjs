@@ -33,7 +33,10 @@ export function install(opts = {}) {
   const cmd = opts.command || hookCommand(id, opts);
   settings.hooks = upsertMatcherHooks(settings.hooks, {
     Stop: { command: cmd, timeout: 120 },
+    StopFailure: { matcher: 'rate_limit|billing_error|authentication_failed|cloud_credential_error', command: cmd, timeout: 15 },
     PostToolUse: { matcher: '*', command: cmd, timeout: 60 },
+    PostToolUseFailure: { matcher: '*', command: cmd, timeout: 15 },
+    PermissionDenied: { matcher: '*', command: cmd, timeout: 15 },
     UserPromptSubmit: { command: cmd, timeout: 15 },
   });
   writeConfigJSON(file, settings);
@@ -54,8 +57,13 @@ export function uninstall() {
 
 /** Hook stdin -> engine event. */
 export function parseHookInput(j) {
+  const hookEvent = j.hook_event_name || 'Stop';
+  const failureStatus = { rate_limit: 'agent_api_quota', billing_error: 'agent_api_quota',
+    authentication_failed: 'agent_api_login', cloud_credential_error: 'agent_api_login' };
+  const apiStatus = hookEvent === 'Stop' ? 'agent_api_ready' : hookEvent === 'StopFailure' ? failureStatus[j.error] : null;
   return {
-    hookEvent: j.hook_event_name || 'Stop',
+    hookEvent,
+    runtime: apiStatus ? { kind: 'runtime', status: apiStatus } : null,
     adapter: id,
     sessionId: j.session_id || '',
     transcriptPath: j.transcript_path || '',

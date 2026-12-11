@@ -1,12 +1,13 @@
 // Minimal DeepSeek chat-completions client (OpenAI-compatible API). No SDK, no dependencies.
 
 export class DeepSeekError extends Error {
-  constructor(message, { status = 0, body = '', retryable = false } = {}) {
+  constructor(message, { status = 0, body = '', retryable = false, retryAfterMs = 0 } = {}) {
     super(message);
     this.name = 'DeepSeekError';
     this.status = status;
     this.body = body;
     this.retryable = retryable;
+    this.retryAfterMs = retryAfterMs;
   }
 }
 
@@ -59,6 +60,8 @@ export async function chatJSON({
   maxTokens = 900,
   timeoutMs = 40000,
   retries = 1,
+  canContinue,
+  deferRateLimit = false,
   fetchImpl = globalThis.fetch,
 }) {
   if (!apiKey) throw new DeepSeekError('missing DeepSeek API key');
@@ -77,6 +80,7 @@ export async function chatJSON({
   };
   let lastErr;
   for (let attempt = 0; attempt <= retries; attempt++) {
+    if (attempt > 0 && canContinue && !canContinue()) break;
     const started = Date.now();
     try {
       const res = await fetchImpl(url, {
@@ -87,8 +91,11 @@ export async function chatJSON({
       });
       const text = await res.text();
       if (!res.ok) {
-        const retryable = res.status === 429 || res.status >= 500;
-        throw new DeepSeekError(`DeepSeek HTTP ${res.status}: ${text.slice(0, 300)}`, { status: res.status, body: text, retryable });
+        const after = res.headers?.get?.('retry-after');
+        const delay = after && (/^\d+$/.test(after) ? Number(after) * 1000 : Date.parse(after) - Date.now());
+        const retryAfterMs = Number.isFinite(delay) ? Math.max(0, delay) : 0;
+        const retryable = res.status >= 500 || (res.status === 429 && !deferRateLimit && !retryAfterMs);
+        throw new DeepSeekError(`DeepSeek HTTP ${res.status}: ${text.slice(0, 300)}`, { status: res.status, body: text, retryable, retryAfterMs });
       }
       const json = JSON.parse(text);
       const content = json.choices?.[0]?.message?.content ?? '';

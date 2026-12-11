@@ -132,7 +132,7 @@ function recordSent({ config, payloads, label }) {
   }
 }
 
-export async function judge({ config, apiKey, caseFile, fireLevel, effectiveFireLevel, lengthPreference = 'medium', forced = false, chase = 0, priorCrimes = [], lang = 'zh-CN', slang, anger = null, label = '', agentName = '', fetchImpl, timeoutMs }) {
+export async function judge({ config, apiKey, caseFile, fireLevel, effectiveFireLevel, lengthPreference = 'medium', forced = false, chase = 0, priorCrimes = [], lang = 'zh-CN', slang, anger = null, label = '', agentName = '', fetchImpl, timeoutMs, canContinue }) {
   const level = effectiveFireLevel || fireLevel || config.fireLevel;
   const resolvedSlang = slang || ((lang === 'es' || lang === 'es-ES' || lang === 'es-419') ? resolveSpanish(config, { text: caseFile }).slang : 'neutral');
   const system = buildSystemPrompt(config, { fireLevel: level, lang, slang: resolvedSlang, anger, agentName: agentName || label });
@@ -152,6 +152,8 @@ export async function judge({ config, apiKey, caseFile, fireLevel, effectiveFire
       maxTokens,
       timeoutMs: timeoutMs || config.requestTimeoutMs,
       retries,
+      canContinue,
+      deferRateLimit: true,
       fetchImpl,
     });
   };
@@ -163,6 +165,7 @@ export async function judge({ config, apiKey, caseFile, fireLevel, effectiveFire
     let costUSD = res.costUSD || 0;
     let calls = 1;
     let rewritten = false;
+    let quotaPauseMs = 0;
 
     const rage = wantsRage(config);
     const check = (text) => toneCheck(text, lang, { needSwear: !!FIRE_LEVELS[level]?.swears, chase, lengthPreference });
@@ -182,10 +185,10 @@ export async function judge({ config, apiKey, caseFile, fireLevel, effectiveFire
         : tone?.dialect?.length
           ? '上一版方言用词越界或踩了禁区'
           : '上一版不像人话';
-    if (problems.length && Date.now() - started < REWRITE_BUDGET_MS) {
+    if (problems.length && Date.now() - started < REWRITE_BUDGET_MS && (!canContinue || canContinue())) {
       try {
-        const res2 = await ask(`${caseFile}\n\n${rewriteNote(verdict, problems, { rage: rage && !!tone?.soft, lang, slang: resolvedSlang, header })}`, 0);
         calls++;
+        const res2 = await ask(`${caseFile}\n\n${rewriteNote(verdict, problems, { rage: rage && !!tone?.soft, lang, slang: resolvedSlang, header })}`, 0);
         usage = addUsage(usage, res2.usage);
         costUSD += res2.costUSD || 0;
         // keep the first call's judgment; only the words change
@@ -203,11 +206,12 @@ export async function judge({ config, apiKey, caseFile, fireLevel, effectiveFire
           verdict = { ...verdict, roast: v2.roast, whyMad };
           rewritten = true;
         }
-      } catch {
+      } catch (err) {
+        if (err.status === 402 || err.status === 429) quotaPauseMs = err.retryAfterMs || 60000;
         // keep the first roast; a soft roast beats no roast
       }
     }
-    return { ...verdict, usage, costUSD, calls, rewritten, latencyMs: Date.now() - started, model: res.model };
+    return { ...verdict, usage, costUSD, calls, rewritten, quotaPauseMs, latencyMs: Date.now() - started, model: res.model };
   } finally {
     recordSent({ config, payloads, label });
   }

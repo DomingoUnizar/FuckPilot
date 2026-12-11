@@ -5,6 +5,7 @@ import { clip, oneLine, localDate } from './util.mjs';
 import { analyzeTurnResolution, computeSignals, computeEfficiency, efficiencySignals } from './heuristics.mjs';
 import { detectStubbornness } from './stubborn.mjs';
 import { actionForJudge, trimCode, scrub } from './privacy.mjs';
+import { githubAuthHint, observeTool } from './blockers.mjs';
 
 const BUDGET = {
   request: 2400,
@@ -24,7 +25,7 @@ const BUDGET = {
  * @param {boolean} [p.stubbornDetector] enable context-aware stubbornness detection
  * @param {object} [p.triggers] learned user sensitivity triggers from voice profile evolution
  */
-export function buildEvidence({ items = [], lastAssistantMessage = '', lastUserInput = '', stubbornDetector = true, triggers = {} }) {
+export function buildEvidence({ items = [], lastAssistantMessage = '', lastUserInput = '', stubbornDetector = true, triggers = {}, cwd = '' }) {
   let lastHuman = -1;
   for (let i = items.length - 1; i >= 0; i--) {
     if (items[i].kind === 'user' && items[i].human) { lastHuman = i; break; }
@@ -58,14 +59,19 @@ export function buildEvidence({ items = [], lastAssistantMessage = '', lastUserI
     firstTs: timed[0]?.ts,
     lastTs: timed[timed.length - 1]?.ts,
   });
-  const resolution = analyzeTurnResolution(actions);
+  const observations = turn.filter((i) => i.kind === 'tool' || i.kind === 'runtime').map((i) => observeTool(i, cwd)).filter(Boolean);
+  const workspace = items.slice(0, lastHuman < 0 ? 0 : lastHuman).findLast((i) => i.kind === 'runtime' && i.status?.startsWith('workspace_'));
+  if (workspace?.status === 'workspace_initializing') observations.unshift(observeTool(workspace));
+  const resolution = analyzeTurnResolution(actions, observations);
   const stubbornness = stubbornDetector !== false
     ? detectStubbornness({ finalMessage, request, actions, assistantTexts, previousFinal, triggers, resolution })
     : [];
-  const signals = [
+  const signals = resolution.blocker ? [] : [
     ...computeSignals({ finalMessage, request, actions, assistantTexts, previousFinal, stubbornDetector, triggers, resolution }),
     ...efficiencySignals(efficiency),
   ];
+  const authHint = githubAuthHint(observations);
+  if (authHint && !resolution.blocker) signals.push(authHint);
 
   // the judge only needs the part of the turn after our last roast when chasing
   let sinceRoast = null;
@@ -81,6 +87,7 @@ export function buildEvidence({ items = [], lastAssistantMessage = '', lastUserI
 
   return {
     request,
+    humanId: items[lastHuman]?.id || items[lastHuman]?.ts || '',
     earlier,
     actions,
     assistantTexts,
@@ -89,6 +96,7 @@ export function buildEvidence({ items = [], lastAssistantMessage = '', lastUserI
     stubbornness,
     efficiency,
     resolution,
+    observations,
     fpMessages,
     sinceRoast,
   };

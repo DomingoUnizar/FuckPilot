@@ -2,6 +2,11 @@
 
 All notable changes to FuckPilot are documented in this file.
 
+## Unreleased
+
+- Check tool failures and host events locally before judging or delivering a roast. Confirmed blockers end the chase, discard stale queued messages and show the affected operation in the dashboard and CLI.
+- Check GitHub authentication evidence after an SSH public-key failure. Repeated failures of the same operation pause further intervention until an available route or recovery is observed.
+
 ## v1.1.0
 
 ### Full Spanish Localization (`es-ES` & `es-419`)

@@ -146,6 +146,10 @@ FuckPilot 只把一样东西发给 DeepSeek API，而且只在判一轮的时候
 
 ## 原理
 
+FuckPilot 先在本地核对本轮工具结果和宿主事件。Auto Mode 明确拒绝调用、目标拒绝访问、工作区仍在初始化或服务配额耗尽时，FuckPilot 会暂停这次代骂，跳过 DeepSeek，并在驾驶舱和 `fuckpilot status` 列出受阻操作与处理办法。支持用户通知的钩子也会直接显示提示。同一阻塞只提醒一次，排队中的旧骂词会被丢弃。操作成功重试、工作区就绪或用户开启新一轮任务时重新评估。
+
+单次 GitHub SSH 公钥失败只证明这次 SSH 认证失败。FuckPilot 会核对本轮已有的同主机登录记录，并让判官评估仍可执行的步骤。只有聊天文字的网页版继续按对话审查。口头声称“权限不足”、可修复的测试失败、谎报全绿和无意义的重复测试仍在监督范围内。
+
 ```
  智能体干完一轮
         │
@@ -160,7 +164,7 @@ FuckPilot 只把一样东西发给 DeepSeek API，而且只在判一轮的时候
 
 | 智能体 | 怎么监听 | 骂词怎么送到 |
 |---|---|---|
-| Claude Code | `~/.claude/settings.json` 里的 `Stop`、`PostToolUse`、`UserPromptSubmit` 钩子 | `Stop` 钩子返回 `decision: block`，骂词就是理由 |
+| Claude Code | `~/.claude/settings.json` 里的 `Stop`、`StopFailure`、`PermissionDenied`、`PostToolUse`、`PostToolUseFailure` 和 `UserPromptSubmit` 钩子 | `Stop` 钩子返回 `decision: block`，骂词就是理由 |
 | Codex CLI / IDE / 桌面版、ChatGPT Work（本地） | `~/.codex/hooks.json` 里的钩子 | `Stop` 钩子 `decision: block`，变成一条续写提示 |
 | Cursor | `~/.cursor/hooks.json` 里的 `stop`、`afterShellExecution`、`beforeSubmitPrompt` 钩子 | `stop` 钩子返回 `followup_message` 注入追骂 |
 | Gemini CLI | `~/.gemini/settings.json` 里的 `AfterAgent`、`AfterTool`、`BeforeAgent` 钩子 | `AfterAgent` 钩子返回 `decision: block`，骂词在 `reason` 中 |
@@ -172,6 +176,8 @@ FuckPilot 只把一样东西发给 DeepSeek API，而且只在判一轮的时候
 | VS Code / Windsurf / Cline / Aider / OpenCode | 开放接口 `POST /api/adapter/turn` | 返回 `{ action, message, record }` 给外部插件 |
 
 全程后台运行。FuckPilot 从不抢你的鼠标键盘，也从不碰你的剪贴板。
+
+外部适配器可用带有退出码、错误状态的工具结果，或在 `items` 中传入 `{ "kind": "runtime", "status": "workspace_initializing" }` 等宿主事件。受阻时接口返回 `action: "pass"` 和空 `message`。`guidance` 用于向用户显示处理办法。判官 API 自身返回 HTTP 402 或 429 时，按 `Retry-After` 暂停后续判定。服务未指定等待时间时，默认等 60 秒。
 
 ## 防失控阀门
 

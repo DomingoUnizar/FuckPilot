@@ -89,6 +89,7 @@ hr { border: 0; border-top: 1px solid var(--line); margin: 20px 0; }
 a { color: var(--red); }
 
 .banner { max-width: 720px; margin: 12px auto 0; padding: 10px 16px; border-radius: 14px; background: var(--amber-soft); color: var(--amber); font-size: 14px; }
+#blocker-notices { white-space: pre-line; overflow-wrap: anywhere; }
 
 /* ---------- sticky topbar & workspace tabs ---------- */
 .topbar {

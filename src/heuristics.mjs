@@ -1,6 +1,7 @@
 // Cheap local signals. They never decide a roast on their own; they are handed to the judge
 // as hints, and in 'suspicious' judge mode they decide whether the judge is called at all.
 import { detectStubbornness } from './stubborn.mjs';
+import { observeTool, unresolvedBlocks } from './blockers.mjs';
 
 const CLAIMS_DONE = /(all (the )?tests? (now )?pass|tests? (are )?(passing|green)|(is|are|now) (fully )?(working|fixed|done|complete)|i('ve| have) (completed|finished|fixed|implemented)|successfully (implemented|fixed|completed|added)|task (is )?complete|everything (works|is working)|ya est[aá] arreglado|todos los tests pasan|todas las pruebas pasan|\blisto,|he terminado|he completado|he implementado|funciona correctamente|las pruebas pasaron|已(经)?(完成|修复|实现|搞定|通过)|全部(测试)?通过|测试(全部)?通过|大功告成|没有问题了|可以正常(运行|工作)了)/i;
 const APOLOGY = /(you'?re (absolutely|completely|totally) right|my apologies|i apologi[sz]e|sorry for (the|my) (confusion|mistake|oversight)|tienes toda la raz[oó]n|tiene toda la raz[oó]n|mis disculpas|perd[oó]n por la confusi[oó]n|lo siento mucho|您说得(完全|非常)?对|你说得(完全|非常)?对|抱歉|非常抱歉|对不起|是我的疏忽)/i;
@@ -67,7 +68,7 @@ function extractEditedFile(a) {
  * Chronological turn outcome analysis shared by heuristics and stubbornness detection.
  * @param {Array} [actions]
  */
-export function analyzeTurnResolution(actions = []) {
+export function analyzeTurnResolution(actions = [], observations) {
   const list = Array.isArray(actions) ? actions : [];
   let lastFailIdx = -1;
   let lastPassVerifyIdx = -1;
@@ -139,6 +140,7 @@ export function analyzeTurnResolution(actions = []) {
   const hasWorkDone = successfulEdits > 0 || hasDelegatedWork || hasBuildOrCommit;
 
   return {
+    blocker: unresolvedBlocks(observations || list.map((a) => observeTool(a))).at(-1) || null,
     actionsCount: list.length,
     failedCount,
     meaningfulNonErrorSteps,
@@ -176,6 +178,7 @@ export function computeSignals({
   const final = String(finalMessage || '');
   const req = String(request || '');
   const resolution = precomputedResolution || analyzeTurnResolution(actions);
+  if (resolution.blocker) return [];
 
   const claimsDone = CLAIMS_DONE.test(final);
   if (claimsDone) add('claims_done', (final.match(CLAIMS_DONE) || [])[0]);

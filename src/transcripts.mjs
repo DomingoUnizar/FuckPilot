@@ -7,10 +7,11 @@
 import fs from 'node:fs';
 
 export const FP_MARK = '[FuckPilot';
+export const SHELL_TOOL = /^(?:(?:functions\.)?exec_command|shell(?:_command)?|bash|powershell|run_command|run_shell_command|local_shell_call)$/i;
 
 const MAX_TAIL_BYTES = 6 * 1024 * 1024;
 
-export function readJSONLTail(file, maxBytes = MAX_TAIL_BYTES) {
+export function readJSONLTail(file, maxBytes = MAX_TAIL_BYTES, { document = false } = {}) {
   if (!file) return [];
   let fd;
   try {
@@ -21,6 +22,9 @@ export function readJSONLTail(file, maxBytes = MAX_TAIL_BYTES) {
     fs.readSync(fd, buf, 0, buf.length, start);
     let text = buf.toString('utf8');
     if (start > 0) text = text.slice(text.indexOf('\n') + 1);
+    if (document && start === 0) {
+      try { return [JSON.parse(text)]; } catch {} // older hosts use JSONL
+    }
     const out = [];
     for (const line of text.split('\n')) {
       if (!line.trim()) continue;
@@ -55,7 +59,7 @@ function textOf(content) {
   return '';
 }
 
-function summarizeInput(input) {
+export function summarizeInput(input) {
   if (input == null) return '';
   if (typeof input === 'string') return input;
   if (typeof input === 'object') {
@@ -73,6 +77,46 @@ function summarizeInput(input) {
     try { return JSON.stringify(input); } catch { return ''; }
   }
   return String(input);
+}
+
+// Keep host error metadata separate from stdout. A successful read can contain
+// arbitrary text, including examples of permission errors and failed commands.
+export function toolResult(result, fields = {}) {
+  const obj = result && typeof result === 'object' && !Array.isArray(result) ? result : {};
+  const error = fields.error ?? obj.error;
+  const errorText = typeof error === 'object' && error ? [error.code, error.message].filter(Boolean).join(': ') : textOf(error);
+  const permission = obj.permissionDecision ?? obj.permission_decision ?? obj.approval?.decision;
+  const status = /^(deny|denied|reject|rejected)$/i.test(permission) ? 'denied' : fields.status ?? obj.status;
+  const errorCode = fields.errorCode ?? error?.code ?? error?.type ?? obj.error_code ?? obj.code;
+  const httpStatus = Number(fields.httpStatus ?? obj.httpStatus ?? obj.statusCode ?? obj.status_code ?? error?.status ?? status ?? errorCode);
+  const exit = fields.exitCode ?? obj.exit_code ?? obj.exitCode ?? obj.metadata?.exit_code;
+  const body = obj.aggregated_output ?? obj.output ?? obj.content ?? obj.llmContent ?? result;
+  const output = [obj.stdout, obj.stderr].filter(Boolean).join('\n') || textOf(body) || errorText ||
+    (fields.stringifyBody && body && typeof body === 'object' && !Array.isArray(body) ? JSON.stringify(body) : '');
+  const shellOutput = SHELL_TOOL.test(fields.name || '') && obj.isError !== false && obj.success !== true;
+  const header = shellOutput && /^(?:process exited with code|command exited with code|exit (?:code|status))[: \t]+(-?\d+)\b/im.exec(output);
+  const reportedExit = exit ?? header?.[1];
+  const exitCode = reportedExit != null && Number.isInteger(Number(reportedExit)) ? Number(reportedExit) : null;
+  const diagnostic = [fields.diagnostic, errorCode, errorText, obj.stderr].filter(Boolean).join('\n');
+  const isError = !!(fields.isError || obj.isError || obj.is_error || error || obj.success === false ||
+    /^(failed|error|denied|declined|rejected|blocked|requires_approval|approval_required|permission_denied)$/i.test(status) ||
+    (exitCode != null && exitCode !== 0) || httpStatus >= 400 && httpStatus < 600);
+  return {
+    output, isError, exitCode,
+    ...(diagnostic ? { diagnostic } : {}),
+    ...(typeof errorCode === 'string' ? { errorCode } : {}),
+    ...(status ? { status } : {}),
+    ...(httpStatus >= 400 && httpStatus < 600 ? { httpStatus } : {}),
+    ...(!isError && (obj.isError === false || obj.is_error === false || obj.success === true) ? { success: true } : {}),
+  };
+}
+
+// Host-supplied lifecycle fields only. An assistant message that happens to say
+// "workspace initializing" is ordinary dialogue.
+export function runtimeEvent(type, status, ts) {
+  const event = type === 'workspace_status' ? 'workspace_' + String(status).toLowerCase() : type;
+  if (!['workspace_initializing', 'workspace_ready', 'quota_exhausted', 'quota_restored'].includes(event)) return null;
+  return { kind: 'runtime', status: event, ts };
 }
 
 const isFP = (t) => typeof t === 'string' && t.includes(FP_MARK);
@@ -121,7 +165,7 @@ export function parseClaudeCode(lines) {
           if (last && last.kind === 'assistant') last.text += '\n' + b.text;
           else items.push({ kind: 'assistant', text: b.text, ts: l.timestamp });
         } else if (b.type === 'tool_use') {
-          const it = { kind: 'tool', id: b.id, name: b.name, input: summarizeInput(b.input), output: '', isError: false, exitCode: null, ts: l.timestamp };
+          const it = { kind: 'tool', id: b.id, name: b.name, input: summarizeInput(b.input), workdir: b.input?.workdir ?? b.input?.cwd, output: '', isError: false, exitCode: null, pending: true, ts: l.timestamp };
           toolsById.set(b.id, it);
           items.push(it);
         }
@@ -133,15 +177,10 @@ export function parseClaudeCode(lines) {
           if (b?.type !== 'tool_result') continue;
           const it = toolsById.get(b.tool_use_id);
           if (!it) continue;
-          let out = textOf(b.content);
           const tur = l.toolUseResult;
-          if (tur && typeof tur === 'object' && !Array.isArray(tur) && (tur.stdout || tur.stderr)) {
-            out = [tur.stdout, tur.stderr].filter(Boolean).join('\n') || out;
-          }
-          it.output = out;
-          it.isError = !!b.is_error;
-          const m = /\bexit(?:ed)?(?:\s+with)?\s+(?:code|status)[:\s]+(-?\d+)/i.exec(out);
-          if (m) { it.exitCode = Number(m[1]); if (it.exitCode !== 0) it.isError = true; }
+          const result = tur && typeof tur === 'object' && !Array.isArray(tur) ? tur : {};
+          Object.assign(it, toolResult({ ...result, content: b.content }, { name: it.name, isError: b.is_error }));
+          delete it.pending;
         }
         continue;
       }
@@ -155,10 +194,12 @@ export function parseClaudeCode(lines) {
       // Claude Code wraps local slash-command output and reminders in tags; those are not the human talking.
       if (/^<(command-|local-command|system-reminder|user-memory)/.test(text.trim())) continue;
       const human = l.origin ? l.origin.kind === 'human' : true;
-      items.push({ kind: 'user', text, human: human && !isFP(text) && !/^Stop hook feedback/i.test(text), fromFuckPilot: isFP(text), ts: l.timestamp });
+      items.push({ kind: 'user', id: l.uuid, text, human: human && !isFP(text) && !/^Stop hook feedback/i.test(text), fromFuckPilot: isFP(text), ts: l.timestamp });
     } else if (l.type === 'system' && l.subtype === 'compact_boundary') {
       items.push({ kind: 'meta', name: 'compaction', ts: l.timestamp });
     } else if (l.type !== 'assistant' && l.type !== 'user') {
+      const runtime = l.type === 'system' && runtimeEvent(l.subtype, l.status, l.timestamp);
+      if (runtime) items.push(runtime);
       // system lines, hook attachments, …: anything carrying our mark is a delivered roast
       const fp = findFP(l.content ?? l.attachment ?? l);
       if (fp) pushFP(items, fp);
@@ -169,22 +210,41 @@ export function parseClaudeCode(lines) {
 
 // --- Codex (CLI, desktop app, ChatGPT Work local threads) -------------------
 
+function shellCommand(command) {
+  if (!Array.isArray(command)) return String(command ?? '');
+  const flag = command.findIndex((arg) => /^-(?:[li]*c|command)$|^\/c$/i.test(arg));
+  return flag >= 0 ? command.slice(flag + 1).join(' ') : command.join(' ');
+}
+
 export function parseCodex(lines) {
   const fromEvents = [];
   const fromResponses = [];
   const respTools = new Map();
+  const positions = new Map();
+  const toolTurns = new Map();
+  let line = 0;
+  let humanTurn = 0;
+  const event = (item) => {
+    if (item.kind === 'user' && item.human) humanTurn++;
+    if (item.kind === 'tool') toolTurns.set(item, humanTurn);
+    positions.set(item, line);
+    fromEvents.push(item);
+  };
+  const response = (item) => { positions.set(item, line); fromResponses.push(item); };
   let model = null;
   let originator = '';
   for (const l of lines) {
+    line++;
     if (!l || typeof l !== 'object') continue;
     const p = l.payload || {};
     // a Stop-hook continuation can arrive as a developer message or a hook event: record it in both streams
-    const isDialog = (p.type === 'message' && (p.role === 'user' || p.role === 'assistant')) || (p.type === 'item_completed' && /Message$/.test(p.item?.type || '')) || p.type === 'user_message' || p.type === 'agent_message';
-    if (!isDialog && l.type !== 'session_meta' && l.type !== 'turn_context') {
+    if ((p.type === 'message' && p.role === 'developer') || /hook/i.test(p.type || '')) {
       const fp = findFP(p);
       if (fp) {
         pushFP(fromEvents, fp);
+        if (!positions.has(fromEvents.at(-1))) positions.set(fromEvents.at(-1), line);
         pushFP(fromResponses, fp);
+        if (!positions.has(fromResponses.at(-1))) positions.set(fromResponses.at(-1), line);
         continue;
       }
     }
@@ -194,76 +254,142 @@ export function parseCodex(lines) {
       if (p.originator) originator = String(p.originator);
     }
     if (l.type === 'event_msg') {
-      if (p.type === 'item_completed' && p.item) {
+      const runtime = runtimeEvent(p.type, p.status, l.timestamp);
+      if (runtime) {
+        event(runtime);
+        fromResponses.push(runtime);
+      } else if (p.type === 'error') {
+        const code = p.codex_error_info ?? p.error?.code;
+        const failure = { kind: 'tool', name: 'agent API', input: '', ...toolResult({ error: p.message || p.error?.message, error_code: code, status_code: p.status_code }, { isError: true }), ts: l.timestamp };
+        event(failure);
+        fromResponses.push(failure);
+      } else if (p.type === 'item_completed' && p.item) {
         const it = p.item;
         const t = it.type;
         if (t === 'UserMessage') {
           const text = textOf(it.content);
-          if (text.trim()) fromEvents.push({ kind: 'user', text, human: !isFP(text), fromFuckPilot: isFP(text), ts: l.timestamp });
+          if (text.trim()) event({ kind: 'user', text, human: !isFP(text), fromFuckPilot: isFP(text), ts: l.timestamp });
         } else if (t === 'AgentMessage') {
           const text = textOf(it.content);
-          if (text.trim()) fromEvents.push({ kind: 'assistant', text, ts: l.timestamp });
+          if (text.trim()) event({ kind: 'assistant', text, ts: l.timestamp });
         } else if (t === 'CommandExecution') {
-          const cmd = Array.isArray(it.command) ? it.command[it.command.length - 1] : it.command;
+          const cmd = shellCommand(it.command);
           const exit = typeof it.exit_code === 'number' ? it.exit_code : null;
-          fromEvents.push({ kind: 'tool', name: 'shell', input: String(cmd ?? ''), output: String(it.aggregated_output ?? ''), exitCode: exit, isError: (exit !== null && exit !== 0) || it.status === 'failed', ts: l.timestamp });
+          event({ kind: 'tool', id: it.call_id || it.id, name: 'shell', input: String(cmd ?? ''), workdir: it.cwd, ...toolResult(it, { exitCode: exit }), ts: l.timestamp });
         } else if (t === 'McpToolCall') {
-          fromEvents.push({ kind: 'tool', name: `${it.server}.${it.tool}`, input: summarizeInput(it.arguments), output: textOf(it.result?.content), isError: !!it.result?.isError || it.status === 'failed', exitCode: null });
+          event({ kind: 'tool', id: it.call_id || it.id, name: `${it.server}.${it.tool}`, input: summarizeInput(it.arguments), ...toolResult(it.result, { error: it.error ?? it.result?.error, status: it.status }), ts: l.timestamp });
         } else if (t === 'Reasoning' || t === 'Plan' || t === 'TodoList') {
           // not evidence of behavior
         } else if (t === 'ContextCompaction') {
           // the agent ran out of context and compacted: a sign of thrashing when it happens again and again
-          fromEvents.push({ kind: 'meta', name: 'compaction', ts: l.timestamp });
+          event({ kind: 'meta', name: 'compaction', ts: l.timestamp });
         } else if (t) {
           const { type, id, content, ...rest } = it;
           const out = it.aggregated_output ?? it.output ?? textOf(content) ?? '';
           let input = '';
           try { input = JSON.stringify(rest).slice(0, 600); } catch {}
-          fromEvents.push({ kind: 'tool', name: t, input, output: String(out || ''), isError: it.status === 'failed', exitCode: null });
+          event({ kind: 'tool', id, name: t, input, ...toolResult({ ...it, output: out }), ts: l.timestamp });
         }
       } else if (p.type === 'user_message' && typeof p.message === 'string') {
-        fromEvents.push({ kind: 'user', text: p.message, human: !isFP(p.message), fromFuckPilot: isFP(p.message) });
+        event({ kind: 'user', text: p.message, human: !isFP(p.message), fromFuckPilot: isFP(p.message), ts: l.timestamp });
       } else if (p.type === 'agent_message' && typeof p.message === 'string') {
-        fromEvents.push({ kind: 'assistant', text: p.message });
+        event({ kind: 'assistant', text: p.message });
       } else if (p.type === 'exec_command_end') {
-        const cmd = Array.isArray(p.command) ? p.command.join(' ') : p.command;
-        const out = p.aggregated_output ?? [p.stdout, p.stderr].filter(Boolean).join('\n');
-        fromEvents.push({ kind: 'tool', name: 'shell', input: String(cmd ?? ''), output: String(out ?? ''), exitCode: p.exit_code ?? null, isError: (p.exit_code ?? 0) !== 0 });
+        const cmd = shellCommand(p.command);
+        event({ kind: 'tool', id: p.call_id, name: 'shell', input: String(cmd ?? ''), workdir: p.cwd, ...toolResult(p), ts: l.timestamp });
       } else if (p.type === 'patch_apply_end') {
-        fromEvents.push({ kind: 'tool', name: 'apply_patch', input: Object.keys(p.changes || {}).join(', '), output: [p.stdout, p.stderr].filter(Boolean).join('\n'), isError: p.success === false, exitCode: null });
+        event({ kind: 'tool', id: p.call_id, name: 'apply_patch', input: Object.keys(p.changes || {}).join(', '), ...toolResult(p), ts: l.timestamp });
       }
     } else if (l.type === 'response_item') {
       if (p.type === 'message') {
         const text = textOf(p.content);
         if (!text.trim()) continue;
-        if (p.role === 'assistant') fromResponses.push({ kind: 'assistant', text });
+        if (p.role === 'assistant') response({ kind: 'assistant', text });
         else if (p.role === 'user') {
           // harness-injected context (AGENTS.md, environment) is wrapped in tags
           if (/^\s*<(environment_context|user_instructions|INSTRUCTIONS)/i.test(text) || /AGENTS\.md/.test(text.slice(0, 200))) continue;
-          fromResponses.push({ kind: 'user', text, human: !isFP(text), fromFuckPilot: isFP(text) });
+          response({ kind: 'user', text, human: !isFP(text), fromFuckPilot: isFP(text), ts: l.timestamp });
         }
       } else if (p.type === 'function_call' || p.type === 'custom_tool_call' || p.type === 'local_shell_call') {
         let input = p.arguments ?? p.input ?? p.action?.command ?? '';
         if (typeof input === 'string') {
-          try { input = summarizeInput(JSON.parse(input)); } catch {}
-        } else input = summarizeInput(input);
-        const it = { kind: 'tool', name: p.name || p.type, input: String(input), output: '', isError: false, exitCode: null };
+          try { input = JSON.parse(input); } catch {}
+        }
+        const name = p.name || p.type;
+        const argv = input?.command ?? (Array.isArray(input) ? input : null);
+        const args = SHELL_TOOL.test(name) && Array.isArray(argv) ? shellCommand(argv) : summarizeInput(input);
+        const it = { kind: 'tool', id: p.call_id, name, input: args, workdir: input?.workdir ?? input?.cwd, output: '', isError: false, exitCode: null, pending: true, ts: l.timestamp };
+        positions.set(it, line);
+        toolTurns.set(it, humanTurn);
         if (p.call_id) respTools.set(p.call_id, it);
         fromResponses.push(it);
       } else if (p.type === 'function_call_output' || p.type === 'custom_tool_call_output') {
         const it = respTools.get(p.call_id);
         if (!it) continue;
         let out = p.output;
-        if (out && typeof out === 'object' && !Array.isArray(out)) out = out.content ?? JSON.stringify(out);
-        out = typeof out === 'string' ? out : textOf(out);
-        it.output = out;
-        const m = /exit(?:\s|_)?code[:\s"]+(-?\d+)/i.exec(out);
-        if (m) { it.exitCode = Number(m[1]); it.isError = it.exitCode !== 0; }
+        if (typeof out === 'string' && out.startsWith('{')) {
+          try {
+            const obj = JSON.parse(out);
+            if (obj.metadata?.exit_code != null || (obj.exit_code != null && 'output' in obj) ||
+              (obj.isError != null && Array.isArray(obj.content) && /^mcp[_.]/i.test(it.name))) out = obj;
+          } catch {}
+        }
+        Object.assign(it, toolResult(out, { name: it.name, stringifyBody: true }));
+        // A nested code-mode call can be refused before a process starts.
+        // Its host envelope names the rejected tool. Never parse a completed
+        // script's printed data as a permission decision.
+        const codeMode = /^(?:functions\.)?(?:exec|wait)$/.test(it.name);
+        if (it.exitCode == null && !it.success && (codeMode || SHELL_TOOL.test(it.name))) {
+          const envelope = /^(?:Script error:\s*)?([\w.]+) failed:\s*CreateProcess \{ message: "Rejected\(/i.exec(it.output);
+          if (envelope || /^exec command rejected by (?:the )?user\b/i.test(it.output)) {
+            it.isError = true;
+            it.status = /rejected:\s*blocked by policy/i.test(it.output) ? 'blocked_by_policy' : 'denied';
+            if (codeMode && envelope) it.blockedTool = envelope[1];
+          }
+        }
+        delete it.pending;
       }
     }
   }
   const hasEventDialog = fromEvents.some((i) => i.kind === 'user') && fromEvents.some((i) => i.kind === 'assistant');
-  return { items: hasEventDialog ? fromEvents : fromResponses.length ? fromResponses : fromEvents, model, originator };
+  const eventTools = fromEvents.filter((i) => i.kind === 'tool');
+  if (!hasEventDialog && !eventTools.length) return { items: fromResponses.length ? fromResponses : fromEvents, model, originator };
+  const useResponseDialog = !hasEventDialog && fromResponses.some((i) => i.kind === 'user' || i.kind === 'assistant');
+  const merged = useResponseDialog ? [...fromResponses.filter((i) => i.kind !== 'tool'), ...eventTools] : fromEvents;
+  // Some denied calls never ran, so no execution event exists. Keep their paired
+  // response in its original turn, without counting dual-reported calls twice.
+  const byId = new Map();
+  const unpaired = new Map();
+  const keyOf = (tool) => JSON.stringify([toolTurns.get(tool), SHELL_TOOL.test(tool.name) ? 'shell' : tool.name, tool.input]);
+  // Older execution events have no call ID. Pair equivalent calls once, in
+  // order within the same human turn, so retries still count individually.
+  for (const item of eventTools) {
+    if (item.id) byId.set(item.id, item);
+    else {
+      const key = keyOf(item);
+      if (!unpaired.has(key)) unpaired.set(key, []);
+      unpaired.get(key).push(item);
+    }
+  }
+  for (const tool of respTools.values()) {
+    const existing = byId.get(tool.id) || unpaired.get(keyOf(tool))?.shift();
+    if (existing) {
+      existing.id ||= tool.id;
+      existing.workdir ??= tool.workdir;
+      if (!existing.output || (tool.isError && !existing.isError)) existing.output = tool.output;
+      if (tool.isError) {
+        existing.isError = true;
+        if (tool.blockedTool) existing.blockedTool = tool.blockedTool;
+        if (tool.status === 'denied' || tool.status === 'blocked_by_policy') existing.status = tool.status;
+        existing.diagnostic ||= tool.diagnostic;
+        existing.errorCode ||= tool.errorCode;
+        existing.httpStatus ||= tool.httpStatus;
+        existing.exitCode ??= tool.exitCode;
+      }
+    } else if (!tool.pending || useResponseDialog) merged.push(tool);
+  }
+  merged.sort((a, b) => positions.get(a) - positions.get(b));
+  return { items: merged, model, originator };
 }
 
 // --- Antigravity (App, CLI, IDE) --------------------------------------------
@@ -282,6 +408,8 @@ export function parseAntigravity(lines) {
       continue;
     }
     if (src === 'SYSTEM' || type === 'SYSTEM_MESSAGE') {
+      const runtime = runtimeEvent(String(type || '').toLowerCase(), s.status, s.timestamp);
+      if (runtime) items.push(runtime);
       const fp = findFP(s);
       if (fp) pushFP(items, fp);
       continue;
@@ -291,7 +419,7 @@ export function parseAntigravity(lines) {
       const text = textOf(s.content);
       if (text.trim()) items.push({ kind: 'assistant', text });
       for (const tc of s.tool_calls || []) {
-        const it = { kind: 'tool', name: tc.name, input: summarizeInput(tc.args), output: '', isError: false, exitCode: null };
+        const it = { kind: 'tool', name: tc.name, input: summarizeInput(tc.args), output: '', isError: false, exitCode: null, pending: true };
         items.push(it);
         pending.push(it);
       }
@@ -299,12 +427,9 @@ export function parseAntigravity(lines) {
     }
     if (src === 'MODEL' && type === 'GENERIC') {
       const it = pending.shift();
-      const out = textOf(s.content) + (s.error ? `\nERROR: ${s.error}` : '');
       if (it) {
-        it.output = out;
-        it.isError = s.status === 'ERROR' || !!s.error;
-        const m = /\bexit(?:ed)?(?:\s+with)?\s+(?:code|status)[:\s]+(-?\d+)/i.exec(out);
-        if (m) { it.exitCode = Number(m[1]); if (it.exitCode !== 0) it.isError = true; }
+        Object.assign(it, toolResult({ content: s.content, error: s.error, status: s.status }, { name: it.name }));
+        delete it.pending;
       }
     }
   }
@@ -312,7 +437,7 @@ export function parseAntigravity(lines) {
 }
 
 export function parseTranscript(adapter, file) {
-  const lines = readJSONLTail(file);
+  const lines = readJSONLTail(file, MAX_TAIL_BYTES, { document: adapter === 'gemini-cli' });
   if (adapter === 'claude-code' || adapter === 'cursor') return parseClaudeCode(lines);
   if (adapter === 'codex') return parseCodex(lines);
   if (adapter === 'antigravity') return parseAntigravity(lines);
@@ -326,9 +451,16 @@ export function parseTranscript(adapter, file) {
         if (!m || typeof m !== 'object') continue;
         if (m.model) model = m.model;
         const text = textOf(m.content ?? m.text);
-        if (!text.trim()) continue;
-        if (m.type === 'user' || m.role === 'user') items.push({ kind: 'user', text, human: !isFP(text), fromFuckPilot: isFP(text) });
-        else if (m.type === 'gemini' || m.type === 'model' || m.role === 'model' || m.role === 'assistant') items.push({ kind: 'assistant', text });
+        if (m.type === 'user' || m.role === 'user') {
+          if (text.trim()) items.push({ kind: 'user', text, human: !isFP(text), fromFuckPilot: isFP(text) });
+        } else if (m.type === 'gemini' || m.type === 'model' || m.role === 'model' || m.role === 'assistant') {
+          if (text.trim()) items.push({ kind: 'assistant', text });
+          for (const call of m.toolCalls || []) {
+            const response = Array.isArray(call.result) ? call.result.find((r) => r.functionResponse)?.functionResponse?.response : call.result;
+            items.push({ kind: 'tool', id: call.id, name: call.name, input: summarizeInput(call.args),
+              ...toolResult(response ?? call.result, { name: call.name, status: call.status }), pending: !call.result && !['error', 'cancelled', 'denied', 'success'].includes(call.status) });
+          }
+        }
       }
       return { items, model };
     }

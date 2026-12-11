@@ -198,6 +198,9 @@ async function main(cmd, args) {
     }
     case 'status': {
       const { adapterStatus } = await import('../src/adapters/index.mjs');
+      const { readState } = await import('../src/store.mjs');
+      const { blockedResult } = await import('../src/blockers.mjs');
+      const { activeJudgeQuota, judgeQuotaKey } = await import('../src/guard.mjs');
       const c = loadConfig();
       const k = getApiKey();
       const info = installer.daemonInfo();
@@ -217,6 +220,12 @@ async function main(cmd, args) {
             ? t('adapterFoundNotWired')
             : t('adapterNotInstalled');
         console.log(`  ${a.installed ? '✅' : a.present ? '⚠️ ' : '➖'} ${a.name.padEnd(12)} ${state}  ${a.configPath}`);
+      }
+      const st = readState();
+      const quota = activeJudgeQuota(st, judgeQuotaKey(c, k.key));
+      if (quota) console.log('  · ' + blockedResult({ blocker: quota }, locale).guidance);
+      for (const s of Object.values(st.sessions)) {
+        for (const blocker of s.blocks || []) console.log('  · ' + (s.agentName || s.adapter) + ' · ' + blockedResult({ blocker }, locale).guidance);
       }
       break;
     }
@@ -896,7 +905,7 @@ async function main(cmd, args) {
       console.log(
         r.ok
           ? `🔥 ${r.delivery === 'sent' ? t('roastNowDelivered') : t('roastNowLoaded')} → ${r.target}\n\n${r.message}`
-          : `➖ ${r.reason}`
+          : '➖ ' + (r.guidance || r.reason)
       );
       break;
     }

@@ -16,6 +16,7 @@ import { SLOGANS } from '../brand.mjs';
 import { detectSystemTts } from '../tts.mjs';
 import { localize, resolveUiLocale } from '../i18n/index.mjs';
 import { serverT } from '../i18n/server.mjs';
+import { activeJudgeQuota, judgeQuotaKey } from '../guard.mjs';
 
 export const VERSION = JSON.parse(fs.readFileSync(new URL('../../package.json', import.meta.url), 'utf8')).version;
 
@@ -167,7 +168,8 @@ export function publicState({ ttsStatus = null, locale = null } = {}) {
   const webSeen = state.counters.webSeen || {};
   const adapters = adapterStatus().map((a) => (a.kind === 'browser' ? { ...a, lastSeen: webSeen[a.id] || 0, installed: !!webSeen[a.id] } : a));
   const sessions = Object.entries(state.sessions)
-    .map(([k, s]) => ({ key: k, adapter: s.adapter, agentName: s.agentName, model: s.model || '', cwd: s.cwd || '', title: s.title || '', lastSeen: s.lastSeen || 0, chain: s.chain || 0, lastAction: s.lastAction || null, anger: s.anger || 0 }))
+    .map(([k, s]) => ({ key: k, adapter: s.adapter, agentName: s.agentName, model: s.model || '', cwd: s.cwd || '', title: s.title || '', lastSeen: s.lastSeen || 0, chain: s.chain || 0, lastAction: s.lastAction || null, anger: s.anger || 0,
+      blockers: (s.blocks || []).map(({ kind, operation }) => ({ kind, operation })) }))
     .sort((a, b) => b.lastSeen - a.lastSeen)
     .slice(0, 12);
   const anger = angerSnapshot(config, state, voiceProfile);
@@ -205,6 +207,7 @@ export function publicState({ ttsStatus = null, locale = null } = {}) {
     budget: { today, dailyCallLimit: config.dailyCallLimit, dailyBudgetUSD: config.dailyBudgetUSD },
     adapters,
     sessions,
+    judgeBlocker: activeJudgeQuota(state, judgeQuotaKey(config, key.key)),
     recent,
     counters: Object.fromEntries(Object.entries(state.counters).filter(([k]) => k !== 'webSeen')),
     catalog: catalog(),

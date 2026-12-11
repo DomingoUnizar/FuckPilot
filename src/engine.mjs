@@ -6,10 +6,11 @@ import { buildEvidence, renderCaseFile } from './evidence.mjs';
 import { judge } from './judge.mjs';
 import { composeMessage } from './prompt.mjs';
 import { resolveLanguage } from './lang.mjs';
-import { resolveSpanish } from './i18n/index.mjs';
-import { optedOut } from './privacy.mjs';
-import { checkGuards, reserveCall, settleCall } from './guard.mjs';
-import { updateState, appendRecord, readRecords, agentKey } from './store.mjs';
+import { resolveSpanish, resolveUiLocale } from './i18n/index.mjs';
+import { blockedResult, checkBlockers, githubAuthHint } from './blockers.mjs';
+import { optedOut, scrub } from './privacy.mjs';
+import { activeJudgeQuota, checkGuards, judgeQuotaKey, pauseJudgeQuota, reserveCall, settleCall } from './guard.mjs';
+import { updateState, appendRecord, readRecords, readState, agentKey } from './store.mjs';
 import { ADAPTER_NAMES, CRIMES, codexAgentName } from './catalog.mjs';
 import { sha1, newId, oneLine, appendLog, localDate } from './util.mjs';
 import { fpPaths } from './paths.mjs';
@@ -90,14 +91,12 @@ function recordFor({ agentName, model, adapter, sessionId, request, chase = 0 },
  * @param {boolean} [evt.forced] user pressed the roast-now hotkey
  * @param {string} [evt.trigger] 'stop' | 'loop' | 'hotkey' | 'web'
  */
-export async function handleTurn(evt, { fetchImpl, timeoutMs } = {}) {
+export async function handleTurn(evt, { fetchImpl, timeoutMs, queueMode = 'ignore' } = {}) {
   const started = Date.now();
   const config = loadConfig();
   const adapter = evt.adapter;
   if (!config.enabled) return { action: 'pass', reason: 'disabled' };
   if (config.adapters[adapter] === false) return { action: 'pass', reason: 'adapter_disabled' };
-  const { key: apiKey } = getApiKey();
-  if (!apiKey) return { action: 'pass', reason: 'no_key' };
   // a `.fuckpilot-off` file in the project (or above it): nothing from it is ever read or sent
   if (evt.cwd && optedOut(evt.cwd)) return { action: 'pass', reason: 'opted_out' };
 
@@ -106,15 +105,39 @@ export async function handleTurn(evt, { fetchImpl, timeoutMs } = {}) {
   const agentName = evt.agentName || (adapter === 'codex' && parsed.originator ? codexAgentName(parsed.originator) : ADAPTER_NAMES[adapter] || adapter);
   const initialVoiceProfile = loadVoiceProfile();
   const ev = buildEvidence({
-    items: parsed.items,
+    items: evt.runtime && !evt.items ? [...parsed.items, evt.runtime] : parsed.items,
+    cwd: evt.cwd,
     lastAssistantMessage: evt.lastAssistantMessage,
     lastUserInput: evt.lastUserInput,
     stubbornDetector: config.stubbornDetector,
     triggers: initialVoiceProfile?.evolution?.triggers,
   });
-  if (!ev.finalMessage && ev.actions.length === 0) return { action: 'pass', reason: 'empty_turn' };
-
   const sessionKey = sessionKeyOf(adapter, evt.sessionId);
+  const locale = resolveUiLocale(config);
+  const preflight = updateState((state) => {
+    const decision = checkBlockers(state, sessionKey, ev.observations, {
+      prompt: ev.request, turnId: evt.turnId, humanId: ev.humanId, continuation: evt.continuation,
+    });
+    const session = state.sessions[sessionKey];
+    if (!session.adapter || decision) Object.assign(session, sessionMeta(evt, { model, agentName }));
+    if (decision) {
+      return blockedResult(decision, locale);
+    }
+    if (queueMode !== 'ignore') {
+      const queued = drainQueue(state, sessionKey);
+      if (queued) return { action: 'roast', queued, message: queued.map((q) => q.text).join('\n\n') };
+      if (queueMode === 'only') return { action: 'pass', reason: 'empty_queue' };
+    }
+    if (session.liveBlocks || session.githubLogin !== undefined) {
+      const hint = githubAuthHint([...ev.observations, ...Object.values(session.liveBlocks || {}), { githubLogin: session.githubLogin }]);
+      if (hint) ev.signals = [...ev.signals.filter((s) => s.id !== hint.id), hint];
+    }
+    return null;
+  });
+  if (preflight) return preflight;
+  const { key: apiKey } = getApiKey();
+  if (!apiKey) return { action: 'pass', reason: 'no_key' };
+  if (!ev.finalMessage && ev.actions.length === 0) return { action: 'pass', reason: 'empty_turn' };
   if (config.voiceEvolution === true && ev.request && !evt.continuation) {
     const promptHash = sha1(ev.request.trim());
     const obsCtx = updateState((state) => {
@@ -171,8 +194,12 @@ export async function handleTurn(evt, { fetchImpl, timeoutMs } = {}) {
     ? null
     : sha1([sessionKey, evt.turnId || '', evt.trigger || 'stop', ev.finalMessage, ev.actions.length, ev.request.slice(0, 200)].join('|'));
 
+  const quotaKey = judgeQuotaKey(config, apiKey);
   const gate = updateState((state) => {
     const s = (state.sessions[sessionKey] ||= {});
+    if (s.blocks?.length) return { ok: false, blocked: s.blocks.at(-1) };
+    const quota = activeJudgeQuota(state, quotaKey);
+    if (quota) return { ok: false, blocked: quota };
     const prevAnger = Number(s.anger) || 0;
     const prevAt = s.angerUpdatedAt || s.lastSeen || 0;
     const elapsedMs = prevAt ? Math.max(0, Date.now() - prevAt) : 0;
@@ -180,11 +207,12 @@ export async function handleTurn(evt, { fetchImpl, timeoutMs } = {}) {
     const g = checkGuards({ state, sessionKey, dedupeKey, config, continuation, forced });
     if (g.ok) {
       reserveCall(state, { sessionKey, dedupeKey });
-      return { ...g, prevAnger, elapsedMs };
+      return { ...g, prevAnger, elapsedMs, blockRevision: s.blockRevision || 0 };
     }
     state.counters[g.reason] = (state.counters[g.reason] || 0) + 1;
     return g;
   });
+  if (gate.blocked) return blockedResult({ blocker: gate.blocked, repeat: true }, locale);
   if (!gate.ok) return { action: 'pass', reason: gate.reason };
 
   const chain = gate.chain;
@@ -216,6 +244,7 @@ export async function handleTurn(evt, { fetchImpl, timeoutMs } = {}) {
   const lengthPreference = config.persona === 'personal' && voiceProfile?.evolution?.observedRants > 0
     ? (voiceProfile.evolution.lengthStats?.style || 'medium')
     : 'medium';
+  const demandRoast = forced && !ev.signals.some((s) => ['check_auth_route', 'refusal', 'stubborn_permission_excuse'].includes(s.id));
   const caseFile = renderCaseFile(ev, {
     agentLabel,
     project: evt.cwd ? path.basename(String(evt.cwd).replace(/[\\/]+$/, '')) : '',
@@ -225,21 +254,37 @@ export async function handleTurn(evt, { fetchImpl, timeoutMs } = {}) {
     anger: projectedAnger,
     turnVoiceContext,
     chase: chain,
-    forced,
+    forced: demandRoast,
     platform: evt.platform || '',
     privacy: { mode: config.privacy, literals: [apiKey] },
   });
 
   let verdict;
+  const canContinue = () => {
+    const state = readState();
+    const s = state.sessions[sessionKey];
+    return !s?.blocks?.length && (s?.blockRevision || 0) === gate.blockRevision && !activeJudgeQuota(state, quotaKey);
+  };
   try {
-    verdict = await judge({ config, apiKey, caseFile, fireLevel, effectiveFireLevel: fireLevel, lengthPreference, forced, chase: chain, priorCrimes: history.priorCrimes, lang, slang, anger: projectedAnger, label: agentName, agentName, fetchImpl, timeoutMs });
+    verdict = await judge({ config, apiKey, caseFile, fireLevel, effectiveFireLevel: fireLevel, lengthPreference, forced: demandRoast, chase: chain, priorCrimes: history.priorCrimes, lang, slang, anger: projectedAnger, label: agentName, agentName, fetchImpl, timeoutMs, canContinue });
   } catch (err) {
-    appendLog(fpPaths().hookLog, `judge failed for ${sessionKey}: ${err.message}`);
-    updateState((state) => {
+    const error = scrub(err.message, { literals: [apiKey] });
+    appendLog(fpPaths().hookLog, `judge failed for ${sessionKey}: ${error}`);
+    const stopped = updateState((state) => {
       state.counters.judge_error = (state.counters.judge_error || 0) + 1;
-      state.counters.lastError = { at: Date.now(), message: String(err.message).slice(0, 300), status: err.status || 0 };
+      state.counters.lastError = { at: Date.now(), message: error.slice(0, 300), status: err.status || 0 };
+      if (err.status === 402 || err.status === 429) {
+        const repeat = !!activeJudgeQuota(state, quotaKey);
+        pauseJudgeQuota(state, quotaKey, err.retryAfterMs);
+        const s = state.sessions[sessionKey];
+        if (s) { s.chain = 0; if (s.lastAction === 'roast') s.lastAction = 'pass'; }
+        return blockedResult({ blocker: activeJudgeQuota(state, quotaKey), repeat }, locale);
+      }
+      const block = state.sessions[sessionKey]?.blocks?.at(-1);
+      if (block) return blockedResult({ blocker: block, repeat: true }, locale);
     });
-    return { action: 'pass', reason: 'judge_error', error: err.message };
+    if (stopped) return stopped;
+    return { action: 'pass', reason: 'judge_error', error };
   }
 
   const roastIt = verdict.verdict === 'roast' && (forced || chain > 0 || verdict.severity >= config.minSeverity);
@@ -289,10 +334,13 @@ export async function handleTurn(evt, { fetchImpl, timeoutMs } = {}) {
     delivered: null,
   };
 
-  record.anger = updateState((state) => {
+  const settled = updateState((state) => {
+    if (verdict.quotaPauseMs) pauseJudgeQuota(state, quotaKey, verdict.quotaPauseMs);
+    const s = state.sessions[sessionKey] || {};
+    const superseded = gate.blockRevision !== (s.blockRevision || 0) || !!s.blocks?.length;
     const anger = settleCall(state, {
       sessionKey,
-      verdict: record.verdict,
+      verdict: superseded ? 'blocked' : record.verdict,
       chain,
       severity: record.severity,
       repeat: record.repeatCrimes.length > 0,
@@ -303,12 +351,16 @@ export async function handleTurn(evt, { fetchImpl, timeoutMs } = {}) {
       costUSD: verdict.costUSD,
       extraCalls: (verdict.calls || 1) - 1,
     });
-    const s = (state.sessions[sessionKey] ||= {});
+    if (superseded) return { superseded, blocker: s.blocks?.at(-1) };
     s.lastTurnCrimes = record.crimes;
     s.lastTurnSignals = record.signals;
     s.turnCount = (s.turnCount || 0) + 1;
-    return anger;
+    return { anger };
   });
+  if (settled.superseded) return settled.blocker
+    ? blockedResult({ blocker: settled.blocker, repeat: true }, locale)
+    : { action: 'pass', reason: 'turn_changed' };
+  record.anger = settled.anger;
   appendRecord(record);
 
   if (!roastIt) return { action: 'pass', reason: verdict.verdict === 'roast' ? 'below_min_severity' : 'judge_pass', record };
@@ -339,6 +391,7 @@ export function touchSession(sessionKey, evt, extra = {}) {
 
 export function enqueue(sessionKey, item) {
   return updateState((state) => {
+    if (state.sessions[sessionKey]?.blocks?.length) return 0;
     const q = (state.queue[sessionKey] ||= []);
     q.push({ id: item.id || newId('q'), text: item.text, recordId: item.recordId || null, lang: item.lang || 'zh-CN', createdAt: Date.now() });
     if (q.length > 3) q.splice(0, q.length - 3);
@@ -347,14 +400,16 @@ export function enqueue(sessionKey, item) {
 }
 
 export function takeQueued(sessionKey) {
-  return updateState((state) => {
-    const q = state.queue[sessionKey];
-    if (!q || q.length === 0) return null;
-    const fresh = q.filter((x) => Date.now() - x.createdAt < 6 * 3600e3);
-    delete state.queue[sessionKey];
-    if (!fresh.length) return null;
-    return fresh;
-  });
+  return updateState((state) => drainQueue(state, sessionKey));
+}
+
+function drainQueue(state, sessionKey) {
+  const q = state.queue[sessionKey];
+  if (!q?.length) return null;
+  delete state.queue[sessionKey];
+  if (state.sessions[sessionKey]?.blocks?.length) return null;
+  const fresh = q.filter((x) => Date.now() - x.createdAt < 6 * 3600e3);
+  return fresh.length ? fresh : null;
 }
 
 export function hasQueued(state, sessionKey) {

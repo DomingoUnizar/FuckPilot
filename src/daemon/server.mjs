@@ -88,14 +88,18 @@ export async function roastNow() {
   if (WEB_ADAPTERS[adapter]) evt.items = s.lastTurn?.items || [];
   else evt.transcriptPath = s.transcriptPath;
   const result = await handleTurn(evt);
-  if (result.action !== 'roast') return { ok: false, reason: result.reason || 'nothing_to_roast', target: target.key };
+  if (result.action !== 'roast') return { ok: false, reason: result.reason || 'nothing_to_roast', target: target.key,
+    ...(result.blocker ? { blocker: result.blocker, guidance: result.guidance } : {}) };
   const message = result.message;
   if (adapter === 'antigravity') {
     const sent = await HOOK_ADAPTERS.antigravity.sendAsUser(evt.sessionId, message);
     updateRecord(result.record.id, { delivered: sent.ok, deliveredVia: 'agentapi', deliveredAt: Date.now(), deliveryError: sent.ok ? undefined : sent.error });
     return { ok: sent.ok, target: target.key, delivery: sent.ok ? 'sent' : 'failed', error: sent.error, message };
   }
-  enqueue(target.key, { text: message, recordId: result.record.id, lang: result.record.lang });
+  if (!enqueue(target.key, { text: message, recordId: result.record.id, lang: result.record.lang })) {
+    updateRecord(result.record.id, { delivered: false });
+    return { ok: false, reason: 'objective_blocker', target: target.key };
+  }
   updateRecord(result.record.id, { delivered: false, deliveredVia: 'queued' });
   return { ok: true, target: target.key, delivery: 'queued', message };
 }

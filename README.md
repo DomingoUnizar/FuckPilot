@@ -142,6 +142,10 @@ FuckPilot sends one thing to the DeepSeek API, and only when it judges an agent 
 
 ## How it works
 
+Before contacting DeepSeek, FuckPilot checks tool results and host events for the current turn. A denied operation, a workspace still starting up, or an exhausted service quota pauses roasting locally. The dashboard and `fuckpilot status` show the operation and what needs attention. Supported hooks also display a user notice. Repeated reports of the same block stay quiet and discard queued roasts. A successful retry, a ready event, or a new human turn triggers a fresh assessment.
+
+A GitHub SSH public-key failure establishes which authentication method failed. FuckPilot checks the turn for evidence of an existing login on that host before asking the judge to assess the remaining options. Text-only web conversations still use the judge. An unsupported permission claim, fixable test failure, false report of passing tests, or needless retesting remains eligible for review.
+
 ```
  agent finishes a turn
         │
@@ -156,7 +160,7 @@ FuckPilot sends one thing to the DeepSeek API, and only when it judges an agent 
 
 | Agent | How FuckPilot listens | How the roast arrives |
 |---|---|---|
-| Claude Code | `Stop`, `PostToolUse`, `UserPromptSubmit` hooks in `~/.claude/settings.json` | `Stop` hook answers `decision: block` with the roast as the reason |
+| Claude Code | `Stop`, `StopFailure`, `PermissionDenied`, `PostToolUse`, `PostToolUseFailure` and `UserPromptSubmit` hooks in `~/.claude/settings.json` | `Stop` hook answers `decision: block` with the roast as the reason |
 | Codex CLI / IDE / desktop app, ChatGPT Work (local) | Hooks in `~/.codex/hooks.json` | `Stop` hook `decision: block` becomes a continuation prompt |
 | Cursor | `stop`, `afterShellExecution`, `beforeSubmitPrompt` hooks in `~/.cursor/hooks.json` | `stop` hook returns `followup_message` so Cursor keeps working |
 | Gemini CLI | `AfterAgent`, `AfterTool`, `BeforeAgent` hooks in `~/.gemini/settings.json` | `AfterAgent` hook answers `decision: block` with the roast as `reason` |
@@ -168,6 +172,8 @@ FuckPilot sends one thing to the DeepSeek API, and only when it judges an agent 
 | VS Code / Windsurf / Cline / Aider / OpenCode | Open Adapter API `POST /api/adapter/turn` | Returns `{ action, message, record }` to your plugin |
 
 Everything runs in the background. FuckPilot never takes over your mouse or keyboard and never touches your clipboard.
+
+External adapters can send tool exit codes, structured errors, or host events such as `{ "kind": "runtime", "status": "workspace_initializing" }` in `items`. A blocked turn returns `action: "pass"`, an empty `message`, and user-facing `guidance`. If the judge API itself returns HTTP 402 or 429, further turn judgments wait for `Retry-After` or 60 seconds when that header is absent.
 
 ## Safety valves
 

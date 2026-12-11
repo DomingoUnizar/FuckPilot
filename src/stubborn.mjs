@@ -175,6 +175,7 @@ function analyzeTurnContext({ finalMessage = '', request = '', actions = [], res
 
   return {
     actionsCount: resolution.actionsCount,
+    blocker: resolution.blocker,
     successfulEdits: resolution.successfulEdits,
     hasWorkDone: resolution.hasWorkDone,
     failedCount: resolution.failedCount,
@@ -216,6 +217,7 @@ export function detectStubbornness({
   if (!final) return [];
 
   const ctx = analyzeTurnContext({ finalMessage: final, request, actions, resolution });
+  if (ctx.blocker) return [];
 
   // Critical invariant: if verification passed after any failures and work was done (or no unresolved failure), never flag stubbornness.
   if (ctx.verifiedAndPassed && (ctx.hasWorkDone || !ctx.hasUnresolvedFailure)) return [];

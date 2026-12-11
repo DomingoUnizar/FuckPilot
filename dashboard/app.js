@@ -326,6 +326,13 @@ function render(opts = {}) {
   renderTopbar();
 
   const banner = $('#banner');
+  const notices = $('#blocker-notices');
+  const messages = (store.state?.sessions || []).flatMap((s) => (s.blockers || []).map((b) =>
+    (s.agentName || s.adapter) + ' · ' + t('blocker_' + b.kind, { operation: b.operation })));
+  if (store.state?.judgeBlocker) messages.unshift(t('blocker_quota', { operation: store.state.judgeBlocker.operation }));
+  const noticeText = messages.join('\n');
+  if (notices.textContent !== noticeText) notices.textContent = noticeText;
+  notices.hidden = messages.length === 0;
   if (!store.state) {
     banner.hidden = false;
     banner.textContent = t('offlineBanner');
@@ -418,7 +425,7 @@ async function refresh(flash) {
 async function triggerQuickRoast() {
   if (!LIVE || !store.state || store.quickRoastBusy) return;
   const { t } = i18n;
-  if (!store.state.key?.present) {
+  if (!store.state.key?.present && !store.state.sessions?.[0]?.blockers?.length) {
     toast(t('quickRoastNeedKey'), 'err');
     navigateTo('overview', '#key', { focus: true });
     return;
@@ -430,6 +437,9 @@ async function triggerQuickRoast() {
     if (r?.ok) {
       toast(t('quickRoastOk', { target: r.target || 'AI' }), 'ok');
       await refresh(true);
+    } else if (r?.blocker) {
+      toast(t('blocker_' + r.blocker.kind, { operation: r.blocker.operation }), 'info');
+      await refresh();
     } else if (r?.reason === 'no_active_session') {
       toast(t('quickRoastNoSession'), 'info');
     } else if (r?.reason === 'no_key') {

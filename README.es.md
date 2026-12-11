@@ -144,6 +144,10 @@ FuckPilot envía una sola cosa a la API de DeepSeek, y únicamente cuando juzga 
 
 ## Cómo funciona
 
+Antes de consultar a DeepSeek, FuckPilot comprueba los resultados de las herramientas y los eventos del turno. Si el agente recibe una denegación, el espacio de trabajo sigue iniciándose o se agota la cuota del servicio, la bronca se pausa en local. El panel y `fuckpilot status` muestran la operación afectada y el paso que requiere atención. Los hooks compatibles también muestran un aviso. Si se repite el bloqueo, se descartan las broncas en cola sin repetir el aviso. La situación se vuelve a evaluar al completarse la operación, al quedar listo el entorno o al empezar otro turno del usuario.
+
+Un rechazo de clave pública de GitHub identifica el fallo de SSH. FuckPilot busca pruebas de una sesión iniciada en ese servidor antes de pedir al juez que valore las opciones. Los chats web que solo aportan texto siguen bajo supervisión, al igual que las excusas sin pruebas, los fallos de tests reparables, los falsos positivos de éxito y las repeticiones innecesarias.
+
 ```text
  el agente termina un turno
         │
@@ -158,7 +162,7 @@ FuckPilot envía una sola cosa a la API de DeepSeek, y únicamente cuando juzga 
 
 | Agente | Cómo escucha FuckPilot | Cómo llega la bronca |
 |---|---|---|
-| Claude Code | Hooks `Stop`, `PostToolUse`, `UserPromptSubmit` en `~/.claude/settings.json` | El hook `Stop` responde `decision: block` con la bronca como motivo |
+| Claude Code | Hooks `Stop`, `StopFailure`, `PermissionDenied`, `PostToolUse`, `PostToolUseFailure` y `UserPromptSubmit` en `~/.claude/settings.json` | El hook `Stop` responde `decision: block` con la bronca como motivo |
 | Codex CLI / IDE / app, ChatGPT Work (local) | Hooks en `~/.codex/hooks.json` | `decision: block` en `Stop` se convierte en un nuevo prompt de continuación |
 | Cursor | Hooks `stop`, `afterShellExecution`, `beforeSubmitPrompt` en `~/.cursor/hooks.json` | El hook `stop` devuelve `followup_message` para que Cursor siga trabajando |
 | Gemini CLI | Hooks `AfterAgent`, `AfterTool`, `BeforeAgent` en `~/.gemini/settings.json` | El hook `AfterAgent` responde `decision: block` con la bronca en `reason` |
@@ -170,6 +174,8 @@ FuckPilot envía una sola cosa a la API de DeepSeek, y únicamente cuando juzga 
 | VS Code / Windsurf / Cline / Aider / OpenCode | API abierta `POST /api/adapter/turn` | Devuelve `{ action, message, record }` a tu complemento |
 
 Todo corre en segundo plano. FuckPilot nunca toma el control de tu mouse/ratón o teclado y nunca toca tu portapapeles.
+
+Los adaptadores externos pueden enviar códigos de salida, errores estructurados o eventos del entorno como `{ "kind": "runtime", "status": "workspace_initializing" }` en `items`. Un turno bloqueado devuelve `action: "pass"`, un `message` vacío y `guidance` para el usuario. Si la propia API del juez devuelve HTTP 402 o 429, los siguientes turnos esperan el plazo de `Retry-After` o, si falta esa cabecera, 60 segundos.
 
 ## Válvulas de seguridad
 

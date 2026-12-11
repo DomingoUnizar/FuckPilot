@@ -1,7 +1,21 @@
 // Safety valves: no duplicate sends, no endless shouting matches, no runaway API bills.
 import { todayBucket } from './store.mjs';
-import { localDate } from './util.mjs';
+import { localDate, sha1 } from './util.mjs';
 import { nextAnger } from './anger.mjs';
+
+export function judgeQuotaKey(config, apiKey) {
+  return sha1(JSON.stringify([config.baseUrl, config.model, apiKey]));
+}
+
+export function activeJudgeQuota(state, quotaKey, now = Date.now()) {
+  const pause = state.judgeQuota;
+  return pause?.key === quotaKey && pause.until > now ? { kind: 'quota', operation: 'FuckPilot · DeepSeek API' } : null;
+}
+
+export function pauseJudgeQuota(state, key, delayMs) {
+  const until = Date.now() + (delayMs || 60000);
+  state.judgeQuota = { key, until: state.judgeQuota?.key === key ? Math.max(until, state.judgeQuota.until) : until };
+}
 
 /**
  * Decide whether we may call the judge for this turn. Pure function over state; mutates nothing.
@@ -49,6 +63,7 @@ export function settleCall(state, { sessionKey, verdict, chain, severity = 3, re
   bucket.costUSD = Math.round((bucket.costUSD + (costUSD || 0)) * 1e6) / 1e6;
   const s = (state.sessions[sessionKey] ||= {});
   const elapsedMs = s.angerUpdatedAt ? Math.max(0, now - s.angerUpdatedAt) : 0;
+  if (verdict === 'blocked') return s.anger || 0; // the in-flight call was billed, its verdict was discarded
   s.anger = nextAnger({
     current: s.anger || 0,
     elapsedMs,
