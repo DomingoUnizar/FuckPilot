@@ -94,7 +94,7 @@ test('corrupt state.json and config.json are backed up to *.corrupt.* and safely
   assert.equal(fs.readFileSync(path.join(p.data, stateCorrupt[0]), 'utf8'), '{"broken": [');
 
   const recoveredCfg = loadConfig();
-  assert.equal(recoveredCfg.configVersion, 1);
+  assert.equal(recoveredCfg.configVersion, 2);
   assert.equal(recoveredCfg.enabled, true);
   const cfgCorrupt = fs.readdirSync(p.home).filter((f) => f.startsWith('config.json.corrupt.'));
   assert.ok(cfgCorrupt.length >= 1);

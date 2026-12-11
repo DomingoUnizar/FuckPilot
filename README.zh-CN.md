@@ -15,7 +15,7 @@
   <a href="https://github.com/DomingoUnizar/FuckPilot/releases"><img src="https://img.shields.io/github/v/release/DomingoUnizar/FuckPilot?include_prereleases" alt="Release"></a>
 </p>
 
-<p align="center"><b>状态：v1.1.0。</b>哪些已验证、哪些还没有，见 <a href="docs/ACCEPTANCE.md">docs/ACCEPTANCE.md</a>。</p>
+<p align="center"><b>状态：v1.2.0。</b><a href="docs/releases/v1.2.0.zh-CN.md">发布说明</a> · <a href="docs/ACCEPTANCE.md">验证范围与已知限制</a> · <a href="docs/ROADMAP.zh-CN.md">后续版本路线图</a>。</p>
 
 <p align="center">
   <img src="docs/hero.zh-CN.gif" width="880" alt="真实 Claude Code 运行：它一个测试没跑就说全过，FuckPilot 盖章「虚假完成」，自己把完整的脏话骂过去；它狡辩，被追骂，最后跑了 npm test 把代码修好">
@@ -27,7 +27,7 @@ AI 智能体一个测试都没跑，张嘴就是"测试全部通过 ✅"。你�
 
 ## 图形化安装包
 
-安装包自带 Node.js 运行时，通过 [GitHub Releases](https://github.com/DomingoUnizar/FuckPilot/releases) 发布。v1.1.0 安装包发布前，请使用下方的命令行安装方式。
+安装包自带 Node.js 运行时，通过 [GitHub Releases](https://github.com/DomingoUnizar/FuckPilot/releases) 在安装器 CI 矩阵通过后发布。安装、模型配置和已支持智能体接入都不需要终端。
 
 | 平台 | 安装包文件名 | 架构 |
 |---|---|---|
@@ -37,9 +37,9 @@ AI 智能体一个测试都没跑，张嘴就是"测试全部通过 ✅"。你�
 | Linux（AppImage） | `FuckPilot-<version>-x86_64.AppImage` | x64 |
 | Linux（Debian / Ubuntu） | `FuckPilot-<version>-amd64.deb` | amd64 |
 
-双击安装后，在引导页填入 DeepSeek API Key，若使用 Codex 或浏览器网页版再按提示完成一次授权即可。FuckPilot 会常驻系统托盘并开机自启，支持带 SHA-256 校验的内置更新检查（升级保留配置、Key 和 Codex 授权），也提供完整卸载入口。
+双击安装后，打开「生态与设置」即可选择推荐的 DeepSeek Flash、其他云供应商或本机 Ollama / LM Studio 模型，并在图形界面内完成模型发现、连接测试、凭据保存、故障链和预算配置。检测到的已支持智能体会自动接入，也可点击对应「接入」按钮。只有 Codex 钩子信任、浏览器扩展加载等平台强制授权需要你明确操作。FuckPilot 会常驻系统托盘并开机自启，支持带 SHA-256 校验的内置更新检查，升级保留配置与授权，并提供完整卸载入口。
 
-**首次启动提示（未签名构建）：** 当前 alpha 安装包暂未做代码签名。Windows 若弹出 SmartScreen 拦截，点「更多信息」→「仍要运行」；macOS 若弹出无法验证开发者，右键 `FuckPilot.app` 点「打开」（或执行 `xattr -cr /Applications/FuckPilot.app`）。
+**首次启动提示（未签名构建）：** 当前安装包暂未做代码签名。Windows 若弹出 SmartScreen 拦截，点「更多信息」→「仍要运行」；macOS 若弹出无法验证开发者，右键 `FuckPilot.app` 点「打开」（或执行 `xattr -cr /Applications/FuckPilot.app`）。
 
 ### 或者用命令行安装（CLI）
 
@@ -101,10 +101,10 @@ curl -fsSL https://raw.githubusercontent.com/DomingoUnizar/FuckPilot/main/script
 - **多主题社交分享卡片与合集导出。** 自动将高光骂点整理成带 `#0001`+ 编号的吐槽时刻卡片（支持暗黑 / 终端 / 烈焰海报 3 套主题），支持收藏置顶、类别筛选、2 倍清晰度 PNG 下载以及 `.md`/`.json` 合集导出，全程自动脱敏路径、邮箱、IP、手机号、URL 和密钥。
 - **社区人格工坊。** 内置 8 套社区精选人格包（广式毒舌老细、Linus 式暴躁审稿人、催命产品经理、赛博木鱼主持、川渝麻辣嘴替、毒舌东京前辈、地狱测试猎手、冷血一刀流），支持自定义创作、`fp-persona:` 分享码导入导出（防 Prompt 注入），以及个人嘴替匿名导出。
 - **用户专属人格进化。** 默认关闭；开启后仅在本地基于脱敏后的用户提问，私密学习你的口头禅和常用脏话、最易引爆雷区、长短句风格、对不同智能体的容忍度与忍耐阈值。
-- **跨平台开放生态。** 内置 9 大智能体通道，支持脱敏 Webhook 推送（Discord / Slack / 飞书 / 钉钉 / 通用 JSON，强制 HTTPS 或本机回环）、`POST /api/adapter/turn` 开放接口（适配 VS Code / Windsurf / Cline / Aider / OpenCode）、跨平台便携配置备份 `fuckpilot.bundle.v1`（绝不含 API Key）与 `fuckpilot doctor` 系统体检。
+- **跨平台开放生态。** 保留现有 9 大智能体通道，新增版本化 `fuckpilot.adapter.v1` 协议、可靠反馈 ACK、安全停止，以及零运行时依赖的 TypeScript / Python SDK；支持脱敏 Webhook 和不含密钥的 `fuckpilot.bundle.v1` 便携备份。**多模型图形化设置：**支持 DeepSeek、OpenAI、Anthropic、Gemini、OpenRouter、Ollama、LM Studio 与自定义 OpenAI 兼容接口，提供模型发现、连接探测、显式故障链、分供应商凭据、调用/token 限制和成本估算；未知价格绝不会标成免费。
 - **火力 1-5 档、10+1+工坊人格**，想收着点也行：阴阳怪气、暴躁老哥、精神攻击、魔鬼教官、地狱厨神，以及你自己的个人嘴替和社区工坊包。
 
-支持 Claude Code、Codex（CLI、IDE、桌面版）、ChatGPT Work 本地线程、Cursor、Gemini CLI、Antigravity，以及浏览器里的 ChatGPT、Claude、Gemini 和 DeepSeek。
+支持 Claude Code、Codex（CLI、IDE、桌面版）、ChatGPT Work 本地线程、Cursor、Gemini CLI、Antigravity，以及浏览器里的 ChatGPT、Claude、Gemini 和 DeepSeek。**本版没有经实机验证的 OpenCode、Kiro、Aider、Cline、Roo Code、Kilo Code、OpenAI Agents SDK、Claude Agent SDK 或 Google ADK 内置适配器**；自研集成可使用开放协议与 SDK。
 
 ## 安装
 
@@ -127,7 +127,7 @@ curl -fsSL https://raw.githubusercontent.com/DomingoUnizar/FuckPilot/main/script
 
 ## 哪些内容会离开你的电脑
 
-FuckPilot 只把一样东西发给 DeepSeek API，而且只在判一轮的时候发：一份很短的案卷。
+FuckPilot 只在判定一轮时，向你选择的模型供应商发送一份很短的案卷。DeepSeek Flash 仍是默认推荐；本机 Ollama / LM Studio 的请求只发往你配置的本地地址。
 
 | 会发送（截短、打码） | 不会发送 |
 |---|---|
@@ -142,7 +142,8 @@ FuckPilot 只把一样东西发给 DeepSeek API，而且只在判一轮的时候
 - **严格模式：** `fuckpilot privacy strict`，一行代码都不发。改动只报「哪个文件、+3/−1 行、有没有塞 TODO」，命令输出只留通过/失败那几行。
 - **整个项目不让看：** 在项目文件夹里放一个空文件 `.fuckpilot-off`。
 - 每次还会带上人格提示词 `prompts/破甲提示词.md`（就在这个仓库里，公开的）。除此之外什么都不发。
-- DeepSeek 在中国处理和存储收到的数据，见它的[隐私政策](https://cdn.deepseek.com/policies/en-US/deepseek-privacy-policy.html)和 [API 条款](https://cdn.deepseek.com/policies/en-US/deepseek-open-platform-terms-of-service.html)。你的 Key 只存在 `~/.fuckpilot/secrets.json`，只放在发往 `api.deepseek.com` 的请求头里。
+- 每个供应商的隐私政策适用于它收到的案卷。云端 Key 只保存在 `~/.fuckpilot/secrets.json`，仅发往对应供应商配置的接口；保存 Key 不会启用任何付费的 FuckPilot 托管服务。
+- 选择 DeepSeek 时，它在中国处理和存储收到的数据，见它的[隐私政策](https://cdn.deepseek.com/policies/en-US/deepseek-privacy-policy.html)和 [API 条款](https://cdn.deepseek.com/policies/en-US/deepseek-open-platform-terms-of-service.html)。
 
 ## 原理
 
@@ -173,7 +174,7 @@ FuckPilot 先在本地核对本轮工具结果和宿主事件。Auto Mode 明确
 | Claude（网页） | 浏览器扩展监听 `claude.ai` | 打进输入框，按发送 |
 | Gemini（网页） | 浏览器扩展监听 `gemini.google.com` | 打进输入框，按发送 |
 | DeepSeek（网页） | 浏览器扩展监听 `chat.deepseek.com` | 打进输入框，按发送 |
-| VS Code / Windsurf / Cline / Aider / OpenCode | 开放接口 `POST /api/adapter/turn` | 返回 `{ action, message, record }` 给外部插件 |
+| 自研智能体与自定义集成 | `POST /api/v1/turns`、旧版 `POST /api/adapter/turn`，或 TypeScript / Python SDK | 由集成方处理 `{ action, message }`；是否送达须在对应宿主实机验证 |
 
 全程后台运行。FuckPilot 从不抢你的鼠标键盘，也从不碰你的剪贴板。
 
@@ -185,7 +186,7 @@ FuckPilot 先在本地核对本轮工具结果和宿主事件。Auto Mode 明确
 - **不重复发。** 每一轮都有指纹，只判一次。
 - **不无限互骂。** 每轮最多追骂 2 次，同一会话有冷却时间和每小时上限。
 - **不爆额度。** 默认每天最多 300 次调用、预算 0.5 美元。判一次大约 0.001-0.002 美元。
-- **出错就闭嘴。** DeepSeek 挂了或者任何地方出错，智能体照常工作，就当 FuckPilot 不存在。
+- **出错就闭嘴。** 当前供应商挂了或者任何地方出错，智能体照常工作，就当 FuckPilot 不存在。
 - **不覆盖你的草稿。** 浏览器里只在输入框为空时发送。
 
 ## 命令

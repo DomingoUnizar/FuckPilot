@@ -33,7 +33,7 @@ const extraArg = process.argv.indexOf('--extra');
 const EXTRA = extraArg > 0 ? process.argv[extraArg + 1].split(',').map((s) => s.trim()).filter(Boolean) : [];
 for (const e of EXTRA) RULES.push([`private string "${e}"`, new RegExp(escapeRe(e), 'gi')]);
 // strings that look like emails but are fine to ship
-// cursoragent@cursor.com is the cloud-agent commit identity, not a personal address
+// cursoragent@cursor.com is a public automation identity, not a personal address.
 const OK_EMAIL = /(?:@(?:fuckpilot\.local|example\.com|users\.noreply\.github\.com)$|^i@izs\.me$|^cursoragent@cursor\.com$|@2x\.png$)/i;
 
 function escapeRe(s) {

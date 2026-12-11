@@ -1,14 +1,28 @@
+import { providerInfo } from './providers.mjs';
+
 // Minimal DeepSeek chat-completions client (OpenAI-compatible API). No SDK, no dependencies.
 
 export class DeepSeekError extends Error {
-  constructor(message, { status = 0, body = '', retryable = false, retryAfterMs = 0 } = {}) {
+  constructor(message, { status = 0, body = '', retryable = false, retryAfterMs = 0, code = '', provider = 'deepseek' } = {}) {
     super(message);
     this.name = 'DeepSeekError';
     this.status = status;
     this.body = body;
     this.retryable = retryable;
     this.retryAfterMs = retryAfterMs;
+    this.code = code;
+    this.provider = provider;
   }
+}
+
+export function providerErrorCode(status) {
+  if (status === 401 || status === 403) return 'invalid_key';
+  if (status === 402) return 'no_balance';
+  if (status === 429) return 'rate_limited';
+  if (status === 400) return 'invalid_request';
+  if (status === 404) return 'not_found';
+  if (status >= 500) return 'server_unavailable';
+  return 'request_failed';
 }
 
 // USD per 1M tokens for deepseek-flash (DeepSeek-V4.1-Flash), from api-docs.deepseek.com/quick_start/pricing.
@@ -52,6 +66,7 @@ export function parseJSONLoose(text) {
 
 export async function chatJSON({
   apiKey,
+  provider = 'deepseek',
   baseUrl = 'https://api.deepseek.com',
   model = 'deepseek-flash',
   system,
@@ -64,7 +79,8 @@ export async function chatJSON({
   deferRateLimit = false,
   fetchImpl = globalThis.fetch,
 }) {
-  if (!apiKey) throw new DeepSeekError('missing DeepSeek API key');
+  const info = providerInfo(provider);
+  if (!apiKey && info.keyRequired) throw new DeepSeekError(`missing ${info.label} API key`, { code: 'missing_api_key', provider: info.id });
   const url = `${baseUrl.replace(/\/+$/, '')}/chat/completions`;
   const body = {
     model,
@@ -73,21 +89,27 @@ export async function chatJSON({
       { role: 'user', content: user },
     ],
     response_format: { type: 'json_object' },
-    thinking: { type: 'disabled' },
     temperature,
     max_tokens: maxTokens,
     stream: false,
   };
+  if (info.id === 'deepseek') body.thinking = { type: 'disabled' };
+  if (info.id === 'openrouter') body.usage = { include: true };
   let lastErr;
+  let httpAttempts = 0;
   for (let attempt = 0; attempt <= retries; attempt++) {
     if (attempt > 0 && canContinue && !canContinue()) break;
     const started = Date.now();
     try {
+      const headers = { 'Content-Type': 'application/json' };
+      if (apiKey) headers.Authorization = `Bearer ${apiKey}`;
+      httpAttempts++;
       const res = await fetchImpl(url, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${apiKey}` },
+        headers,
         body: JSON.stringify(body),
         signal: AbortSignal.timeout(timeoutMs),
+        redirect: 'error',
       });
       const text = await res.text();
       if (!res.ok) {
@@ -95,26 +117,33 @@ export async function chatJSON({
         const delay = after && (/^\d+$/.test(after) ? Number(after) * 1000 : Date.parse(after) - Date.now());
         const retryAfterMs = Number.isFinite(delay) ? Math.max(0, delay) : 0;
         const retryable = res.status >= 500 || (res.status === 429 && !deferRateLimit && !retryAfterMs);
-        throw new DeepSeekError(`DeepSeek HTTP ${res.status}: ${text.slice(0, 300)}`, { status: res.status, body: text, retryable, retryAfterMs });
+        throw new DeepSeekError(`${info.label} HTTP ${res.status}: ${text.slice(0, 300)}`, {
+          status: res.status, body: text, retryable, retryAfterMs,
+          code: providerErrorCode(res.status), provider: info.id,
+        });
       }
       const json = JSON.parse(text);
       const content = json.choices?.[0]?.message?.content ?? '';
       const data = parseJSONLoose(content);
-      if (!data) throw new DeepSeekError(`DeepSeek returned non-JSON content: ${content.slice(0, 200)}`, { retryable: true });
+      if (!data) throw new DeepSeekError(`${info.label} returned non-JSON content: ${content.slice(0, 200)}`, { retryable: true, code: 'invalid_response', provider: info.id });
       return {
         data,
         raw: content,
         usage: json.usage || null,
         model: json.model || model,
+        provider: info.id,
+        httpAttempts,
         latencyMs: Date.now() - started,
-        costUSD: estimateCostUSD(json.usage),
+        costUSD: info.id === 'deepseek' ? estimateCostUSD(json.usage) : 0,
+        reportedCostUSD: json.usage?.cost ?? json.cost,
       };
     } catch (err) {
-      lastErr = err instanceof DeepSeekError ? err : new DeepSeekError(err.message || String(err), { retryable: true });
+      lastErr = err instanceof DeepSeekError ? err : new DeepSeekError(err.message || String(err), { retryable: true, code: 'network_error', provider: info.id });
       if (!lastErr.retryable || attempt >= retries) break;
       await new Promise((r) => setTimeout(r, 800 * (attempt + 1)));
     }
   }
+  if (lastErr) lastErr.httpAttempts = httpAttempts;
   throw lastErr;
 }
 

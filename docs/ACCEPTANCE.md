@@ -142,6 +142,23 @@ Full Spanish localization covering Spain (`es-ES`) and Latin America (`es-419`, 
 | Desktop core staging & docs sync | `node desktop/scripts/stage-core.mjs` staged `1.1.0`; `node scripts/readme-quotes.mjs --check` verified `README.md`, `README.zh-CN.md`, and `README.es.md` up to date; `node scripts/release-scan.mjs` checked clean. |
 | Native Spanish copy review | Reviewed by independent `R-ES` (Spain) and `R-419` (Latin America) reviewers across dashboard catalogs, roast rules, persona prompts, CLI, desktop shell, and Spanish docs (`README.es.md`, `docs/es/*`), with all flagged dialect leaks and phrasing issues fixed and re-tested. |
 
+## 6. v1.2.0 release wrap-up
+
+This section records only new release-gate evidence; previously passing provider, dashboard, extension, and host tests were not rerun merely to increase counts.
+
+| Check | Result |
+|---|---|
+| Runtime deployment regression (`stage-core`, installer, desktop updater/install, release hygiene) | **19/19 passed** on Windows with the final `1.2.0` manifests |
+| Runtime sibling guard | Discovers `schema`, `dashboard`, `prompts`, `extension`, and `package.json` references; verifies both `desktop/stage/core` and installed `~/.fuckpilot/app`, then imports the protocol schema from both copies |
+| Release-history scan | Clean on the working tree and with a temporary ref containing the exact Cursor Agent PR history that previously caused the email false positive; the temporary ref was removed afterward |
+| Windows x64 graphical installer | Built `FuckPilot-Setup-1.2.0-x64.exe`, silently installed it to an isolated directory, and passed `ci-smoke` with a system-only PATH and bundled Node; verified protocol schema loading, isolated agent wiring, configuration-preserving uninstall, and cleanup. The test installation was uninstalled afterward |
+| npm package dry run | `fuckpilot@1.2.0`, 110 entries; includes the protocol schema, TypeScript/Python SDKs, pricing/model clients, and provider GUI |
+| Documentation | English, Simplified Chinese, and Spanish READMEs, release notes, and deferred-work roadmap synchronized; generated Hall of Shame regions unchanged and verified |
+| Cross-platform publication | The GitHub Actions matrix remains the required gate for Windows x64, macOS arm64, macOS x64, and Linux x64. The `v1.2.0` tag workflow publishes assets only when that matrix succeeds; no unobserved platform result is claimed here |
+| Deferred adapters | No T8 adapter product code is included. OpenCode, Kiro, Aider, and the other deferred hosts are not listed as verified built-in adapters |
+
+Known packaging limitation: the graphical installers are still unsigned, so platform reputation/Gatekeeper warnings remain possible. No paid provider calls, third-party account logins, or live deferred-host runs were used for this wrap-up.
+
 ## Not covered
 
 | Item | Why |

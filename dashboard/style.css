@@ -362,6 +362,22 @@ pre.sent { margin: 8px 0 0; max-height: 360px; overflow: auto; padding: 12px 14p
 .adv-grid label { display: grid; gap: 4px; font-size: 13px; color: var(--muted); }
 .adv-grid input, .adv-grid select { width: 100%; }
 
+.provider-current { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 14px; }
+.provider-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.provider-grid label { display: grid; gap: 5px; color: var(--muted); font-size: 13px; }
+.provider-grid input, .provider-grid select { width: 100%; min-width: 0; }
+.provider-wide { grid-column: 1 / -1; }
+.provider-actions { display: flex; gap: 10px; flex-wrap: wrap; margin: 12px 0 8px; }
+.provider-status { margin: 6px 0 0; font-size: 13px; color: var(--muted); overflow-wrap: anywhere; }
+.provider-status.ok { color: var(--green, #27864a); }
+.provider-status.warn { color: var(--red, #c33); }
+.provider-routing { margin-top: 14px; border-top: 1.5px solid var(--line); padding-top: 12px; }
+.provider-routing summary { cursor: pointer; font-weight: 700; }
+.provider-fallbacks { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 9px 14px; margin: 12px 0; }
+.provider-fallbacks label { display: flex; align-items: baseline; gap: 6px; min-width: 0; font-size: 13px; }
+.provider-fallbacks .fine { overflow-wrap: anywhere; }
+.provider-route-audit { margin: 12px 0; }
+
 .foot { display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; color: var(--muted); font-size: 13px; padding: 0 8px; }
 .foot-actions { display: flex; gap: 12px; align-items: center; }
 .foot .link-btn { color: var(--muted); font-size: 13px; }
@@ -867,7 +883,7 @@ body:not(.ready) #lang { opacity: 0; }
   .btn { white-space: normal; text-align: center; }
   .detail { grid-template-columns: minmax(0, 1fr); }
   .kv { grid-template-columns: minmax(0, 1fr); }
-  .adv-grid { grid-template-columns: minmax(0, 1fr); }
+  .adv-grid, .provider-grid, .provider-fallbacks { grid-template-columns: minmax(0, 1fr); }
   .anger-pct { font-size: 32px; }
   .report-surface { padding: 20px 16px 18px; }
   .report-bar-row { grid-template-columns: minmax(72px, 108px) minmax(0, 1fr) auto; gap: 8px; }

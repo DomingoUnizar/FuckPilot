@@ -3,10 +3,11 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fpPaths, claudeDir, codexDir } from './paths.mjs';
-import { loadConfig } from './config.mjs';
+import { loadConfig, getProviderApiKey } from './config.mjs';
 import { scrub } from './privacy.mjs';
 import { detectLanguage } from './lang.mjs';
-import { chatJSON } from './deepseek.mjs';
+import { chatJSON, configuredProviderChain } from './model-client.mjs';
+import { providerInfo } from './providers.mjs';
 import { PATIENCE_PROFILES } from './anger.mjs';
 import { localize, normalizeUiLocale, resolveUiLocale, resolveSpanish } from './i18n/index.mjs';
 import { readJSON, writeJSONAtomic, writeFileAtomic } from './util.mjs';
@@ -637,8 +638,10 @@ export function analyzeVoiceLocally(samples, { locale = null, config = {} } = {}
 
 function recordVoiceSent({ config, userPayload }) {
   try {
+    const provider = providerInfo(config?.provider).label;
+    const destination = config?.provider && config.provider !== 'deepseek' ? `${provider} API` : 'DeepSeek API';
     const head = [
-      '# FuckPilot · the last thing sent to the DeepSeek API',
+      `# FuckPilot · the last thing sent to the ${destination}`,
       `# ${new Date().toLocaleString()} · ${config?.baseUrl || 'https://api.deepseek.com'} · model ${config?.model || 'deepseek-flash'} · voice-learn`,
       '# Only scrubbed user rant samples were sent.',
       '',
@@ -671,7 +674,13 @@ export async function learnVoiceProfile({ samples, config = {}, apiKey = '', use
   let merged = local;
   let usedLLM = false;
 
-  if (useLLM && apiKey) {
+  const activeProvider = config.provider || 'deepseek';
+  const providerCandidates = useLLM ? configuredProviderChain(
+    { ...config, provider: activeProvider },
+    (provider) => provider === activeProvider && apiKey ? apiKey : getProviderApiKey(provider).key,
+  ) : [];
+  if (providerCandidates.length) {
+    const [primaryProvider, ...fallbackProviders] = providerCandidates;
     const forLLM = cleaned.slice(0, 40).map((s) => scrub(s));
     const system = [
       '你是语言风格分析师。用户给你一些他过去骂 AI 编程助手的真实原话（已脱敏）。',
@@ -688,12 +697,11 @@ export async function learnVoiceProfile({ samples, config = {}, apiKey = '', use
       '只输出 JSON，不要编造原话里没有的口头禅；提取的 catchphrases 和 best_samples 必须保留用户原话的语言（如西班牙语原词不要翻译成中文或英文）。',
     ].join('\n');
     const userPayload = forLLM.map((s, i) => `${i + 1}. ${s}`).join('\n');
-    recordVoiceSent({ config, userPayload });
+    recordVoiceSent({ config: { ...config, ...primaryProvider }, userPayload });
     try {
       const res = await chatJSON({
-        apiKey,
-        baseUrl: config.baseUrl || 'https://api.deepseek.com',
-        model: config.model || 'deepseek-flash',
+        ...primaryProvider,
+        fallbackProviders,
         system,
         user: userPayload,
         temperature: 0.4,
@@ -701,6 +709,10 @@ export async function learnVoiceProfile({ samples, config = {}, apiKey = '', use
         timeoutMs: config.requestTimeoutMs || 40000,
         retries: 0,
         fetchImpl,
+      });
+      recordVoiceSent({
+        config: { ...config, provider: res.provider, baseUrl: res.baseUrl, model: res.model },
+        userPayload,
       });
       const d = res.data || {};
       const llmCatch = cleanList(d.catchphrases, 10, 80);

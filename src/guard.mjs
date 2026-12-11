@@ -9,7 +9,7 @@ export function judgeQuotaKey(config, apiKey) {
 
 export function activeJudgeQuota(state, quotaKey, now = Date.now()) {
   const pause = state.judgeQuota;
-  return pause?.key === quotaKey && pause.until > now ? { kind: 'quota', operation: 'FuckPilot · DeepSeek API' } : null;
+  return pause?.key === quotaKey && pause.until > now ? { kind: 'quota', operation: 'FuckPilot · model judge' } : null;
 }
 
 export function pauseJudgeQuota(state, key, delayMs) {
@@ -38,9 +38,11 @@ export function checkGuards({ state, sessionKey, dedupeKey, config, continuation
   const recent = (session.roastTimes || []).filter((t) => t > hourAgo);
   if (recent.length >= config.maxRoastsPerSessionHour) return { ok: false, reason: 'session_hour_limit' };
 
-  const bucket = state.daily[localDate(now)] || { calls: 0, costUSD: 0 };
+  const bucket = state.daily[localDate(now)] || { calls: 0, costUSD: 0, inputTokens: 0, outputTokens: 0 };
   if (bucket.calls >= config.dailyCallLimit) return { ok: false, reason: 'daily_call_limit' };
   if (bucket.costUSD >= config.dailyBudgetUSD) return { ok: false, reason: 'daily_budget' };
+  const usedTokens = (bucket.inputTokens || 0) + (bucket.outputTokens || 0);
+  if (config.dailyTokenLimit > 0 && usedTokens >= config.dailyTokenLimit) return { ok: false, reason: 'daily_token_limit' };
 
   return { ok: true, chain };
 }
@@ -52,6 +54,12 @@ export function reserveCall(state, { sessionKey, dedupeKey, now = Date.now() }) 
   if (dedupeKey) state.dedupe.push(dedupeKey);
   const s = (state.sessions[sessionKey] ||= {});
   s.lastJudgedAt = now;
+}
+
+export function reconcileFailedCall(state, { httpAttempts, now = Date.now() }) {
+  if (!Number.isFinite(httpAttempts)) return;
+  const bucket = todayBucket(state, now);
+  bucket.calls = Math.max(0, bucket.calls + Math.max(0, Math.floor(httpAttempts)) - 1);
 }
 
 export function settleCall(state, { sessionKey, verdict, chain, severity = 3, repeat = false, forced = false, patience = 'normal', stubbornCount = 0, usage, costUSD, extraCalls = 0, now = Date.now() }) {

@@ -128,7 +128,7 @@
 
       async function hello() {
         const r = await send({ type: 'hello', platform: site.platform });
-        S.enabled = !!(r.ok && r.enabled && r.hasKey);
+        S.enabled = !!(r.ok && r.enabled && (r.configured ?? r.hasKey));
       }
 
       function onConversation(conv) {

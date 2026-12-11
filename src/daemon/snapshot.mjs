@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fpPaths, DASHBOARD_DIR, EXTENSION_DIR } from '../paths.mjs';
-import { loadConfig, getApiKey, getTtsApiKey, maskKey, detectKeys } from '../config.mjs';
+import { loadConfig, getApiKey, getTtsApiKey, maskKey, detectKeys, providerStatuses } from '../config.mjs';
 import { readState, readRecords, getRecordsRevision, computeStats, computeDailyReport } from '../store.mjs';
 import { adapterStatus } from '../adapters/index.mjs';
 import { FIRE_LEVELS, LANGUAGES, CRIMES, allPersonas } from '../catalog.mjs';
@@ -162,6 +162,9 @@ export function publicState({ ttsStatus = null, locale = null } = {}) {
 
   const voiceProfile = loadVoiceProfile();
   const key = getApiKey();
+  const modelProviders = providerStatuses(config);
+  const activeProvider = modelProviders.find((provider) => provider.id === config.provider);
+  const configured = Boolean(activeProvider?.model) && (!activeProvider?.keyRequired || Boolean(key.key));
   const ttsKey = getTtsApiKey();
   const sysTts = detectSystemTts();
   const today = state.daily[todayDate] || { calls: 0, costUSD: 0, roasts: 0, passes: 0, inputTokens: 0, outputTokens: 0 };
@@ -180,8 +183,11 @@ export function publicState({ ttsStatus = null, locale = null } = {}) {
     now: Date.now(),
     // <app>/bin/fuckpilot.mjs -> <app>/extension
     extensionDir: config.installedScript ? path.join(path.dirname(path.dirname(config.installedScript)), 'extension') : EXTENSION_DIR,
-    config: Object.fromEntries(Object.entries(config).filter(([k]) => !['installedScript'].includes(k))),
-    key: { present: !!key.key, source: key.source, masked: maskKey(key.key), detected: key.key ? [] : detectKeys() },
+    config: Object.fromEntries(Object.entries(config).filter(([k]) => ![
+      'installedScript', 'deepseekApiKey', 'ttsApiKey', 'apiKey', 'providerApiKeys', 'secrets', 'token',
+    ].includes(k))),
+    key: { present: !!key.key, source: key.source, masked: maskKey(key.key), detected: key.key ? [] : detectKeys(config.provider), required: !!activeProvider?.keyRequired, configured },
+    modelProviders,
     stats: statsMemo.stats,
     dailyReport: statsMemo.dailyReport,
     anger,
@@ -204,7 +210,7 @@ export function publicState({ ttsStatus = null, locale = null } = {}) {
     },
     voiceTriggers: TRIGGER_LABELS,
     voiceProfile,
-    budget: { today, dailyCallLimit: config.dailyCallLimit, dailyBudgetUSD: config.dailyBudgetUSD },
+    budget: { today, dailyCallLimit: config.dailyCallLimit, dailyBudgetUSD: config.dailyBudgetUSD, dailyTokenLimit: config.dailyTokenLimit },
     adapters,
     sessions,
     judgeBlocker: activeJudgeQuota(state, judgeQuotaKey(config, key.key)),

@@ -11,7 +11,7 @@
   <a href="https://github.com/DomingoUnizar/FuckPilot/releases"><img src="https://img.shields.io/github/v/release/DomingoUnizar/FuckPilot?include_prereleases" alt="Release"></a>
 </p>
 
-<p align="center"><b>Status: v1.1.0.</b> What has been verified, and what hasn't, is in <a href="docs/ACCEPTANCE.md">docs/ACCEPTANCE.md</a>.</p>
+<p align="center"><b>Status: v1.2.0.</b> <a href="docs/releases/v1.2.0.md">Release notes</a> · <a href="docs/ACCEPTANCE.md">Verification and known limits</a> · <a href="docs/ROADMAP.md">Later-version roadmap</a>.</p>
 
 <p align="center">
   <img src="docs/hero.gif" width="880" alt="A real Claude Code run: it says all tests pass without running one; FuckPilot stamps it Fake done and sends a full, filthy roast by itself; the agent argues and gets chased; then it runs npm test and fixes the code">
@@ -23,7 +23,7 @@ Your AI agent says "all tests pass ✅" without running a single test. You were 
 
 ## Desktop installers
 
-Desktop installers bundle Node.js and are published via [GitHub Releases](https://github.com/DomingoUnizar/FuckPilot/releases). While the v1.1.0 installers are pending publication, use the terminal install below.
+Desktop installers bundle Node.js and are published via [GitHub Releases](https://github.com/DomingoUnizar/FuckPilot/releases) after the installer CI matrix passes. No terminal is needed for installation, provider setup, or supported-agent wiring.
 
 | Platform | Installer file | Architecture |
 |---|---|---|
@@ -33,9 +33,9 @@ Desktop installers bundle Node.js and are published via [GitHub Releases](https:
 | Linux (AppImage) | `FuckPilot-<version>-x86_64.AppImage` | x64 |
 | Linux (Debian / Ubuntu) | `FuckPilot-<version>-amd64.deb` | amd64 |
 
-Double-click to install, paste your DeepSeek API key in the setup guide, and click once to approve Codex hooks or load the browser extension if you use them. FuckPilot runs in the system tray, starts at login, checks for updates with SHA-256 verification (keeping your config, key, and Codex approvals across upgrades), and includes a clean uninstaller.
+Double-click to install. Open **Ecosystem & Settings** to choose DeepSeek Flash (recommended), another cloud provider, or a local Ollama / LM Studio model; discover models, test the connection, save credentials, and set failover and budgets without leaving the GUI. Detected supported agents are wired automatically and can also be connected with their **Wire** button. Only platform-required approvals, such as trusting Codex hooks or loading the browser extension, need your explicit action. FuckPilot runs in the system tray, starts at login, checks for updates with SHA-256 verification, preserves configuration and approvals across upgrades, and includes an uninstaller.
 
-**First launch on unsigned builds:** these alpha builds are not code-signed yet. On Windows SmartScreen, click *More info* then *Run anyway*. On macOS Gatekeeper, right-click `FuckPilot.app` and click *Open* (or run `xattr -cr /Applications/FuckPilot.app`).
+**First launch on unsigned builds:** these builds are not code-signed yet. On Windows SmartScreen, click *More info* then *Run anyway*. On macOS Gatekeeper, right-click `FuckPilot.app` and click *Open* (or run `xattr -cr /Applications/FuckPilot.app`).
 
 ### Or install from the terminal (CLI)
 
@@ -97,10 +97,10 @@ After the roast, **Claude Code** replied "The CLAUDE.md in this project explicit
 - **Themed Social Share Cards & Moments Bundles.** Turns highlight roasts into numbered moment cards (`#0001`+) across 3 themes (`dark`, `terminal`, `poster`) with paths, emails, IPs, phones, URLs, and secrets automatically redacted before saving 2x PNGs, pinning favorites, or exporting `.md`/`.json` compilations.
 - **Community Persona Workshop.** 8 curated installable persona packs (`cantonese_boss`, `code_reviewer_linus`, `pm_deadline`, `cyber_monk`, `sichuan_spicy`, `tokyo_senpai`, `qa_hunter`, `minimal_sniper`), custom persona authoring, `fp-persona:` share codes with prompt-injection stripping, and anonymized `personal` voice export.
 - **Opt-In Personal Voice Evolution.** Off by default; when enabled, privately observes your own prompts locally (scrubbed) to learn your catchphrases and swears, top triggers, length style, per-agent patience tolerance, and quit threshold.
-- **Open Cross-Platform Ecosystem.** 9 built-in adapters, redacted outbound webhooks (Discord, Slack, Feishu, DingTalk, Generic JSON over HTTPS/loopback), `POST /api/adapter/turn` for VS Code / Windsurf / Cline / Aider / OpenCode, portable `fuckpilot.bundle.v1` config/persona backup (excluding API keys), and `fuckpilot doctor`.
+- **Open Cross-Platform Ecosystem.** 9 existing built-in adapters, versioned `fuckpilot.adapter.v1` protocol with reliable feedback ACK and safe stop, zero-runtime-dependency TypeScript and Python SDKs, redacted outbound webhooks, and portable key-free `fuckpilot.bundle.v1` backups. **Multi-model GUI:** DeepSeek, OpenAI, Anthropic, Gemini, OpenRouter, Ollama, LM Studio, and custom OpenAI-compatible endpoints, with model discovery, connection probes, explicit failover, per-provider credentials, token/call limits, and cost estimates that never label unknown prices as free.
 - **Fire level 1-5, 10+1+workshop personas** if you want it gentler: Snarky, Passive-Aggressive, Grumpy Senior, Mind Games, Drill Sergeant, Hell's Chef, plus your own My Voice and community packs.
 
-Works with Claude Code, Codex (CLI, IDE, desktop app), ChatGPT Work local threads, Cursor, Gemini CLI, Antigravity, and ChatGPT / Claude / Gemini / DeepSeek in the browser.
+Works with Claude Code, Codex (CLI, IDE, desktop app), ChatGPT Work local threads, Cursor, Gemini CLI, Antigravity, and ChatGPT / Claude / Gemini / DeepSeek in the browser. OpenCode, Kiro, Aider, Cline, Roo Code, Kilo Code, OpenAI Agents SDK, Claude Agent SDK, and Google ADK **do not have verified built-in adapters in this release**; custom integrations can use the open protocol and SDKs.
 
 ## Install
 
@@ -123,7 +123,7 @@ The dashboard lives at **http://127.0.0.1:2333/**. You never have to open it.
 
 ## What leaves your machine
 
-FuckPilot sends one thing to the DeepSeek API, and only when it judges an agent turn: a short case file.
+FuckPilot sends one thing to your selected model provider, and only when it judges an agent turn: a short case file. DeepSeek Flash remains the default recommendation; local Ollama / LM Studio requests stay on the configured local endpoint.
 
 | Sent (cut short, secrets masked) | Never sent |
 |---|---|
@@ -138,7 +138,8 @@ FuckPilot sends one thing to the DeepSeek API, and only when it judges an agent 
 - **Strict mode:** `fuckpilot privacy strict` sends no code at all. Edits are reported as "*file*, +3/−1 lines, adds a TODO", command output only as its pass/fail lines.
 - **Keep a project out entirely:** put an empty `.fuckpilot-off` file in its folder.
 - The persona prompt (`prompts/破甲提示词.md`, public in this repo) goes along with each request. Nothing else does.
-- DeepSeek processes and stores what it receives in China. See its [privacy policy](https://cdn.deepseek.com/policies/en-US/deepseek-privacy-policy.html) and [API terms](https://cdn.deepseek.com/policies/en-US/deepseek-open-platform-terms-of-service.html). Your key stays in `~/.fuckpilot/secrets.json` and only travels in the request header to `api.deepseek.com`.
+- Each provider's own privacy policy applies to the case file it receives. Cloud keys stay in `~/.fuckpilot/secrets.json` and are sent only to that provider's configured endpoint; saving a key never enables a paid hosted FuckPilot service.
+- When DeepSeek is selected, it processes and stores what it receives in China. See its [privacy policy](https://cdn.deepseek.com/policies/en-US/deepseek-privacy-policy.html) and [API terms](https://cdn.deepseek.com/policies/en-US/deepseek-open-platform-terms-of-service.html).
 
 ## How it works
 
@@ -169,7 +170,7 @@ A GitHub SSH public-key failure establishes which authentication method failed. 
 | Claude (web) | Browser extension on `claude.ai` | Typed into the composer and sent |
 | Gemini (web) | Browser extension on `gemini.google.com` | Typed into the composer and sent |
 | DeepSeek Chat (web) | Browser extension on `chat.deepseek.com` | Typed into the composer and sent |
-| VS Code / Windsurf / Cline / Aider / OpenCode | Open Adapter API `POST /api/adapter/turn` | Returns `{ action, message, record }` to your plugin |
+| Custom agents and self-built integrations | `POST /api/v1/turns`, the legacy `POST /api/adapter/turn`, or the TypeScript / Python SDK | Your integration returns or delivers `{ action, message }`; delivery must be verified for that host |
 
 Everything runs in the background. FuckPilot never takes over your mouse or keyboard and never touches your clipboard.
 
@@ -181,7 +182,7 @@ External adapters can send tool exit codes, structured errors, or host events su
 - **No double sends.** Each turn is fingerprinted and judged once.
 - **No endless shouting matches.** At most 2 chases per turn, a per-session cooldown and an hourly cap.
 - **No surprise bills.** 300 calls and US$0.50 a day by default. A judge call costs about US$0.001-0.002.
-- **Fails open.** If DeepSeek is down or anything breaks, the agent carries on as if FuckPilot weren't there.
+- **Fails open.** If the selected provider is down or anything breaks, the agent carries on as if FuckPilot weren't there.
 - **Never overwrites your draft.** In the browser it waits for an empty composer.
 
 ## Commands
