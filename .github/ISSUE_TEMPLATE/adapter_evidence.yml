@@ -1,0 +1,53 @@
+name: Adapter evidence · 适配验证
+description: Share a real host run, a partial result or a reproducible integration gap.
+title: "[Adapter] "
+body:
+  - type: markdown
+    attributes:
+      value: |
+        English, 中文 and español are welcome. Use a disposable session and synthetic input.
+        Never attach tokens, account identifiers, raw transcripts or private project data.
+        Partial results help. Describe each untested step honestly.
+  - type: input
+    id: host
+    attributes:
+      label: Host, adapter, versions and OS
+      description: Include the FuckPilot version or commit and how the adapter connects.
+    validations:
+      required: true
+  - type: dropdown
+    id: environment
+    attributes:
+      label: Where did the test run?
+      options:
+        - Real host with a live judge
+        - Real host with controlled model responses
+        - Replica or simulated host
+        - Protocol or SDK contract only
+        - Investigation only
+    validations:
+      required: true
+  - type: textarea
+    id: reproduction
+    attributes:
+      label: Setup and reproduction
+      description: Describe the public integration point, any host permission required and the synthetic task.
+    validations:
+      required: true
+  - type: textarea
+    id: capabilities
+    attributes:
+      label: Evidence by capability
+      description: Give an observed result or mark each step untested. Include a verification date and a sanitized reference for each verified step.
+      placeholder: |
+        Listen — which event reached FuckPilot?
+        Judge — what triggered the automatic verdict?
+        Feedback — did the instruction appear as a user message and change the next turn?
+        Stop — did further calls and deliveries stop until resume?
+    validations:
+      required: true
+  - type: textarea
+    id: gaps
+    attributes:
+      label: Remaining gaps or regressions
+      description: Mention retries, draft protection, missing permissions or other unverified paths.

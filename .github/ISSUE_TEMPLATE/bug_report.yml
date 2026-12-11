@@ -1,0 +1,48 @@
+name: Bug report · 问题反馈
+description: Report a regression or an unexpected result with a small reproduction.
+title: "[Bug] "
+body:
+  - type: markdown
+    attributes:
+      value: |
+        English, 中文 and español are welcome. Use fictional prompts and a disposable project.
+        Never paste keys, daemon tokens, session files or private conversations.
+        For sensitive issues, use a private reporting channel. Keep details out of public issues.
+  - type: input
+    id: version
+    attributes:
+      label: Version and installation method
+      placeholder: "v1.2.1, Windows x64 installer or source commit"
+    validations:
+      required: true
+  - type: input
+    id: environment
+    attributes:
+      label: OS, host and model provider
+      description: Include relevant versions and the provider name. Omit private URLs.
+      placeholder: "Windows 11, Codex CLI, local LM Studio, no fallback"
+    validations:
+      required: true
+  - type: textarea
+    id: reproduce
+    attributes:
+      label: Steps to reproduce
+      description: Start from a clean setup if possible. Mention upgrades and the last working version.
+      placeholder: |
+        1. Select a local model.
+        2. Open the dashboard and try a preview.
+        3. Check today's call count.
+    validations:
+      required: true
+  - type: textarea
+    id: result
+    attributes:
+      label: Expected and observed behavior
+      description: For feedback errors, say whether you saw a verdict, a queued message and an actual user-role message in the host.
+    validations:
+      required: true
+  - type: textarea
+    id: evidence
+    attributes:
+      label: Optional sanitized evidence
+      description: A short error code, request count or cropped screenshot usually suffices. Remove identifying details.

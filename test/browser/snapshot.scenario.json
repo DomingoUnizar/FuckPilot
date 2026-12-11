@@ -1,0 +1,27 @@
+{
+  "desktop": [
+    { "action": "assertVisible", "selector": "#banner" },
+    { "action": "click", "selector": "[data-tab-btn=ecosystem]" },
+    { "action": "assertVisible", "selector": "#provider-probe:disabled" },
+    { "action": "assertVisible", "selector": "#provider-save:disabled" },
+    { "action": "assertText", "selector": ".provider-current", "text": "LM Studio" },
+    { "action": "assertText", "selector": ".provider-current", "text": "Ollama" },
+    { "action": "click", "selector": ".provider-routing summary" },
+    { "action": "click", "selector": "#ui-lang-select" },
+    { "action": "press", "key": "End" },
+    { "action": "press", "key": "Enter" },
+    { "action": "assertText", "selector": "h3[data-i18n=providerLabel]", "text": "Proveedor de modelos" }
+  ],
+  "mobile": [
+    { "action": "assertVisible", "selector": "#banner" },
+    { "action": "tap", "selector": "[data-tab-btn=ecosystem]" },
+    { "action": "assertVisible", "selector": "#provider-probe:disabled" },
+    { "action": "assertVisible", "selector": "#provider-save:disabled" },
+    { "action": "assertText", "selector": ".provider-current", "text": "sample-local" },
+    { "action": "assertText", "selector": ".provider-current", "text": "Ollama" },
+    { "action": "tap", "selector": ".provider-routing summary" },
+    { "action": "assertVisible", "selector": "[data-provider-fallback=ollama]:checked:disabled" },
+    { "action": "tap", "selector": "[data-tab-btn=overview]" },
+    { "action": "assertVisible", "selector": "#try:disabled" }
+  ]
+}
