@@ -18,7 +18,7 @@ import { sanitizeWebhooks, sendWebhook } from '../webhook.mjs';
 import { exportPortableBundle, importPortableBundle } from '../backup.mjs';
 import { runDoctor } from '../doctor.mjs';
 import { verifyKey } from '../deepseek.mjs';
-import { probeProvider } from '../model-client.mjs';
+import { probeProvider, normalizeProviderBaseUrl } from '../model-client.mjs';
 import { isProviderId } from '../providers.mjs';
 import { composeMessage } from '../prompt.mjs';
 import { judge } from '../judge.mjs';
@@ -34,7 +34,7 @@ import { VERSION, angerSnapshot, publicState } from './snapshot.mjs';
 
 const CONFIG_KEYS = [
   'enabled', 'fireLevel', 'angerMode', 'persona', 'language', 'minSeverity', 'maxChase',
-  'sessionCooldownSec', 'maxRoastsPerSessionHour', 'dailyCallLimit', 'dailyBudgetUSD',
+  'sessionCooldownSec', 'maxRoastsPerSessionHour', 'dailyCallLimit', 'dailyBudgetUSD', 'dailyTokenLimit', 'fallbackProviders',
   'judgeMode', 'adapters', 'hotkey', 'uiLanguage', 'spanishVariant', 'spanishSlang', 'privacy', 'onboardingDone',
   'codexTrustAcknowledged', 'autoCheckUpdates',
   'stubbornDetector', 'voiceEvolution', 'desktopPet', 'desktopPetClickThrough', 'desktopPetPosition', 'desktopWindowBounds',
@@ -421,6 +421,38 @@ export async function handleApiRequest({
       timeoutMs,
     });
     return json(res, 200, result);
+  }
+  if (route === 'POST /api/v1/providers/select') {
+    const config = loadConfig();
+    const provider = typeof body?.provider === 'string' ? body.provider : config.provider;
+    if (!isProviderId(provider)) return json(res, 400, { ok: false, code: 'unknown_provider', error: 'Unknown model provider' });
+    const current = config.providers[provider];
+    const model = typeof body?.model === 'string' ? body.model.trim() : current.model;
+    if (!model) return json(res, 400, { ok: false, code: 'model_required', error: 'Select a model before saving' });
+    let baseUrl;
+    try {
+      baseUrl = normalizeProviderBaseUrl(typeof body?.baseUrl === 'string' ? body.baseUrl : current.baseUrl, provider);
+    } catch (error) {
+      return json(res, 400, { ok: false, code: error.code || 'invalid_base_url', error: error.message });
+    }
+    const next = saveConfig({
+      provider,
+      providers: {
+        [provider]: {
+          baseUrl,
+          model,
+          pricing: Object.hasOwn(body || {}, 'pricing') ? body.pricing : current.pricing,
+        },
+      },
+      ...(Array.isArray(body?.fallbackProviders) ? { fallbackProviders: body.fallbackProviders } : {}),
+    });
+    return json(res, 200, {
+      ok: true,
+      activeProvider: next.provider,
+      profile: next.providers[next.provider],
+      fallbackProviders: next.fallbackProviders,
+      dailyTokenLimit: next.dailyTokenLimit,
+    });
   }
   if (route === 'GET /api/v1/protocol') return json(res, 200, { ok: true, ...protocolDescriptor() });
   if (route === 'POST /api/v1/turns') {

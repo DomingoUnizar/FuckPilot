@@ -1,6 +1,6 @@
 // The brain: agent turn in, roast (or silence) out. Used by hooks, the daemon and the CLI.
 import path from 'node:path';
-import { loadConfig, getApiKey } from './config.mjs';
+import { loadConfig, getProviderApiKey } from './config.mjs';
 import { parseTranscript } from './transcripts.mjs';
 import { buildEvidence, renderCaseFile } from './evidence.mjs';
 import { judge } from './judge.mjs';
@@ -9,14 +9,14 @@ import { resolveLanguage } from './lang.mjs';
 import { resolveSpanish, resolveUiLocale } from './i18n/index.mjs';
 import { blockedResult, checkBlockers, githubAuthHint } from './blockers.mjs';
 import { optedOut, scrub } from './privacy.mjs';
-import { activeJudgeQuota, checkGuards, judgeQuotaKey, pauseJudgeQuota, reserveCall, settleCall } from './guard.mjs';
+import { activeJudgeQuota, checkGuards, judgeQuotaKey, pauseJudgeQuota, reconcileFailedCall, reserveCall, settleCall } from './guard.mjs';
 import { updateState, appendRecord, readRecords, readState, agentKey } from './store.mjs';
 import { ADAPTER_NAMES, CRIMES, codexAgentName } from './catalog.mjs';
 import { sha1, newId, oneLine, appendLog, localDate } from './util.mjs';
 import { fpPaths } from './paths.mjs';
 import { projectTurnAnger, angerToFireLevel } from './anger.mjs';
 import { loadVoiceProfile, effectivePatienceForAgent, observeUserBehavior, formatTurnVoiceContext } from './voice.mjs';
-import { providerInfo } from './providers.mjs';
+import { configuredProviderChain } from './model-client.mjs';
 
 export function sessionKeyOf(adapter, sessionId) {
   return `${adapter}:${sessionId || 'default'}`;
@@ -138,8 +138,9 @@ export async function handleTurn(evt, { fetchImpl, timeoutMs, queueMode = 'ignor
     return null;
   });
   if (preflight) return preflight;
-  const { key: apiKey } = getApiKey();
-  if (!apiKey && providerInfo(config.provider).keyRequired) return { action: 'pass', reason: 'no_key' };
+  const providerCandidates = configuredProviderChain(config, (provider) => getProviderApiKey(provider).key);
+  if (!providerCandidates.length) return { action: 'pass', reason: 'no_key' };
+  const apiKey = providerCandidates[0].apiKey;
   if (!ev.finalMessage && ev.actions.length === 0) return { action: 'pass', reason: 'empty_turn' };
   if (config.voiceEvolution === true && ev.request && !evt.continuation) {
     const promptHash = sha1(ev.request.trim());
@@ -270,11 +271,15 @@ export async function handleTurn(evt, { fetchImpl, timeoutMs, queueMode = 'ignor
     return !s?.protocolStopped && !s?.blocks?.length && (s?.blockRevision || 0) === gate.blockRevision && !activeJudgeQuota(state, quotaKey);
   };
   try {
-    verdict = await judge({ config, apiKey, caseFile, fireLevel, effectiveFireLevel: fireLevel, lengthPreference, forced: demandRoast, chase: chain, priorCrimes: history.priorCrimes, lang, slang, anger: projectedAnger, label: agentName, agentName, fetchImpl, timeoutMs, canContinue });
+    verdict = await judge({ config, apiKey, providerCandidates, caseFile, fireLevel, effectiveFireLevel: fireLevel, lengthPreference, forced: demandRoast, chase: chain, priorCrimes: history.priorCrimes, lang, slang, anger: projectedAnger, label: agentName, agentName, fetchImpl, timeoutMs, canContinue });
   } catch (err) {
-    const error = scrub(err.message, { literals: [apiKey] });
+    const error = scrub(err.message, { literals: providerCandidates.map((candidate) => candidate.apiKey).filter(Boolean) });
+    const httpAttempts = Array.isArray(err.attempts)
+      ? err.attempts.reduce((sum, attempt) => sum + (attempt.skipped ? 0 : (Number(attempt.httpAttempts) || 0)), 0)
+      : NaN;
     appendLog(fpPaths().hookLog, `judge failed for ${sessionKey}: ${error}`);
     const stopped = updateState((state) => {
+      reconcileFailedCall(state, { httpAttempts });
       state.counters.judge_error = (state.counters.judge_error || 0) + 1;
       state.counters.lastError = { at: Date.now(), message: error.slice(0, 300), status: err.status || 0 };
       if (err.status === 402 || err.status === 429) {
@@ -323,6 +328,9 @@ export async function handleTurn(evt, { fetchImpl, timeoutMs, queueMode = 'ignor
     repeatCrimes: roastIt ? verdict.repeatCrimes : [],
     rewritten: !!verdict.rewritten,
     judgeCalls: verdict.calls || 1,
+    pricingSource: verdict.pricingSource || 'unpriced',
+    costEstimated: verdict.costEstimated === true,
+    providerAttempts: verdict.providerAttempts || [],
     fireLevel,
     persona: config.persona,
     language: config.language,

@@ -1,12 +1,12 @@
 # TASKS — global-commercial-ecosystem
 
-> 由 `ad_state.py` 于 2026-12-11T15:42:36+01:00 生成；状态以 `state.json` 为准。
+> 由 `ad_state.py` 于 2026-12-11T16:25:01+01:00 生成；状态以 `state.json` 为准。
 
 | ID | 状态 | 优先级 | 任务 | DoD | 依赖 | 验收 | 证据 |
 |---|---|---|---|---|---|---|---|
 | T1 | 完成 | P0 | 建立多模型目录、配置迁移与分供应商密钥存储 | D1, D5 | - | 3 条 | Focused migration/key/snapshot/backup regression 35/35 plus  |
 | T2 | 完成 | P0 | 实现统一模型传输、连接探测与模型列表 | D1 | T1 | 3 条 | Controlled HTTP contracts cover OpenAI-compatible, Anthropic |
-| T3 | 待办 | P0 | 接入模型选择、故障切换与供应商感知成本控制 | D1 | T2 | 3 条 |  |
+| T3 | 完成 | P0 | 接入模型选择、故障切换与供应商感知成本控制 | D1 | T2 | 3 条 | npm test -> 266 passed; model-client focused -> 14 passed; b |
 | T4 | 待办 | P1 | 提供免命令行的模型供应商设置与自动检测界面 | D1, D4 | T3 | 3 条 |  |
 | T5 | 完成 | P0 | 定义版本化统一适配器协议与能力/验证等级 | D2, D3 | - | 3 条 | npm test -> 236 passed; focused contract regression -> 56 pa |
 | T6 | 完成 | P0 | 发布零依赖 TypeScript SDK 与契约测试 | D2 | T5 | 3 条 | SDK real-daemon contract -> 5 passed; TypeScript 5.9.3 stric |
@@ -34,11 +34,11 @@
 - [x] 连接检测和模型列表对八类供应商返回统一结果，超时、401、429 与非 JSON 响应可观察且不泄露密钥。
 - [x] DeepSeek 现有请求格式和成本结果保持兼容。
 
-### T3 接入模型选择、故障切换与供应商感知成本控制（pending）
+### T3 接入模型选择、故障切换与供应商感知成本控制（done）
 
-- [ ] 判定与人格学习统一通过模型路由层，主模型可配置，故障切换只针对网络/限流/服务错误。
-- [ ] 切换顺序、每模型成本和用量可复核，4xx 配置/鉴权错误不盲目重试。
-- [ ] 全量引擎与人格学习测试通过，无密钥进入 last-sent 或错误日志。
+- [x] 判定与人格学习统一通过模型路由层，主模型可配置，故障切换只针对网络/限流/服务错误。
+- [x] 切换顺序、每模型成本和用量可复核，4xx 配置/鉴权错误不盲目重试。
+- [x] 全量引擎与人格学习测试通过，无密钥进入 last-sent 或错误日志。
 
 ### T4 提供免命令行的模型供应商设置与自动检测界面（pending）
 

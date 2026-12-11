@@ -64,6 +64,7 @@ test('legacy DeepSeek-compatible settings migrate losslessly without hostname gu
   assert.deepEqual(migrated.providers.deepseek, {
     baseUrl: 'https://proxy.example.test/deepseek',
     model: 'deepseek-private-deployment',
+    pricing: null,
   });
   assert.equal(migrated.providers.openai.baseUrl, PROVIDER_CATALOG.openai.baseUrl);
   assert.equal(migrated.customLegacyNote, 'keep-me');

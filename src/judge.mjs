@@ -117,6 +117,14 @@ function addUsage(a, b) {
   return out;
 }
 
+function httpCallCount(result) {
+  return result?.attempts?.reduce((sum, attempt) => sum + (attempt.skipped ? 0 : (Number(attempt.httpAttempts) || 0)), 0) || 0;
+}
+
+function attemptedCalls(result) {
+  return Math.max(1, httpCallCount(result));
+}
+
 /** Keep an exact copy of what left the machine, so the user can check it (`fuckpilot sent`, dashboard). */
 function recordSent({ config, payloads, label }) {
   try {
@@ -135,7 +143,7 @@ function recordSent({ config, payloads, label }) {
   }
 }
 
-export async function judge({ config, apiKey, caseFile, fireLevel, effectiveFireLevel, lengthPreference = 'medium', forced = false, chase = 0, priorCrimes = [], lang = 'zh-CN', slang, anger = null, label = '', agentName = '', fetchImpl, timeoutMs, canContinue }) {
+export async function judge({ config, apiKey, providerCandidates = null, caseFile, fireLevel, effectiveFireLevel, lengthPreference = 'medium', forced = false, chase = 0, priorCrimes = [], lang = 'zh-CN', slang, anger = null, label = '', agentName = '', fetchImpl, timeoutMs, canContinue }) {
   const level = effectiveFireLevel || fireLevel || config.fireLevel;
   const resolvedSlang = slang || ((lang === 'es' || lang === 'es-ES' || lang === 'es-419') ? resolveSpanish(config, { text: caseFile }).slang : 'neutral');
   const system = buildSystemPrompt(config, { fireLevel: level, lang, slang: resolvedSlang, anger, agentName: agentName || label });
@@ -144,11 +152,14 @@ export async function judge({ config, apiKey, caseFile, fireLevel, effectiveFire
   const maxTokens = chase > 0 || lengthPreference === 'long' ? 780 : 550;
   const ask = (user, retries) => {
     payloads.push(user);
+    const candidates = providerCandidates?.length ? providerCandidates : [{
+      provider: config.provider || 'deepseek', apiKey, baseUrl: config.baseUrl, model: config.model,
+      profile: config.providers?.[config.provider || 'deepseek'],
+    }];
+    const [primary, ...fallbackProviders] = candidates;
     return chatJSON({
-      apiKey,
-      provider: config.provider || 'deepseek',
-      baseUrl: config.baseUrl,
-      model: config.model,
+      ...primary,
+      fallbackProviders,
       system,
       user,
       // loose and emotional, but still coherent and on the facts (the facts come from the case file)
@@ -162,12 +173,21 @@ export async function judge({ config, apiKey, caseFile, fireLevel, effectiveFire
     });
   };
   const opts = { fireLevel: level, forced, chase, priorCrimes, lang };
+  let usedRoute = null;
+  const providerAttempts = [];
+  const pricingTrail = [];
+  const captureRoute = (result, phase) => {
+    providerAttempts.push(...(result.attempts || []).map((attempt) => ({ phase, ...attempt })));
+    if (result.pricingSource) pricingTrail.push({ source: result.pricingSource, estimated: result.costEstimated === true });
+  };
   try {
     const res = await ask(caseFile, 1);
+    usedRoute = { provider: res.provider, baseUrl: res.baseUrl, model: res.model };
+    captureRoute(res, 'initial');
     let verdict = normalizeVerdict(res.data, opts);
     let usage = res.usage;
     let costUSD = res.costUSD || 0;
-    let calls = 1;
+    let calls = attemptedCalls(res);
     let rewritten = false;
     let quotaPauseMs = 0;
 
@@ -193,6 +213,9 @@ export async function judge({ config, apiKey, caseFile, fireLevel, effectiveFire
       try {
         calls++;
         const res2 = await ask(`${caseFile}\n\n${rewriteNote(verdict, problems, { rage: rage && !!tone?.soft, lang, slang: resolvedSlang, header })}`, 0);
+        usedRoute = { provider: res2.provider, baseUrl: res2.baseUrl, model: res2.model };
+        captureRoute(res2, 'rewrite');
+        calls += attemptedCalls(res2) - 1;
         usage = addUsage(usage, res2.usage);
         costUSD += res2.costUSD || 0;
         // keep the first call's judgment; only the words change
@@ -211,12 +234,22 @@ export async function judge({ config, apiKey, caseFile, fireLevel, effectiveFire
           rewritten = true;
         }
       } catch (err) {
+        if (Array.isArray(err.attempts)) {
+          providerAttempts.push(...err.attempts.map((attempt) => ({ phase: 'rewrite', ...attempt })));
+          calls += httpCallCount(err) - 1;
+        }
         if (err.status === 402 || err.status === 429) quotaPauseMs = err.retryAfterMs || 60000;
         // keep the first roast; a soft roast beats no roast
       }
     }
-    return { ...verdict, usage, costUSD, calls, rewritten, quotaPauseMs, latencyMs: Date.now() - started, model: res.model, provider: res.provider || config.provider || 'deepseek' };
+    const pricingSources = [...new Set(pricingTrail.map((entry) => entry.source))];
+    const pricingSource = pricingSources.length === 1 ? pricingSources[0] : pricingSources.length > 1 ? 'mixed' : 'unpriced';
+    const costEstimated = pricingTrail.length > 0 && pricingTrail.every((entry) => entry.estimated);
+    return {
+      ...verdict, usage, costUSD, pricingSource, costEstimated, providerAttempts, calls, rewritten, quotaPauseMs,
+      latencyMs: Date.now() - started, model: res.model, provider: res.provider || config.provider || 'deepseek',
+    };
   } finally {
-    recordSent({ config, payloads, label });
+    recordSent({ config: { ...config, ...usedRoute }, payloads, label });
   }
 }

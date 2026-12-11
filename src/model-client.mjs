@@ -2,6 +2,7 @@
 import { chatJSON as openAIChatJSON, DeepSeekError, parseJSONLoose, providerErrorCode } from './deepseek.mjs';
 import { providerInfo, isProviderId } from './providers.mjs';
 import { scrub } from './privacy.mjs';
+import { priceUsage } from './pricing.mjs';
 
 const MAX_MODELS = 2000;
 
@@ -88,10 +89,14 @@ async function fetchJSON(url, {
 
 async function withRetries(operation, { provider, retries = 0, canContinue }) {
   let lastErr;
+  let httpAttempts = 0;
   for (let attempt = 0; attempt <= retries; attempt++) {
     if (attempt > 0 && canContinue && !canContinue()) break;
+    httpAttempts++;
     try {
-      return await operation();
+      const result = await operation();
+      if (result && typeof result === 'object') result.httpAttempts = httpAttempts;
+      return result;
     } catch (err) {
       lastErr = err instanceof DeepSeekError
         ? err
@@ -100,6 +105,7 @@ async function withRetries(operation, { provider, retries = 0, canContinue }) {
       await new Promise((resolve) => setTimeout(resolve, 800 * (attempt + 1)));
     }
   }
+  if (lastErr && typeof lastErr === 'object') lastErr.httpAttempts = httpAttempts;
   throw lastErr;
 }
 
@@ -198,7 +204,7 @@ async function geminiChat(options) {
   });
 }
 
-export async function chatJSON(options) {
+async function chatSingle(options) {
   const selected = selectedOptions(options);
   const args = {
     ...options,
@@ -207,15 +213,136 @@ export async function chatJSON(options) {
     model: selected.model,
     baseUrl: selected.baseUrl,
   };
+  let result;
   if (selected.info.transport === 'openai') {
-    const result = await openAIChatJSON(args);
-    return { ...result, costEstimated: selected.id === 'deepseek' };
+    result = await openAIChatJSON(args);
+  } else {
+    result = await withRetries(async () => {
+      if (selected.info.transport === 'anthropic') return anthropicChat(selectedOptions(args));
+      if (selected.info.transport === 'gemini') return geminiChat(selectedOptions(args));
+      throw new DeepSeekError(`Unsupported transport: ${selected.info.transport}`, { code: 'unsupported_transport', provider: selected.id });
+    }, { ...args, retries: args.retries ?? 1 });
   }
-  return withRetries(async () => {
-    if (selected.info.transport === 'anthropic') return anthropicChat(selectedOptions(args));
-    if (selected.info.transport === 'gemini') return geminiChat(selectedOptions(args));
-    throw new DeepSeekError(`Unsupported transport: ${selected.info.transport}`, { code: 'unsupported_transport', provider: selected.id });
-  }, { ...args, retries: args.retries ?? 1 });
+  return {
+    ...result,
+    baseUrl: selected.baseUrl,
+    ...priceUsage({
+      provider: selected.id,
+      model: result.model || selected.model,
+      usage: result.usage,
+      profile: options.profile,
+      reportedCostUSD: result.reportedCostUSD,
+    }),
+  };
+}
+
+const providerCooldowns = new Map();
+const healthKey = (options) => `${options.provider || options.id || 'deepseek'}|${options.baseUrl}|${options.model}`;
+
+function markProviderFailure(options, err) {
+  if (!mayFailover(err)) return;
+  const delay = err.retryAfterMs || (err.status === 429 ? 60000 : 15000);
+  providerCooldowns.set(healthKey(options), Date.now() + delay);
+}
+
+function mayFailover(err) {
+  if (Number(err.status) >= 400 && Number(err.status) < 500) return err.status === 408 || err.status === 429;
+  if (['missing_api_key', 'model_required', 'base_url_required', 'invalid_base_url', 'unknown_provider', 'invalid_request', 'not_found'].includes(err.code)) return false;
+  return true;
+}
+
+function attemptMetadata(options, started, result) {
+  return {
+    provider: options.provider || 'deepseek',
+    model: options.model || '',
+    ok: Boolean(result?.ok),
+    code: result?.code || '',
+    status: result?.status || 0,
+    latencyMs: Date.now() - started,
+    httpAttempts: Math.max(0, Number(result?.httpAttempts) || 0),
+    ...(result?.usage ? { usage: result.usage } : {}),
+    ...(Number.isFinite(result?.costUSD) ? { costUSD: result.costUSD } : {}),
+    ...(result?.pricingSource ? { pricingSource: result.pricingSource, costEstimated: result.costEstimated } : {}),
+    ...(result?.skipped ? { skipped: true } : {}),
+  };
+}
+
+export function configuredProviderChain(config, keyForProvider) {
+  const active = config.provider || 'deepseek';
+  const ids = [active, ...(Array.isArray(config.fallbackProviders) ? config.fallbackProviders : [])];
+  return [...new Set(ids)].map((provider) => {
+    const profile = config.providers?.[provider] || (provider === active ? {
+      baseUrl: config.baseUrl,
+      model: config.model,
+      pricing: config.pricing || null,
+    } : null);
+    if (!profile) return null;
+    return {
+      provider,
+      apiKey: keyForProvider(provider) || '',
+      baseUrl: profile.baseUrl,
+      model: profile.model,
+      profile,
+    };
+  }).filter((candidate) => candidate && (candidate.apiKey || !providerInfo(candidate.provider).keyRequired));
+}
+
+export function resetProviderHealth() {
+  providerCooldowns.clear();
+}
+
+export async function chatJSON(options) {
+  const candidates = [options, ...(Array.isArray(options.fallbackProviders) ? options.fallbackProviders.slice(0, 3) : [])];
+  const hasFallback = candidates.length > 1;
+  const attempts = [];
+  let lastErr;
+  for (const candidate of candidates) {
+    const started = Date.now();
+    let key = '';
+    let normalizedCandidate = candidate;
+    try {
+      const selected = selectedOptions(candidate);
+      normalizedCandidate = selected;
+      key = healthKey(selected);
+      if (hasFallback) {
+        const until = providerCooldowns.get(key) || 0;
+        if (until > Date.now()) {
+          attempts.push(attemptMetadata(selected, started, { code: 'provider_cooldown', skipped: true }));
+          continue;
+        }
+      }
+    } catch (err) {
+      lastErr = err;
+      attempts.push(attemptMetadata(candidate, started, { code: err.code, status: err.status, httpAttempts: err.httpAttempts }));
+      if (!mayFailover(err)) break;
+      continue;
+    }
+    try {
+      const result = await chatSingle(candidate);
+      providerCooldowns.delete(key);
+      attempts.push(attemptMetadata(candidate, started, {
+        ok: true,
+        httpAttempts: result.httpAttempts,
+        usage: result.usage,
+        costUSD: result.costUSD,
+        pricingSource: result.pricingSource,
+        costEstimated: result.costEstimated,
+      }));
+      return { ...result, attempts, failoverCount: attempts.filter((attempt) => !attempt.ok && !attempt.skipped).length };
+    } catch (err) {
+      lastErr = err;
+      if (hasFallback) markProviderFailure(normalizedCandidate, err);
+      attempts.push(attemptMetadata(candidate, started, { code: err.code, status: err.status, httpAttempts: err.httpAttempts }));
+      if (!mayFailover(err)) break;
+    }
+  }
+  if (lastErr) {
+    lastErr.attempts = attempts;
+    throw lastErr;
+  }
+  const noProvider = new DeepSeekError('No model provider is available', { code: 'no_provider' });
+  noProvider.attempts = attempts;
+  throw noProvider;
 }
 
 function cleanModels(models, truncate = true) {

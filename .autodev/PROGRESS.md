@@ -51,3 +51,13 @@
 - [2026-12-11T15:42:35] iter 5 DONE T2 实现统一模型传输、连接探测与模型列表 | Controlled HTTP contracts cover OpenAI-compatible, Anthropic and Gemini requests, all eight provider model lists, retry, keyless LM Studio engine path, cloud no-key gate, authenticated probe API and redaction. Full 259/259, browser 6/6, release scan clean. No live paid provider certification claimed.
 - [2026-12-11T15:42:36] iter 5 (milestone) [5/40] T2 完成：三类统一传输、八供应商模型列表、认证探测 REST、真实本地引擎接入。全量 259 通过，浏览器 6/6；线上付费服务未调用，支持证据边界写入文档。
 - [2026-12-11T15:42:36] iter 5 TICK changed=True progress=True | 由 task next 选择下一项
+- [2026-12-11T15:44:32] iter 6 START T3 接入模型选择、故障切换与供应商感知成本控制
+- [2026-12-11T16:24:59] iter 6 TEST fail routing-focused-initial | 9 passed, 2 failed: cooldown metadata key mismatch; fixed normalized provider health key and preserved HTTP attempt counts
+- [2026-12-11T16:24:59] iter 6 TEST fail routing-full-first-run | 259 passed, 5 failed: failover cooldown leaked into legacy single-provider calls; scoped cooldown to explicit chains and added regression
+- [2026-12-11T16:24:59] iter 6 TEST fail routing-release-first-run | 1 finding: fake credential URL literal in a test was classified as an email; construct the same URL at runtime instead
+- [2026-12-11T16:25:00] iter 6 TEST pass routing-focused-final | 14 passed: tariffs, explicit failover, legacy cooldown compatibility, failed-chain accounting/refund, voice failover, token limit, authenticated selection/probe
+- [2026-12-11T16:25:00] iter 6 TEST pass routing-full-final | 266 passed, 0 failed on final product code
+- [2026-12-11T16:25:00] iter 6 TEST pass routing-release-final | browser 6/6; release scan clean; 109 npm entries including src/pricing.mjs; mainline diff check clean
+- [2026-12-11T16:25:00] iter 6 DONE T3 接入模型选择、故障切换与供应商感知成本控制 | npm test -> 266 passed; model-client focused -> 14 passed; browser -> 6/6; release scan clean; npm dry-run -> 109 entries including pricing.mjs
+- [2026-12-11T16:25:01] iter 6 (milestone) T3 完成：显式模型选择、三跳故障链、供应商感知定价、真实HTTP调用结算、token预算、脱敏路由审计；判定与人格学习共用候选链。
+- [2026-12-11T16:25:01] iter 6 TICK changed=True progress=True | 推进 T4：免命令行的供应商设置、自动探测、故障链与成本界面

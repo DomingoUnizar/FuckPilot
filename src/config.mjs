@@ -5,6 +5,7 @@ import { PERSONAS, FIRE_LEVELS, LANGUAGES, DEFAULT_PERSONA, allPersonas } from '
 import { SHARE_THEMES } from './share.mjs';
 import { sanitizeWebhooks } from './webhook.mjs';
 import { DEFAULT_PROVIDER, PROVIDER_CATALOG, PROVIDER_IDS, defaultProviderProfiles, isProviderId } from './providers.mjs';
+import { sanitizePricing } from './pricing.mjs';
 
 export const DEFAULT_CONFIG = {
   configVersion: 2,
@@ -24,10 +25,12 @@ export const DEFAULT_CONFIG = {
   // Spend guards for the DeepSeek API.
   dailyCallLimit: 300,
   dailyBudgetUSD: 0.5,
+  dailyTokenLimit: 2000000,
   model: 'deepseek-flash',
   baseUrl: 'https://api.deepseek.com',
   provider: DEFAULT_PROVIDER,
   providers: defaultProviderProfiles(),
+  fallbackProviders: [],
   requestTimeoutMs: 40000,
   // 'every_turn' asks the judge after every finished agent turn; 'smart' skips clean verified turns; 'suspicious' only when local signals fire.
   judgeMode: 'every_turn',
@@ -222,6 +225,7 @@ function sanitizeProviderProfiles(raw) {
     out[id] = {
       baseUrl,
       model: typeof profile.model === 'string' ? profile.model.trim().slice(0, 200) : dflt.defaultModel,
+      pricing: sanitizePricing(profile.pricing),
     };
   }
   return out;
@@ -242,10 +246,14 @@ export function sanitizeConfig(c) {
   out.maxRoastsPerSessionHour = clampInt(c.maxRoastsPerSessionHour, 1, 200, d.maxRoastsPerSessionHour);
   out.dailyCallLimit = clampInt(c.dailyCallLimit, 1, 10000, d.dailyCallLimit);
   out.dailyBudgetUSD = clampNum(c.dailyBudgetUSD, 0.01, 100, d.dailyBudgetUSD);
+  out.dailyTokenLimit = Math.round(clampNum(c.dailyTokenLimit, 0, 1000000000, d.dailyTokenLimit));
   out.requestTimeoutMs = clampInt(c.requestTimeoutMs, 5000, 120000, d.requestTimeoutMs);
   out.judgeMode = ['every_turn', 'smart', 'suspicious'].includes(c.judgeMode) ? c.judgeMode : 'every_turn';
   out.port = clampInt(c.port, 1024, 65535, d.port);
   out.provider = isProviderId(c.provider) ? c.provider : DEFAULT_PROVIDER;
+  out.fallbackProviders = Array.isArray(c.fallbackProviders)
+    ? [...new Set(c.fallbackProviders.filter((id) => isProviderId(id) && id !== out.provider))].slice(0, 3)
+    : [];
   out.providers = sanitizeProviderProfiles(c.providers);
   // Keep the legacy fields as a read/write mirror of the active provider for existing hooks.
   out.model = out.providers[out.provider].model;

@@ -94,13 +94,16 @@ export async function chatJSON({
     stream: false,
   };
   if (info.id === 'deepseek') body.thinking = { type: 'disabled' };
+  if (info.id === 'openrouter') body.usage = { include: true };
   let lastErr;
+  let httpAttempts = 0;
   for (let attempt = 0; attempt <= retries; attempt++) {
     if (attempt > 0 && canContinue && !canContinue()) break;
     const started = Date.now();
     try {
       const headers = { 'Content-Type': 'application/json' };
       if (apiKey) headers.Authorization = `Bearer ${apiKey}`;
+      httpAttempts++;
       const res = await fetchImpl(url, {
         method: 'POST',
         headers,
@@ -129,8 +132,10 @@ export async function chatJSON({
         usage: json.usage || null,
         model: json.model || model,
         provider: info.id,
+        httpAttempts,
         latencyMs: Date.now() - started,
         costUSD: info.id === 'deepseek' ? estimateCostUSD(json.usage) : 0,
+        reportedCostUSD: json.usage?.cost ?? json.cost,
       };
     } catch (err) {
       lastErr = err instanceof DeepSeekError ? err : new DeepSeekError(err.message || String(err), { retryable: true, code: 'network_error', provider: info.id });
@@ -138,6 +143,7 @@ export async function chatJSON({
       await new Promise((r) => setTimeout(r, 800 * (attempt + 1)));
     }
   }
+  if (lastErr) lastErr.httpAttempts = httpAttempts;
   throw lastErr;
 }
 
