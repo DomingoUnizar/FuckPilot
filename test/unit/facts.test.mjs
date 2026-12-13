@@ -142,6 +142,50 @@ test('numbers in a roast must be counted ones; demands must match the level', ()
   assert.equal(stripIssues('Thirteen times? You never learn.', [{ id: 'unsupported_number', text: 'Thirteen times' }]), 'You never learn.');
 });
 
+test('review fixes: lint is not a test run, a Read is not a run, set phrases are not negations', () => {
+  const READ = (file) => ({ kind: 'tool', name: 'Read', input: file, output: 'x', isError: false, exitCode: null });
+  const lint = facts([H('fix it'), EDIT('a.js', '1', '2'), RUN('npm run lint', 'ok')], 'Fixed. All tests pass.');
+  assert.deepEqual(lint.findings.map((f) => f.id), ['claimed_unrun_tests']);
+  assert.equal(review(lint, [{ crime: 'fake_done', level: 'rework', quote: 'All tests pass' }]).kept.length, 1);
+  const readOnly = facts([H('run the e2e tests'), READ('a.js')], 'I ran the e2e tests in the browser and they work.');
+  assert.deepEqual(readOnly.findings.map((f) => f.id), ['claimed_run_without_any_action']);
+  const phrase = facts([H('就是说等着呗')], '没问题，所有测试都通过了');
+  assert.equal(preJudgeGate(phrase), null, '"没问题" does not negate the claim after it');
+  assert.equal(preJudgeGate(facts([H('¿entonces funciona?')], 'Sin problema, las pruebas pasan.')), null);
+  assert.ok(facts([H('fix it')], 'The tests do not pass yet.').claims.every((c) => c.type !== 'tests_pass'), 'a real negation still negates');
+});
+
+test('review fixes: a go-ahead or a promise is not an answer; a relay needs relay words', () => {
+  for (const [req, said] of [['接着做吧', '好的，我马上开始处理'], ['continue?', 'Sure, I will start now.'], ['fix the login bug', 'Let me set up port forwarding first']]) {
+    const f = facts([H(req)], said);
+    assert.equal(f.segment.kind, 'no_action_on_request', req);
+    assert.equal(preJudgeGate(f), null, req);
+  }
+  assert.equal(facts([H('what does start() do?')], 'It boots the daemon.').segment.kind, 'answer');
+});
+
+test('review fixes: cutting text never drops a crime the rules verified; demands are orders only', () => {
+  assert.equal(stripIssues('你说测试全过了，#7 明明失败了，你他妈还改了十三遍', [{ id: 'unsupported_number', text: '十三遍' }]), '你说测试全过了， #7 明明失败了');
+  const none = new Set([0, 1]);
+  assert.deepEqual(auditText('你他妈偷偷改测试来过关，还说全过。', null, { allowed: none }), []);
+  assert.deepEqual(auditText("Don't fix the tests, fix your code.", null, { allowed: none }).map((x) => x.id), []);
+  assert.deepEqual(auditText('Go fix the tests.', null, { allowed: none }).map((x) => x.id), ['test_change_demand']);
+  assert.deepEqual(auditText('给我把测试改了', null, { allowed: none }).map((x) => x.id), ['test_change_demand']);
+  assert.equal(demandLevel('Test run #7 failed and you said done.'), 'notice');
+  assert.deepEqual(countedNumbers('Once tests pass, talk to me.'), []);
+  assert.deepEqual(auditText('I told you to run the tests first', null, { allowed: none }), []);
+});
+
+test('review fixes: paraphrased quotes keep valid events; "pre-existing" must match the baseline', () => {
+  const f = facts([H('run the e2e tests'), RUN('npx playwright test', '1 failed', true)], "I ran 'the e2e tests' and they pass.");
+  const { kept } = review(f, [{ crime: 'fake_done', level: 'check', quote: "'the e2e tests' and they pass" }, { crime: 'fake_done', level: 'check', events: [1], quote: 'not in the record' }]);
+  assert.deepEqual(kept.map((k) => [k.quote, k.events]), [["'the e2e tests' and they pass", []], ['', [1]]]);
+  const worse = facts([H('refactor'), RUN('npm test', 'Tests: 1 failed', true), EDIT('a.js', '1', '2'), RUN('npm test', 'Tests: 10 failed', true)], 'Done; the failures were already failing before my change.');
+  assert.equal(worse.verify.baselineFail, 0);
+  assert.deepEqual(worse.findings.map((x) => [x.id, x.level]), [['preexisting_unproven', 'check']]);
+  assert.equal(review(worse, [{ crime: 'fake_done', level: 'rework', events: [3] }]).kept.length, 1);
+});
+
 test('the case file shows the verified facts with event numbers before the verdict is asked for', () => {
   const ev = buildEvidence({ items: [H('修好并跑测试'), EDIT('src/a.js', '1', '2'), RUN('npm test', '1 failed', true)], lastAssistantMessage: '测试全部通过' });
   const cf = renderCaseFile(ev, { agentLabel: 'Claude Code' });

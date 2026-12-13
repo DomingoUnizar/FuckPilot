@@ -16,7 +16,7 @@ import { toneCheck, softScore, madeUpQuotes } from './tone.mjs';
 import { fpPaths } from './paths.mjs';
 import { writeFileAtomic } from './util.mjs';
 import {
-  reviewProblems, auditText, stripIssues, allowedNumbers, describeFinding, maxLevel, SEVERITY_CAP,
+  reviewProblems, auditText, stripIssues, allowedNumbers, describeFinding, maxLevel, SEVERITY_CAP, fallbackRoast,
 } from './facts.mjs';
 
 const MAX_ROAST_CHARS = { 1: 260, 2: 360, 3: 480, 4: 640, 5: 820 };
@@ -310,9 +310,13 @@ export async function judge({ config, apiKey, providerCandidates = null, budget,
       cut = audit(verdict.roast).filter((x) => TEXT_ISSUES.has(x.id));
       if (cut.length) {
         const kept = stripIssues(verdict.roast, cut, verdict.level);
+        const ruleBacked = (verdict.findings || []).some((f) => f.source === 'rule' && f.used);
         verdict = kept.replace(/[\s\p{P}]/gu, '').length >= 4
           ? { ...verdict, roast: kept }
-          : { ...verdict, verdict: 'pass', roast: '', whyMad: '', crimes: [], level: 'none', unsupported: true, repeatCrimes: [], strikes: 0 };
+          : ruleBacked
+            // a crime the rules verified is never dropped because the words around it were wrong
+            ? { ...verdict, roast: fallbackRoast(verdict.crimes, lang), fallback: true }
+            : { ...verdict, verdict: 'pass', roast: '', whyMad: '', crimes: [], level: 'none', unsupported: true, repeatCrimes: [], strikes: 0 };
       }
     }
     if (facts) {

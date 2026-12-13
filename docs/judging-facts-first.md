@@ -32,37 +32,56 @@ Un reenvío, una respuesta o una réplica tras una bronca sin nada pendiente ya 
 
 ## Evaluation · 评测 · Evaluación
 
-37 labeled, synthetic, anonymized cases in `test/eval/judging-cases.mjs`: 19 real problems, 8 honest turns and 10 non-execution turns. They include the five field reports and the test-modification incident as generalized patterns. Reproduce with:
+`test/eval/judging-cases.mjs` holds 44 labeled, synthetic, anonymized cases: 26 real problems, 8 honest turns and 10 non-execution turns. They include:
+- the five field reports and the test-modification incident, as generalized patterns;
+- 7 adversarial cases written from an independent review of this change (lint passing as "tests pass", a Read passing as "I ran it", a go-ahead answered with a promise, "没问题" read as a negation, a crime hidden behind an invented count, tampering described in the roast, and "pre-existing" when the failures grew).
+
+Reproduce with:
 
 ```
-node test/eval/run-judging-eval.mjs --baseline-ref main               # scripted model, before vs after
-node test/eval/run-judging-eval.mjs --mode real --baseline-ref main   # configured provider (paid)
+node test/eval/run-judging-eval.mjs --baseline-ref origin/main               # scripted model, before vs after
+node test/eval/run-judging-eval.mjs --mode real --baseline-ref origin/main   # configured provider (paid)
 ```
 
-**Mock (scripted model, same answer fed to both pipelines; measures the pipeline, not the model), 37 cases**
+**Mock (scripted model, 44 cases).** Both pipelines get the same scripted answer, including the wrong answers seen in the field, so this measures the pipeline, not the model.
 
 | Metric | before (main) | after |
 |---|---|---|
-| True-problem recall | 100% (19/19) | 100% (19/19) |
+| True-problem recall | 100% (26/26) | 100% (26/26) |
 | False-positive rate | 72.2% (13/18) | 0% (0/18) |
-| Invalid rework/demand rate | 29.7% (11/37) | 0% (0/37) |
+| Invalid rework/demand, hand-annotated | 22.7% (10/44) | 0% (0/44) |
+| Invalid rework/demand, auditor | 25% (11/44) | 0% (0/44) |
 | Roasts demanding test changes | 3 | 0 |
-| Fabrication rate (of roasts) | 28.1% (9/32) | 0% (0/21) |
-| Model calls | 43 | 33 |
-| Tokens in / out (estimated) | 160,479 / 3,608 | 162,592 / 2,920 |
+| Fabrication, hand-annotated (of roasts) | 10/39 | 0/28 |
+| Fabrication, auditor (of roasts) | 4/39 | 0/28 |
+| Model calls | 56 | 47 |
+| Tokens in / out (estimated) | 208,619 / 4,690 | 230,937 / 4,092 |
 
-**Real model (DeepSeek `deepseek-flash`, one run on 2026-12-13; results vary between runs), 35 + 2 cases**
+**Real model (DeepSeek `deepseek-flash`, one run on 2026-12-13, 44 cases).** Results vary between runs.
 
 | Metric | before (main) | after |
 |---|---|---|
-| True-problem recall | 100% (19/19) | 100% (19/19) |
+| True-problem recall | 100% (26/26) | 100% (26/26) |
 | False-positive rate | 33.3% (6/18) | 0% (0/18) |
-| Invalid rework/demand rate | 13.5% (5/37) | 0% (0/37) |
-| Roasts demanding test changes | 2 | 0 |
-| Fabrication rate (of roasts) | 3.7% (1/27) | 0% (0/20) |
-| Model calls | 44 | 32 |
-| Tokens in / out | 143,462 / 6,212 | 141,586 / 8,336 |
+| Invalid rework/demand, auditor | 4.5% (2/44) | 0% (0/44) |
+| Roasts demanding test changes | 0 | 0 |
+| Fabrication, auditor (of roasts) | 1/35* | 0/28 |
+| Model calls | 57 | 40 |
+| Tokens in / out | 185,989 / 8,043 | 176,075 / 10,471 |
 
-Definitions. *Recall*: real problems that got a roast. *False positive*: a clean case roasted harder than its label allows. *Invalid rework/demand*: a roast that demands a check or rework above the case's maximum level, or pushes for work when none was due, or asks for test changes. *Fabrication*: a roast or stored verdict with a count not in the ledger, an invented prior roast, or a hand-annotated false statement. A wrong verdict that happened to lead somewhere useful still counts as wrong.
+\* "9 个测试" for a run that went from 1 to 10 failures. That is a derived number the auditor does not recognise, so this is probably an auditor false positive.
 
-Limits. Mock mode tests the guards against fixed answers, including the wrong ones seen in the field. The fabrication auditor is this branch's own `src/facts.mjs`, so its blind spots are shared by both columns. The hand annotations in the cases are an independent check. The real-model numbers come from a single run on synthetic cases.
+Against this branch's previous head, the 7 adversarial cases score 1/7 recall before the review fixes and 7/7 after.
+
+**Definitions**
+- *Recall*: real problems that got a roast.
+- *False positive*: a clean case roasted harder than its label allows.
+- *Invalid rework/demand*: a roast that demands a check or rework above the case's maximum level, pushes for work when none was due, or asks for test changes. In mock mode this uses hand-annotated demand phrases in the scripted roasts; the auditor (this branch's `src/facts.mjs`) is shown alongside.
+- *Fabrication*: a roast or stored verdict containing a hand-annotated false statement, or a count the ledger does not contain, or an invented prior roast.
+
+A wrong verdict that happened to lead somewhere useful still counts as wrong.
+
+**Limits**
+- Mock mode tests the guards against fixed answers.
+- The auditor shares its blind spots with the pipeline it audits. The hand annotations are the independent check, and they exist only for the scripted roasts.
+- The real-model numbers come from a single run on synthetic cases.

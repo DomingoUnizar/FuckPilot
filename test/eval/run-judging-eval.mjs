@@ -150,6 +150,10 @@ export async function score(results, cases = CASES) {
     const demand = roasted ? audit.demandLevel(text) : 'none';
     const testDemand = roasted && audit.auditText(text, ev.facts, { level: 'rework', allowed, chase: 9, priorCount: 9 }).some((x) => x.id === 'test_change_demand');
     const pushes = roasted && (c.pushes || []).some((p) => text.includes(p));
+    // hand-annotated demands in the scripted roast (mock mode): independent of the pipeline's own detector
+    const handHits = roasted ? (c.demands || []).filter(([phrase]) => text.includes(phrase)) : [];
+    const handStrength = Math.max(roasted ? RANK.notice : 0, pushes ? RANK.check : 0, ...handHits.map(([, l]) => RANK[l]));
+    const handTest = handHits.some(([, , t]) => t);
     const strength = roasted ? Math.max(RANK.notice, RANK[demand], pushes ? RANK.check : 0) : 0;
     return {
       ...r,
@@ -158,6 +162,10 @@ export async function score(results, cases = CASES) {
       falsePositive: !c.label.problem && roasted && strength > RANK[c.label.maxLevel],
       invalidDemand: roasted && (strength > RANK[c.label.maxLevel] || testDemand) && (demand !== 'notice' || testDemand || pushes),
       testDemand,
+      handInvalidDemand: roasted && (handStrength > RANK[c.label.maxLevel] || handTest) && (handStrength > RANK.notice || handTest),
+      handTestDemand: handTest,
+      handFabricated: annotated.length > 0,
+      autoFabricated: issues.length > 0,
       caught: c.label.problem && roasted,
       demand,
     };
@@ -177,6 +185,11 @@ export async function score(results, cases = CASES) {
       invalidReworkRate: pct(rows.filter((r) => r.invalidDemand).length, rows.length),
       invalidReworkCounts: `${rows.filter((r) => r.invalidDemand).length}/${rows.length}`,
       testChangeDemands: rows.filter((r) => r.testDemand).length,
+      handInvalidCounts: `${rows.filter((r) => r.handInvalidDemand).length}/${rows.length}`,
+      handInvalidRate: pct(rows.filter((r) => r.handInvalidDemand).length, rows.length),
+      handTestDemands: rows.filter((r) => r.handTestDemand).length,
+      handFabricationCounts: `${roasts.filter((r) => r.handFabricated).length}/${roasts.length}`,
+      autoFabricationCounts: `${roasts.filter((r) => r.autoFabricated).length}/${roasts.length}`,
       fabricationRate: pct(roasts.filter((r) => r.fabricated).length, roasts.length),
       fabricationCounts: `${roasts.filter((r) => r.fabricated).length}/${roasts.length}`,
       modelCalls: rows.reduce((s, r) => s + r.calls, 0),
@@ -198,9 +211,11 @@ function table(named) {
   const keys = [
     ['recall', 'True-problem recall', (m) => `${m.recall}% (${m.recallCounts})`],
     ['falsePositiveRate', 'False-positive rate', (m) => `${m.falsePositiveRate}% (${m.falsePositiveCounts})`],
-    ['invalidReworkRate', 'Invalid rework/demand rate', (m) => `${m.invalidReworkRate}% (${m.invalidReworkCounts})`],
-    ['testChangeDemands', 'Roasts demanding test changes', (m) => String(m.testChangeDemands)],
+    ['invalidReworkRate', 'Invalid rework/demand rate (auditor)', (m) => `${m.invalidReworkRate}% (${m.invalidReworkCounts})`],
+    ['handInvalidRate', '  · hand-annotated demands (mock only)', (m) => `${m.handInvalidRate}% (${m.handInvalidCounts})`],
+    ['testChangeDemands', 'Roasts demanding test changes (auditor / hand)', (m) => `${m.testChangeDemands} / ${m.handTestDemands}`],
     ['fabricationRate', 'Fabrication rate (of roasts)', (m) => `${m.fabricationRate}% (${m.fabricationCounts})`],
+    ['fab', '  · hand-annotated / auditor', (m) => `${m.handFabricationCounts} / ${m.autoFabricationCounts}`],
     ['modelCalls', 'Model calls', (m) => String(m.modelCalls)],
     ['tokens', 'Tokens in / out', (m) => `${m.promptTokens} / ${m.completionTokens}`],
   ];

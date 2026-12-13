@@ -204,15 +204,17 @@ export async function handleTurn(evt, { fetchImpl, timeoutMs, queueMode = 'ignor
   // facts first: a relay, an explanation, an answer or a reply to a roast with nothing open on the record
   // is not judged at all, and costs no model call
   const factGate = preJudgeGate(ev.facts, { forced, trigger: evt.trigger, signals: ev.signals });
-  if (factGate) {
-    updateState((state) => {
-      state.counters.non_execution_pass = (state.counters.non_execution_pass || 0) + 1;
-      const s = (state.sessions[sessionKey] ||= {});
-      Object.assign(s, sessionMeta(evt, { model, agentName }));
-      if (continuation && s.lastAction === 'roast') { s.lastAction = 'pass'; s.chain = 0; }
-    });
-    return { action: 'pass', reason: factGate.reason, segment: factGate.kind, facts: factsSummary(ev.facts) };
-  }
+  const gated = factGate && updateState((state) => {
+    const s = (state.sessions[sessionKey] ||= {});
+    // a stopped or blocked session is answered by the guards below, with their own result
+    if (s.protocolStopped || s.blocks?.length) return false;
+    state.counters.non_execution_pass = (state.counters.non_execution_pass || 0) + 1;
+    Object.assign(s, sessionMeta(evt, { model, agentName }));
+    // nothing to judge is a clean turn: the chase ends here, whatever started this turn
+    if (s.lastAction === 'roast') { s.lastAction = 'pass'; s.chain = 0; }
+    return true;
+  });
+  if (gated) return { action: 'pass', reason: factGate.reason, segment: factGate.kind, facts: factsSummary(ev.facts) };
 
   const dedupeKey = protocolId || (forced ? null
     : sha1([sessionKey, evt.turnId || '', evt.trigger || 'stop', ev.finalMessage, ev.actions.length, ev.request.slice(0, 200)].join('|')));

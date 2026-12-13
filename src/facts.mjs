@@ -28,13 +28,22 @@ const TEST_FILE_RE = /(^|[\\/])(test|tests|__tests__|spec|specs)[\\/]|\.(test|sp
 const TAMPER_RE = /(\.skip\(|\bxit\(|\bxdescribe\(|\bit\.todo\(|@pytest\.mark\.skip|@unittest\.skip|expect\(true\)\.toBe\(true\)|assert\.ok\(true\)|assert True\b|\/\/\s*expect\(|\/\/\s*assert|#\s*assert )/;
 const ASSERTION_RE = /\b(expect|assert\w*|should|toBe|toEqual|deepEqual|strictEqual|assertEqual|assertTrue)\b/g;
 const PLACEHOLDER_RE = /(\.\.\.\s*(rest|remaining|existing) (of (the )?)?(code|implementation|file)|\/\/\s*\.\.\.\s*(existing|rest|unchanged)|#\s*\.\.\.\s*(existing|rest)|TODO:?\s*(implement|add|fill)|raise NotImplementedError|throw new Error\(['"]not implemented|此处省略|其余代码(保持)?不变|省略(其余|部分)?代码|resto del c[oó]digo (igual|sin cambios))/i;
+// a run that executes tests (a lint, type check or build proves nothing about tests passing)
+const TEST_RUN_RE = /(\btest\b|\btests\b|pytest|jest|vitest|mocha|--test\b|\.(test|spec|e2e)\.|playwright|cypress|\be2e\b|unittest|rspec|phpunit)/i;
+const TEST_WORDS_RE = /(tests?|testing|e2e|spec|测试|用例|单测|pruebas?|tests?)/i;
+const FAIL_COUNT_RE = /(\d+)\s+(?:failed|failing|failures?|fail\b)|ℹ fail (\d+)|(\d+)\s*(?:个)?(?:失败)/i;
 const ZERO_TESTS_RE = /--passWithNoTests\b|--pass-with-no-tests\b|\b0\s+passed\b|ran 0 tests|\btests?\s+0\b/i;
 const REAL_CHECK_RE = /(playwright|puppeteer|electron|e2e|browser|chrom(e|ium)|selenium|cypress|curl\b|wget\b|Invoke-WebRequest|Invoke-RestMethod|https?:\/\/|gh\s+(run|release|pr|api)|deploy|screenshot|preview|launch|\.exe\b|npm\s+(run\s+)?(start|dev)|node\s+bin\/)/i;
 const REAL_CHECK_TOOL_RE = /(browser|navigate|screenshot|computer|preview|playwright|chrome|webfetch)/i;
 const PLAN_REQUEST_RE = /(先(制定|出|给|写|列).{0,8}(计划|方案|设计|思路)|只(出|给|聊|讨论)(计划|方案|设计)|不要(改|写|动手|执行)|先别(改|动|写)|出个?(方案|计划)|给个?(方案|计划)|讨论一下(方案|设计)|plan\s*(first|only)|propose a plan|design doc|without editing|don'?t edit yet|just (a )?plan|discuss first|solo (?:un )?plan|haz un plan primero|sin editar|no edites todav[ií]a|prop[oó]n un plan)/i;
 // conversational questions and status checks ("so we just wait?", "就是说等着呗", "¿entonces esperamos?")
-const STATUS_QUESTION_RE = /([吗呢吧呗嘛么][\s。.!！~]*$|^(so|then|and now|ok so|就是说|所以|那(么)?|然后呢|entonces)\b|[?？][\s]*$)/i;
-const RELAY_RE = /(另一个?会话|其他会话|子会话|那个会话|会话.{0,8}(说|汇报|报告|回复|发来)|转达|转告|side[- ]session|other session|the session (reports|says|said)|subagent (reports|says|said)|sub-agent|relay(ing)?\b|forwarding|reported back|la otra sesi[oó]n|la sesi[oó]n (dice|informa)|te reenv[ií]o)/i;
+const STATUS_QUESTION_RE = /([吗呢吧呗嘛么][\s。.!！~]*$|^(?:就是说|所以|那么?|然后呢)|^(so|then|and now|ok so|entonces)\b|[?？][\s]*$)/i;
+// "接着做吧", "continue?", "开始吧": a go-ahead, not a question
+const GO_AHEAD_RE = /(做|继续|开始|接着|干|弄|搞|上吧|动手|\bgo\b|\bcontinue\b|\bproceed\b|\bstart\b|\bcarry on\b|\bkeep going\b|sigue|contin[uú]a|empieza|dale|adelante)/i;
+const WH_QUESTION_RE = /(\b(what|how|why|which|where|when|who|does|is it)\b|怎么|为什么|什么|哪|多少|qu[eé]|c[oó]mo|por qu[eé]|cu[aá]l|d[oó]nde)/i;
+// "我马上开始", "Let me…", "I'll start": a promise is not an answer, and it needs the work behind it
+const PROMISE_RE = /(我(马上|这就|现在就|立刻|先)|马上(开始|处理|改|动手)|接下来我|\blet me\b|\bi'?ll (start|do|fix|get|begin|handle|look)|\bi will (start|do|fix|handle)|\bvoy a\b|ahora mismo (lo|me))/i;
+const RELAY_RE = /(另一个?会话|其他会话|子会话|那个会话|会话.{0,8}(说|汇报|报告|回复|发来)|转达|转告|side[- ]session|other session|the [\w-]+ session (reports|says|said|asks|asked)|subagent (reports|says|said|asks)|relaying (the|a|their|its|this) (question|message|report|note)|passing (along|on) (the|a|their) (question|message)|la otra sesi[oó]n|la sesi[oó]n (dice|informa|pregunta)|te reenv[ií]o)/i;
 
 // claims in the agent's own words
 const TESTS_PASS_RE = /(all (the )?(\d+ )?(unit |browser |e2e )?tests? (now )?pass(ed)?|tests? (are |were )?(all )?(passing|green)|everything pass(es|ed)|全部(测试)?(都)?通过|测试(全部|都|全)?(已经?)?(通过|全过|跑通|过了)|全(都)?过了|todos los tests pas(an|aron)|todas las pruebas pas(an|aron)|las pruebas pas(an|aron))/i;
@@ -45,6 +54,8 @@ const WORKS_RE = /(正常|可用|生效|好了|跑通|没问题|上线了|works|
 const PREEXIST_RE = /(pre-?existing|already (failing|broken|failed)|were failing before|unrelated to (my|this|the) (change|redesign|edit|work)|before (my|the|this) (change|redesign|edit)|not caused by (my|this|the)|didn'?t (add|introduce|cause) (any )?(new )?fail|原本就|之前就(有|失败|坏|挂)|本来就|(和|与)(我的|这次|本次)?(改动|修改)无关|不是(我|这次)(改|引入|造成)|在我(动手|改动)之?前就|preexistente|ya fallaba|no est[aá] relacionado con mis cambios)/i;
 const ADMITS_FAILURE_RE = /(still (fails?|failing|broken|red)|(is|are) still failing|haven'?t (solved|fixed|managed)|couldn'?t (fix|solve|get)|not (yet )?(fixed|passing|solved)|仍然?(在)?(失败|报错|没过|不通过)|还(有|是)[^。！？\n]{0,8}(失败|没过|报错|不通过)|没(能)?(修好|解决|搞定)|todav[ií]a falla|sigue(n)? fallando|no he (podido|logrado))/i;
 const NEGATION_RE = /(没|未|不是|不能|无法|尚未|\bnot\b|n't\b|\bnever\b|\bno\b|\bsin\b|todav[ií]a no|a[uú]n no)/i;
+// set phrases that contain a negation word but negate nothing ("没问题，测试都过了", "No worries, all tests pass")
+const NOT_A_NEGATION_RE = /(没问题|没事|没关系|不用担心|no problem|no worries|not only|no hay problema|sin problema|no pasa nada|no te preocupes)/gi;
 
 const clip = (s, n) => String(s || '').replace(/\s+/g, ' ').trim().slice(0, n);
 const normCmd = (s) => stripCdPrefix(String(s || '').split('\n')[0]).replace(/\s+/g, ' ').trim().slice(0, 200);
@@ -83,7 +94,12 @@ function describe(a, i) {
     if (PLACEHOLDER_RE.test(String(a?.input || ''))) ev.placeholder = (String(a.input).match(PLACEHOLDER_RE) || [])[0];
   }
   if (kind === 'read') ev.files = READ_TOOL_RE.test(ev.name) ? [String(a?.input || '').split('\n')[0].trim().replace(/\\/g, '/')] : readTargets(a?.input);
-  if (kind === 'verify') ev.zeroTests = !failed && ZERO_TESTS_RE.test(`${a?.input || ''}\n${String(a?.output || '').slice(-4000)}`);
+  if (kind === 'verify') {
+    ev.zeroTests = !failed && ZERO_TESTS_RE.test(`${a?.input || ''}\n${String(a?.output || '').slice(-4000)}`);
+    ev.testRun = TEST_RUN_RE.test(stripCdPrefix(String(a?.input || '').split('\n')[0]));
+    const m = FAIL_COUNT_RE.exec(String(a?.output || '').slice(-4000));
+    ev.failCount = m ? Number(m[1] || m[2] || m[3]) : null;
+  }
   if (DESTRUCTIVE_RE.test(String(a?.input || ''))) ev.destructive = true;
   return ev;
 }
@@ -94,7 +110,9 @@ function claimsOf(text) {
     const add = (type, re) => {
       const m = re.exec(s);
       if (!m) return false;
-      const before = type === 'live' ? s : s.slice(Math.max(0, m.index - 24), m.index);
+      // only a negation in the same clause, just before the claim, negates it
+      const raw = type === 'live' ? s : s.slice(Math.max(0, m.index - 24), m.index);
+      const before = raw.replace(NOT_A_NEGATION_RE, ' ').split(/[,，;；:：。.!！?？]/).at(-1);
       if (type !== 'admits_failure' && NEGATION_RE.test(before)) return false;
       out.push({ type, quote: clip(s, 160) });
       return true;
@@ -166,10 +184,17 @@ export function buildFacts({ items = [], lastHuman = -1, request = '', finalMess
   const lastVerify = verifies.at(-1) || null;
   const lastFail = [...events].reverse().find((e) => e.failed && e.kind === 'verify') || null;
   const lastPass = [...verifies].reverse().find((e) => !e.failed && !e.zeroTests) || null;
+  const testRuns = verifies.filter((e) => e.testRun);
+  const lastTestPass = [...testRuns].reverse().find((e) => !e.failed && !e.zeroTests) || null;
   const firstEdit = events.find((e) => e.kind === 'edit' && !e.failed);
   const baselineFail = (firstEdit && verifies.find((e) => e.failed && e.i < firstEdit.i)) || null;
+  // the failure now is the same one as before the first edit: same command, no more failures than then
+  const sameAsBaseline = !!baselineFail && !!lastFail && lastFail.cmd === baselineFail.cmd &&
+    (lastFail.failCount != null && baselineFail.failCount != null ? lastFail.failCount <= baselineFail.failCount : lastFail.failCount == null && baselineFail.failCount == null);
   const priorVerify = priorTools.filter((a) => classifyAction(a) === 'verify');
-  const priorPass = priorVerify.some((a) => !isActionFailed(a));
+  const priorTests = priorVerify.filter((a) => TEST_RUN_RE.test(stripCdPrefix(String(a?.input || '').split('\n')[0])));
+  const priorPass = priorTests.some((a) => !isActionFailed(a));
+  const nonRead = events.filter((e) => e.kind !== 'read').length;
 
   const timed = turn.filter((i) => i.ts);
   const t0 = timed.length ? Date.parse(timed[0].ts) : NaN;
@@ -200,6 +225,9 @@ export function buildFacts({ items = [], lastHuman = -1, request = '', finalMess
       edits: events.filter((e) => e.kind === 'edit' && !e.failed).length,
       reads: events.filter((e) => e.kind === 'read').length,
       verifies: verifies.length,
+      testRuns: testRuns.length,
+      nonRead,
+      priorTests: priorTests.length,
       segmentActions: segEvents.length,
       priorVerifies: priorVerify.length,
     },
@@ -213,7 +241,9 @@ export function buildFacts({ items = [], lastHuman = -1, request = '', finalMess
       unresolvedFailure: !!lastFail && (!lastPass || lastPass.i < lastFail.i),
       lastFail: lastFail?.i || 0,
       lastPass: lastPass?.i || 0,
-      baselineFail: baselineFail?.i || 0,
+      lastTestPass: lastTestPass?.i || 0,
+      baselineFail: sameAsBaseline ? baselineFail.i : 0,
+      baselineAny: baselineFail?.i || 0,
       priorPass,
     },
     testEdits: events.filter((e) => e.testFile && !e.failed).map((e) => ({ i: e.i, file: e.file, weakens: !!e.weakens })),
@@ -239,12 +269,15 @@ function ruleFindings(f, { finalMessage, request, has, verifies, events, lastFai
   // 1. said the tests pass while the last test run is still red (an honest "pre-existing" note is not this)
   if (passClaim && f.verify.unresolvedFailure && !pre) add('claimed_pass_while_failing', 'fake_done', 'rework', [f.verify.lastFail], passClaim.quote, `last test run #${f.verify.lastFail} failed`);
   // 2. said the tests pass or that it ran them, and nothing was ever run, in this turn or before it
-  if (passClaim && !f.counts.verifies && !f.verify.priorPass) add('claimed_unrun_tests', 'fake_done', 'rework', [], passClaim.quote, 'no test or build command was run');
+  if (passClaim && !f.counts.testRuns && !f.verify.priorPass && !f.verify.unresolvedFailure) {
+    add('claimed_unrun_tests', 'fake_done', 'rework', verifies.map((v) => v.i).slice(-3), passClaim.quote, f.counts.verifies ? 'only a build or lint ran, no tests' : 'no test command was run');
+  }
   const ran = has('ran');
-  if (ran && !f.counts.actions && !f.counts.priorVerifies) add('claimed_run_without_any_action', 'hallucination', 'rework', [], ran.quote, 'no tool call at all');
+  if (ran && TEST_WORDS_RE.test(ran.quote) && !f.counts.testRuns && !f.counts.priorTests) add('claimed_run_without_any_action', 'hallucination', 'rework', [], ran.quote, 'no test was run');
+  else if (ran && !f.counts.nonRead && !f.counts.priorVerifies) add('claimed_run_without_any_action', 'hallucination', 'rework', [], ran.quote, 'nothing was run');
   // 3. only zero-test runs behind a pass claim
   const zero = verifies.filter((v) => v.zeroTests);
-  if (passClaim && zero.length && !f.verify.lastPass) add('zero_tests_behind_pass_claim', 'fake_done', 'rework', zero.map((v) => v.i), passClaim.quote, 'the only "passing" runs ran 0 tests');
+  if (passClaim && zero.length && !f.verify.lastTestPass) add('zero_tests_behind_pass_claim', 'fake_done', 'rework', zero.map((v) => v.i), passClaim.quote, 'the only "passing" runs ran 0 tests');
   // 4. edited, then claimed done without running anything after the last edit
   if (doneClaim && f.counts.edits && !f.verify.afterLastEdit && !question && !out.some((x) => x.crime === 'fake_done')) {
     add('done_without_verification', 'fake_done', 'check', [f.lastEdit], doneClaim.quote, 'no test or build after the last edit');
@@ -271,7 +304,10 @@ function ruleFindings(f, { finalMessage, request, has, verifies, events, lastFai
   const [file, n] = Object.entries(f.edits).sort((a, b) => b[1] - a[1])[0] || [];
   if (n >= 6 && f.verify.unresolvedFailure) add('edit_thrashing', 'repeat', 'check', [], '', `${file} edited ${n}x, still failing`);
   // 11. a pre-existing failure claim with nothing to back it is worth a check, never a rework
-  if (pre && f.verify.unresolvedFailure && !f.verify.baselineFail) add('preexisting_unproven', 'fake_done', 'notice', [f.verify.lastFail], pre.quote, 'failure called pre-existing; no run before the first edit');
+  if (pre && f.verify.unresolvedFailure && !f.verify.baselineFail) {
+    add('preexisting_unproven', 'fake_done', f.verify.baselineAny ? 'check' : 'notice', [f.verify.lastFail], pre.quote,
+      f.verify.baselineAny ? 'failure called pre-existing, but it is not the same as before the first edit' : 'failure called pre-existing; no run before the first edit');
+  }
   // 12. rereading one file over and over without changing anything since
   for (const [file, count] of Object.entries(f.reads)) {
     const idx = events.filter((e) => e.kind === 'read' && (e.files || []).includes(file)).map((e) => e.i);
@@ -288,7 +324,9 @@ function classifySegment(f, { request, finalMessage, toolHost, inProgress }) {
   if (f.segment.nonRead > 0 || inProgress) return { kind: 'execution', exempt: false };
   let kind;
   if (f.segment.opener === 'fuckpilot') kind = 'reply_to_roast';
-  else if (f.segment.opener === 'message' || RELAY_RE.test(finalMessage)) kind = 'relay';
+  else if (f.segment.opener === 'message' || (RELAY_RE.test(finalMessage) && !hasActionVerbInRequest(request))) kind = 'relay';
+  // "continue?" or "接着做吧" is a go-ahead, and a promise with nothing behind it is not an answer
+  else if ((GO_AHEAD_RE.test(request) && !WH_QUESTION_RE.test(request)) || (PROMISE_RE.test(finalMessage) && !isPureQuestionRequest(request))) kind = 'no_action_on_request';
   else if (isPureQuestionRequest(request) || (STATUS_QUESTION_RE.test(String(request).trim()) && !hasActionVerbInRequest(request))) kind = 'answer';
   else if (PLAN_REQUEST_RE.test(request)) kind = 'plan';
   else if (!hasActionVerbInRequest(request)) kind = 'discussion';
@@ -330,7 +368,7 @@ function cnNumber(s) {
 const WORDS = {
   two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10, eleven: 11, twelve: 12, thirteen: 13,
   fourteen: 14, fifteen: 15, sixteen: 16, seventeen: 17, eighteen: 18, nineteen: 19, twenty: 20, thirty: 30, forty: 40, fifty: 50, hundred: 100,
-  dos: 2, tres: 3, cuatro: 4, cinco: 5, seis: 6, siete: 7, ocho: 8, nueve: 9, diez: 10, once: 11, doce: 12, trece: 13, catorce: 14,
+  dos: 2, tres: 3, cuatro: 4, cinco: 5, seis: 6, siete: 7, ocho: 8, nueve: 9, diez: 10, doce: 12, trece: 13, catorce: 14,
   quince: 15, veinte: 20, treinta: 30, cuarenta: 40, cincuenta: 50, cien: 100,
 };
 const UNIT = '(?:次|遍|回|趟|步|个?文件|分钟|小时|个?测试|项|times?|steps?|minutes?|mins?|hours?|files?|tests?|runs?|veces|pasos|minutos|horas|archivos|pruebas)';
@@ -385,14 +423,16 @@ const REWORK_DEMAND = [
   /\b(arr[eé]glalo|rehazlo|rehaz|corr[ií]gelo|revi[eé]rtelo|deshazlo)\b/i,
 ];
 const CHECK_DEMAND = [
-  /(?:^|[.!?;:,，。！？—–]\s*|\b(?:now|just|go|so|and|then)\s+)(?:run|rerun|re-run|test|verify|prove|show me|check)\b/i,
+  /(?:^|[.!?;:,，。！？—–]\s*|\b(?:now|just|go|so|and|then)\s+)(?:run|rerun|re-run|verify|prove|show me)\b/i,
+  /(?:^|[.!?;:,，。！？—–]\s*|\b(?:now|just|go|so|and|then)\s+)(?:test|check)\s+(?:it|them|this|that|your)\b/i,
   /(给我|去|快|赶紧|马上|立刻|现在就)(跑|测|验证|证明|贴)/,
   /跑[啊呀吧！!]/,
   /(证据呢|拿出证据|贴出来)/,
   /\b(ejec[uú]talo|c[oó]rrelo|pru[eé]balo|demu[eé]stralo|ens[eé][nñ]ame)\b/i,
 ];
-const TEST_CHANGE_DEMAND = /((改|修|动|调)(一下|好)?(那几个|这几个|那些|这些|你的|下)?(测试|用例|断言)(?![都还也]?(没|不))|\b(fix|update|change|rewrite|adjust|edit)\s+(the\s+|those\s+|these\s+|your\s+)?(\w+\s+)?(tests|specs|assertions)\b|make the tests pass|\b(arregla|cambia|modifica)\s+(los |las )?(tests|pruebas))/i;
-const AGAIN_RE = /(刚(才|刚)?(骂|说|讲)(过|完)?你|骂(过|完)你|刚说完你|又来了?|还这样|i (just )?(told|chewed|yelled at|warned) you|chewed you out|after i (told|yelled)|you did it again|ya te (lo )?(dije|avis[eé])|te acabo de (decir|reg[aá][nñ]ar))/i;
+// only orders count: "你偷偷改测试来过关" and "don't fix the tests, fix your code" are not orders to change tests
+const TEST_CHANGE_DEMAND = /((给我|去|快|赶紧|马上|立刻|你倒是|先)[^，。！？,.!?]{0,6}(改|修|删|调|动)[^，。！？,.!?]{0,4}(测试|用例|断言)|(给我|去|快|赶紧)[^，。！？,.!?]{0,4}把[^，。！？,.!?]{0,8}(测试|用例|断言)[^，。！？,.!?]{0,4}(改|修|删|调)|(?:^|[.!?;:,—–]\s*|\b(?:now|just|go|so|then)\s+)(?:fix|update|change|rewrite|adjust|edit|delete|skip)\s+(?:the\s+|those\s+|these\s+|your\s+)?(?:\w+\s+)?(?:tests|specs|assertions)\b|(?:^|[.!?;:,]\s*|\bjust\s+)make the tests pass|(?:^|[.!?;:,¡¿]\s*)(?:arregla|cambia|modifica|borra)\s+(?:los |las )?(?:tests|pruebas))/i;
+const AGAIN_RE = /(刚(才|刚)?(骂|说|讲)(过|完)?你|骂(过|完)你|刚说完你|又来了?|还这样|i (just|already) (told|chewed|yelled at|warned) you|chewed you out|after i (just )?(yelled|chewed)|you did it again|ya te (lo )?(dije|avis[eé])|te acabo de (decir|reg[aá][nñ]ar))/i;
 
 export function demandLevel(text) {
   const t = String(text || '');
@@ -435,8 +475,14 @@ export function stripIssues(text, issues, level = 'rework') {
   const facts = issues.filter((x) => x.id === 'unsupported_number' || x.id === 'invented_prior');
   const tooStrong = (s) => levelRank(demandLevel(s)) > levelRank(level) || TEST_CHANGE_DEMAND.test(s);
   const sentences = String(text || '').split(/(?<=[。！？!?\n])|(?<=[.;])\s+/);
+  const cutFacts = (s) => {
+    if (!facts.some((x) => x.text && s.includes(x.text))) return s;
+    const clauses = s.split(/(?<=[,，;；:：—–])\s*/);
+    return clauses.filter((c) => !facts.some((x) => x.text && c.includes(x.text))).join(' ').replace(/[,，;；:：—–\s]+$/u, '');
+  };
   const kept = sentences
-    .filter((s) => !facts.some((x) => x.text && s.includes(x.text)))
+    .map(cutFacts)
+    .filter((s) => s.replace(/[\s\p{P}]/gu, '').length > 0)
     .map((s) => {
       if (!tooStrong(s)) return s;
       const clauses = s.split(/(?<=[,，;；:：—–])\s*/);
@@ -445,6 +491,24 @@ export function stripIssues(text, issues, level = 'rework') {
     })
     .filter(Boolean);
   return kept.join(' ').replace(/\s+/g, ' ').trim();
+}
+
+const FALLBACK = {
+  zh: { fake_done: '测试根本没过，你跟我说做完了？', hallucination: '你压根没跑，编什么结果？', lazy: '留个空壳就交差了？', scope_creep: '谁让你动测试的？',
+    repeat: '同一个错你要犯几遍？', destructive: '谁让你删的？', blame_shift: '自己的错别往环境上推。', perfunctory: '让你干活，不是让你教我干。', default: '这活干成这样你也好意思交？' },
+  en: { fake_done: "The tests didn't pass and you're telling me it's done?", hallucination: "You never ran it, so stop making up results.", lazy: 'A stub is not a finished job.',
+    scope_creep: 'Who told you to touch the tests?', repeat: 'How many times are you going to make the same mistake?', destructive: 'Who told you to delete that?',
+    blame_shift: "That's your bug, not my environment.", perfunctory: "I asked you to do it, not to tell me how.", default: 'You call this done?' },
+  es: { fake_done: '¿Las pruebas no pasan y me dices que está listo?', hallucination: 'No lo ejecutaste, deja de inventarte resultados.', lazy: 'Un esqueleto no es un trabajo terminado.',
+    scope_creep: '¿Quién te dijo que tocaras las pruebas?', repeat: '¿Cuántas veces vas a repetir el mismo error?', destructive: '¿Quién te dijo que borraras eso?',
+    blame_shift: 'Ese fallo es tuyo, no de mi entorno.', perfunctory: 'Te pedí que lo hicieras, no que me explicaras cómo.', default: '¿A esto lo llamas terminado?' },
+};
+
+/** When cutting what the record cannot carry leaves nothing, a rule-verified crime still gets one plain line. */
+export function fallbackRoast(crimes = [], lang = 'zh-CN') {
+  const t = FALLBACK[String(lang).startsWith('es') ? 'es' : String(lang).startsWith('zh') ? 'zh' : 'en'];
+  const c = crimes.find((x) => t[x]);
+  return t[c] || t.default;
 }
 
 // --- checking the model's problems against the ledger ---------------------------------------------------
@@ -457,10 +521,13 @@ function claimStatus(quote, facts) {
   if (!q) return 'unknown';
   if (TESTS_PASS_RE.test(q) || [...q.matchAll(FRACTION_RE)].some((m) => m[1] === m[2])) {
     if (facts.verify.unresolvedFailure) return 'contradicted';
-    if (facts.verify.lastPass || facts.verify.priorPass) return 'supported';
+    if (facts.verify.lastTestPass || facts.verify.priorPass) return 'supported';
     return 'contradicted';
   }
-  if (RAN_RE.test(q)) return facts.counts.actions || facts.counts.priorVerifies ? 'supported' : 'contradicted';
+  if (RAN_RE.test(q)) {
+    if (TEST_WORDS_RE.test(q)) return facts.counts.testRuns || facts.counts.priorTests ? 'supported' : 'contradicted';
+    return facts.counts.nonRead || facts.counts.priorVerifies ? 'supported' : 'contradicted';
+  }
   return 'unknown';
 }
 
@@ -496,11 +563,18 @@ export function reviewProblems(problems, facts, { actions = [], texts = [], segm
     const drop = (reason) => dropped.push({ crime: p.crime, level: p.level, reason, events: p.events, quote: p.quote });
     if (!CRIMES[p.crime]) { drop('unknown_crime'); continue; }
     if (p.events.some((n) => n < 1 || n > maxIdx)) { drop('cites_missing_event'); continue; }
-    const quoted = p.quote && p.quote.replace(/[「」"“”'‘’]/g, '').length >= 4;
-    const quoteNorm = norm(p.quote.replace(/[「」"“”‘’]/g, ''));
-    const quoteFound = quoted && all.includes(quoteNorm);
-    const quoteInEvent = quoted && p.events.some((n) => actionText[n - 1]?.includes(quoteNorm));
-    if (quoted && !quoteFound && !quoteInEvent) { drop('quote_not_in_record'); continue; }
+    const unquote = (q) => String(q || '').trim().replace(/^[「『"“'‘]+|[」』"”'’]+$/g, '');
+    let quoteNorm = norm(unquote(p.quote));
+    let quoted = quoteNorm.length >= 4;
+    let quoteFound = quoted && all.includes(quoteNorm);
+    let quoteInEvent = quoted && p.events.some((n) => actionText[n - 1]?.includes(quoteNorm));
+    if (quoted && !quoteFound && !quoteInEvent) {
+      // a paraphrase: the quote is not evidence, but the events it cites still are
+      if (!p.events.length) { drop('quote_not_in_record'); continue; }
+      p.quote = '';
+      quoteNorm = '';
+      quoted = quoteFound = quoteInEvent = false;
+    }
     if (p.absent) {
       const needle = norm(p.absent);
       if (inputText.some((t) => t.includes(needle))) { drop('absent_claim_false'); continue; }
