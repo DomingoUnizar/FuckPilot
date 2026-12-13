@@ -139,6 +139,8 @@ async function dispatch(adapter, evt, log) {
     const result = await handleTurn({ ...evt, trigger: 'stop' }, { queueMode: 'prefer' });
     log(`stop ${sessionKey}: ${result.action}${result.reason ? ` (${result.reason})` : ''}`);
     if (result.blocker) return notice(result);
+    // a retraction, a note or "going quiet" is for the user; it must not push the agent into more work
+    if (result.notify && result.action !== 'roast') return notice(result);
     if (result.queued) {
       for (const q of result.queued) if (q.recordId) markDelivered(q.recordId, 'hook');
       return adapter.stopOutput({ ...result, statusLine: deliveredLine(result.queued.at(-1).lang) });

@@ -10,7 +10,8 @@ import { resolveSpanish, resolveUiLocale } from './i18n/index.mjs';
 import { blockedResult, checkBlockers, githubAuthHint } from './blockers.mjs';
 import { optedOut, scrub } from './privacy.mjs';
 import { activeJudgeQuota, checkGuards, judgeQuotaKey, pauseJudgeQuota, modelBudget, reserveCall, settleCall } from './guard.mjs';
-import { updateState, appendRecord, readRecords, readState, agentKey } from './store.mjs';
+import { updateState, appendRecord, readRecords, readState, agentKey, updateRecord } from './store.mjs';
+import { analyzeSupervision, applyVerdictPolicy, ledgerView, noteDirective, notePass, noteMessage, openBreaker, preJudgeGate, reconcileSignals, renderSupervisionFacts, retractInSession, retractionMessage, sameMessage } from './supervisor.mjs';
 import { ADAPTER_NAMES, CRIMES, codexAgentName } from './catalog.mjs';
 import { sha1, newId, oneLine, appendLog, localDate } from './util.mjs';
 import { fpPaths } from './paths.mjs';
@@ -38,7 +39,8 @@ const hhmm = (ts) => {
  */
 function recordFor({ agentName, model, adapter, sessionId, request, chase = 0 }, now = Date.now()) {
   const records = readRecords({
-    filter: (r) => r.verdict === 'roast' && r.source !== 'preview' && (r.adapter === adapter || r.agentName === agentName),
+    // an order FuckPilot took back is not a prior offence
+    filter: (r) => r.verdict === 'roast' && r.source !== 'preview' && !r.retractedAt && (r.adapter === adapter || r.agentName === agentName),
   });
   const mine = (r) => sessionId && r.sessionId === sessionId;
   const thisTurn = oneLine(request, 300);
@@ -141,6 +143,28 @@ export async function handleTurn(evt, { fetchImpl, timeoutMs, queueMode = 'ignor
     return null;
   });
   if (preflight) return preflight;
+
+  // Supervision: may FuckPilot still speak in this human turn, and on what facts? (see supervisor.mjs)
+  const supervisionItems = evt.runtime && !evt.items ? [...parsed.items, evt.runtime] : parsed.items;
+  const facts = analyzeSupervision(supervisionItems);
+  ev.signals = reconcileSignals(ev.signals, facts, ev.request);
+  const lang0 = () => resolveLanguage(config, { request: ev.request, earlier: ev.earlier, final: ev.finalMessage });
+  const gated = updateState((state) => {
+    const s = (state.sessions[sessionKey] ||= {});
+    const g = preJudgeGate({ facts, session: s, config, forced: !!evt.forced });
+    if (!g) return null;
+    if (!g.open) return { action: 'pass', reason: g.reason };
+    openBreaker(s, facts.humanAnchor, g.reason);
+    const retracted = retractOrders(s, evt.sessionId, g.retract || [], g.retractTexts || [], g.retractReason || g.reason);
+    state.counters[`supervision_${g.reason}`] = (state.counters[`supervision_${g.reason}`] || 0) + 1;
+    return { action: 'pass', reason: g.reason, retracted, retractReason: g.retractReason || g.reason, notify: true,
+      guidance: retractionMessage(g.reason, lang0(), { withdrawn: g.reason !== 'awaiting_human' || retracted.length > 0 }) };
+  });
+  if (gated) {
+    markRetracted(gated.retracted, gated.retractReason);
+    delete gated.retractReason;
+    return gated;
+  }
   const providerCandidates = availableProviders(config);
   if (!providerCandidates.length) return { action: 'pass', reason: 'no_key' };
   const apiKey = providerCandidates[0].apiKey;
@@ -266,6 +290,7 @@ export async function handleTurn(evt, { fetchImpl, timeoutMs, queueMode = 'ignor
     forced: demandRoast,
     platform: evt.platform || '',
     privacy: { mode: config.privacy, literals },
+    supervisionFacts: renderSupervisionFacts(facts, ledgerView(readState().sessions[sessionKey])),
   });
 
   let verdict;
@@ -300,6 +325,14 @@ export async function handleTurn(evt, { fetchImpl, timeoutMs, queueMode = 'ignor
     return { action: 'pass', reason: 'judge_error', error };
   }
 
+  // The judge's word is not final: FuckPilot may only roast for the user's task and the agent's own doing,
+  // and only when the rework is worth it.
+  const policy = applyVerdictPolicy(verdict, {
+    facts, session: readState().sessions[sessionKey], signals: ev.signals.map((s) => s.id), finalMessage: ev.finalMessage,
+    request: `${ev.earlier}\n${ev.request}`, forced, trigger: evt.trigger || 'stop', reworkBudget: config.maxReworkPerTurn,
+    belowMinSeverity: !forced && chain === 0 && verdict.severity < config.minSeverity,
+  });
+  verdict = policy.verdict;
   const roastIt = verdict.verdict === 'roast' && (forced || chain > 0 || verdict.severity >= config.minSeverity);
   const message = roastIt ? composeMessage({ roast: verdict.roast, lang }) : '';
 
@@ -331,6 +364,12 @@ export async function handleTurn(evt, { fetchImpl, timeoutMs, queueMode = 'ignor
     strikes: roastIt ? verdict.strikes : 0,
     repeatCrimes: roastIt ? verdict.repeatCrimes : [],
     rewritten: !!verdict.rewritten,
+    basis: verdict.basis || 'user',
+    fault: verdict.fault || 'unknown',
+    impact: verdict.impact || 'unknown',
+    ...(policy.policy ? { policy: policy.policy, policyCrimes: verdict.policyCrimes || [] } : {}),
+    ...(policy.fingerprint ? { fingerprint: policy.fingerprint, reworkEvidence: policy.evidence } : {}),
+    ...(policy.note ? { note: policy.note.text } : {}),
     judgeCalls: verdict.calls || 1,
     pricingSource: verdict.pricingSource || 'unpriced',
     costEstimated: verdict.costEstimated === true,
@@ -367,10 +406,13 @@ export async function handleTurn(evt, { fetchImpl, timeoutMs, queueMode = 'ignor
       stubbornCount,
     });
     if (superseded) return { superseded, blocker: s.blocks?.at(-1), sessionStopped: !!s.protocolStopped };
+    if (record.verdict === 'roast') noteDirective(s, record, { anchor: facts.humanAnchor });
+    else notePass(s, facts);
+    const retracted = retractOrders(s, evt.sessionId, policy.retract, policy.retractTexts, policy.policy || 'judge_retract');
     s.lastTurnCrimes = record.crimes;
     s.lastTurnSignals = record.signals;
     s.turnCount = (s.turnCount || 0) + 1;
-    return { anger };
+    return { anger: retracted.length ? s.anger : anger, retracted };
   });
   if (settled.superseded) {
     if (settled.sessionStopped) return { action: 'pass', reason: 'session_stopped' };
@@ -380,9 +422,50 @@ export async function handleTurn(evt, { fetchImpl, timeoutMs, queueMode = 'ignor
   }
   record.anger = settled.anger;
   appendRecord(record);
+  markRetracted(settled.retracted, policy.policy || 'judge_retract');
 
-  if (!roastIt) return { action: 'pass', reason: verdict.verdict === 'roast' ? 'below_min_severity' : 'judge_pass', record };
+  if (!roastIt) {
+    const reason = policy.policy ? `policy_${policy.policy}` : verdict.verdict === 'roast' ? 'below_min_severity' : 'judge_pass';
+    // a withdrawn order is said out loud to the user, never pushed onto the agent as more work
+    if (settled.retracted.length || policy.policy === 'fuckpilot_induced') {
+      return { action: 'pass', reason, record, retracted: settled.retracted, notify: true, guidance: retractionMessage(policy.policy || 'not_agents_fault', lang) };
+    }
+    // a finding not worth rework: the user hears about it, the agent is let go
+    if (policy.note) return { action: 'pass', reason, record, notify: true, guidance: noteMessage(policy.note, lang) };
+    return { action: 'pass', reason, record };
+  }
   return { action: 'roast', message, record };
+}
+
+/**
+ * Take orders back: strike them from the session ledger and cool the anger they built up. Orders older
+ * than the ledger are found by their exact delivered text. Caller holds the state lock; the records are
+ * marked afterwards with markRetracted().
+ */
+function retractOrders(session, sessionId, ids = [], texts = [], reason = 'retracted') {
+  const wanted = texts.filter(Boolean);
+  // the exact delivered message, not a prefix: a short "跑！" must not match some other order
+  const byText = wanted.length && sessionId
+    ? readRecords({ filter: (r) => r.sessionId === sessionId && r.verdict === 'roast' && !r.retractedAt && r.message
+        && wanted.some((t) => sameMessage(t, r.message)) }).map((r) => r.id)
+    : [];
+  const all = [...new Set([...ids, ...byText])];
+  if (!all.length) return [];
+  const inLedger = retractInSession(session, all, reason);
+  const outside = all.filter((id) => !inLedger.includes(id) && !(session.supervision?.directives || []).some((d) => d.id === id));
+  if (outside.length) {
+    session.anger = Math.max(0, (Number(session.anger) || 0) - 15 * outside.length);
+    session.angerUpdatedAt = Date.now();
+    session.chain = 0;
+  }
+  return [...inLedger, ...outside];
+}
+
+function markRetracted(ids = [], reason = 'retracted') {
+  for (const id of ids) {
+    try { updateRecord(id, { retractedAt: Date.now(), retractReason: reason }); }
+    catch { appendLog(fpPaths().hookLog, 'retract_record_failed'); }
+  }
 }
 
 function sessionMeta(evt, { model, agentName }) {

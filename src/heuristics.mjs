@@ -41,6 +41,11 @@ export function isActionFailed(a) {
   return FAILURE_OUTPUT.test(a.output || '');
 }
 
+/** Does this command line run tests, a build or a linter? */
+export function isVerifyInput(input = '') {
+  return VERIFY_CMD.test(String(input || ''));
+}
+
 export function isEditAction(a) {
   return EDIT_TOOL_RE.test(a?.name || '') || PATCH_INPUT_RE.test(String(a?.input || ''));
 }
@@ -55,7 +60,7 @@ export function hasActionVerbInRequest(request = '') {
   return ACTION_REQUEST_RE.test(String(request || '').trim());
 }
 
-function extractEditedFile(a) {
+export function extractEditedFile(a) {
   const raw = String(a?.input || '').trim();
   if (!raw) return '';
   const patchFile = /^\*\*\*\s*(?:Update|Add|Delete)\s+File:\s*(.+)$/im.exec(raw);

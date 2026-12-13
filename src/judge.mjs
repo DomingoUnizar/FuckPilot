@@ -11,6 +11,7 @@ import { resolveSpanish } from './i18n/index.mjs';
 import { toneCheck, softScore, madeUpQuotes } from './tone.mjs';
 import { fpPaths } from './paths.mjs';
 import { writeFileAtomic } from './util.mjs';
+import { normalizeSupervision } from './supervisor.mjs';
 
 const MAX_ROAST_CHARS = { 1: 260, 2: 360, 3: 480, 4: 640, 5: 820 };
 // The hook watchdog is 110 s; only ask for a rewrite while there is plenty of it left.
@@ -77,6 +78,8 @@ export function normalizeVerdict(data, { fireLevel = 3, forced = false, chase = 
     summary,
     repeatCrimes,
     strikes,
+    // what it wants done next, whose instruction that comes from, and whose fault it is (see supervisor.mjs)
+    ...normalizeSupervision(d),
   };
 }
 

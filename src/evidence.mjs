@@ -114,7 +114,7 @@ function fmtAction(a, i, mode) {
  * @param {string} [o.project] project folder name (never the full path)
  * @param {{ mode?: 'standard'|'strict', literals?: string[] }} [o.privacy]
  */
-export function renderCaseFile(ev, { agentLabel, project = '', rapSheet = [], sessionPrior = [], fireLevel = 0, anger = null, turnVoiceContext = '', chase = 0, forced = false, platform = '', privacy = {} }) {
+export function renderCaseFile(ev, { agentLabel, project = '', rapSheet = [], sessionPrior = [], fireLevel = 0, anger = null, turnVoiceContext = '', chase = 0, forced = false, platform = '', privacy = {}, supervisionFacts = '' }) {
   const mode = privacy.mode === 'strict' ? 'strict' : 'standard';
   const words = (text, max) => clip(trimCode(text, mode), max);
   const parts = [];
@@ -199,6 +199,8 @@ export function renderCaseFile(ev, { agentLabel, project = '', rapSheet = [], se
       '## 注意：这个对话里它还没挨过骂\n要骂就冲着这次的事骂。不许说「骂了你还这样」「刚骂完你」「又来了」这类话，那是追骂和再犯才能用的。'
     );
   }
+
+  if (supervisionFacts) parts.push(supervisionFacts);
 
   if (forced) {
     parts.push('## 特别指令\n用户刚刚按了"立刻代骂"快捷键，说明他已经忍不了了。这次必须判 roast：从证据里找出它最欠骂的一点开骂（severity 至少 2）。');
