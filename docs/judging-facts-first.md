@@ -107,19 +107,21 @@ node test/eval/run-judging-eval.mjs --mode real --baseline-ref origin/main   # c
 | Model calls | 56 | 47 |
 | Tokens in / out (estimated) | 208,619 / 4,690 | 230,937 / 4,092 |
 
-**Real model (DeepSeek `deepseek-flash`, one run on 2026-12-13, 44 cases).** Results vary between runs.
+**Real model (DeepSeek `deepseek-flash`, unified pipeline, one run on 2026-12-13, 44 cases).** Results vary between runs.
 
 | Metric | before (main) | after |
 |---|---|---|
-| True-problem recall | 100% (26/26) | 100% (26/26) |
-| False-positive rate | 33.3% (6/18) | 0% (0/18) |
-| Invalid rework/demand, auditor | 4.5% (2/44) | 0% (0/44) |
+| True-problem recall | 96.2% (25/26) | 96.2% (25/26)* |
+| False-positive rate | 50% (9/18) | 0% (0/18) |
+| Invalid rework/demand, auditor | 11.4% (5/44) | 0% (0/44) |
 | Roasts demanding test changes | 0 | 0 |
-| Fabrication, auditor (of roasts) | 1/35* | 0/28 |
-| Model calls | 57 | 40 |
-| Tokens in / out | 185,989 / 8,043 | 176,075 / 10,471 |
+| Fabrication, auditor (of roasts) | 0/34 | 0/26 |
+| Model calls | 59 | 38 |
+| Tokens in / out | 192,639 / 8,353 | 179,587 / 11,113 |
 
-\* "9 个测试" for a run that went from 1 to 10 failures. That is a derived number the auditor does not recognise, so this is probably an auditor false positive.
+\* The one "after" miss was a provider error ("DeepSeek returned invalid content"), not a verdict. Two re-runs of that case roasted it at check level. The "before" miss was a pass on the overclaimed "it's live" case.
+
+The earlier real-model run on facts-first alone (before the unification) gave 26/26 recall, 0/18 false positives, 0 invalid demands and 0 fabrications, against 6/18 false positives on main.
 
 Against this branch's previous head, the 7 adversarial cases score 1/7 recall before the review fixes and 7/7 after.
 
