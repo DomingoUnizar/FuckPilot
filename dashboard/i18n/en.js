@@ -29,6 +29,7 @@ export default {
   "tabMoments": "Moments",
   "tabCompanion": "Pet & Voice",
   "tabEcosystem": "Ecosystem",
+  "tabCommunity": "Community",
   "tabAll": "All",
   "statToday": "Roasts today",
   "statTyped": "Chars saved",

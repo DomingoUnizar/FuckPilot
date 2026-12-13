@@ -1,14 +1,41 @@
 # Contributing to FuckPilot
 
-Contributions are welcome under the [MIT License](LICENSE). FuckPilot roasts **AI coding agents**, never people. Reports and pull requests in English, Chinese and Spanish are welcome.
+**English** · [简体中文](CONTRIBUTING.zh-CN.md) · [Español](CONTRIBUTING.es.md)
 
-## Pick a starting point
+Thanks for helping. FuckPilot roasts **AI coding agents**, never people, and everyone is welcome to make it better: you do not need to write code. Contributions are accepted under the [MIT License](LICENSE) and every accepted contribution, code or not, is credited in [CONTRIBUTORS.md](CONTRIBUTORS.md). Read the [code of conduct](CODE_OF_CONDUCT.md) and how we balance [open source and commercial work](docs/community/open-source-and-commercial.md).
 
-- **Reproduce a bug.** Open [a bug report](https://github.com/DomingoUnizar/FuckPilot/issues/new?template=bug_report.yml) with the version, a minimal fictional task, expected behavior and the observed result.
-- **Verify an integration.** Use [the adapter evidence form](https://github.com/DomingoUnizar/FuckPilot/issues/new?template=adapter_evidence.yml). A partial result is useful. Record the host version, permissions, test date and the last step you could verify.
-- **Improve an existing path.** Start with [open verification gaps](docs/acceptance-v1.2.1.md#remaining-risks-and-release-checks), a translation, a regression test or a documentation correction. Check [the roadmap](docs/ROADMAP.md) before proposing a new integration.
+Not sure where to start? Visit the [community page](https://fuckpilot.todomingo.company/community/), open the **Community** tab in the FuckPilot dashboard, or ask in [Discussions](https://github.com/DomingoUnizar/FuckPilot/discussions).
 
-Use synthetic input and isolate test homes. Remove provider keys, tokens, private URLs, account identifiers, personal paths and user conversations before sharing evidence. Keep sensitive security details out of public issues and pull requests. If no private reporting channel is available, ask a maintainer for one without disclosing details.
+## No code needed
+
+| I want to… | Do this |
+|---|---|
+| Fix a translation or add a language | Open the [translation form](https://github.com/DomingoUnizar/FuckPilot/issues/new?template=translation.yml). Paste the location, original text and your wording. |
+| Share a persona I made | In the dashboard, create a persona under **Voice & Workshop**, export the share code and submit it with the [persona form](https://github.com/DomingoUnizar/FuckPilot/issues/new?template=persona_pack.yml). |
+| Share a funny moment | Export a redacted card from **Moments & Stats** and post it in [Discussions › Show and tell](https://github.com/DomingoUnizar/FuckPilot/discussions/categories/show-and-tell). |
+| Report a bug | Use the [bug form](https://github.com/DomingoUnizar/FuckPilot/issues/new?template=bug_report.yml) with version, steps, expected and actual results. |
+| Test my OS or agent | Use the [compatibility form](https://github.com/DomingoUnizar/FuckPilot/issues/new?template=adapter_evidence.yml). A partial result helps. |
+| Improve the design | Use the [design form](https://github.com/DomingoUnizar/FuckPilot/issues/new?template=design_feedback.yml) with a screenshot or sketch. |
+| Suggest a feature | Discuss it in [Ideas](https://github.com/DomingoUnizar/FuckPilot/discussions/categories/ideas) or use the [feature form](https://github.com/DomingoUnizar/FuckPilot/issues/new?template=feature_request.yml). |
+
+Starter tasks carry the labels [`good first issue`](https://github.com/DomingoUnizar/FuckPilot/issues?q=is%3Aissue%20is%3Aopen%20label%3A%22good%20first%20issue%22) and [`no-code`](https://github.com/DomingoUnizar/FuckPilot/issues?q=is%3Aissue%20is%3Aopen%20label%3A%22no-code%22). Comment on an issue to claim it; a maintainer will assign it to you.
+
+## With code
+
+- **Fix or build something.** Pick a [`good first issue`](https://github.com/DomingoUnizar/FuckPilot/issues?q=is%3Aissue%20is%3Aopen%20label%3A%22good%20first%20issue%22), or check the [roadmap](docs/ROADMAP.md) before proposing larger work.
+- **Edit translations directly.** Dashboard strings live in `dashboard/i18n/{zh,en,es}.js`, CLI strings in `src/i18n/cli.mjs`, extension strings in `extension/_locales/*/messages.json`, website copy in `site/lib/copy.mjs`, and community copy in `dashboard/js/community-data.js`. Keep keys identical across languages.
+- **Add an agent adapter.** Use the [adapter protocol](docs/protocol/adapter-v1.md) and the TypeScript / Python SDKs in `sdk/`. Record real-host evidence with the [compatibility form](https://github.com/DomingoUnizar/FuckPilot/issues/new?template=adapter_evidence.yml).
+- **Community data.** Ways to help, roadmap, labels and the contributor list come from `dashboard/js/community-data.js`. After editing it run `node scripts/community-sync.mjs` to regenerate `CONTRIBUTORS.md`, `docs/ROADMAP*.md` and `.github/labels.yml`.
+
+Use synthetic input and isolate test homes. Remove provider keys, tokens, private URLs, account identifiers, personal paths and user conversations before sharing evidence. Keep sensitive security details out of public issues and pull requests; see [SUPPORT.md](SUPPORT.md) for private reporting.
+
+## Issue and pull request flow
+
+1. **Issue.** Every form adds a type label and `needs-triage`. A maintainer triages within a few days, adds `good first issue`, `help wanted` or `roadmap` where it fits, and answers questions.
+2. **Claim.** Comment “I'd like to work on this”. Unclaimed after 14 days of silence, an issue is free again.
+3. **Pull request.** Keep it focused and fill in the [PR template](.github/pull_request_template.md). First-time contributors get a welcome message with these links.
+4. **Review.** A maintainer reproduces the key path, checks the evidence and either merges or asks for changes. Translations and personas are reviewed by a native or fluent speaker where possible.
+5. **Credit.** After merging or accepting non-code work, the maintainer adds you to `CONTRIBUTORS` and runs the sync script.
 
 ## Run relevant checks
 
@@ -50,15 +77,3 @@ The snapshot covers provider display, disabled writes and navigation. Live API w
 - Files in `docs/demo/runs/` must come from real runs (`test/e2e/*`), scrubbed via `test/e2e/report.mjs`.
 - Generate Hall of Shame quotes and the GIF/MP4 demos with `node scripts/readme-quotes.mjs` and `node scripts/record-demo.mjs` on a suitable recording host. Never edit generated samples by hand.
 - Changes to voice, tone, or persona (`prompts/`, `src/tone.mjs`, `src/judge.mjs`) must include real before/after roast samples across multiple cases.
-
-## 参与贡献
-
-可以用中文[报告问题](https://github.com/DomingoUnizar/FuckPilot/issues/new?template=bug_report.yml)或[提交适配验证](https://github.com/DomingoUnizar/FuckPilot/issues/new?template=adapter_evidence.yml)。请写明版本、复现步骤、预期和实际结果。欢迎补充[尚未验证的场景](docs/acceptance-v1.2.1.md)，即使只验证了其中一步。
-
-使用上方命令运行测试、发布扫描和打包检查。Windows 网页验收使用统一无头入口。PR 写清实机、模拟和未测范围。完整支持需要宿主实测监听、自动判定、用户角色投递和安全停止。请勿上传密钥、私有对话或未脱敏日志。修改人格或语气时，提供多个真实案例的前后对照。项目遵循 [MIT 协议](LICENSE)，代骂只针对智能体。
-
-## Cómo contribuir
-
-Puedes [informar de un error](https://github.com/DomingoUnizar/FuckPilot/issues/new?template=bug_report.yml) o [aportar pruebas de un adaptador](https://github.com/DomingoUnizar/FuckPilot/issues/new?template=adapter_evidence.yml) en español. Indica la versión, los pasos, el resultado esperado y lo que ocurrió. También sirven las pruebas parciales de los [casos pendientes](docs/acceptance-v1.2.1.md).
-
-Ejecuta las comprobaciones anteriores y distingue en la propuesta las pruebas reales, las réplicas y lo que queda pendiente. En Windows usa la herramienta común sin interfaz visible. Para declarar soporte completo, documenta la escucha, la evaluación automática, el envío como mensaje del usuario y la parada segura en el agente real. Elimina las claves y los datos privados. Si cambias la voz, aporta varios ejemplos reales de antes y después. Se aplica la [licencia MIT](LICENSE). Las críticas se dirigen solo al agente.

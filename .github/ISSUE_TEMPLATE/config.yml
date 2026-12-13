@@ -1,0 +1,11 @@
+blank_issues_enabled: false
+contact_links:
+  - name: 💬 Questions & ideas · 提问与点子 · Preguntas e ideas
+    url: https://github.com/DomingoUnizar/FuckPilot/discussions
+    about: Ask, pitch ideas and share Hall of Shame moments in Discussions. · 在讨论区提问、提点子、晒名场面。 · Pregunta, propone ideas y comparte momentazos en el foro.
+  - name: 🙌 Ways to contribute · 参与方式 · Formas de colaborar
+    url: https://fuckpilot.todomingo.company/community/
+    about: Starter tasks, roadmap and contributors, in English, 中文 and español. · 新手任务、路线图和贡献者。 · Tareas iniciales, hoja de ruta y colaboradores.
+  - name: 🔒 Security report · 安全问题 · Problema de seguridad
+    url: https://github.com/DomingoUnizar/FuckPilot/security/advisories/new
+    about: Report vulnerabilities privately. Never post them publicly. · 私下报告漏洞。 · Informa en privado.

@@ -29,6 +29,7 @@ export default {
   "tabMoments": "Momentos",
   "tabCompanion": "Mascota y voz",
   "tabEcosystem": "Ecosistema",
+  "tabCommunity": "Comunidad",
   "tabAll": "Todo",
   "statToday": "Broncas hoy",
   "statTyped": "Caracteres ahorrados",

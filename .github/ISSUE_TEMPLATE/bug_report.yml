@@ -1,6 +1,7 @@
-name: Bug report · 问题反馈
-description: Report a regression or an unexpected result with a small reproduction.
+name: Bug report · 问题反馈 · Reportar un fallo
+description: Report a regression or an unexpected result with a small reproduction. · 报告问题 · Informa de un fallo
 title: "[Bug] "
+labels: ["bug", "needs-triage"]
 body:
   - type: markdown
     attributes:

@@ -1,0 +1,31 @@
+name: Feature idea · 功能建议 · Propuesta
+description: Propose a feature after checking the roadmap and Discussions. · 查看路线图和讨论区后提出建议。 · Propón una función tras revisar la hoja de ruta.
+title: "[Idea] "
+labels: ["enhancement", "needs-triage"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Big or open-ended ideas work best in Discussions › Ideas, where others can vote. · 开放性想法更适合发到讨论区 Ideas 让大家投票。 · Las ideas amplias funcionan mejor en Discussions › Ideas.
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem · 遇到的问题 · Problema
+      description: What were you trying to do? · 你想做什么？ · ¿Qué intentabas hacer?
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposal · 建议 · Propuesta
+    validations:
+      required: true
+  - type: dropdown
+    id: help
+    attributes:
+      label: Can you help? · 能参与吗？ · ¿Puedes ayudar?
+      options:
+        - I can build it · 我可以开发 · Puedo programarlo
+        - I can test it · 我可以测试 · Puedo probarlo
+        - I can design or translate it · 我可以设计或翻译 · Puedo diseñarlo o traducirlo
+        - Just the idea · 只是建议 · Solo la idea

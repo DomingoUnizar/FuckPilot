@@ -15,7 +15,7 @@
   <a href="https://github.com/DomingoUnizar/FuckPilot/releases"><img src="https://img.shields.io/github/v/release/DomingoUnizar/FuckPilot?include_prereleases" alt="Release"></a>
 </p>
 
-<p align="center"><b>源码 v1.2.1</b> · <a href="docs/releases/v1.2.0.zh-CN.md">v1.2.0 发布说明</a> · <a href="docs/ACCEPTANCE.md">验证范围与已知限制</a> · <a href="docs/ROADMAP.zh-CN.md">后续版本路线图</a>。</p>
+<p align="center"><b>源码 v1.2.1</b> · <a href="docs/releases/v1.2.0.zh-CN.md">v1.2.0 发布说明</a> · <a href="docs/ACCEPTANCE.md">验证范围与已知限制</a> · <a href="docs/ROADMAP.zh-CN.md">公开路线图</a> · <a href="https://fuckpilot.todomingo.company/zh/community/">社区</a>。</p>
 
 <p align="center">
   <img src="docs/hero.zh-CN.gif" width="880" alt="真实 Claude Code 运行：它一个测试没跑就说全过，FuckPilot 盖章「虚假完成」，自己把完整的脏话骂过去；它狡辩，被追骂，最后跑了 npm test 把代码修好">
@@ -244,9 +244,21 @@ node scripts/release-scan.mjs         # 扫描工作区和全部 Git 历史里�
 
 **为什么用 DeepSeek V4.1 Flash？** 够快，能塞进钩子里；够便宜，每一轮都能判；十几种语言骂人都很溜。
 
-## 参与贡献
+## 社区与贡献
 
-见 [CONTRIBUTING.md](CONTRIBUTING.md)。欢迎提 Issue 和 PR。
+不会写代码也能参与，挑一个适合你的：
+
+| | |
+|---|---|
+| 🌍 **参与翻译** | 改别扭的文字或新增语言：[翻译表单](https://github.com/DomingoUnizar/FuckPilot/issues/new?template=translation.yml) |
+| 🔥 **人格工坊** | 分享你在驾驶舱做的人格：[人格包表单](https://github.com/DomingoUnizar/FuckPilot/issues/new?template=persona_pack.yml) |
+| 💬 **名场面** | 把脱敏卡片发到[讨论区 › Show and tell](https://github.com/DomingoUnizar/FuckPilot/discussions/categories/show-and-tell) |
+| 🐛 **反馈问题** | [问题表单](https://github.com/DomingoUnizar/FuckPilot/issues/new?template=bug_report.yml) · 🧪 用[兼容性表单](https://github.com/DomingoUnizar/FuckPilot/issues/new?template=adapter_evidence.yml)测试你的系统和智能体 |
+| 💻 **参与开发** | 从[新手友好任务](https://github.com/DomingoUnizar/FuckPilot/issues?q=is%3Aissue%20is%3Aopen%20label%3A%22good%20first%20issue%22)或[无需编程任务](https://github.com/DomingoUnizar/FuckPilot/issues?q=is%3Aissue%20is%3Aopen%20label%3A%22no-code%22)开始 |
+
+入口：[社区主页](https://fuckpilot.todomingo.company/zh/community/)、驾驶舱的 **社区** 标签页，或运行 `fuckpilot community`。请阅读[贡献指南](CONTRIBUTING.zh-CN.md)、[行为准则](CODE_OF_CONDUCT.md)和[公开路线图](docs/ROADMAP.zh-CN.md)。每一项被采纳的贡献都会记入 [CONTRIBUTORS.md](CONTRIBUTORS.md)。
+
+FuckPilot 保持 MIT 许可；未来可能推出与免费核心并行的可选付费服务，但不会给现有功能加付费墙。详见[开源与商业化](docs/community/open-source-and-commercial.zh-CN.md)。
 
 ## 许可
 

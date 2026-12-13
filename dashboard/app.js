@@ -40,6 +40,7 @@ import {
   renderEcosystem,
 } from './js/cards.js';
 import { renderProviderSetup } from './js/providers.js';
+import { renderCommunity, bindCommunity } from './js/community.js';
 
 const tokenMeta = document.querySelector('meta[name="fp-token"]');
 const TOKEN = tokenMeta && !tokenMeta.content.startsWith('__') ? tokenMeta.content : '';
@@ -48,7 +49,7 @@ const DESKTOP = !!window.fuckpilotDesktop;
 const desktop = window.fuckpilotDesktop || null;
 const $ = (s) => document.querySelector(s);
 
-const TABS = ['overview', 'voice', 'moments', 'companion', 'ecosystem', 'all'];
+const TABS = ['overview', 'voice', 'moments', 'companion', 'ecosystem', 'community', 'all'];
 const THEMES = ['system', 'dark', 'light'];
 const THEME_META = {
   system: { icon: '◐', labelKey: 'themeSystem' },
@@ -353,6 +354,7 @@ function render(opts = {}) {
   if (!store.state) {
     banner.hidden = false;
     banner.textContent = t('offlineBanner');
+    renderCommunity(ctx);
     applyTabVisibility();
     requestAnimationFrame(() => document.body.classList.add('ready'));
     return;
@@ -380,6 +382,7 @@ function render(opts = {}) {
   if (!$('#adv')?.contains(document.activeElement)) renderAmmo(ctx);
   renderEcosystem(ctx);
   renderDesktopApp(ctx);
+  renderCommunity(ctx);
   applyTabVisibility();
   $('#version').textContent = `v${store.state.version || ''}`;
   requestAnimationFrame(() => document.body.classList.add('ready'));
@@ -586,6 +589,7 @@ function connectEvents() {
 }
 
 function bindControls() {
+  bindCommunity(ctx);
   for (const btn of document.querySelectorAll('#workspace-tabs [data-tab-btn]')) {
     btn.addEventListener('click', () => setActiveTab(btn.dataset.tabBtn, { scrollTop: true }));
   }

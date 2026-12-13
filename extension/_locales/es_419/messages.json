@@ -12,5 +12,6 @@
   "pillPaused": { "message": "En pausa" },
   "latestRoast": { "message": "Última puteada" },
   "openDashboard": { "message": "Abrir FuckPilot" },
+  "joinCommunity": { "message": "Únete a la comunidad: traduce, prueba, comparte personajes" },
   "shortcutHint": { "message": "Alt+Shift+F: putea al instante a la IA de esta pestaña. Solo a la IA, nunca a personas." }
 }

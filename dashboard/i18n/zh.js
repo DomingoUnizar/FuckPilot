@@ -29,6 +29,7 @@ export default {
   "tabMoments": "名场面与战绩",
   "tabCompanion": "宠物与语音",
   "tabEcosystem": "生态与设置",
+  "tabCommunity": "社区",
   "tabAll": "全部",
   "statToday": "今日代骂",
   "statTyped": "节省打字",

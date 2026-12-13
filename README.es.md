@@ -11,7 +11,7 @@
   <a href="https://github.com/DomingoUnizar/FuckPilot/releases"><img src="https://img.shields.io/github/v/release/DomingoUnizar/FuckPilot?include_prereleases" alt="Release"></a>
 </p>
 
-<p align="center"><b>Código fuente v1.2.1</b> · <a href="docs/releases/v1.2.0.es.md">Notas de la versión v1.2.0</a> · <a href="docs/ACCEPTANCE.md">Verificación y límites conocidos</a> · <a href="docs/ROADMAP.es.md">Hoja de ruta</a> · <a href="docs/es/instalacion.md">Guía de instalación</a>.</p>
+<p align="center"><b>Código fuente v1.2.1</b> · <a href="docs/releases/v1.2.0.es.md">Notas de la versión v1.2.0</a> · <a href="docs/ACCEPTANCE.md">Verificación y límites conocidos</a> · <a href="docs/ROADMAP.es.md">Hoja de ruta</a> · <a href="https://fuckpilot.todomingo.company/es/community/">Comunidad</a> · <a href="docs/es/instalacion.md">Guía de instalación</a>.</p>
 
 <p align="center">
   <img src="docs/hero.gif" width="880" alt="Ejecución real de Claude Code: dice que todos los tests pasan sin ejecutar ninguno; FuckPilot lo marca como Falso listo y envía la bronca por su cuenta; el agente discute y recibe otra; luego ejecuta npm test y corrige el código">
@@ -246,9 +246,21 @@ node scripts/release-scan.mjs         # busca secretos o datos personales en ár
 
 **¿Por qué DeepSeek V4.1 Flash?** Es lo bastante rápido para correr dentro de un hook, barato para evaluar cada turno y suelta palabrotas y groserías con naturalidad en más de diez idiomas.
 
-## Contribuir
+## Comunidad y contribuciones
 
-Consulta [CONTRIBUTING.md](CONTRIBUTING.md). Se aceptan issues y pull requests.
+No hace falta programar para ayudar. Elige lo que te vaya:
+
+| | |
+|---|---|
+| 🌍 **Traduce** | Corrige textos o añade un idioma: [formulario de traducción](https://github.com/DomingoUnizar/FuckPilot/issues/new?template=translation.yml) |
+| 🔥 **Taller de personajes** | Comparte un personaje del panel: [formulario de personajes](https://github.com/DomingoUnizar/FuckPilot/issues/new?template=persona_pack.yml) |
+| 💬 **Momentazos** | Publica momentos anonimizados en [Discussions › Show and tell](https://github.com/DomingoUnizar/FuckPilot/discussions/categories/show-and-tell) |
+| 🐛 **Reporta un fallo** | [Formulario de fallos](https://github.com/DomingoUnizar/FuckPilot/issues/new?template=bug_report.yml) · 🧪 prueba tu sistema y agentes con el [formulario de compatibilidad](https://github.com/DomingoUnizar/FuckPilot/issues/new?template=adapter_evidence.yml) |
+| 💻 **Programa** | Empieza por las [good first issues](https://github.com/DomingoUnizar/FuckPilot/issues?q=is%3Aissue%20is%3Aopen%20label%3A%22good%20first%20issue%22) o las [tareas sin código](https://github.com/DomingoUnizar/FuckPilot/issues?q=is%3Aissue%20is%3Aopen%20label%3A%22no-code%22) |
+
+Entra por la [página de la comunidad](https://fuckpilot.todomingo.company/es/community/), la pestaña **Comunidad** del panel o `fuckpilot community`. Lee la [guía para colaborar](CONTRIBUTING.es.md), el [código de conducta](CODE_OF_CONDUCT.md) y la [hoja de ruta pública](docs/ROADMAP.es.md). Toda contribución aceptada figura en [CONTRIBUTORS.md](CONTRIBUTORS.md).
+
+FuckPilot sigue bajo licencia MIT; más adelante podrían ofrecerse servicios de pago opcionales junto al núcleo gratuito, nunca como muro de pago sobre las funciones actuales. Consulta [código abierto y comercial](docs/community/open-source-and-commercial.es.md).
 
 ## Licencia
 

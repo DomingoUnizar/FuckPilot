@@ -207,6 +207,7 @@ const zh = {
   fuckpilot stubborn [on|off|status]     嘴硬识别开关与命中统计
   fuckpilot voice [status|import <file>|scan|clear|evolve|preview]  个人嘴替学习、进化与预览
   fuckpilot workshop [list|install|uninstall|export]             社区人格工坊管理与分享码
+  fuckpilot community [--json]                                   参与社区：翻译、人格、测试、路线图与贡献者
   fuckpilot moments [--limit 5] [--md]                           查看或导出脱敏名场面合集
   fuckpilot tts [on|off|status|voices|test|stop]                 语音代骂开关、音色与试听
   fuckpilot roast-now          立刻代骂最近的智能体（快捷键 Ctrl+Alt+Shift+F 同款）
@@ -455,6 +456,7 @@ You make the requests. The agent does the work. FuckPilot does the yelling.
   fuckpilot stubborn [on|off|status]     stubbornness detector toggle and hit stats
   fuckpilot voice [status|import <file>|scan|clear|evolve|preview]  personal voice profile, evolution and preview
   fuckpilot workshop [list|install|uninstall|export]             community persona workshop & share codes
+  fuckpilot community [--json]                                   community: translate, personas, testing, roadmap, contributors
   fuckpilot moments [--limit 5] [--md]                           view or export redacted roast moments
   fuckpilot tts [on|off|status|voices|test|stop]                 voice roast (TTS) toggle, voices and test
   fuckpilot roast-now          roast the most recent agent now (same as Ctrl+Alt+Shift+F)
@@ -703,6 +705,7 @@ Tú pides. El agente trabaja. FuckPilot se encarga de echar la bronca.
   fuckpilot stubborn [on|off|status]     detector de excusas y estadísticas
   fuckpilot voice [status|import <file>|scan|clear|evolve|preview]  perfil de voz personal, evolución y vista previa
   fuckpilot workshop [list|install|uninstall|export]             taller comunitario de personalidades y códigos
+  fuckpilot community [--json]                                   comunidad: traducir, personajes, pruebas, hoja de ruta, colaboradores
   fuckpilot moments [--limit 5] [--md]                           ver o exportar momentos anonimizados
   fuckpilot tts [on|off|status|voices|test|stop]                 bronca por voz (TTS), voces y prueba
   fuckpilot roast-now          echa la bronca al último agente ahora (igual que Ctrl+Alt+Shift+F)
@@ -829,6 +832,7 @@ Tú pides. El agente trabaja. FuckPilot los putea por ti.
   fuckpilot stubborn [on|off|status]     detector de excusas y estadísticas
   fuckpilot voice [status|import <file>|scan|clear|evolve|preview]  perfil de voz personal, evolución y vista previa
   fuckpilot workshop [list|install|uninstall|export]             taller comunitario de personalidades y códigos
+  fuckpilot community [--json]                                   comunidad: traducir, personajes, pruebas, hoja de ruta, colaboradores
   fuckpilot moments [--limit 5] [--md]                           ver o exportar momentos anonimizados
   fuckpilot tts [on|off|status|voices|test|stop]                 puteada por voz (TTS), voces y prueba
   fuckpilot roast-now          putea al último agente ahora (igual que Ctrl+Alt+Shift+F)

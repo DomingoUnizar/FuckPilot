@@ -645,6 +645,36 @@ async function main(cmd, args) {
       }
       break;
     }
+    case 'community': {
+      const data = await import('../dashboard/js/community-data.js');
+      const lang = data.pickLang(locale);
+      const txt = (value) => data.text(value, lang);
+      if (flag(args, 'json')) {
+        console.log(JSON.stringify({
+          lang,
+          page: data.siteCommunityUrl(lang),
+          guide: data.docUrl('contributing', lang),
+          discussions: data.LINKS.discussions,
+          starterTasks: data.LINKS.goodFirstIssues,
+          noCodeTasks: data.LINKS.noCodeIssues,
+          ways: data.WAYS.filter((way) => way.href).map((way) => ({ id: way.id, title: txt(way.title), noCode: way.noCode, url: way.href })),
+        }, null, 2));
+        break;
+      }
+      console.log(`🔥 FuckPilot · ${txt(data.COPY.heading)}\n${txt(data.COPY.lede)}\n`);
+      for (const way of data.WAYS.filter((item) => item.href)) {
+        const tag = way.noCode ? txt(data.COPY.noCode) : txt(data.COPY.code);
+        console.log(`  ${txt(way.title)}  ·  ${txt(way.tagline)}  [${tag}]\n    ${way.href}`);
+      }
+      console.log(`\n  ${txt(data.COPY.starterGood)}: ${data.LINKS.goodFirstIssues}`);
+      console.log(`  ${txt(data.COPY.starterNoCode)}: ${data.LINKS.noCodeIssues}`);
+      console.log(`  ${txt(data.COPY.discussions)}: ${data.LINKS.discussions}`);
+      console.log(`  ${txt(data.COPY.roadmapTitle)}: ${data.docUrl('roadmap', lang)}`);
+      console.log(`  ${txt(data.COPY.guide)}: ${data.docUrl('contributing', lang)}`);
+      console.log(`  ${txt(data.COPY.website)}: ${data.siteCommunityUrl(lang)}`);
+      console.log(`\n${txt(data.COPY.safety)}`);
+      break;
+    }
     case 'workshop': {
       const fs = await import('node:fs');
       const path = await import('node:path');

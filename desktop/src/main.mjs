@@ -173,6 +173,12 @@ function showDashboard() {
   mainWindow.focus();
 }
 
+// Opens the dashboard on its Community tab (ways to contribute, roadmap, contributors).
+function showCommunity() {
+  showDashboard();
+  mainWindow?.webContents?.executeJavaScript?.("location.hash = '#tab=community'").catch?.(() => {});
+}
+
 app.on('second-instance', () => {
   showDashboard();
 });
@@ -414,6 +420,7 @@ async function main() {
         showDashboard();
       },
       onRescan: rescanAdapters,
+      onOpenCommunity: showCommunity,
       onTogglePet: (enabled) => {
         saveConfig({ desktopPet: Boolean(enabled) });
         if (!isSmokeTest) petCtrl?.sync();

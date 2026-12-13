@@ -1,0 +1,41 @@
+name: Community
+
+on:
+  issues:
+    types: [opened]
+  pull_request_target:
+    types: [opened]
+
+permissions:
+  issues: write
+  pull-requests: write
+
+jobs:
+  welcome:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/github-script@v7
+        env:
+          ISSUE_MESSAGE: |
+            Thanks for your first issue! A maintainer will triage it soon. Want to do more? Look at [starter tasks](https://github.com/DomingoUnizar/FuckPilot/issues?q=is%3Aissue%20is%3Aopen%20label%3A%22good%20first%20issue%22) or join [Discussions](https://github.com/DomingoUnizar/FuckPilot/discussions).
+            感谢你的第一个 Issue！维护者会尽快处理。想继续参与？看看[新手任务](https://github.com/DomingoUnizar/FuckPilot/issues?q=is%3Aissue%20is%3Aopen%20label%3A%22good%20first%20issue%22)或来[讨论区](https://github.com/DomingoUnizar/FuckPilot/discussions)。
+            ¡Gracias por tu primera incidencia! La revisaremos pronto. ¿Quieres más? Mira las [tareas para empezar](https://github.com/DomingoUnizar/FuckPilot/issues?q=is%3Aissue%20is%3Aopen%20label%3A%22good%20first%20issue%22) o únete al [foro](https://github.com/DomingoUnizar/FuckPilot/discussions).
+          PR_MESSAGE: |
+            Thanks for your first pull request! Please fill in the template and see the [contributing guide](https://github.com/DomingoUnizar/FuckPilot/blob/main/CONTRIBUTING.md). Once merged you will be added to [CONTRIBUTORS.md](https://github.com/DomingoUnizar/FuckPilot/blob/main/CONTRIBUTORS.md).
+            感谢你的第一个 PR！请按模板填写，并参阅[贡献指南](https://github.com/DomingoUnizar/FuckPilot/blob/main/CONTRIBUTING.zh-CN.md)。合并后你会被加入贡献者名单。
+            ¡Gracias por tu primer PR! Rellena la plantilla y consulta la [guía](https://github.com/DomingoUnizar/FuckPilot/blob/main/CONTRIBUTING.es.md). Al fusionarlo te añadiremos a la lista de colaboradores.
+        with:
+          script: |
+            const isPr = !!context.payload.pull_request;
+            const item = context.payload.pull_request || context.payload.issue;
+            const author = item.user.login;
+            if (item.user.type === 'Bot') return;
+            if (['OWNER', 'MEMBER', 'COLLABORATOR'].includes(item.author_association)) return;
+            const q = `repo:${context.repo.owner}/${context.repo.repo} author:${author} ${isPr ? 'is:pr' : 'is:issue'}`;
+            const { data } = await github.rest.search.issuesAndPullRequests({ q, per_page: 2 });
+            if (data.total_count > 1) return;
+            await github.rest.issues.createComment({
+              ...context.repo,
+              issue_number: item.number,
+              body: isPr ? process.env.PR_MESSAGE : process.env.ISSUE_MESSAGE,
+            });

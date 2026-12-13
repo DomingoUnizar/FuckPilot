@@ -1,6 +1,7 @@
-name: Adapter evidence · 适配验证
-description: Share a real host run, a partial result or a reproducible integration gap.
-title: "[Adapter] "
+name: Compatibility & adapter evidence · 兼容性测试 · Compatibilidad
+description: Share a real run on your OS, agent or model, a partial result or an integration gap. No code needed.
+title: "[Compat] "
+labels: ["compatibility", "needs-triage"]
 body:
   - type: markdown
     attributes:

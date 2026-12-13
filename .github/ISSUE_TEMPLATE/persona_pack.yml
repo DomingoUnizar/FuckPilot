@@ -1,0 +1,46 @@
+name: Persona pack · 人格包投稿 · Personaje
+description: Submit a persona you made in the dashboard workshop. No code needed. · 投稿你在工坊里做的人格，无需编程。 · Envía un personaje creado en el taller. Sin código.
+title: "[Persona] "
+labels: ["persona-pack", "no-code", "needs-triage"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Dashboard → Voice & Workshop → create a persona → Export share code. · 驾驶舱 → 嘴替与工坊 → 新建人格 → 导出分享码。 · Panel → Voz y taller → crear personaje → Exportar código.
+        Roast the AI, never real people or groups. · 只骂 AI，不针对真实人物或群体。 · Critica a la IA, nunca a personas o colectivos.
+  - type: input
+    id: name
+    attributes:
+      label: Persona name · 人格名称 · Nombre
+    validations:
+      required: true
+  - type: dropdown
+    id: language
+    attributes:
+      label: Roast language · 代骂语言 · Idioma
+      options: [中文, English, Español, Other · 其他 · Otro]
+    validations:
+      required: true
+  - type: textarea
+    id: code
+    attributes:
+      label: Share code · 分享码 · Código
+      render: text
+    validations:
+      required: true
+  - type: textarea
+    id: samples
+    attributes:
+      label: Two sample roasts · 两条示例 · Dos ejemplos
+      description: Paste real previews from the dashboard. · 粘贴驾驶舱里的真实预览。 · Pega vistas previas reales del panel.
+    validations:
+      required: true
+  - type: checkboxes
+    id: rules
+    attributes:
+      label: Checks · 确认 · Comprobaciones
+      options:
+        - label: It targets AI agents only and follows the code of conduct. · 只针对智能体并遵守行为准则。 · Solo apunta a agentes y cumple el código de conducta.
+          required: true
+        - label: I agree to publish it under the MIT License. · 同意以 MIT 许可发布。 · Acepto publicarlo bajo la licencia MIT.
+          required: true

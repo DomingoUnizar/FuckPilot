@@ -1,0 +1,12 @@
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Check the public roadmap first. Upvote ideas you want. · 请先看公开路线图，为想要的点子投票。 · Revisa la hoja de ruta y vota las ideas que quieras.
+  - type: textarea
+    id: idea
+    attributes:
+      label: Idea · 点子 · Idea
+      description: What problem does it solve, and for whom? · 解决什么问题、为谁解决？ · ¿Qué problema resuelve y para quién?
+    validations:
+      required: true

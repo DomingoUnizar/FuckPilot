@@ -9,6 +9,7 @@ const FALLBACK_MESSAGES = {
   pillPaused: 'Paused',
   latestRoast: 'Latest roast',
   openDashboard: 'Open FuckPilot',
+  joinCommunity: 'Join the community: translate, test, share personas',
   shortcutHint: 'Alt+Shift+F: roast the AI in this tab right now. Roasts AI only, never humans.',
 };
 
@@ -23,6 +24,14 @@ function msg(key) {
 try {
   const uiLang = chrome?.i18n?.getUILanguage?.();
   if (uiLang) document.documentElement.lang = uiLang;
+} catch {}
+
+// Community page in the browser's UI language (zh → /zh, es → /es, otherwise English).
+try {
+  const ui = String(chrome?.i18n?.getUILanguage?.() || '').toLowerCase();
+  const prefix = ui.startsWith('zh') ? '/zh' : ui.startsWith('es') ? '/es' : '';
+  const link = document.getElementById('community');
+  if (link) link.href = `https://fuckpilot.todomingo.company${prefix}/community/`;
 } catch {}
 
 for (const el of document.querySelectorAll('[data-i18n]')) {

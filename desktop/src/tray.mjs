@@ -31,6 +31,7 @@ export async function createTray({
   onToggleAutostart,
   onCheckUpdate,
   onRescan,
+  onOpenCommunity,
   onTogglePet,
   onTogglePetClickThrough,
   onResetPetPosition,
@@ -156,6 +157,7 @@ export async function createTray({
       },
       { label: updateLabel, click: () => onCheckUpdate?.() },
       { label: t('tray.rescan'), click: () => onRescan?.() },
+      { label: t('tray.community'), click: () => onOpenCommunity?.() },
       { type: 'separator' },
       { label: t('tray.quit'), click: () => onQuit?.() },
     ]);

@@ -1,0 +1,60 @@
+name: Translation · 翻译 · Traducción
+description: Fix awkward wording or propose a new language or regional slang. No code needed. · 改翻译或提议新语言，无需编程。 · Corrige textos o propone un idioma. Sin código.
+title: "[i18n] "
+labels: ["translation", "no-code", "needs-triage"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks! A screenshot or the copied text is enough. · 谢谢！截图或复制原文就够了。 · ¡Gracias! Basta con una captura o el texto copiado.
+        Prefer editing files yourself? See the contributing guide. · 想直接改文件？请看贡献指南。 · ¿Prefieres editar los archivos? Mira la guía.
+  - type: dropdown
+    id: language
+    attributes:
+      label: Language · 语言 · Idioma
+      options:
+        - 简体中文 (zh)
+        - English (en)
+        - Español – España (es-ES)
+        - Español – Latinoamérica (es-419)
+        - New language · 新语言 · Idioma nuevo
+    validations:
+      required: true
+  - type: dropdown
+    id: where
+    attributes:
+      label: Where · 位置 · Dónde
+      options:
+        - Dashboard / desktop app · 驾驶舱 / 桌面应用 · Panel / app de escritorio
+        - Roasts and personas · 代骂与人格 · Broncas y personajes
+        - Browser extension · 浏览器扩展 · Extensión
+        - CLI / installer · 命令行 / 安装器 · CLI / instalador
+        - Website · 官网 · Web
+        - Docs / README · 文档 · Documentación
+      multiple: true
+    validations:
+      required: true
+  - type: textarea
+    id: original
+    attributes:
+      label: Current text · 现在的文字 · Texto actual
+      description: Paste it or attach a screenshot. · 粘贴原文或附截图。 · Pégalo o adjunta una captura.
+    validations:
+      required: true
+  - type: textarea
+    id: suggestion
+    attributes:
+      label: Your suggestion · 你的建议 · Tu propuesta
+      description: For a new language, tell us which one and whether you can help maintain it. · 新语言请说明是哪种，以及能否协助维护。 · Para un idioma nuevo, indica cuál y si puedes ayudar a mantenerlo.
+    validations:
+      required: true
+  - type: textarea
+    id: why
+    attributes:
+      label: Why (optional) · 原因（可选） · Motivo (opcional)
+  - type: checkboxes
+    id: credit
+    attributes:
+      label: Credit · 署名 · Reconocimiento
+      options:
+        - label: Add me to the contributors list when accepted. · 被采纳后把我加入贡献者名单。 · Añádeme a la lista de colaboradores si se acepta.

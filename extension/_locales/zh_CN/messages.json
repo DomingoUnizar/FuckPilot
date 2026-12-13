@@ -12,5 +12,6 @@
   "pillPaused": { "message": "已暂停" },
   "latestRoast": { "message": "最新代骂" },
   "openDashboard": { "message": "打开 FuckPilot" },
+  "joinCommunity": { "message": "参与社区：翻译、测试、分享人格" },
   "shortcutHint": { "message": "Alt+Shift+F：立刻代骂当前标签页里的 AI。只骂 AI，不骂人。" }
 }

@@ -11,7 +11,7 @@
   <a href="https://github.com/DomingoUnizar/FuckPilot/releases"><img src="https://img.shields.io/github/v/release/DomingoUnizar/FuckPilot?include_prereleases" alt="Release"></a>
 </p>
 
-<p align="center"><b>Source v1.2.1</b> · <a href="docs/releases/v1.2.0.md">v1.2.0 release notes</a> · <a href="docs/ACCEPTANCE.md">Verification and known limits</a> · <a href="docs/ROADMAP.md">Later-version roadmap</a>.</p>
+<p align="center"><b>Source v1.2.1</b> · <a href="docs/releases/v1.2.0.md">v1.2.0 release notes</a> · <a href="docs/ACCEPTANCE.md">Verification and known limits</a> · <a href="docs/ROADMAP.md">Public roadmap</a> · <a href="https://fuckpilot.todomingo.company/community/">Community</a>.</p>
 
 <p align="center">
   <img src="docs/hero.gif" width="880" alt="A real Claude Code run: it says all tests pass without running one; FuckPilot stamps it Fake done and sends a full, filthy roast by itself; the agent argues and gets chased; then it runs npm test and fixes the code">
@@ -240,9 +240,21 @@ Last full acceptance run: [docs/ACCEPTANCE.md](docs/ACCEPTANCE.md). No runtime d
 
 **Why DeepSeek V4.1 Flash?** Fast enough to sit inside a hook, cheap enough to judge every turn, and fluent at swearing in a dozen languages.
 
-## Contributing
+## Community and contributing
 
-See [CONTRIBUTING.md](CONTRIBUTING.md). Issues and PRs are welcome.
+You don't need to code to help. Pick what suits you:
+
+| | |
+|---|---|
+| 🌍 **Translate** | Fix awkward wording or add a language: [translation form](https://github.com/DomingoUnizar/FuckPilot/issues/new?template=translation.yml) |
+| 🔥 **Persona workshop** | Share a persona from the dashboard: [persona form](https://github.com/DomingoUnizar/FuckPilot/issues/new?template=persona_pack.yml) |
+| 💬 **Hall of Shame** | Post redacted moments in [Discussions › Show and tell](https://github.com/DomingoUnizar/FuckPilot/discussions/categories/show-and-tell) |
+| 🐛 **Report a bug** | [Bug form](https://github.com/DomingoUnizar/FuckPilot/issues/new?template=bug_report.yml) · 🧪 test your OS and agents with the [compatibility form](https://github.com/DomingoUnizar/FuckPilot/issues/new?template=adapter_evidence.yml) |
+| 💻 **Develop** | Start with [good first issues](https://github.com/DomingoUnizar/FuckPilot/issues?q=is%3Aissue%20is%3Aopen%20label%3A%22good%20first%20issue%22) or [no-code tasks](https://github.com/DomingoUnizar/FuckPilot/issues?q=is%3Aissue%20is%3Aopen%20label%3A%22no-code%22) |
+
+Start at the [community page](https://fuckpilot.todomingo.company/community/), the **Community** tab in the dashboard, or `fuckpilot community`. Read the [contributing guide](CONTRIBUTING.md), [code of conduct](CODE_OF_CONDUCT.md) and [public roadmap](docs/ROADMAP.md). Every accepted contribution is credited in [CONTRIBUTORS.md](CONTRIBUTORS.md).
+
+FuckPilot stays MIT-licensed; optional paid services may come later alongside the free core, never as a paywall on today's features. See [open source and commercial](docs/community/open-source-and-commercial.md).
 
 ## License
 

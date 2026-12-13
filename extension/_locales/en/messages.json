@@ -12,5 +12,6 @@
   "pillPaused": { "message": "Paused" },
   "latestRoast": { "message": "Latest roast" },
   "openDashboard": { "message": "Open FuckPilot" },
+  "joinCommunity": { "message": "Join the community: translate, test, share personas" },
   "shortcutHint": { "message": "Alt+Shift+F: roast the AI in this tab right now. Roasts AI only, never humans." }
 }

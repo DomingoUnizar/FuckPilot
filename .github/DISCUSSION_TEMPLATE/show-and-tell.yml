@@ -1,0 +1,20 @@
+title: "[Hall of Shame] "
+labels: []
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Share what your AI agent did. Export a redacted card from Dashboard → Moments & Stats. · 晒出你的 AI 又干了什么。请在驾驶舱「名场面与战绩」导出脱敏卡片。 · Cuenta qué hizo tu agente. Exporta una tarjeta anonimizada desde Panel → Momentos.
+        Remove keys, paths and private code. Roast the AI, never people. · 删除 Key、路径和私有代码；只骂 AI，不骂人。 · Quita claves, rutas y código privado; critica a la IA, nunca a personas.
+  - type: input
+    id: agent
+    attributes:
+      label: Agent · 智能体 · Agente
+      placeholder: Claude Code, Codex, Cursor, Gemini CLI…
+  - type: textarea
+    id: moment
+    attributes:
+      label: What happened · 发生了什么 · Qué pasó
+      description: Paste the card text or attach the image. · 粘贴卡片文字或图片。 · Pega el texto o la imagen.
+    validations:
+      required: true

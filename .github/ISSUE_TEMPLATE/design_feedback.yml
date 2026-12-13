@@ -1,0 +1,29 @@
+name: UI design · 界面设计 · Diseño
+description: Point out confusing or crowded screens, or propose a visual improvement. No code needed. · 界面难用或拥挤？提出改进。 · Pantallas confusas o mejoras visuales.
+title: "[Design] "
+labels: ["design", "no-code", "needs-triage"]
+body:
+  - type: dropdown
+    id: where
+    attributes:
+      label: Where · 位置 · Dónde
+      options:
+        - Dashboard / desktop app · 驾驶舱 / 桌面应用 · Panel / app
+        - Desktop pet · 桌面宠物 · Mascota
+        - Browser extension · 浏览器扩展 · Extensión
+        - Website · 官网 · Web
+      multiple: true
+    validations:
+      required: true
+  - type: textarea
+    id: problem
+    attributes:
+      label: What is hard to use? · 哪里不好用？ · ¿Qué cuesta usar?
+      description: Attach a screenshot with private data removed. Include window size, theme and language. · 附脱敏截图，写明窗口大小、主题和语言。 · Adjunta una captura sin datos privados e indica tamaño, tema e idioma.
+    validations:
+      required: true
+  - type: textarea
+    id: idea
+    attributes:
+      label: Your idea · 你的方案 · Tu idea
+      description: Words, sketches or mockups are all fine. Keep the black, white and red flame style. · 文字、草图或设计稿均可，保持黑白红火焰风格。 · Texto, bocetos o maquetas; mantén el estilo negro, blanco y rojo.
