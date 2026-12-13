@@ -1,4 +1,5 @@
 import { createT } from './index.mjs';
+import { CONTROL_CATALOG } from './control.mjs';
 
 const zh = {
   crimeLangCode: 'zh-CN',
@@ -189,7 +190,7 @@ const zh = {
   helpText: `FuckPilot — 自动化一切，包括你的愤怒。
 你负责提需求，智能体负责干活，FuckPilot 负责骂智能体。
 
-  fuckpilot install            接管本机所有 AI 智能体并启动
+  fuckpilot install            列出本机 AI 智能体，选好再接管并启动（--yes 全部接管）
   fuckpilot key [sk-…]         设置 DeepSeek API Key
   fuckpilot status | doctor    看状态 / 体检
   fuckpilot open               打开驾驶舱
@@ -202,7 +203,7 @@ const zh = {
   fuckpilot mode [mode]        审查方式：every_turn | smart | suspicious
   fuckpilot sent               看最近一次发给模型的内容
   fuckpilot extension          打开浏览器扩展页和扩展文件夹
-  fuckpilot on | off           开骂 / 暂停
+  fuckpilot on | off           开骂 / 暂停（--agent <id> 或 --session <id> 只管一个）
   fuckpilot anger [on|off|reset|status]  渐进愤怒值开关、清零与状态
   fuckpilot stubborn [on|off|status]     嘴硬识别开关与命中统计
   fuckpilot voice [status|import <file>|scan|clear|evolve|preview]  个人嘴替学习、进化与预览
@@ -438,7 +439,7 @@ const en = {
   helpText: `FuckPilot — Automate everything. Even your rage.
 You make the requests. The agent does the work. FuckPilot does the yelling.
 
-  fuckpilot install            wire every AI agent on this machine and start
+  fuckpilot install            list the AI agents on this machine, wire the ones you pick, start (--yes: all)
   fuckpilot key [sk-…]         set the DeepSeek API key
   fuckpilot status | doctor    state / health check
   fuckpilot open               open the dashboard
@@ -451,7 +452,7 @@ You make the requests. The agent does the work. FuckPilot does the yelling.
   fuckpilot mode [mode]        judge mode: every_turn | smart | suspicious
   fuckpilot sent               the last model request
   fuckpilot extension          open the browser's extensions page and the extension folder
-  fuckpilot on | off           roast / pause
+  fuckpilot on | off           roast / pause (--agent <id> or --session <id> for just one)
   fuckpilot anger [on|off|reset|status]  progressive anger mode, reset and status
   fuckpilot stubborn [on|off|status]     stubbornness detector toggle and hit stats
   fuckpilot voice [status|import <file>|scan|clear|evolve|preview]  personal voice profile, evolution and preview
@@ -687,7 +688,7 @@ const es = {
   helpText: `FuckPilot — Automatiza todo. Incluso tu rabia.
 Tú pides. El agente trabaja. FuckPilot se encarga de echar la bronca.
 
-  fuckpilot install            conecta todos los agentes de IA de este equipo y arranca
+  fuckpilot install            lista los agentes de IA de este equipo, conecta los que elijas y arranca (--yes: todos)
   fuckpilot key [sk-…]         configura la clave de API (API key) de DeepSeek
   fuckpilot status | doctor    estado / diagnóstico del sistema
   fuckpilot open               abre el panel
@@ -700,7 +701,7 @@ Tú pides. El agente trabaja. FuckPilot se encarga de echar la bronca.
   fuckpilot mode [mode]        modo de juez: every_turn | smart | suspicious
   fuckpilot sent               texto de la última petición al modelo
   fuckpilot extension          abre la página de extensiones y la carpeta de la extensión
-  fuckpilot on | off           activar / pausar
+  fuckpilot on | off           activar / pausar (--agent <id> o --session <id> para uno solo)
   fuckpilot anger [on|off|reset|status]  modo de ira progresiva, reinicio y estado
   fuckpilot stubborn [on|off|status]     detector de excusas y estadísticas
   fuckpilot voice [status|import <file>|scan|clear|evolve|preview]  perfil de voz personal, evolución y vista previa
@@ -814,7 +815,7 @@ const es419 = {
   helpText: `FuckPilot — Automatiza todo. Incluso tu rabia.
 Tú pides. El agente trabaja. FuckPilot los putea por ti.
 
-  fuckpilot install            conecta todos los agentes de IA de este equipo y arranca
+  fuckpilot install            lista los agentes de IA de este equipo, conecta los que elijas y arranca (--yes: todos)
   fuckpilot key [sk-…]         configura la clave de API (API key) de DeepSeek
   fuckpilot status | doctor    estado / diagnóstico del sistema
   fuckpilot open               abre el panel
@@ -827,7 +828,7 @@ Tú pides. El agente trabaja. FuckPilot los putea por ti.
   fuckpilot mode [mode]        modo de juez: every_turn | smart | suspicious
   fuckpilot sent               texto de la última petición al modelo
   fuckpilot extension          abre la página de extensiones y la carpeta de la extensión
-  fuckpilot on | off           activar / pausar
+  fuckpilot on | off           activar / pausar (--agent <id> o --session <id> para uno solo)
   fuckpilot anger [on|off|reset|status]  modo de ira progresiva, reinicio y estado
   fuckpilot stubborn [on|off|status]     detector de excusas y estadísticas
   fuckpilot voice [status|import <file>|scan|clear|evolve|preview]  perfil de voz personal, evolución y vista previa
@@ -847,9 +848,9 @@ Tú pides. El agente trabaja. FuckPilot los putea por ti.
 };
 
 export const CLI_CATALOG = {
-  zh,
-  en,
-  es,
+  zh: { ...zh, ...CONTROL_CATALOG.zh },
+  en: { ...en, ...CONTROL_CATALOG.en },
+  es: { ...es, ...CONTROL_CATALOG.es },
   'es-ES': esES,
   'es-419': es419,
 };

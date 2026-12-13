@@ -4,6 +4,10 @@ All notable changes to FuckPilot are documented in this file.
 
 ## Unreleased
 
+- Say who is talking: the first roast FuckPilot delivers in each agent adds one line, in zh/en/es, naming FuckPilot and the three ways to stop it. Claude Code, Codex and Gemini CLI show it in the user-only status line, so the roasted agent never reads it. Cursor and Antigravity get it at the end of that roast. Later roasts carry no footer.
+- Stop it from the chat: typing `fuckpilot shut up`, `fuckpilot 闭嘴`, `fuckpilot cállate` or `/fp off` as a whole prompt pauses roasting. An optional `session` or `agent` word narrows the pause; with no word it is global. `/fp on` resumes. Only the user's own prompt counts, never the agent's output, FuckPilot's own roasts or hook-started continuations. Claude Code and Codex drop the command before the model sees it.
+- Pause one agent or one session from the CLI with `fuckpilot off --agent <id>` and `fuckpilot off --session <id>`, and resume with `on`. `fuckpilot status` marks paused agents and sessions and prints how to pause or resume.
+- `fuckpilot install` lists the agents it found and wires only the ones you pick: Enter picks all, `n` none, or give numbers or names. Without a TTY, or with `--yes` or `--adapters`, it keeps the old behaviour. Afterwards it reports what was wired and how to pause or uninstall.
 - Judge facts first ([zh/en/es note](docs/judging-facts-first.md)). A ledger computed from the tool events comes before any verdict. Every problem must cite event numbers or the agent's own words, and roasts carry an intervention level (notice, check, rework). Rework needs a concrete defect or false claim in the record. Relays, answers, plans and replies to a roast with nothing open are not judged and cost no model call. Invented counts, invented "again" claims, over-strong demands and any demand to change tests are rewritten or cut. Records keep `level`, `findings`, `dropped` and a `facts` summary.
 - Fix the "going in circles" count: reads of different files after `cd <folder> &&` no longer count as rereading one file.
 
