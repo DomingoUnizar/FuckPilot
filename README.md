@@ -11,7 +11,7 @@
   <a href="https://github.com/DomingoUnizar/FuckPilot/releases"><img src="https://img.shields.io/github/v/release/DomingoUnizar/FuckPilot?include_prereleases" alt="Release"></a>
 </p>
 
-<p align="center"><b>Source v1.2.1</b> · <a href="docs/releases/v1.2.0.md">v1.2.0 release notes</a> · <a href="docs/ACCEPTANCE.md">Verification and known limits</a> · <a href="docs/ROADMAP.md">Public roadmap</a> · <a href="https://fuckpilot.todomingo.company/community/">Community</a>.</p>
+<p align="center"><b>Source v1.2.1</b> · <a href="https://fuckpilot.todomingo.company/">Website</a> · <a href="docs/releases/v1.2.0.md">v1.2.0 release notes</a> · <a href="docs/ACCEPTANCE.md">Verification and known limits</a> · <a href="docs/ROADMAP.md">Public roadmap</a> · <a href="https://fuckpilot.todomingo.company/community/">Community</a>.</p>
 
 <p align="center">
   <img src="docs/hero.gif" width="880" alt="A real Claude Code run: it says all tests pass without running one; FuckPilot stamps it Fake done and sends a full, filthy roast by itself; the agent argues and gets chased; then it runs npm test and fixes the code">

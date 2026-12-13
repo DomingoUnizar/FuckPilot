@@ -11,7 +11,7 @@
   <a href="https://github.com/DomingoUnizar/FuckPilot/releases"><img src="https://img.shields.io/github/v/release/DomingoUnizar/FuckPilot?include_prereleases" alt="Release"></a>
 </p>
 
-<p align="center"><b>Código fuente v1.2.1</b> · <a href="docs/releases/v1.2.0.es.md">Notas de la versión v1.2.0</a> · <a href="docs/ACCEPTANCE.md">Verificación y límites conocidos</a> · <a href="docs/ROADMAP.es.md">Hoja de ruta</a> · <a href="https://fuckpilot.todomingo.company/es/community/">Comunidad</a> · <a href="docs/es/instalacion.md">Guía de instalación</a>.</p>
+<p align="center"><b>Código fuente v1.2.1</b> · <a href="https://fuckpilot.todomingo.company/es/">Sitio web</a> · <a href="docs/releases/v1.2.0.es.md">Notas de la versión v1.2.0</a> · <a href="docs/ACCEPTANCE.md">Verificación y límites conocidos</a> · <a href="docs/ROADMAP.es.md">Hoja de ruta</a> · <a href="https://fuckpilot.todomingo.company/es/community/">Comunidad</a> · <a href="docs/es/instalacion.md">Guía de instalación</a>.</p>
 
 <p align="center">
   <img src="docs/hero.gif" width="880" alt="Ejecución real de Claude Code: dice que todos los tests pasan sin ejecutar ninguno; FuckPilot lo marca como Falso listo y envía la bronca por su cuenta; el agente discute y recibe otra; luego ejecuta npm test y corrige el código">

@@ -15,7 +15,7 @@
   <a href="https://github.com/DomingoUnizar/FuckPilot/releases"><img src="https://img.shields.io/github/v/release/DomingoUnizar/FuckPilot?include_prereleases" alt="Release"></a>
 </p>
 
-<p align="center"><b>源码 v1.2.1</b> · <a href="docs/releases/v1.2.0.zh-CN.md">v1.2.0 发布说明</a> · <a href="docs/ACCEPTANCE.md">验证范围与已知限制</a> · <a href="docs/ROADMAP.zh-CN.md">公开路线图</a> · <a href="https://fuckpilot.todomingo.company/zh/community/">社区</a>。</p>
+<p align="center"><b>源码 v1.2.1</b> · <a href="https://fuckpilot.todomingo.company/zh/">官网</a> · <a href="docs/releases/v1.2.0.zh-CN.md">v1.2.0 发布说明</a> · <a href="docs/ACCEPTANCE.md">验证范围与已知限制</a> · <a href="docs/ROADMAP.zh-CN.md">公开路线图</a> · <a href="https://fuckpilot.todomingo.company/zh/community/">社区</a>。</p>
 
 <p align="center">
   <img src="docs/hero.zh-CN.gif" width="880" alt="真实 Claude Code 运行：它一个测试没跑就说全过，FuckPilot 盖章「虚假完成」，自己把完整的脏话骂过去；它狡辩，被追骂，最后跑了 npm test 把代码修好">
