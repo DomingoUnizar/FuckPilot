@@ -119,13 +119,16 @@ function uiLocale(lang) {
 }
 
 /** The confirmation shown after an in-chat stop/resume. */
-export function muteMessage({ action, scope, adapterId, lang }) {
+export function muteMessage({ action, scope, adapterId, sessionKey, lang }) {
   const t = createCliT(uiLocale(lang));
   const agent = ADAPTER_NAMES[adapterId] || adapterId || '';
   const where = scope === 'session' ? t('muteScopeSession') : scope === 'agent' ? agent : t('muteScopeGlobal');
   if (action === 'off') {
-    const resume = scope === 'global' ? 'fuckpilot on' : scope === 'agent' ? `fuckpilot on --agent ${adapterId}` : 'fuckpilot on --session <id>';
-    return t('muteDone', { scope: where, resume });
+    // the in-chat resume must name the same scope: a bare "/fp on" only flips the global switch
+    const sessionId = String(sessionKey || '').split(':').slice(1).join(':') || '<id>';
+    const resume = scope === 'global' ? 'fuckpilot on' : scope === 'agent' ? `fuckpilot on --agent ${adapterId}` : `fuckpilot on --session ${sessionId}`;
+    const chat = scope === 'global' ? '/fp on' : `/fp on ${scope}`;
+    return t('muteDone', { scope: where, resume, chat });
   }
   const stillOff = scope !== 'global' && loadConfig().enabled === false;
   return t('unmuteDone', { scope: where }) + (stillOff ? t('unmuteStillGlobal') : '');

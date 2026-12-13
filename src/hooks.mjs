@@ -68,7 +68,7 @@ function introduce(adapter, lang, text, status) {
 function controlReply(adapter, evt, sessionKey, control, log) {
   setMute({ ...control, adapterId: adapter.id, sessionKey });
   log(`user ${control.action} (${control.scope}) from chat`);
-  const message = muteMessage({ ...control, adapterId: adapter.id, lang: control.lang });
+  const message = muteMessage({ ...control, adapterId: adapter.id, sessionKey, lang: control.lang });
   // Claude Code and Codex drop a blocked prompt before the model sees it and show the reason to the user
   if (adapter.id === 'claude-code' || adapter.id === 'codex') return JSON.stringify({ decision: 'block', reason: message });
   if (adapter.id === 'cursor') return JSON.stringify({ continue: false, user_message: message });

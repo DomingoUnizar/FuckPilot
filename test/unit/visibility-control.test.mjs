@@ -118,14 +118,14 @@ test('in-chat "fuckpilot shut up" pauses everything; the prompt never reaches th
 
 test('in-chat session and agent scopes only silence what they name', async () => {
   let out = JSON.parse((await hook('claude-code', prompt('scoped-a', 'fuckpilot 闭嘴 本会话'))).out);
-  assert.match(out.reason, /已对本会话暂停/);
+  assert.match(out.reason, /已对本会话暂停.*「\/fp on session」.*fuckpilot on --session scoped-a/);
   assert.equal(readState().sessions['claude-code:scoped-a'].muted, true);
   assert.equal((await hook('claude-code', stop('scoped-a'))).out, '');
   ds.push(ROAST);
   assert.equal(JSON.parse((await hook('claude-code', stop('scoped-b'))).out).decision, 'block');
 
   out = JSON.parse((await hook('codex', { ...prompt('cx-1', 'fuckpilot cállate agente'), turn_id: 't1' })).out);
-  assert.match(out.reason, /Codex/);
+  assert.match(out.reason, /Codex.*"\/fp on agent".*fuckpilot on --agent codex/);
   assert.equal(loadConfig().adapters.codex, false);
   assert.equal((await hook('codex', { ...stop('cx-1'), turn_id: 't2' })).out, '{}');
   await hook('codex', { ...prompt('cx-1', '/fp on agent'), turn_id: 't3' });
