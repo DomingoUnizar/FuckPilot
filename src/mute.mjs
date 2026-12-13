@@ -12,6 +12,7 @@ import { FP_MARK } from './transcripts.mjs';
 import { ADAPTER_NAMES } from './catalog.mjs';
 import { normalizeUiLocale, resolveUiLocale } from './i18n/index.mjs';
 import { createCliT } from './i18n/cli.mjs';
+import { cancelQueued } from './queue-cancel.mjs';
 
 export const SCOPES = ['session', 'agent', 'global'];
 
@@ -82,6 +83,8 @@ export function setMute({ action, scope, adapterId, sessionKey }) {
         delete s.mutedAt;
       }
     });
+    // roasts waiting for this session never go out, not even after a resume
+    if (off) cancelQueued((key) => key === sessionKey);
   } else {
     throw new Error(`unknown scope: ${scope}`);
   }
@@ -90,6 +93,13 @@ export function setMute({ action, scope, adapterId, sessionKey }) {
 
 export function sessionMuted(state, sessionKey) {
   return !!state?.sessions?.[sessionKey]?.muted;
+}
+
+/** The pause that covers a session, widest first: 'global', 'agent', 'session', or null. */
+export function pausedScope(cfg, state, sessionKey) {
+  if (cfg?.enabled === false) return 'global';
+  if (cfg?.adapters?.[String(sessionKey).split(':')[0]] === false) return 'agent';
+  return sessionMuted(state, sessionKey) ? 'session' : null;
 }
 
 /** Find a session key from a raw id or a full `<adapter>:<id>` key. */

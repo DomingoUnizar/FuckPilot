@@ -41,6 +41,7 @@ import {
 } from './js/cards.js';
 import { renderProviderSetup } from './js/providers.js';
 import { renderCommunity, bindCommunity } from './js/community.js';
+import { renderPauses, bindPauses, partialPauses } from './js/pauses.js';
 
 const tokenMeta = document.querySelector('meta[name="fp-token"]');
 const TOKEN = tokenMeta && !tokenMeta.content.startsWith('__') ? tokenMeta.content : '';
@@ -290,12 +291,18 @@ function renderTopbar() {
       statusEl.className = 'pill top-pill warn';
       statusEl.textContent = t(state.key?.required === false ? 'providerModelRequired' : 'noAmmo');
     } else if (state.config?.enabled) {
-      statusEl.className = 'pill top-pill on';
-      statusEl.textContent = t('listening');
+      const partial = partialPauses(state);
+      statusEl.className = 'pill top-pill top-toggle on';
+      statusEl.textContent = partial ? t('topPausedPartial', { text: t('listening'), n: partial }) : t('listening');
     } else {
-      statusEl.className = 'pill top-pill';
+      statusEl.className = 'pill top-pill top-toggle';
       statusEl.textContent = t('paused');
     }
+    // the pill is the global on/off switch
+    const toggleable = LIVE && !!state && (state.key?.configured ?? state.key?.present);
+    statusEl.disabled = !toggleable;
+    statusEl.setAttribute('aria-checked', String(!!state?.config?.enabled));
+    statusEl.title = toggleable ? t(state.config?.enabled ? 'topToggleOff' : 'topToggleOn') : '';
   }
 
   const angerEl = $('#top-anger');
@@ -383,6 +390,7 @@ function render(opts = {}) {
   renderEcosystem(ctx);
   renderDesktopApp(ctx);
   renderCommunity(ctx);
+  renderPauses(ctx);
   applyTabVisibility();
   $('#version').textContent = `v${store.state.version || ''}`;
   requestAnimationFrame(() => document.body.classList.add('ready'));
@@ -462,6 +470,8 @@ async function triggerQuickRoast() {
     } else if (r?.blocker) {
       toast(t('blocker_' + r.blocker.kind, { operation: r.blocker.operation }), 'info');
       await refresh();
+    } else if (r?.reason === 'paused') {
+      toast(t('quickRoastPaused'), 'info');
     } else if (r?.reason === 'no_active_session') {
       toast(t('quickRoastNoSession'), 'info');
     } else if (r?.reason === 'no_key') {
@@ -645,6 +655,8 @@ function bindControls() {
   });
 
   $('#master').addEventListener('click', () => store.state && save({ enabled: !store.state.config.enabled }));
+  $('#top-status').addEventListener('click', () => store.state && save({ enabled: !store.state.config.enabled }));
+  bindPauses(ctx);
   $('#fire').addEventListener('input', (e) => paintFire(ctx, Number(e.target.value)));
   $('#fire').addEventListener('change', (e) => { store.preview = null; save({ fireLevel: Number(e.target.value) }); });
   $('#setup').addEventListener('submit', submitKey);

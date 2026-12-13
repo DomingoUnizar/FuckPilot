@@ -7,6 +7,7 @@ import { sanitizeWebhooks } from './webhook.mjs';
 import { DEFAULT_PROVIDER, PROVIDER_CATALOG, PROVIDER_IDS, defaultProviderProfiles, isProviderId } from './providers.mjs';
 import { sanitizePricing } from './pricing.mjs';
 import { configuredProviderChain, normalizeProviderBaseUrl } from './model-client.mjs';
+import { pausesBetween, cancelForPauses } from './queue-cancel.mjs';
 
 export const DEFAULT_CONFIG = {
   configVersion: 2,
@@ -145,6 +146,8 @@ export function saveConfig(patch) {
     if (nextStored[k] !== undefined) persisted[k] = nextStored[k];
   }
   writeJSONAtomic(p.config, persisted);
+  // every pause (CLI, dashboard, tray, in-chat) passes here: drop roasts still waiting in its scope
+  cancelForPauses(pausesBetween(previous, full));
   return full;
 }
 

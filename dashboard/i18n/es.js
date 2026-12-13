@@ -503,5 +503,19 @@ export default {
   "ecoEsSlangMX": "México (MX)",
   "ecoEsSlangAR": "Argentina (AR)",
   "ecoEsSlangCO": "Colombia (CO)",
-  "ecoEsSlangCL": "Chile (CL)"
+  "ecoEsSlangCL": "Chile (CL)",
+  "quickRoastPaused": "Pausaste FuckPilot: una bronca manual no se salta tu pausa",
+  "topPausedPartial": "{text} · {n} en pausa",
+  "topToggleOff": "Haz clic para pausar la auto-bronca (cancela las broncas aún no entregadas)",
+  "topToggleOn": "Haz clic para reanudar la auto-bronca",
+  "pauseTitle": "Estado de pausa",
+  "pauseGlobal": "Global (todo)",
+  "pauseAgents": "Agentes",
+  "pauseSessions": "Sesiones recientes",
+  "pauseStateOn": "activo",
+  "pauseStateOff": "en pausa",
+  "pauseAction": "Pausar",
+  "resumeAction": "Reanudar",
+  "pauseNoSessions": "Todavía no hay sesiones",
+  "pauseCoveredByGlobal": "En pausa global: ningún agente ni sesión de abajo recibe broncas"
 };

@@ -1006,7 +1006,9 @@ async function main(cmd, args) {
       console.log(
         r.ok
           ? `🔥 ${r.delivery === 'sent' ? t('roastNowDelivered') : t('roastNowLoaded')} → ${r.target}\n\n${r.message}`
-          : '➖ ' + (r.guidance || r.reason)
+          : r.reason === 'paused'
+            ? t('roastNowPaused', { scope: t({ global: 'muteScopeGlobal', agent: 'muteScopeThisAgent', session: 'muteScopeSession' }[r.scope]) })
+            : '➖ ' + (r.guidance || r.reason)
       );
       break;
     }
