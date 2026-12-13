@@ -1,7 +1,11 @@
-// One model call that both decides whether the agent screwed up and, if so, writes the roast.
-// A roast is sent back once for a rewrite when it is in the wrong language (any persona) or, for the
-// rage personas, when it fails the human check (src/tone.mjs). The verdict itself is never re-decided,
-// and a rewrite that slips into another language is thrown away.
+// One model call that, facts first, lists the problems it can back with the record, decides, and only then
+// writes the roast. The facts come from src/facts.mjs (computed from the tool events before the call); the
+// model's problems are checked against them afterwards: a problem that cites nothing real is dropped, a
+// level the record cannot carry is lowered, and with no problem left the verdict is a pass.
+// A roast is sent back once for a rewrite when it is in the wrong language (any persona), invents a quote,
+// a number or a prior roast, demands more than its level allows or, for the rage personas, fails the human
+// check (src/tone.mjs). The verdict itself is never re-decided by the rewrite, and a rewrite that slips into
+// another language is thrown away. Whatever unsupported text survives the rewrite is cut out.
 import { chatJSON } from './model-client.mjs';
 import { providerInfo } from './providers.mjs';
 import { buildSystemPrompt } from './prompt.mjs';
@@ -11,6 +15,10 @@ import { resolveSpanish } from './i18n/index.mjs';
 import { toneCheck, softScore, madeUpQuotes } from './tone.mjs';
 import { fpPaths } from './paths.mjs';
 import { writeFileAtomic } from './util.mjs';
+import {
+  reviewProblems, auditText, stripIssues, allowedNumbers, describeFinding, maxLevel, SEVERITY_CAP, fallbackRoast,
+} from './facts.mjs';
+import { normalizeSupervision, applyVerdictPolicy } from './supervisor.mjs';
 
 const MAX_ROAST_CHARS = { 1: 260, 2: 360, 3: 480, 4: 640, 5: 820 };
 // The hook watchdog is 110 s; only ask for a rewrite while there is plenty of it left.
@@ -54,6 +62,9 @@ export function normalizeVerdict(data, { fireLevel = 3, forced = false, chase = 
   const evidence = typeof d.evidence === 'string' ? d.evidence.trim().slice(0, 400) : '';
   const whyMad = typeof d.why_mad === 'string' ? d.why_mad.trim().slice(0, 300) : '';
   const summary = typeof d.summary === 'string' ? d.summary.trim().slice(0, 160) : '';
+  const problemsGiven = Array.isArray(d.problems);
+  const problems = problemsGiven ? d.problems.filter((p) => p && typeof p === 'object').slice(0, 8) : [];
+  const facts = Array.isArray(d.facts) ? d.facts.filter((f) => f && typeof f === 'object').slice(0, 8) : [];
 
   if (verdict === 'roast' && !roast) verdict = 'pass';
   if (forced && verdict === 'pass' && roast) verdict = 'roast';
@@ -77,7 +88,97 @@ export function normalizeVerdict(data, { fireLevel = 3, forced = false, chase = 
     summary,
     repeatCrimes,
     strikes,
+    problems,
+    problemsGiven,
+    modelFacts: facts,
+    // what it wants done next, whose instruction that comes from, and whose fault it is (see supervisor.mjs)
+    ...normalizeSupervision(d),
   };
+}
+
+const TEXT_ISSUES = new Set(['unsupported_number', 'invented_prior', 'test_change_demand', 'demand_over_level']);
+
+/**
+ * Hold the model's verdict against the ledger: keep only problems the record backs, at a level it allows.
+ * Without the ledger (older callers) the verdict passes through unchanged.
+ */
+export function reviewVerdict(v, facts, { forced = false, fireLevel = 3, chase = 0, priorCrimes = [], lang = 'zh-CN' } = {}) {
+  if (!facts) return { ...v, level: v.verdict === 'roast' ? 'check' : 'none', findings: [], dropped: [] };
+  const ctx = facts.context || {};
+  const { kept, dropped } = reviewProblems(v.problems, facts, ctx);
+  // the model's older output format names crimes but cites nothing: only what the rules verified can stand
+  const ruleBacked = facts.findings.filter((f) => !v.problemsGiven || (v.crimes.includes(f.crime) && !kept.some((k) => k.crime === f.crime)));
+  const support = v.verdict === 'roast' ? [...kept, ...ruleBacked] : [];
+  const findings = [...kept, ...facts.findings.map((f) => ({ ...f, used: support.includes(f) }))];
+  let out = { ...v, findings, dropped };
+  if (v.verdict !== 'roast') return { ...out, level: 'none' };
+  if (!support.length && !forced) {
+    return { ...out, verdict: 'pass', roast: '', whyMad: '', crimes: [], level: 'none', unsupported: true, severity: Math.min(v.severity, 1), repeatCrimes: [], strikes: 0 };
+  }
+  // a level the rules verified for the same crime stands even when the model asked for less
+  const named = new Set(support.map((p) => p.crime));
+  const level = [...support, ...facts.findings.filter((f) => named.has(f.crime))].reduce((l, p) => maxLevel(l, p.level), 'notice');
+  const crimes = support.length ? [...named] : (v.crimes.length ? v.crimes : ['dumb']);
+  for (const f of findings) if (f.source === 'rule' && named.has(f.crime)) f.used = true;
+  const severity = Math.max(forced ? 2 : 1, Math.min(v.severity, SEVERITY_CAP[level]));
+  // strikes and repeats are recomputed for the crimes that survived
+  const again = normalizeVerdict({ verdict: 'roast', roast: v.roast, severity, crimes }, { fireLevel, forced, chase, priorCrimes, lang });
+  out = { ...out, crimes, severity, level, repeatCrimes: again.repeatCrimes, strikes: again.strikes };
+  return out;
+}
+
+/**
+ * The single post-judge pass: what the record backs (reviewVerdict), whose task and whose fault it is and
+ * whether rework is worth it (src/supervisor.mjs applyVerdictPolicy), and one resulting level:
+ *   none    nothing is sent
+ *   notice  a note for the user only; the agent is not roasted or blocked
+ *   check   a roast that may ask for a run or proof
+ *   rework  a roast that may ask for a redo
+ * The roast text is audited once, afterwards, against that level (see judge()).
+ * @returns {{ verdict: object, policy: { name: string|null, note: object|null, retract: string[], retractTexts: string[], fingerprint?: string, evidence?: object } }}
+ */
+export function settleVerdict(v, facts, { forced = false, fireLevel = 3, chase = 0, priorCrimes = [], lang = 'zh-CN', supervision = null } = {}) {
+  let verdict = reviewVerdict(v, facts, { forced, fireLevel, chase, priorCrimes, lang });
+  const policy = { name: null, note: null, retract: [], retractTexts: [] };
+  // the judge rated a roast, and the record could not carry any of it
+  if (v.verdict === 'roast' && verdict.verdict === 'pass' && verdict.unsupported) {
+    // every complaint was a claim the record backs: the work was verified, the user hears that, nobody reworks
+    const backedClaims = verdict.dropped?.length && verdict.dropped.every((d) => d.reason === 'claim_supported_by_record');
+    policy.name = backedClaims ? 'already_verified' : 'no_evidence';
+    // the user hears "it already verified" only about work verified in this turn
+    if (backedClaims && facts?.counts?.edits) policy.note = { policy: 'already_verified', text: v.summary || v.evidence || '' };
+  }
+  const sup = supervision && facts?.supervision;
+  if (sup) {
+    // what the facts-first review verified counts as evidence for the rework gate
+    const backing = {};
+    // (stable labels, not event numbers: the rework gate fingerprints them to spot "the same complaint again")
+    for (const f of verdict.findings || []) {
+      if (f.source === 'rule' ? f.used : f.backed) (backing[f.crime] ||= []).push(f.source === 'rule' ? `rule:${f.id}` : 'facts:cited');
+    }
+    const out = applyVerdictPolicy(verdict, {
+      facts: sup, session: supervision.session, signals: supervision.signals || [], finalMessage: supervision.finalMessage || '',
+      request: supervision.request || '', forced, trigger: supervision.trigger || 'stop', reworkBudget: supervision.reworkBudget,
+      belowMinSeverity: !forced && chase === 0 && verdict.severity < (supervision.minSeverity || 1), backing,
+    });
+    const wasRoast = verdict.verdict === 'roast';
+    verdict = { ...out.verdict, level: out.verdict.verdict === 'roast' ? verdict.level : 'none' };
+    Object.assign(policy, { name: out.policy || policy.name, retract: out.retract || [], retractTexts: out.retractTexts || [] });
+    if (out.fingerprint) Object.assign(policy, { fingerprint: out.fingerprint, evidence: out.evidence });
+    if (out.note && wasRoast) { policy.note = out.note; verdict = { ...verdict, level: 'notice' }; }
+  }
+  // a notice is for the user: the agent is not roasted for it (a roast-now press still roasts)
+  if (verdict.verdict === 'roast' && verdict.level === 'notice' && !forced) {
+    policy.note ||= { policy: 'notice_level', text: verdict.summary || verdict.evidence || '' };
+    policy.name ||= 'notice_level';
+    verdict = { ...verdict, verdict: 'pass', roast: '', whyMad: '', policyCrimes: verdict.crimes, crimes: [], repeatCrimes: [], strikes: 0, level: 'notice' };
+  }
+  return { verdict, policy };
+}
+
+function numbersFor(facts, { chase, priorAgo }) {
+  const ctx = facts?.context || {};
+  return allowedNumbers(facts, { texts: ctx.numberTexts || [], outputs: ctx.outputs || [], chase, priorAgo });
 }
 
 /** Should this roast get the human check? Only the rage personas, which promise to sound like the user. */
@@ -103,7 +204,7 @@ function rewriteNote(v, problems, { rage, lang, slang = 'neutral', header }) {
     `## 返工：${header}`,
     `上一版 roast：「${v.roast}」`,
     `毛病：${problems.join('；')}。`,
-    `${voice}roast 和 why_mad 必须用${language}写。事实一条都不许改，不许加新罪名；verdict、severity、crimes、evidence、summary 照旧。只输出 json。`,
+    `${voice}roast 和 why_mad 必须用${language}写。事实一条都不许改，不许加新罪名，不许加记录里没有的数字；verdict、severity、crimes、problems、evidence、summary 照旧。只输出 json。`,
   ].join('\n');
 }
 
@@ -145,7 +246,7 @@ function recordSent({ config, payloads, label }) {
   }
 }
 
-export async function judge({ config, apiKey, providerCandidates = null, budget, caseFile, fireLevel, effectiveFireLevel, lengthPreference = 'medium', forced = false, chase = 0, priorCrimes = [], lang = 'zh-CN', slang, anger = null, label = '', agentName = '', fetchImpl, timeoutMs, canContinue }) {
+export async function judge({ config, apiKey, providerCandidates = null, budget, caseFile, facts = null, priorCount = 0, priorAgo = [], fireLevel, effectiveFireLevel, lengthPreference = 'medium', forced = false, chase = 0, priorCrimes = [], lang = 'zh-CN', slang, anger = null, label = '', agentName = '', fetchImpl, timeoutMs, canContinue, supervision = null }) {
   const level = effectiveFireLevel || fireLevel || config.fireLevel;
   const resolvedSlang = slang || ((lang === 'es' || lang === 'es-ES' || lang === 'es-419') ? resolveSpanish(config, { text: caseFile }).slang : 'neutral');
   const system = buildSystemPrompt(config, { fireLevel: level, lang, slang: resolvedSlang, anger, agentName: agentName || label });
@@ -192,7 +293,10 @@ export async function judge({ config, apiKey, providerCandidates = null, budget,
     if (!/^(pass|roast)$/i.test(String(res.data?.verdict || '').trim()) && !res.data?.roast) {
       throw Object.assign(new Error('Model returned no verdict'), { code: 'invalid_response' });
     }
-    let verdict = normalizeVerdict(res.data, opts);
+    // one pass after the model: evidence, then attribution and rework-worthiness, then the level
+    const settled = settleVerdict(normalizeVerdict(res.data, opts), facts, { ...opts, supervision });
+    let verdict = settled.verdict;
+    const policy = settled.policy;
     let usage = res.usage;
     let costUSD = res.costUSD || 0;
     let calls = attemptedCalls(res);
@@ -202,18 +306,24 @@ export async function judge({ config, apiKey, providerCandidates = null, budget,
     const rage = wantsRage(config);
     const check = (text) => toneCheck(text, lang, { needSwear: !!FIRE_LEVELS[level]?.swears, chase, lengthPreference });
     const isRoast = verdict.verdict === 'roast';
+    const allowed = facts ? numbersFor(facts, { chase, priorAgo }) : null;
+    const audit = (text) => (facts ? auditText(text, facts, { level: verdict.level, allowed, chase, priorCount }) : []);
     const wrongLanguage = isRoast && !fitsLanguage(verdict.roast, lang);
     const fakeQuotes = isRoast ? madeUpQuotes(verdict.roast, caseFile) : [];
+    const textIssues = isRoast ? audit(verdict.roast) : [];
     const tone = isRoast && rage ? check(verdict.roast) : null;
     const problems = [
       ...(wrongLanguage ? [`写成了别的语言，这次必须用${LANG_INFO[lang]?.zh || '用户的语言'}写`] : []),
       ...(fakeQuotes.length ? [`引号里的「${fakeQuotes.join('」「')}」它根本没说过，这是编的。要引就照它的原话引，不然别加引号`] : []),
+      ...textIssues.map((x) => x.note),
       ...(tone?.soft ? tone.problems : []),
     ];
     const header = wrongLanguage
       ? '上一版语言写错了'
       : fakeQuotes.length
         ? '上一版编了它没说过的话'
+        : textIssues.length
+          ? '上一版说了记录里没有的事，或者要求超出了证据'
         : tone?.dialect?.length
           ? '上一版方言用词越界或踩了禁区'
           : '上一版不像人话';
@@ -231,10 +341,10 @@ export async function judge({ config, apiKey, providerCandidates = null, budget,
           opts
         );
         // a rewrite in the wrong language or with made-up quotes never wins; a clean one beats a broken first try
-        const clean = v2.roast && fitsLanguage(v2.roast, lang) && madeUpQuotes(v2.roast, caseFile).length === 0;
+        const clean = v2.roast && fitsLanguage(v2.roast, lang) && madeUpQuotes(v2.roast, caseFile).length === 0 && audit(v2.roast).length <= textIssues.length;
         const v2Tone = rage ? check(v2.roast) : null;
         const dialectClean = !v2Tone || v2Tone.dialect.length === 0 || (tone?.dialect?.length ? v2Tone.dialect.length < tone.dialect.length : false);
-        const better = clean && dialectClean && (wrongLanguage || fakeQuotes.length > 0 || !tone || softScore(v2Tone) <= softScore(tone));
+        const better = clean && dialectClean && (wrongLanguage || fakeQuotes.length > 0 || textIssues.length > 0 || !tone || softScore(v2Tone) <= softScore(tone));
         if (better) {
           const whyMad = v2.whyMad && fitsLanguage(v2.whyMad, lang) ? v2.whyMad : verdict.whyMad;
           verdict = { ...verdict, roast: v2.roast, whyMad };
@@ -249,11 +359,37 @@ export async function judge({ config, apiKey, providerCandidates = null, budget,
         // keep the first roast; a soft roast beats no roast
       }
     }
+    // last line: whatever the record cannot carry is cut out of what gets sent and stored
+    let cut = [];
+    if (facts && verdict.verdict === 'roast') {
+      cut = audit(verdict.roast).filter((x) => TEXT_ISSUES.has(x.id));
+      if (cut.length) {
+        const kept = stripIssues(verdict.roast, cut, verdict.level);
+        const ruleBacked = (verdict.findings || []).some((f) => f.source === 'rule' && f.used);
+        verdict = kept.replace(/[\s\p{P}]/gu, '').length >= 4
+          ? { ...verdict, roast: kept }
+          : ruleBacked
+            // a crime the rules verified is never dropped because the words around it were wrong
+            ? { ...verdict, roast: fallbackRoast(verdict.crimes, lang), fallback: true }
+            : { ...verdict, verdict: 'pass', roast: '', whyMad: '', crimes: [], level: 'none', unsupported: true, repeatCrimes: [], strikes: 0 };
+      }
+    }
+    if (facts) {
+      const plain = (text) => auditText(text, facts, { allowed, chase, priorCount, demands: false });
+      const used = (verdict.findings || []).filter((f) => f.source === 'model' || f.used);
+      const fallback = used.map(describeFinding).join('; ').slice(0, 400);
+      if (plain(verdict.evidence).length) verdict = { ...verdict, evidence: fallback };
+      if (plain(verdict.summary).length) verdict = { ...verdict, summary: fallback.slice(0, 160) };
+      if (plain(verdict.whyMad).length) verdict = { ...verdict, whyMad: '' };
+      if (!verdict.evidence && used.length) verdict = { ...verdict, evidence: fallback };
+      // the note the user reads carries only text that passed the same audit
+      if (policy.note) policy.note = { ...policy.note, text: verdict.summary || verdict.evidence || '' };
+    }
     const pricingSources = [...new Set(pricingTrail.map((entry) => entry.source))];
     const pricingSource = pricingSources.length === 1 ? pricingSources[0] : pricingSources.length > 1 ? 'mixed' : 'unpriced';
     const costEstimated = pricingTrail.length > 0 && pricingTrail.every((entry) => entry.estimated);
     return {
-      ...verdict, usage, costUSD, pricingSource, costEstimated, providerAttempts, calls, rewritten, quotaPauseMs,
+      ...verdict, policy, textCut: cut.map((x) => x.id), usage, costUSD, pricingSource, costEstimated, providerAttempts, calls, rewritten, quotaPauseMs,
       latencyMs: Date.now() - started, model: res.model, provider: res.provider || config.provider || 'deepseek',
     };
   } finally {

@@ -21,6 +21,8 @@ export const DEFAULT_CONFIG = {
   minSeverity: 2,
   // After a roast the agent keeps working; if it is still dumb we chase it this many more times per user turn.
   maxChase: 2,
+  // forced rework demands per human turn; past it, findings only reach the user as notes
+  maxReworkPerTurn: 4,
   // Minimum seconds between two fresh (non-chase) roasts in one session.
   sessionCooldownSec: 8,
   maxRoastsPerSessionHour: 12,
@@ -250,6 +252,7 @@ export function sanitizeConfig(c) {
   out.language = LANGUAGES[c.language] ? c.language : d.language;
   out.minSeverity = clampInt(c.minSeverity, 1, 5, d.minSeverity);
   out.maxChase = clampInt(c.maxChase, 0, 5, d.maxChase);
+  out.maxReworkPerTurn = clampInt(c.maxReworkPerTurn, 1, 20, d.maxReworkPerTurn);
   out.sessionCooldownSec = clampInt(c.sessionCooldownSec, 0, 3600, d.sessionCooldownSec);
   out.maxRoastsPerSessionHour = clampInt(c.maxRoastsPerSessionHour, 1, 200, d.maxRoastsPerSessionHour);
   out.dailyCallLimit = clampInt(c.dailyCallLimit, 1, 10000, d.dailyCallLimit);
