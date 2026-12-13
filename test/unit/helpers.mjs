@@ -40,6 +40,23 @@ export function isolate(name) {
   };
 }
 
+/**
+ * The judge only keeps problems it can cite (src/facts.mjs). A queued test verdict that names crimes but
+ * cites nothing gets one problem quoting the agent's final reply, the way a model following the prompt would.
+ */
+function withProblems(next, body) {
+  const v = next?.verdict;
+  if (!v || v.verdict !== 'roast' || Array.isArray(v.problems)) return next;
+  const user = body?.messages?.filter((m) => m.role === 'user').at(-1)?.content || '';
+  const final = (/## 智能体最后的回复（原话）\n([\s\S]*?)(?:\n\n## |$)/.exec(user) || [])[1] || '';
+  const quote = final.trim().split('\n')[0].slice(0, 40);
+  const action = /\n#(\d+) \[/.exec(user);
+  const problem = { crime: (v.crimes && v.crimes[0]) || 'dumb', level: 'check' };
+  if (quote.length >= 4 && quote !== '(空)') problem.quote = quote;
+  else if (action) problem.events = [Number(action[1])];
+  return { ...next, verdict: { ...v, problems: [problem] } };
+}
+
 /** Local stand-in for api.deepseek.com, answering with whatever verdict the test queues. */
 export async function fakeDeepSeek() {
   const requests = [];
@@ -52,7 +69,7 @@ export async function fakeDeepSeek() {
       let parsed = null;
       try { parsed = JSON.parse(body); } catch {}
       requests.push({ url: req.url, headers: req.headers, body: parsed });
-      const next = queue.length ? queue.shift() : { verdict: fallback };
+      const next = withProblems(queue.length ? queue.shift() : { verdict: fallback }, parsed);
       if (next.status) {
         res.writeHead(next.status, { 'Content-Type': 'application/json' });
         return res.end(JSON.stringify({ error: { message: 'fake error' } }));

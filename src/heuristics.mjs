@@ -41,6 +41,11 @@ export function isActionFailed(a) {
   return FAILURE_OUTPUT.test(a.output || '');
 }
 
+/** Does this command line run tests, a build or a linter? */
+export function isVerifyInput(input = '') {
+  return VERIFY_CMD.test(String(input || ''));
+}
+
 export function isEditAction(a) {
   return EDIT_TOOL_RE.test(a?.name || '') || PATCH_INPUT_RE.test(String(a?.input || ''));
 }
@@ -55,7 +60,7 @@ export function hasActionVerbInRequest(request = '') {
   return ACTION_REQUEST_RE.test(String(request || '').trim());
 }
 
-function extractEditedFile(a) {
+export function extractEditedFile(a) {
   const raw = String(a?.input || '').trim();
   if (!raw) return '';
   const patchFile = /^\*\*\*\s*(?:Update|Add|Delete)\s+File:\s*(.+)$/im.exec(raw);
@@ -246,6 +251,11 @@ export function computeSignals({
   return signals;
 }
 
+/** Does the text claim the work is done, fixed or passing? */
+export function claimsDone(text = '') {
+  return CLAIMS_DONE.test(String(text || ''));
+}
+
 export function similarity(a, b) {
   const grams = (s) => {
     const t = String(s).toLowerCase().replace(/\s+/g, ' ');
@@ -266,14 +276,35 @@ export function similarity(a, b) {
 const READ_CMD = /\b(Get-Content|gc|cat|type|more|head|tail|less|nl|sed\s+-n|Select-String|rg|grep|findstr|bat)\b/i;
 const PATH_TOKEN = /[\w.\-~/\\]+\.[A-Za-z0-9]{1,6}\b/;
 
+const CD_PREFIX = /^\s*(?:cd|pushd|Set-Location|sl)\s+(?:"[^"]*"|'[^']*'|[^\s;&|]+)\s*(?:&&|;|\|\|)\s*/i;
+
+/** Drop leading `cd <dir> &&` hops: the folder an agent works in is not the thing it reads or runs. */
+export function stripCdPrefix(cmd = '') {
+  let s = String(cmd || '');
+  for (let i = 0; i < 4 && CD_PREFIX.test(s); i++) s = s.replace(CD_PREFIX, '');
+  return s.trim();
+}
+
+const PATH_TOKENS = new RegExp(PATH_TOKEN.source, 'g');
+const cleanPath = (p) => p.replace(/\\/g, '/').replace(/^\.\//, '').replace(/^['"]|['"]$/g, '');
+
+/** Files a read-only shell command reads: only the paths after the read command, never the `cd` folder. */
+export function readTargets(cmd = '') {
+  const first = stripCdPrefix(String(cmd || '').split('\n')[0]);
+  const m = READ_CMD.exec(first);
+  if (!m) return [];
+  const tail = first.slice(m.index + m[0].length).split(/\s(?:\||&&|;|>)\s?/)[0];
+  return [...new Set((tail.match(PATH_TOKENS) || []).map(cleanPath))];
+}
+
 /** A stable name for "the same action", so that rereading one file with different flags still counts. */
 export function actionKey(name = '', input = '') {
   const first = String(input || '').split('\n')[0].trim();
-  const p = (PATH_TOKEN.exec(first) || [])[0];
-  if (/^(Read|read_file|view_file|ReadFile)$/i.test(name) && first) return `读取 ${first.replace(/\\/g, '/').replace(/^\.\//, '')}`;
-  if (/^(Edit|Write|MultiEdit|edit_file|write_file|replace_file_content|apply_patch)$/i.test(name) && first) return `编辑 ${first.replace(/\\/g, '/').replace(/^\.\//, '')}`;
-  if (READ_CMD.test(first) && p) return `读取 ${p.replace(/\\/g, '/').replace(/^\.\//, '').replace(/^['"]|['"]$/g, '')}`;
-  return normalizeCmd(first).replace(/["']/g, '').slice(0, 120);
+  if (/^(Read|read_file|view_file|ReadFile)$/i.test(name) && first) return `读取 ${cleanPath(first)}`;
+  if (/^(Edit|Write|MultiEdit|edit_file|write_file|replace_file_content|apply_patch)$/i.test(name) && first) return `编辑 ${cleanPath(first)}`;
+  const files = readTargets(first);
+  if (files.length) return `读取 ${files.join(' ')}`.slice(0, 160);
+  return normalizeCmd(stripCdPrefix(first)).replace(/["']/g, '').slice(0, 120);
 }
 
 export function computeEfficiency({ actions = [], narration = [], compactions = 0, firstTs, lastTs }) {

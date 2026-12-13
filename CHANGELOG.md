@@ -2,6 +2,11 @@
 
 All notable changes to FuckPilot are documented in this file.
 
+## Unreleased
+
+- Judge facts first ([zh/en/es note](docs/judging-facts-first.md)). A ledger computed from the tool events comes before any verdict. Every problem must cite event numbers or the agent's own words, and roasts carry an intervention level (notice, check, rework). Rework needs a concrete defect or false claim in the record. Relays, answers, plans and replies to a roast with nothing open are not judged and cost no model call. Invented counts, invented "again" claims, over-strong demands and any demand to change tests are rewritten or cut. Records keep `level`, `findings`, `dropped` and a `facts` summary.
+- Fix the "going in circles" count: reads of different files after `cd <folder> &&` no longer count as rereading one file.
+
 ## v1.2.1
 
 - Preserve prompt content, privacy filters and stop checks when changing providers. Account for each attempt across retries, rewrites, previews and voice learning.

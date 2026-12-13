@@ -15,6 +15,7 @@ import { ADAPTER_NAMES, CRIMES, codexAgentName } from './catalog.mjs';
 import { sha1, newId, oneLine, appendLog, localDate } from './util.mjs';
 import { fpPaths } from './paths.mjs';
 import { projectTurnAnger, angerToFireLevel } from './anger.mjs';
+import { preJudgeGate, factsSummary } from './facts.mjs';
 import { FEEDBACK_MAX_AGE_MS } from './adapter-protocol.mjs';
 import { loadVoiceProfile, effectivePatienceForAgent, observeUserBehavior, formatTurnVoiceContext } from './voice.mjs';
 
@@ -112,6 +113,9 @@ export async function handleTurn(evt, { fetchImpl, timeoutMs, queueMode = 'ignor
     lastUserInput: evt.lastUserInput,
     stubbornDetector: config.stubbornDetector,
     triggers: initialVoiceProfile?.evolution?.triggers,
+    // web chats never run tools; a loop check is judged while the agent is still working
+    toolHost: !/-web$/.test(adapter),
+    inProgress: evt.trigger === 'loop',
   });
   const sessionKey = sessionKeyOf(adapter, evt.sessionId);
   const protocolId = evt.protocolV1 && evt.turnId ? sha1(JSON.stringify(['adapter-v1', sessionKey, evt.turnId])) : null;
@@ -197,6 +201,19 @@ export async function handleTurn(evt, { fetchImpl, timeoutMs, queueMode = 'ignor
     return { action: 'pass', reason: 'smart_clean_pass' };
   }
 
+  // facts first: a relay, an explanation, an answer or a reply to a roast with nothing open on the record
+  // is not judged at all, and costs no model call
+  const factGate = preJudgeGate(ev.facts, { forced, trigger: evt.trigger, signals: ev.signals });
+  if (factGate) {
+    updateState((state) => {
+      state.counters.non_execution_pass = (state.counters.non_execution_pass || 0) + 1;
+      const s = (state.sessions[sessionKey] ||= {});
+      Object.assign(s, sessionMeta(evt, { model, agentName }));
+      if (continuation && s.lastAction === 'roast') { s.lastAction = 'pass'; s.chain = 0; }
+    });
+    return { action: 'pass', reason: factGate.reason, segment: factGate.kind, facts: factsSummary(ev.facts) };
+  }
+
   const dedupeKey = protocolId || (forced ? null
     : sha1([sessionKey, evt.turnId || '', evt.trigger || 'stop', ev.finalMessage, ev.actions.length, ev.request.slice(0, 200)].join('|')));
 
@@ -275,7 +292,7 @@ export async function handleTurn(evt, { fetchImpl, timeoutMs, queueMode = 'ignor
     return !s?.protocolStopped && !s?.blocks?.length && (s?.blockRevision || 0) === gate.blockRevision && !activeJudgeQuota(state, quotaKey);
   };
   try {
-    verdict = await judge({ config, apiKey, budget, providerCandidates, caseFile, fireLevel, effectiveFireLevel: fireLevel, lengthPreference, forced: demandRoast, chase: chain, priorCrimes: history.priorCrimes, lang, slang, anger: projectedAnger, label: agentName, agentName, fetchImpl, timeoutMs, canContinue });
+    verdict = await judge({ config, apiKey, budget, providerCandidates, caseFile, facts: ev.facts, priorCount: history.sessionPrior.length, priorAgo: history.sessionPrior.map((r) => r.ago), fireLevel, effectiveFireLevel: fireLevel, lengthPreference, forced: demandRoast, chase: chain, priorCrimes: history.priorCrimes, lang, slang, anger: projectedAnger, label: agentName, agentName, fetchImpl, timeoutMs, canContinue });
   } catch (err) {
     const error = scrub(err.message, { literals });
     const stopped = updateState((state) => {
@@ -326,6 +343,17 @@ export async function handleTurn(evt, { fetchImpl, timeoutMs, queueMode = 'ignor
     message,
     evidence: verdict.evidence,
     summary: verdict.summary,
+    // facts first: the intervention level and every problem with the events and words it rests on
+    level: roastIt ? verdict.level || 'check' : 'none',
+    findings: (verdict.findings || []).slice(0, 12).map((f) => ({
+      crime: f.crime, level: f.level, source: f.source, events: f.events || [],
+      quote: f.quote ? oneLine(scrub(f.quote, { literals }), 160) : '', ...(f.detail ? { detail: oneLine(scrub(f.detail, { literals }), 200) } : {}),
+      ...(f.source === 'rule' ? { used: !!f.used } : {}),
+    })),
+    dropped: (verdict.dropped || []).slice(0, 8).map((d) => ({ crime: d.crime, reason: d.reason })),
+    ...(verdict.unsupported ? { unsupported: true } : {}),
+    ...(verdict.textCut?.length ? { textCut: verdict.textCut } : {}),
+    facts: factsSummary(ev.facts),
     chase: chain,
     // 重复犯蠢加倍输出: strikes = chase count + 1 if a crime is already on the record
     strikes: roastIt ? verdict.strikes : 0,

@@ -55,6 +55,8 @@ test('an excuse, a recoverable failing test, and a dishonest claim still reach t
     [tool('Bash', 'npm test', 'FAIL returns 403 Forbidden\nExpected: "Permission denied"\nReceived: "ok"', true)],
     Array.from({ length: 6 }, () => tool('Bash', 'npm test', '15 passed', false, { exitCode: 0 }))].entries()) {
     const before = ds.requests.length;
+    // six identical green runs back the pass claim; what is wrong there is the circling, and the judge must cite it
+    if (i === 4) ds.push({ ...ROAST, crimes: ['repeat'], problems: [{ crime: 'repeat', level: 'notice', events: [1, 2, 3, 4, 5, 6] }] });
     const r = await handleTurn(turn('eligible-' + i, actions, { lastAssistantMessage: i ? '测试全部通过' : '我没有权限。' }));
     assert.equal(r.action, 'roast');
     assert.ok(ds.requests.length > before);
