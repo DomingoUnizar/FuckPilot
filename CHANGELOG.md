@@ -2,6 +2,13 @@
 
 All notable changes to FuckPilot are documented in this file.
 
+## Unreleased
+
+- Say who is talking: the first roast FuckPilot delivers in each agent adds one line, in zh/en/es, naming FuckPilot and the three ways to stop it. Claude Code, Codex and Gemini CLI show it in the user-only status line, so the roasted agent never reads it. Cursor and Antigravity get it at the end of that roast. Later roasts carry no footer.
+- Stop it from the chat: typing `fuckpilot shut up`, `fuckpilot 闭嘴`, `fuckpilot cállate` or `/fp off` as a whole prompt pauses roasting. An optional `session` or `agent` word narrows the pause; with no word it is global. `/fp on` resumes. Only the user's own prompt counts, never the agent's output, FuckPilot's own roasts or hook-started continuations. Claude Code and Codex drop the command before the model sees it.
+- Pause one agent or one session from the CLI with `fuckpilot off --agent <id>` and `fuckpilot off --session <id>`, and resume with `on`. `fuckpilot status` marks paused agents and sessions and prints how to pause or resume.
+- `fuckpilot install` lists the agents it found and wires only the ones you pick: Enter picks all, `n` none, or give numbers or names. Without a TTY, or with `--yes` or `--adapters`, it keeps the old behaviour. Afterwards it reports what was wired and how to pause or uninstall.
+
 ## v1.2.1
 
 - Preserve prompt content, privacy filters and stop checks when changing providers. Account for each attempt across retries, rewrites, previews and voice learning.

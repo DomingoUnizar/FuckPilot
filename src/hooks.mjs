@@ -19,6 +19,7 @@ import { ADAPTER_NAMES } from './catalog.mjs';
 import { observeUserBehavior } from './voice.mjs';
 import { FP_MARK, summarizeInput, toolResult } from './transcripts.mjs';
 import { blockedResult, checkBlockers, observeTool, resetBlockers } from './blockers.mjs';
+import { parseControlCommand, setMute, sessionMuted, muteMessage, claimFirstNotice, firstNoticeLine } from './mute.mjs';
 
 const WATCHDOG_MS = 110000;
 const FAILURE_RE = /(\bFAIL(ED)?\b|\d+ failed|Error:|Traceback \(most recent call last\)|SyntaxError|TypeError|ReferenceError|Cannot find module|ModuleNotFoundError|command not found|is not recognized as|[Ee]xit code:? [1-9]|npm ERR!|error TS\d+|panicked at|BUILD FAILED)/;
@@ -47,6 +48,32 @@ function hotkeyIntroLine(lang) {
   const resolved = lang || resolveUiLocale(loadConfig());
   const ui = normalizeUiLocale(resolved);
   return ui ? createCliT(ui)('hookHotkeyIntro') : chrome(resolved).hotkeyIntro;
+}
+
+// Hosts that show a hook's systemMessage to the user (and not to the model).
+const STATUS_HOSTS = new Set(['claude-code', 'codex', 'gemini-cli']);
+
+/**
+ * The first roast in each agent says what FuckPilot is and how to stop it. Where the host has a
+ * user-only status line the notice goes there, so the roasted agent is not handed a recipe for
+ * silencing FuckPilot; elsewhere it rides at the end of the roast text.
+ */
+function introduce(adapter, lang, text, status) {
+  if (!claimFirstNotice(adapter.id)) return { text, status };
+  const line = firstNoticeLine(adapter.id, lang);
+  return STATUS_HOSTS.has(adapter.id) ? { text, status: `${status}\n${line}` } : { text: `${text}\n\n${line}`, status };
+}
+
+/** The user typed "fuckpilot shut up" / "/fp off" (or "/fp on"): flip the switch, tell them, keep the agent out of it. */
+function controlReply(adapter, evt, sessionKey, control, log) {
+  setMute({ ...control, adapterId: adapter.id, sessionKey });
+  log(`user ${control.action} (${control.scope}) from chat`);
+  const message = muteMessage({ ...control, adapterId: adapter.id, lang: control.lang });
+  // Claude Code and Codex drop a blocked prompt before the model sees it and show the reason to the user
+  if (adapter.id === 'claude-code' || adapter.id === 'codex') return JSON.stringify({ decision: 'block', reason: message });
+  if (adapter.id === 'cursor') return JSON.stringify({ continue: false, user_message: message });
+  if (adapter.id === 'gemini-cli') return JSON.stringify({ systemMessage: message });
+  return neutral(adapter.id, evt.hookEvent);
 }
 
 function keepDaemonAlive(log) {
@@ -116,8 +143,14 @@ async function dispatch(adapter, evt, log) {
   const { sessionKeyOf } = await import('./engine.mjs');
   const sessionKey = sessionKeyOf(adapter.id, evt.sessionId);
   if (evt.hookEvent === 'Stop' || evt.hookEvent === 'UserPromptSubmit') keepDaemonAlive(log);
+  // only the user's own prompt is read as a command, never the agent's output
+  if (evt.hookEvent === 'UserPromptSubmit' && !evt.continuation) {
+    const control = parseControlCommand(evt.lastUserInput);
+    if (control) return controlReply(adapter, evt, sessionKey, control, log);
+  }
   const cfg = loadConfig();
   if (!cfg.enabled || cfg.adapters[adapter.id] === false || optedOut(evt.cwd)) return neutral(adapter.id, evt.hookEvent);
+  if (sessionMuted(readState(), sessionKey)) return neutral(adapter.id, evt.hookEvent);
   const notice = (result) => {
     if (result.notify && ['claude-code', 'codex', 'gemini-cli'].includes(adapter.id)) {
       return JSON.stringify({ systemMessage: 'FuckPilot · ' + result.guidance });
@@ -141,11 +174,14 @@ async function dispatch(adapter, evt, log) {
     if (result.blocker) return notice(result);
     if (result.queued) {
       for (const q of result.queued) if (q.recordId) markDelivered(q.recordId, 'hook');
-      return adapter.stopOutput({ ...result, statusLine: deliveredLine(result.queued.at(-1).lang) });
+      const lang = result.queued.at(-1).lang;
+      const shown = introduce(adapter, lang, result.message, deliveredLine(lang));
+      return adapter.stopOutput({ ...result, message: shown.text, statusLine: shown.status });
     }
     if (result.action === 'roast') {
       markDelivered(result.record.id, 'hook');
-      return adapter.stopOutput({ ...result, statusLine: statusLine(adapter, result.record) });
+      const shown = introduce(adapter, result.record.lang, result.message, statusLine(adapter, result.record));
+      return adapter.stopOutput({ ...result, message: shown.text, statusLine: shown.status });
     }
     return adapter.stopOutput(result);
   }
@@ -184,7 +220,8 @@ async function dispatch(adapter, evt, log) {
     if (queued?.blocker) return notice(queued);
     if (queued && adapter.midTurnOutput) {
       log(`deliver queued roast with the next prompt (${sessionKey})`);
-      return adapter.midTurnOutput(`${hotkeyIntroLine(queued.lang)}\n${queued.text}`, 'UserPromptSubmit', deliveredLine(queued.lang));
+      const shown = introduce(adapter, queued.lang, `${hotkeyIntroLine(queued.lang)}\n${queued.text}`, deliveredLine(queued.lang));
+      return adapter.midTurnOutput(shown.text, 'UserPromptSubmit', shown.status);
     }
     return neutral(adapter.id, 'UserPromptSubmit');
   }
@@ -198,7 +235,8 @@ async function dispatch(adapter, evt, log) {
     if (queued && adapter.midTurnOutput) {
       log(`deliver queued roast after a tool call (${sessionKey})`);
       touch(sessionKey, evt);
-      return adapter.midTurnOutput(queued.text, 'PostToolUse', deliveredLine(queued.lang));
+      const shown = introduce(adapter, queued.lang, queued.text, deliveredLine(queued.lang));
+      return adapter.midTurnOutput(shown.text, 'PostToolUse', shown.status);
     }
     if (loop && adapter.midTurnOutput) {
       const { handleTurn } = await import('./engine.mjs');
@@ -210,7 +248,8 @@ async function dispatch(adapter, evt, log) {
       if (result.blocker) return notice(result);
       if (result.action === 'roast') {
         markDelivered(result.record.id, 'hook');
-        return adapter.midTurnOutput(result.message, 'PostToolUse', deliveredLine(result.record.lang));
+        const shown = introduce(adapter, result.record.lang, result.message, deliveredLine(result.record.lang));
+        return adapter.midTurnOutput(shown.text, 'PostToolUse', shown.status);
       }
     }
     return neutral(adapter.id, 'PostToolUse');

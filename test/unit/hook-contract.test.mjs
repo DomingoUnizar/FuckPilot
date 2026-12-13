@@ -37,7 +37,11 @@ test('Claude Code Stop hook: blocks with the roast as reason', async () => {
   assert.equal(out.decision, 'block');
   // the user wrote in English, so FuckPilot's own words are English too
   assert.match(out.reason, /^\[FuckPilot roast\]\n/);
-  assert.equal(out.systemMessage, '🔥 FuckPilot roasted Claude Code for you: Fake "done"');
+  // the first roast in an agent also tells the user what this is and how to stop it, in the status line only
+  const [status, notice] = out.systemMessage.split('\n');
+  assert.equal(status, '🔥 FuckPilot roasted Claude Code for you: Fake "done"');
+  assert.match(notice, /fuckpilot off/);
+  assert.doesNotMatch(out.reason, /fuckpilot off/);
 });
 
 test('Codex Stop hook: pass prints {} (Codex requires JSON), roast prints block', async () => {

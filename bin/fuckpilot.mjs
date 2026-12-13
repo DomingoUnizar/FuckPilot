@@ -40,6 +40,30 @@ const yes = (a, dflt) => {
 };
 
 async function main(cmd, args) {
+  // the agents found on this machine, then the user's pick (Enter wires them all, like before)
+  async function chooseAdapters() {
+    const { HOOK_ADAPTERS } = await import('../src/adapters/index.mjs');
+    const { parseAdapterChoice } = await import('../src/consent.mjs');
+    const found = Object.values(HOOK_ADAPTERS).flatMap((a) => {
+      try {
+        const d = a.detect();
+        return d.present ? [{ id: a.id, name: a.name, configPath: d.configPath || '' }] : [];
+      } catch {
+        return [];
+      }
+    });
+    console.log(t('installConsentHeader'));
+    if (!found.length) {
+      console.log(t('installConsentNone'));
+      return { picked: [], found: [] };
+    }
+    found.forEach((a, i) => console.log(`  ${i + 1}. ${a.name.padEnd(12)} ${a.configPath}`));
+    for (;;) {
+      const picked = parseAdapterChoice(await ask(t('installConsentPrompt')), found);
+      if (picked) return { picked, found: found.map((a) => a.id) };
+    }
+  }
+
   const installer = await import('../src/installer.mjs');
   const { loadConfig, saveConfig, getApiKey, saveApiKey, maskKey, availableProviders } = await import('../src/config.mjs');
   const { verifyKey } = await import('../src/deepseek.mjs');
@@ -75,19 +99,29 @@ async function main(cmd, args) {
       const keyArg = opt(args, 'key') || '';
       const adapters = opt(args, 'adapters');
       const firstInstall = !loadConfig().installedAt;
+      // ask before wiring anything into the user's agents; scripts (no TTY, --yes, --adapters) keep the old behaviour
+      let chosen = adapters ? adapters.split(',').map((s) => s.trim()) : null;
+      let offered = [];
+      if (!chosen && process.stdin.isTTY && !flag(args, 'yes') && !flag(args, 'non-interactive')) {
+        ({ picked: chosen, found: offered } = await chooseAdapters());
+      }
       const summary = await installer.install({
         dev: flag(args, 'dev'),
         autostart: !flag(args, 'no-autostart'),
         start: !flag(args, 'no-start'),
         apiKey: '',
-        adapters: adapters ? adapters.split(',').map((s) => s.trim()) : null,
+        adapters: chosen,
         log: (m) => console.log('  · ' + m),
       });
       console.log('');
       for (const a of summary.adapters) {
         const state = a.installed ? t('adapterWired') : a.error ? a.error : t('adapterNotFound');
-        console.log(`  ${a.installed ? '✅' : a.error ? '❌' : '➖'} ${a.name.padEnd(12)} ${state}`);
+        const shown = !a.installed && !a.error && offered.includes(a.id) ? t('installConsentSkipped') : state;
+        console.log(`  ${a.installed ? '✅' : a.error ? '❌' : '➖'} ${a.name.padEnd(12)} ${shown}${a.installed && a.file ? `  ${a.file}` : ''}`);
       }
+      console.log(t('installUndoHeader'));
+      console.log(t('installUndoPause'));
+      console.log(t('installUndoUninstall', { dir: (await import('../src/paths.mjs')).fpPaths().backups }));
       const url = summary.daemon?.port ? `http://127.0.0.1:${summary.daemon.port}/` : '';
       if (url) console.log(`\n  🛩️  ${t('dashboardLabel')}: ${url}`);
       for (const n of summary.notes) console.log(`\n  ⚠️  ${n}`);
@@ -213,16 +247,24 @@ async function main(cmd, args) {
       }
       console.log(`${route?.provider || c.provider} · ${route?.model || c.model} · ${t('labelApiKey')}: ${k.key ? `${maskKey(k.key)} (${k.source})` : route ? t('apiKeyOptional') : t('apiKeyMissing')}`);
       console.log(`${t('labelDaemon')}: ${info ? `http://127.0.0.1:${info.port}/ (pid ${info.pid})` : t('daemonNotRunningBadge')}`);
+      const st = readState();
+      const { muteSummary } = await import('../src/mute.mjs');
+      const mutes = muteSummary(c, st);
       for (const a of adapterStatus()) {
         if (a.kind === 'browser') continue;
+        const paused = a.installed && mutes.pausedAgents.includes(a.id);
         const state = a.installed
-          ? t('adapterWired')
+          ? t('adapterWired') + (paused ? ` · ⚪ ${t('statusAgentPaused')}` : '')
           : a.present
             ? t('adapterFoundNotWired')
             : t('adapterNotInstalled');
-        console.log(`  ${a.installed ? '✅' : a.present ? '⚠️ ' : '➖'} ${a.name.padEnd(12)} ${state}  ${a.configPath}`);
+        console.log(`  ${paused ? '⏸️ ' : a.installed ? '✅' : a.present ? '⚠️ ' : '➖'} ${a.name.padEnd(12)} ${state}  ${a.configPath}`);
       }
-      const st = readState();
+      if (mutes.mutedSessions.length) {
+        console.log(t('statusMutedSessions'));
+        for (const m of mutes.mutedSessions) console.log(`  ⏸️  ${m.adapter} · ${m.sessionId}`);
+      }
+      console.log(c.enabled ? t('statusHowToPause') : t('statusHowToResume'));
       const quota = activeJudgeQuota(st, judgeQuotaKey(route || c, k.key));
       if (quota) console.log('  · ' + blockedResult({ blocker: quota }, locale).guidance);
       for (const s of Object.values(st.sessions)) {
@@ -595,10 +637,37 @@ async function main(cmd, args) {
       break;
     }
     case 'on':
-    case 'off':
-      saveConfig({ enabled: cmd === 'on' });
-      console.log(cmd === 'on' ? t('statusOn') : t('statusOff'));
+    case 'off': {
+      const { setMute, findSessionKey } = await import('../src/mute.mjs');
+      const { HOOK_ADAPTERS } = await import('../src/adapters/index.mjs');
+      const { ADAPTER_NAMES } = await import('../src/catalog.mjs');
+      const agentId = opt(args, 'agent');
+      const sessionId = opt(args, 'session');
+      const known = Object.keys(loadConfig().adapters);
+      if (agentId && !known.includes(agentId)) {
+        console.log(t('cliAgentUnknown', { id: agentId, ids: known.join(', ') }));
+        process.exitCode = 1;
+        break;
+      }
+      if (sessionId) {
+        const sessionKey = findSessionKey(sessionId, { adapterId: agentId });
+        if (!sessionKey) {
+          console.log(t('cliSessionUnknown', { session: sessionId }));
+          process.exitCode = 1;
+          break;
+        }
+        setMute({ action: cmd, scope: 'session', adapterId: sessionKey.split(':')[0], sessionKey });
+        console.log(t(cmd === 'off' ? 'cliSessionPaused' : 'cliSessionResumed', { session: sessionId }));
+      } else if (agentId) {
+        setMute({ action: cmd, scope: 'agent', adapterId: agentId });
+        const agent = ADAPTER_NAMES[agentId] || HOOK_ADAPTERS[agentId]?.name || agentId;
+        console.log(t(cmd === 'off' ? 'cliAgentPaused' : 'cliAgentResumed', { agent, id: agentId }));
+      } else {
+        saveConfig({ enabled: cmd === 'on' });
+        console.log(cmd === 'on' ? t('statusOn') : t('statusOff'));
+      }
       break;
+    }
     case 'fire': {
       const n = Number(args[0]);
       if (!FIRE_LEVELS[n]) {
