@@ -5,6 +5,7 @@ import { readState, readRecords, computeDailyReport, updateState, updateRecord, 
 import { adapterStatus, invalidateAdapterCache, HOOK_ADAPTERS } from '../adapters/index.mjs';
 import { isValidNodeCommand, defaultScriptPath } from '../adapters/common.mjs';
 import { handleTurn, takeQueued, sessionKeyOf, enqueue } from '../engine.mjs';
+import { setMute, muteSummary } from '../mute.mjs';
 import {
   ADAPTER_PROTOCOL, protocolDescriptor, protocolTurn, protocolSession, protocolAck,
   pendingFeedback, setProtocolStopped, FEEDBACK_MAX_AGE_MS,
@@ -380,6 +381,21 @@ export async function handleApiRequest({
   if (route === 'GET /api/state') {
     const cfg = loadConfig();
     return json(res, 200, publicState({ ttsStatus: ttsCtrl.getStatus(), locale: localeFor(cfg) }));
+  }
+  if (route === 'POST /api/pause') {
+    // pause or resume one scope from the dashboard; pausing cancels the roasts still waiting in it
+    const action = body?.action === 'on' ? 'on' : body?.action === 'off' ? 'off' : null;
+    const scope = ['global', 'agent', 'session'].includes(body?.scope) ? body.scope : null;
+    const sessionKey = typeof body?.sessionKey === 'string' ? body.sessionKey : '';
+    const adapterId = scope === 'session' ? sessionKey.split(':')[0] : String(body?.adapter || '');
+    const valid = action && scope && (scope === 'global'
+      || (scope === 'agent' && Object.hasOwn(loadConfig().adapters, adapterId))
+      || (scope === 'session' && Object.hasOwn(readState().sessions, sessionKey)));
+    if (!valid) return json(res, 400, { ok: false, error: 'bad pause request', code: 'invalid_pause' });
+    setMute({ action, scope, adapterId, sessionKey });
+    broadcast('config', {});
+    onStateChange?.();
+    return json(res, 200, { ok: true, pauses: muteSummary() });
   }
   if (route === 'POST /api/config') {
     const patch = Object.fromEntries(Object.entries(body || {}).filter(([k]) => CONFIG_KEYS.includes(k)));

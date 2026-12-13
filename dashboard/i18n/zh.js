@@ -503,5 +503,19 @@ export default {
   "ecoEsSlangMX": "墨西哥 (MX)",
   "ecoEsSlangAR": "阿根廷 (AR)",
   "ecoEsSlangCO": "哥伦比亚 (CO)",
-  "ecoEsSlangCL": "智利 (CL)"
+  "ecoEsSlangCL": "智利 (CL)",
+  "quickRoastPaused": "你已暂停 FuckPilot：手动代骂也不会越过你的暂停",
+  "topPausedPartial": "{text} · {n} 项暂停",
+  "topToggleOff": "点击暂停自动开喷（会取消还没送达的代骂）",
+  "topToggleOn": "点击恢复自动开喷",
+  "pauseTitle": "暂停状态",
+  "pauseGlobal": "全局",
+  "pauseAgents": "智能体",
+  "pauseSessions": "最近会话",
+  "pauseStateOn": "开骂中",
+  "pauseStateOff": "已暂停",
+  "pauseAction": "暂停",
+  "resumeAction": "恢复",
+  "pauseNoSessions": "还没有会话",
+  "pauseCoveredByGlobal": "全局已暂停，下面的智能体和会话都不会被骂"
 };

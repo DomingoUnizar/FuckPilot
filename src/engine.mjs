@@ -119,6 +119,11 @@ export async function handleTurn(evt, { fetchImpl, timeoutMs, queueMode = 'ignor
   const preflight = updateState((state) => {
     const existing = state.sessions[sessionKey];
     if (existing?.protocolStopped) return { action: 'pass', reason: 'session_stopped' };
+    // a user pause beats everything, the roast-now hotkey included: no judging, nothing queued goes out
+    if (existing?.muted) {
+      delete state.queue[sessionKey];
+      return { action: 'pass', reason: 'session_paused' };
+    }
     // A replay of an old turn must not clear a newer execution blocker.
     if (protocolId && state.dedupe.includes(protocolId)) return { action: 'pass', reason: 'duplicate' };
     const decision = checkBlockers(state, sessionKey, ev.observations, {
@@ -411,6 +416,7 @@ export function enqueue(sessionKey, item) {
   return updateState((state) => {
     const session = state.sessions[sessionKey];
     if (session?.protocolStopped || session?.blocks?.length) return 0;
+    if (isPaused(sessionKey, session)) return 0;
     const now = Date.now();
     const q = (state.queue[sessionKey] || []).filter((entry) => now - entry.createdAt < FEEDBACK_MAX_AGE_MS);
     q.push({ id: item.id || newId('q'), text: item.text, recordId: item.recordId || null, lang: item.lang || 'zh-CN', createdAt: now,
@@ -429,8 +435,15 @@ export function takeQueued(sessionKey) {
   return updateState((state) => drainQueue(state, sessionKey));
 }
 
+/** The user paused this session, its agent or everything: nothing may be queued or delivered. */
+function isPaused(sessionKey, session) {
+  if (session?.muted) return true;
+  const config = loadConfig();
+  return !config.enabled || config.adapters[sessionKey.split(':')[0]] === false;
+}
+
 function drainQueue(state, sessionKey) {
-  if (state.sessions[sessionKey]?.protocolStopped) {
+  if (state.sessions[sessionKey]?.protocolStopped || isPaused(sessionKey, state.sessions[sessionKey])) {
     delete state.queue[sessionKey];
     return null;
   }

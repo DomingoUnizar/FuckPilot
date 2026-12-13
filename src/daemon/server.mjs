@@ -15,6 +15,7 @@ import { startHotkey } from './hotkey.mjs';
 import { createTtsController } from '../tts.mjs';
 import { resolveSpanish, resolveUiLocale } from '../i18n/index.mjs';
 import { VERSION, publicState, exportSnapshot, redactVoiceProfile } from './snapshot.mjs';
+import { muteSummary } from '../mute.mjs';
 import { handleApiRequest } from './routes.mjs';
 
 export { publicState, exportSnapshot, redactVoiceProfile };
@@ -88,6 +89,9 @@ export async function roastNow() {
   if (WEB_ADAPTERS[adapter]) evt.items = s.lastTurn?.items || [];
   else evt.transcriptPath = s.transcriptPath;
   const result = await handleTurn(evt);
+  // the hotkey may skip the auto-chase limits, never a pause the user set
+  const pausedBy = { disabled: 'global', adapter_disabled: 'agent', session_paused: 'session' }[result.reason];
+  if (pausedBy) return { ok: false, reason: 'paused', scope: pausedBy, target: target.key };
   if (result.action !== 'roast') return { ok: false, reason: result.reason || 'nothing_to_roast', target: target.key,
     ...(result.blocker ? { blocker: result.blocker, guidance: result.guidance } : {}) };
   const message = result.message;
@@ -181,6 +185,18 @@ export async function startServer({ port: wantedPort, quiet = false, enableHotke
     lastSize = st.size;
     lastMtimeMs = st.mtimeMs;
   } catch {}
+  // pauses change from other processes too (CLI, in-chat "fuckpilot shut up"): keep dashboards in step
+  let lastPauses = JSON.stringify(muteSummary());
+  const pauseWatcher = setInterval(() => {
+    try {
+      const now = JSON.stringify(muteSummary());
+      if (now === lastPauses) return;
+      lastPauses = now;
+      broadcast('config', {});
+      onStateChange?.();
+    } catch {}
+  }, 1500);
+  pauseWatcher.unref();
   const watcher = setInterval(() => {
     let size = 0;
     let mtimeMs = 0;
@@ -340,6 +356,7 @@ export async function startServer({ port: wantedPort, quiet = false, enableHotke
   const close = () =>
     new Promise((r) => {
       clearInterval(watcher);
+      clearInterval(pauseWatcher);
       try { ttsCtrl.stop(); } catch {}
       process.off('exit', cleanup);
       cleanup();

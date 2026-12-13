@@ -503,5 +503,19 @@ export default {
   "ecoEsSlangMX": "Mexico (MX)",
   "ecoEsSlangAR": "Argentina (AR)",
   "ecoEsSlangCO": "Colombia (CO)",
-  "ecoEsSlangCL": "Chile (CL)"
+  "ecoEsSlangCL": "Chile (CL)",
+  "quickRoastPaused": "You paused FuckPilot; a manual roast does not override your pause",
+  "topPausedPartial": "{text} · {n} paused",
+  "topToggleOff": "Click to pause auto-roast (cancels roasts not yet delivered)",
+  "topToggleOn": "Click to resume auto-roast",
+  "pauseTitle": "Pause state",
+  "pauseGlobal": "Global",
+  "pauseAgents": "Agents",
+  "pauseSessions": "Recent sessions",
+  "pauseStateOn": "roasting",
+  "pauseStateOff": "paused",
+  "pauseAction": "Pause",
+  "resumeAction": "Resume",
+  "pauseNoSessions": "No sessions yet",
+  "pauseCoveredByGlobal": "Globally paused: no agent or session below gets roasted"
 };
