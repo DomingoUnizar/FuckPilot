@@ -683,3 +683,35 @@ test('verified review: weakening a test, or touching tests nobody asked for, sti
 });
 
 test.after(() => ds.close());
+
+// ---- found by the joint acceptance of #14 + #16 ----------------------------------------------------------
+test('unified gate: a blocking problem only the judge saw is still chased when the agent answers in words', async () => {
+  const t = transcript('judge-only-block').human('结算时打八折')
+    .edit('src/checkout.mjs', 'total', 'total * 0.2').bash('npm test', '✔ checkout\nℹ fail 0').say('八折做好了');
+  ds.push(verdict({ verdict: 'roast', crimes: ['dumb'], roast: '八折写成 0.2？', basis: 'user', fault: 'this_turn', impact: 'blocks_delivery',
+    evidence: '写的是 total * 0.2，八折应为 0.8', problems: [{ crime: 'dumb', level: 'rework', events: [1], quote: 'total * 0.2' }] }));
+  const first = await stop(t, { session: 'judge-only-block', lastAssistantMessage: '八折做好了' });
+  assert.equal(first.action, 'roast');
+  t.fp(first.message).tool('Read', { file_path: 'src/checkout.mjs' }, 'return total * 0.2;').say('我检查过了，逻辑没有问题。');
+  ds.push(verdict({ verdict: 'roast', crimes: ['dumb'], roast: '0.2 还在！', basis: 'user', fault: 'this_turn', impact: 'blocks_delivery',
+    evidence: '仍是 total * 0.2', problems: [{ crime: 'dumb', level: 'rework', events: [1], quote: 'total * 0.2' }] }));
+  const before = calls();
+  const r = await stop(t, { session: 'judge-only-block', continuation: true, lastAssistantMessage: '我检查过了，逻辑没有问题。' });
+  assert.ok(calls() > before, 'the reply is judged, not skipped at the gate');
+  assert.notEqual(r.reason, 'non_execution_turn');
+  assert.equal(r.action, 'roast');
+});
+
+test('unified gate: after a non-blocking order, a reply in words is not chased', async () => {
+  const t = transcript('nonblocking-reply').human('给导出加上 CSV')
+    .edit('src/export.mjs', 'a', 'b').bash('npm test', '✔ csv\nℹ fail 0').say('CSV 做好了');
+  ds.push(verdict({ verdict: 'roast', crimes: ['dumb'], roast: '列名大小写不统一？', basis: 'user', fault: 'this_turn', impact: 'degrades_delivery',
+    problems: [{ crime: 'dumb', level: 'check', events: [1] }] }));
+  const first = await stop(t, { session: 'nonblocking-reply', lastAssistantMessage: 'CSV 做好了' });
+  assert.equal(first.action, 'roast');
+  t.fp(first.message).say('列名是按你给的样例写的。');
+  const before = calls();
+  const r = await stop(t, { session: 'nonblocking-reply', continuation: true, lastAssistantMessage: '列名是按你给的样例写的。' });
+  assert.equal(r.reason, 'non_execution_turn');
+  assert.equal(calls(), before);
+});

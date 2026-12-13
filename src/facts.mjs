@@ -11,7 +11,7 @@ import {
   hasActionVerbInRequest, readTargets, stripCdPrefix,
 } from './heuristics.mjs';
 import { CRIMES } from './catalog.mjs';
-import { analyzeSupervision, preJudgeGate as supervisionGate, requestCoversFailures, suspiciousTestChanges } from './supervisor.mjs';
+import { analyzeSupervision, preJudgeGate as supervisionGate, requestCoversFailures, suspiciousTestChanges, openBlockingDirective } from './supervisor.mjs';
 
 export const LEVELS = ['none', 'notice', 'check', 'rework'];
 export const levelRank = (l) => Math.max(0, LEVELS.indexOf(l));
@@ -382,6 +382,14 @@ export function nonExecutionGate(facts, { forced = false, trigger = 'stop', sign
 export function gateTurn({ facts, session, config, forced = false, trigger = 'stop', signals = [] }) {
   const sup = supervisionGate({ facts: facts?.supervision, session, config, forced });
   if (sup) return { source: 'supervision', ...sup };
+  // a reply in words to a standing order about a blocking (or unrated) problem is judged, not skipped:
+  // the problem may be one only the judge could see, so the rules alone cannot call it settled
+  if (facts?.segment?.kind === 'reply_to_roast' && openBlockingDirective(session, facts.supervision?.humanAnchor)) {
+    // the same facts object feeds the case file and the post-judge review: neither may treat this as exempt
+    facts.segment.exempt = false;
+    facts.segment.openOrder = true;
+    return null;
+  }
   const ne = nonExecutionGate(facts, { forced, trigger, signals });
   return ne ? { source: 'facts', ...ne } : null;
 }

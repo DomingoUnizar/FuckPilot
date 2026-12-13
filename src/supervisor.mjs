@@ -426,9 +426,20 @@ export function noteDirective(session, record, { anchor }) {
   sup.directives.push({
     id: record.id, at: record.ts, anchor, demand: record.demand || '', basis: record.basis || 'user',
     fault: record.fault || 'unknown', crimes: record.crimes || [], summary: record.summary || '', message: record.message || '',
-    fingerprint: record.fingerprint || '',
+    fingerprint: record.fingerprint || '', impact: record.impact || 'unknown',
   });
   if (sup.directives.length > MAX_DIRECTIVES) sup.directives.splice(0, sup.directives.length - MAX_DIRECTIVES);
+}
+
+/**
+ * The order FuckPilot last gave in this human turn and still stands by, if it was about a problem that
+ * blocks (or may block) what the user asked for. Such an order is chased until the agent acts on it, the
+ * caps run out, or the order is taken back; a reply in words alone does not end it.
+ */
+export function openBlockingDirective(session, anchor) {
+  const mine = (session?.supervision?.directives || []).filter((d) => d.anchor === anchor && !d.retracted);
+  const last = mine.at(-1);
+  return last && (last.impact === 'blocks_delivery' || last.impact === 'unknown' || !last.impact) ? last : null;
 }
 
 // --- policy ------------------------------------------------------------------------
