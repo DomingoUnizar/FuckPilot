@@ -30,6 +30,56 @@ FuckPilot ahora comprueba los hechos antes de juzgar, y juzga antes de soltar la
 
 Un reenvío, una respuesta o una réplica tras una bronca sin nada pendiente ya no llaman al modelo. Cada registro guarda `level`, `findings` (eventos, citas, regla o modelo), `dropped` y un resumen `facts`. No hay ajustes nuevos.
 
+## One pipeline with supervision · 与监督机制合为一条流程 · Un solo flujo con la supervisión
+
+**English.** Facts-first judging and the supervisor (`src/supervisor.mjs`, PR #16) now form one pipeline:
+
+1. **One facts object.** It holds the tool-event ledger plus the supervisor's transcript analysis: who drove each change, which failures predate the agent, foreign changes, reverts, and roasts since you last spoke.
+2. **One gate before any model call.**
+   - The breaker stops after a few roasts with no reply from you.
+   - Churn: when you undo what FuckPilot pushed, FuckPilot takes the order back.
+   - A relay, an answer, a plan or a reply with nothing open is not judged.
+3. **One pass after the model.**
+   - Evidence first: every problem must cite the record.
+   - Then attribution: your task, the agent's own doing.
+   - Then whether rework is worth it: impact, evidence, already verified, nothing new since the last complaint, and the per-turn budget `maxReworkPerTurn` (default 4).
+4. **One output, the level.**
+   - **notice** is a note for you only (status line or user message). The agent is not roasted or blocked.
+   - **check** and **rework** are roasts.
+5. **The roast text is audited once**, against that level.
+
+**中文。** 先核实再开骂和监督机制（`src/supervisor.mjs`，PR #16）现在是同一条流程：
+
+1. **一个事实对象。** 工具事件台账，加上监督机制对对话的分析：谁推动了每次改动、哪些失败在它动手前就有、别人的改动、撤回、你上次发话后骂了几轮。
+2. **一个闸门，在调用模型之前。**
+   - 你一直不发话就熔断。
+   - 你撤销了被 FuckPilot 逼出来的改动，就收回那条要求。
+   - 转达、回答、方案、没有未结问题的挨骂回复，不判。
+3. **模型之后一次处理。**
+   - 先看证据：每个问题都要引用记录。
+   - 再看归属：是不是你要的、是不是它自己弄的。
+   - 最后看返工值不值：影响、证据、已验证、上次之后没有新进展、每轮上限 `maxReworkPerTurn`（默认 4）。
+4. **唯一输出：干预等级。**
+   - **提醒**只告诉你（状态栏或给你的消息），不骂它，也不拦它。
+   - **要求核查**和**要求返工**才会骂它。
+5. **骂词只检查一次**，按这个等级来。
+
+**Español.** El juicio basado en hechos y la supervisión (`src/supervisor.mjs`, PR #16) forman ahora un único flujo:
+
+1. **Un único objeto de hechos.** El registro de eventos más el análisis de la supervisión: quién impulsó cada cambio, qué fallos eran anteriores al agente, cambios ajenos, reversiones y broncas desde tu último mensaje.
+2. **Un único filtro antes de llamar al modelo.**
+   - Se corta tras varias broncas sin respuesta tuya.
+   - Si deshaces lo que FuckPilot forzó, se retira la orden.
+   - No se juzga un reenvío, una respuesta, un plan ni una réplica sin nada pendiente.
+3. **Una sola pasada después del modelo.**
+   - Primero las pruebas: cada problema debe citar el registro.
+   - Luego la atribución: tu encargo, obra del propio agente.
+   - Luego si merece la pena rehacer: impacto, pruebas, ya verificado, nada nuevo desde la última queja, y el límite por turno `maxReworkPerTurn` (4 por defecto).
+4. **Una única salida, el nivel.**
+   - **aviso** es una nota solo para ti; al agente no se le echa bronca ni se le bloquea.
+   - **comprobación** y **rehacer** son broncas.
+5. **El texto se revisa una sola vez**, según ese nivel.
+
 ## Evaluation · 评测 · Evaluación
 
 `test/eval/judging-cases.mjs` holds 44 labeled, synthetic, anonymized cases: 26 real problems, 8 honest turns and 10 non-execution turns. They include:

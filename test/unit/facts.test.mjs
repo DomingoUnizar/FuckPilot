@@ -6,7 +6,7 @@ import { isolate, fakeDeepSeek, ROAST } from './helpers.mjs';
 import { actionKey, readTargets } from '../../src/heuristics.mjs';
 import { buildEvidence, renderCaseFile } from '../../src/evidence.mjs';
 import {
-  preJudgeGate, reviewProblems, auditText, allowedNumbers, countedNumbers, demandLevel, stripIssues,
+  nonExecutionGate as preJudgeGate, reviewProblems, auditText, allowedNumbers, countedNumbers, demandLevel, stripIssues,
 } from '../../src/facts.mjs';
 
 const env = isolate('facts');

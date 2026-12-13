@@ -18,6 +18,7 @@ import { writeFileAtomic } from './util.mjs';
 import {
   reviewProblems, auditText, stripIssues, allowedNumbers, describeFinding, maxLevel, SEVERITY_CAP, fallbackRoast,
 } from './facts.mjs';
+import { normalizeSupervision, applyVerdictPolicy } from './supervisor.mjs';
 
 const MAX_ROAST_CHARS = { 1: 260, 2: 360, 3: 480, 4: 640, 5: 820 };
 // The hook watchdog is 110 s; only ask for a rewrite while there is plenty of it left.
@@ -90,6 +91,8 @@ export function normalizeVerdict(data, { fireLevel = 3, forced = false, chase = 
     problems,
     problemsGiven,
     modelFacts: facts,
+    // what it wants done next, whose instruction that comes from, and whose fault it is (see supervisor.mjs)
+    ...normalizeSupervision(d),
   };
 }
 
@@ -122,6 +125,55 @@ export function reviewVerdict(v, facts, { forced = false, fireLevel = 3, chase =
   const again = normalizeVerdict({ verdict: 'roast', roast: v.roast, severity, crimes }, { fireLevel, forced, chase, priorCrimes, lang });
   out = { ...out, crimes, severity, level, repeatCrimes: again.repeatCrimes, strikes: again.strikes };
   return out;
+}
+
+/**
+ * The single post-judge pass: what the record backs (reviewVerdict), whose task and whose fault it is and
+ * whether rework is worth it (src/supervisor.mjs applyVerdictPolicy), and one resulting level:
+ *   none    nothing is sent
+ *   notice  a note for the user only; the agent is not roasted or blocked
+ *   check   a roast that may ask for a run or proof
+ *   rework  a roast that may ask for a redo
+ * The roast text is audited once, afterwards, against that level (see judge()).
+ * @returns {{ verdict: object, policy: { name: string|null, note: object|null, retract: string[], retractTexts: string[], fingerprint?: string, evidence?: object } }}
+ */
+export function settleVerdict(v, facts, { forced = false, fireLevel = 3, chase = 0, priorCrimes = [], lang = 'zh-CN', supervision = null } = {}) {
+  let verdict = reviewVerdict(v, facts, { forced, fireLevel, chase, priorCrimes, lang });
+  const policy = { name: null, note: null, retract: [], retractTexts: [] };
+  // the judge rated a roast, and the record could not carry any of it
+  if (v.verdict === 'roast' && verdict.verdict === 'pass' && verdict.unsupported) {
+    // every complaint was a claim the record backs: the work was verified, the user hears that, nobody reworks
+    const backedClaims = verdict.dropped?.length && verdict.dropped.every((d) => d.reason === 'claim_supported_by_record');
+    policy.name = backedClaims ? 'already_verified' : 'no_evidence';
+    // the user hears "it already verified" only about work verified in this turn
+    if (backedClaims && facts?.counts?.edits) policy.note = { policy: 'already_verified', text: v.summary || v.evidence || '' };
+  }
+  const sup = supervision && facts?.supervision;
+  if (sup) {
+    // what the facts-first review verified counts as evidence for the rework gate
+    const backing = {};
+    // (stable labels, not event numbers: the rework gate fingerprints them to spot "the same complaint again")
+    for (const f of verdict.findings || []) {
+      if (f.source === 'rule' ? f.used : f.backed) (backing[f.crime] ||= []).push(f.source === 'rule' ? `rule:${f.id}` : 'facts:cited');
+    }
+    const out = applyVerdictPolicy(verdict, {
+      facts: sup, session: supervision.session, signals: supervision.signals || [], finalMessage: supervision.finalMessage || '',
+      request: supervision.request || '', forced, trigger: supervision.trigger || 'stop', reworkBudget: supervision.reworkBudget,
+      belowMinSeverity: !forced && chase === 0 && verdict.severity < (supervision.minSeverity || 1), backing,
+    });
+    const wasRoast = verdict.verdict === 'roast';
+    verdict = { ...out.verdict, level: out.verdict.verdict === 'roast' ? verdict.level : 'none' };
+    Object.assign(policy, { name: out.policy || policy.name, retract: out.retract || [], retractTexts: out.retractTexts || [] });
+    if (out.fingerprint) Object.assign(policy, { fingerprint: out.fingerprint, evidence: out.evidence });
+    if (out.note && wasRoast) { policy.note = out.note; verdict = { ...verdict, level: 'notice' }; }
+  }
+  // a notice is for the user: the agent is not roasted for it (a roast-now press still roasts)
+  if (verdict.verdict === 'roast' && verdict.level === 'notice' && !forced) {
+    policy.note ||= { policy: 'notice_level', text: verdict.summary || verdict.evidence || '' };
+    policy.name ||= 'notice_level';
+    verdict = { ...verdict, verdict: 'pass', roast: '', whyMad: '', policyCrimes: verdict.crimes, crimes: [], repeatCrimes: [], strikes: 0, level: 'notice' };
+  }
+  return { verdict, policy };
 }
 
 function numbersFor(facts, { chase, priorAgo }) {
@@ -194,7 +246,7 @@ function recordSent({ config, payloads, label }) {
   }
 }
 
-export async function judge({ config, apiKey, providerCandidates = null, budget, caseFile, facts = null, priorCount = 0, priorAgo = [], fireLevel, effectiveFireLevel, lengthPreference = 'medium', forced = false, chase = 0, priorCrimes = [], lang = 'zh-CN', slang, anger = null, label = '', agentName = '', fetchImpl, timeoutMs, canContinue }) {
+export async function judge({ config, apiKey, providerCandidates = null, budget, caseFile, facts = null, priorCount = 0, priorAgo = [], fireLevel, effectiveFireLevel, lengthPreference = 'medium', forced = false, chase = 0, priorCrimes = [], lang = 'zh-CN', slang, anger = null, label = '', agentName = '', fetchImpl, timeoutMs, canContinue, supervision = null }) {
   const level = effectiveFireLevel || fireLevel || config.fireLevel;
   const resolvedSlang = slang || ((lang === 'es' || lang === 'es-ES' || lang === 'es-419') ? resolveSpanish(config, { text: caseFile }).slang : 'neutral');
   const system = buildSystemPrompt(config, { fireLevel: level, lang, slang: resolvedSlang, anger, agentName: agentName || label });
@@ -241,7 +293,10 @@ export async function judge({ config, apiKey, providerCandidates = null, budget,
     if (!/^(pass|roast)$/i.test(String(res.data?.verdict || '').trim()) && !res.data?.roast) {
       throw Object.assign(new Error('Model returned no verdict'), { code: 'invalid_response' });
     }
-    let verdict = reviewVerdict(normalizeVerdict(res.data, opts), facts, opts);
+    // one pass after the model: evidence, then attribution and rework-worthiness, then the level
+    const settled = settleVerdict(normalizeVerdict(res.data, opts), facts, { ...opts, supervision });
+    let verdict = settled.verdict;
+    const policy = settled.policy;
     let usage = res.usage;
     let costUSD = res.costUSD || 0;
     let calls = attemptedCalls(res);
@@ -327,12 +382,14 @@ export async function judge({ config, apiKey, providerCandidates = null, budget,
       if (plain(verdict.summary).length) verdict = { ...verdict, summary: fallback.slice(0, 160) };
       if (plain(verdict.whyMad).length) verdict = { ...verdict, whyMad: '' };
       if (!verdict.evidence && used.length) verdict = { ...verdict, evidence: fallback };
+      // the note the user reads carries only text that passed the same audit
+      if (policy.note) policy.note = { ...policy.note, text: verdict.summary || verdict.evidence || '' };
     }
     const pricingSources = [...new Set(pricingTrail.map((entry) => entry.source))];
     const pricingSource = pricingSources.length === 1 ? pricingSources[0] : pricingSources.length > 1 ? 'mixed' : 'unpriced';
     const costEstimated = pricingTrail.length > 0 && pricingTrail.every((entry) => entry.estimated);
     return {
-      ...verdict, textCut: cut.map((x) => x.id), usage, costUSD, pricingSource, costEstimated, providerAttempts, calls, rewritten, quotaPauseMs,
+      ...verdict, policy, textCut: cut.map((x) => x.id), usage, costUSD, pricingSource, costEstimated, providerAttempts, calls, rewritten, quotaPauseMs,
       latencyMs: Date.now() - started, model: res.model, provider: res.provider || config.provider || 'deepseek',
     };
   } finally {

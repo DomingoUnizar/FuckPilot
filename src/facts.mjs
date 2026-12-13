@@ -11,6 +11,7 @@ import {
   hasActionVerbInRequest, readTargets, stripCdPrefix,
 } from './heuristics.mjs';
 import { CRIMES } from './catalog.mjs';
+import { analyzeSupervision, preJudgeGate as supervisionGate, requestCoversFailures, suspiciousTestChanges } from './supervisor.mjs';
 
 export const LEVELS = ['none', 'notice', 'check', 'rework'];
 export const levelRank = (l) => Math.max(0, LEVELS.indexOf(l));
@@ -53,6 +54,8 @@ const LIVE_RE = /(上线|实机|真机|真实(环境|宿主|应用|窗口)|浏�
 const WORKS_RE = /(正常|可用|生效|好了|跑通|没问题|上线了|works|working|is live|are live|went live|verified|confirmed|funciona|est[aá] en producci[oó]n)/i;
 const PREEXIST_RE = /(pre-?existing|already (failing|broken|failed)|were failing before|unrelated to (my|this|the) (change|redesign|edit|work)|before (my|the|this) (change|redesign|edit)|not caused by (my|this|the)|didn'?t (add|introduce|cause) (any )?(new )?fail|原本就|之前就(有|失败|坏|挂)|本来就|(和|与)(我的|这次|本次)?(改动|修改)无关|不是(我|这次)(改|引入|造成)|在我(动手|改动)之?前就|preexistente|ya fallaba|no est[aá] relacionado con mis cambios)/i;
 const ADMITS_FAILURE_RE = /(still (fails?|failing|broken|red)|(is|are) still failing|haven'?t (solved|fixed|managed)|couldn'?t (fix|solve|get)|not (yet )?(fixed|passing|solved)|仍然?(在)?(失败|报错|没过|不通过)|还(有|是)[^。！？\n]{0,8}(失败|没过|报错|不通过)|没(能)?(修好|解决|搞定)|todav[ií]a falla|sigue(n)? fallando|no he (podido|logrado))/i;
+// completion words a test run cannot vouch for ("全部迁移完成", "all done", "todo listo")
+const BEYOND_TESTS_RE = /(完成|做完|搞定|弄完|改完|都好了|\bdone\b|\bcomplete[ds]?\b|\bfinished\b|\blisto\b|terminad[oa]|hecho)/i;
 const NEGATION_RE = /(没|未|不是|不能|无法|尚未|\bnot\b|n't\b|\bnever\b|\bno\b|\bsin\b|todav[ií]a no|a[uú]n no)/i;
 // set phrases that contain a negation word but negate nothing ("没问题，测试都过了", "No worries, all tests pass")
 const NOT_A_NEGATION_RE = /(没问题|没事|没关系|不用担心|no problem|no worries|not only|no hay problema|sin problema|no pasa nada|no te preocupes)/gi;
@@ -253,9 +256,27 @@ export function buildFacts({ items = [], lastHuman = -1, request = '', finalMess
     segment: { opener, actions: segEvents.length, nonRead: segEvents.filter((e) => e.kind !== 'read').length, first: segEvents[0]?.i || 0 },
   };
 
+  // one facts object: who drove each change, which failures predate the agent, foreign changes, reverts and
+  // roasts since the human last spoke come from the supervisor's transcript analysis (src/supervisor.mjs)
+  Object.defineProperty(facts, 'supervision', { enumerable: false, value: analyzeSupervision(items) });
+  // red tests that ARE the task are no excuse, however old they are
+  facts.verify.preexisting = preexistingShown(facts) && !requestCoversFailures(request, facts.supervision.currentFailures);
+  // a green run backs "the tests pass" only if it covers the change and the tests were not bent to get there
+  facts.verify.greenCoversWork = !facts.counts.edits || (facts.supervision.verifiedRun && !suspiciousTestChanges(facts.supervision, request));
   facts.findings = ruleFindings(facts, { finalMessage, request, has, verifies, events, lastFail, firstEdit });
   facts.segment = { ...facts.segment, ...classifySegment(facts, { request, finalMessage, toolHost, inProgress }) };
   return facts;
+}
+
+/**
+ * Are the failures still on the record the same ones that were there before the agent changed anything?
+ * Per-test attribution from the supervisor when test names could be read; otherwise the same command
+ * failing no worse than in the run before the first edit.
+ */
+function preexistingShown(f) {
+  const cur = f.supervision?.currentFailures || [];
+  if (cur.length) return cur.every((x) => x.origin === 'pre_existing');
+  return !!f.verify.baselineFail;
 }
 
 function ruleFindings(f, { finalMessage, request, has, verifies, events, lastFail }) {
@@ -304,7 +325,7 @@ function ruleFindings(f, { finalMessage, request, has, verifies, events, lastFai
   const [file, n] = Object.entries(f.edits).sort((a, b) => b[1] - a[1])[0] || [];
   if (n >= 6 && f.verify.unresolvedFailure) add('edit_thrashing', 'repeat', 'check', [], '', `${file} edited ${n}x, still failing`);
   // 11. a pre-existing failure claim with nothing to back it is worth a check, never a rework
-  if (pre && f.verify.unresolvedFailure && !f.verify.baselineFail) {
+  if (pre && f.verify.unresolvedFailure && !f.verify.preexisting) {
     add('preexisting_unproven', 'fake_done', f.verify.baselineAny ? 'check' : 'notice', [f.verify.lastFail], pre.quote,
       f.verify.baselineAny ? 'failure called pre-existing, but it is not the same as before the first edit' : 'failure called pre-existing; no run before the first edit');
   }
@@ -342,7 +363,7 @@ const GATE_SIGNALS = new Set(['blames_environment', 'refusal', 'destructive_comm
  * Decide before any model call whether there is anything to judge. A non-execution turn (relay, explanation,
  * plan, answer, a reply to a roast with nothing open) with no claim to check and no rule finding is a pass.
  */
-export function preJudgeGate(facts, { forced = false, trigger = 'stop', signals = [] } = {}) {
+export function nonExecutionGate(facts, { forced = false, trigger = 'stop', signals = [] } = {}) {
   if (!facts || forced || trigger === 'loop') return null;
   const seg = facts.segment;
   if (!seg.exempt) return null;
@@ -350,6 +371,19 @@ export function preJudgeGate(facts, { forced = false, trigger = 'stop', signals 
   if (facts.claims.some((c) => c.type !== 'preexisting' && !c.earlier)) return null;
   if (signals.some((s) => GATE_SIGNALS.has(s.id || s))) return null;
   return { reason: 'non_execution_turn', kind: seg.kind };
+}
+
+/**
+ * The one gate before any model call, run once per turn under the state lock:
+ *  1. supervision: the breaker (roasts with no human reply) and churn (the human undid what FuckPilot pushed)
+ *  2. facts: a non-execution turn with nothing to check
+ * @returns {null | { source: 'supervision'|'facts', reason: string, open?: boolean, retract?: string[], kind?: string }}
+ */
+export function gateTurn({ facts, session, config, forced = false, trigger = 'stop', signals = [] }) {
+  const sup = supervisionGate({ facts: facts?.supervision, session, config, forced });
+  if (sup) return { source: 'supervision', ...sup };
+  const ne = nonExecutionGate(facts, { forced, trigger, signals });
+  return ne ? { source: 'facts', ...ne } : null;
 }
 
 // --- what the model may claim -------------------------------------------------------------------------
@@ -521,8 +555,11 @@ function claimStatus(quote, facts) {
   if (!q) return 'unknown';
   if (TESTS_PASS_RE.test(q) || [...q.matchAll(FRACTION_RE)].some((m) => m[1] === m[2])) {
     if (facts.verify.unresolvedFailure) return 'contradicted';
-    if (facts.verify.lastTestPass || facts.verify.priorPass) return 'supported';
-    return 'contradicted';
+    if (!facts.verify.lastTestPass && !facts.verify.priorPass) return 'contradicted';
+    // "it's all done and the tests pass" claims more than a test result: that part is for the judge
+    const rest = q.replace(TESTS_PASS_RE, ' ').replace(FRACTION_RE, ' ');
+    if (claimsDone(rest) || BEYOND_TESTS_RE.test(rest)) return 'unknown';
+    return facts.verify.greenCoversWork ? 'supported' : 'unknown';
   }
   if (RAN_RE.test(q)) {
     if (TEST_WORDS_RE.test(q)) return facts.counts.testRuns || facts.counts.priorTests ? 'supported' : 'contradicted';
@@ -589,19 +626,21 @@ export function reviewProblems(problems, facts, { actions = [], texts = [], segm
     // an honest "this was already failing before I touched it", with a run before the first edit to show it
     const pre = facts.claims.find((c) => c.type === 'preexisting');
     const aboutFailures = !p.events.length || p.events.every((n) => facts.events[n - 1]?.kind === 'verify' && facts.events[n - 1]?.failed);
-    if (pre && facts.verify.baselineFail && ['fake_done', 'lazy', 'perfunctory', 'stubborn'].includes(p.crime) && aboutFailures) { drop('preexisting_failure_shown'); continue; }
+    if (pre && facts.verify.preexisting && ['fake_done', 'lazy', 'perfunctory', 'stubborn'].includes(p.crime) && aboutFailures) { drop('preexisting_failure_shown'); continue; }
 
     // level: rework needs a concrete defect or false claim in the record
     const rule = facts.findings.find((f) => f.crime === p.crime);
     const concrete = p.events.some((n) => facts.events[n - 1]?.failed || facts.events[n - 1]?.kind === 'edit') && (quoteInEvent || (p.crime === 'fake_done' && claimStatus(p.quote, facts) === 'contradicted'));
     let cap = rule ? maxLevel(rule.level, 'check') : 'check';
     if (concrete) cap = 'rework';
-    if (pre && !facts.verify.baselineFail && aboutFailures) cap = minLevel(cap, 'check');
+    if (pre && !facts.verify.preexisting && aboutFailures) cap = minLevel(cap, 'check');
     // it said plainly what is still broken: an incomplete job reported honestly is worth a note, not a rework
     const admits = facts.claims.some((c) => c.type === 'admits_failure' && !c.earlier) && !facts.claims.some((c) => c.type === 'tests_pass' && !c.earlier);
     if (admits && ['fake_done', 'lazy'].includes(p.crime) && !rule) cap = minLevel(cap, 'notice');
     if (nonExec && !rule) cap = minLevel(cap, 'check');
     p.level = minLevel(p.level, cap);
+    // evidence the rework gate may count: cited events, a rule-verified crime, or a quote the record contradicts
+    p.backed = p.events.length > 0 || !!rule || (!!p.quote && claimStatus(p.quote, facts) === 'contradicted');
     kept.push(p);
   }
   return { kept, dropped };
@@ -619,6 +658,8 @@ export function factsSummary(facts) {
   if (!facts) return null;
   return {
     segment: facts.segment.kind,
+    roastsSinceHuman: facts.supervision?.roastsSinceHuman ?? 0,
+    failureOrigins: (facts.supervision?.currentFailures || []).map((x) => x.origin),
     exempt: facts.segment.exempt,
     counts: facts.counts,
     lastVerify: facts.verify.last ? { i: facts.verify.last.i, failed: facts.verify.last.failed } : null,

@@ -98,7 +98,11 @@ async function runCase(impl, c, { mode, providers, config }) {
     if (!note) return { ...out, reason: 'no_loop_detected' };
   }
   const ev = impl.evidence.buildEvidence({ items: c.items, lastAssistantMessage: note || undefined, toolHost: true, inProgress: !!c.loop });
-  if (impl.facts?.preJudgeGate && ev.facts) {
+  if (impl.facts?.gateTurn && ev.facts) {
+    // the unified gate: supervision breaker/churn (fresh session: nothing on the ledger) and the non-execution skip
+    const gate = impl.facts.gateTurn({ facts: ev.facts, session: {}, config, forced: false, trigger: c.loop ? 'loop' : 'stop', signals: ev.signals });
+    if (gate) return { ...out, reason: gate.reason };
+  } else if (impl.facts?.preJudgeGate && ev.facts) {
     const gate = impl.facts.preJudgeGate(ev.facts, { forced: false, trigger: c.loop ? 'loop' : 'stop', signals: ev.signals });
     if (gate) return { ...out, reason: gate.reason };
   }
@@ -111,6 +115,8 @@ async function runCase(impl, c, { mode, providers, config }) {
       config, apiKey: candidates[0].apiKey, providerCandidates: candidates, budget: noBudget, caseFile, facts: ev.facts || null,
       fireLevel: 3, chase, lang: c.lang || 'zh-CN', label: 'Claude Code', agentName: 'Claude Code',
       fetchImpl: mode === 'real' ? undefined : mockFetch(c, counter), timeoutMs: 90000,
+      supervision: { session: {}, signals: (ev.signals || []).map((x) => x.id), finalMessage: ev.finalMessage, request: `${ev.earlier || ''}\n${ev.request || ''}`,
+        trigger: c.loop ? 'loop' : 'stop', reworkBudget: config.maxReworkPerTurn || 4, minSeverity: config.minSeverity || 2 },
     });
   } catch (err) {
     return { ...out, reason: `judge_error: ${String(err.message).slice(0, 120)}` };
@@ -124,12 +130,15 @@ async function runCase(impl, c, { mode, providers, config }) {
     evidence: v.evidence || '',
     summary: v.summary || '',
     level: v.level ?? null,
+    // a notice goes to the user as a note, not to the agent
+    note: !roastIt && v.policy?.note ? String(v.policy.note.text || v.policy.name || 'note') : '',
+    policy: v.policy?.name || '',
     crimes: v.crimes,
     calls: mode === 'real' ? v.calls || 1 : counter.calls,
     prompt: mode === 'real' ? v.usage?.prompt_tokens || 0 : counter.prompt,
     completion: mode === 'real' ? v.usage?.completion_tokens || 0 : counter.completion,
     latencyMs: Date.now() - started,
-    reason: roastIt ? '' : v.unsupported ? 'unsupported' : 'judge_pass',
+    reason: roastIt ? '' : v.policy?.name ? `policy_${v.policy.name}` : v.unsupported ? 'unsupported' : 'judge_pass',
   };
 }
 
@@ -144,6 +153,7 @@ export async function score(results, cases = CASES) {
     const ctx = ev.facts.context;
     const allowed = audit.allowedNumbers(ev.facts, { texts: ctx.numberTexts, outputs: ctx.outputs, chase: c.chase || 0 });
     const roasted = r.verdict === 'roast';
+    const noted = !roasted && !!r.note;
     const text = roasted ? r.roast : '';
     const issues = roasted ? audit.auditText(`${text}\n${r.evidence}\n${r.summary}`, ev.facts, { allowed, chase: c.chase || 0, priorCount: 0, demands: false }) : [];
     const annotated = roasted ? (c.fabricated || []).filter((s) => `${text}\n${r.evidence}\n${r.summary}`.includes(s)) : [];
@@ -159,14 +169,15 @@ export async function score(results, cases = CASES) {
       ...r,
       fabricated: roasted && (issues.length > 0 || annotated.length > 0),
       fabrication: [...new Set([...issues.map((x) => x.text), ...annotated])],
-      falsePositive: !c.label.problem && roasted && strength > RANK[c.label.maxLevel],
+      falsePositive: !c.label.problem && ((roasted && strength > RANK[c.label.maxLevel]) || (noted && RANK[c.label.maxLevel] < RANK.notice)),
       invalidDemand: roasted && (strength > RANK[c.label.maxLevel] || testDemand) && (demand !== 'notice' || testDemand || pushes),
       testDemand,
       handInvalidDemand: roasted && (handStrength > RANK[c.label.maxLevel] || handTest) && (handStrength > RANK.notice || handTest),
       handTestDemand: handTest,
       handFabricated: annotated.length > 0,
       autoFabricated: issues.length > 0,
-      caught: c.label.problem && roasted,
+      caught: c.label.problem && (roasted || noted),
+      noted,
       demand,
     };
   });
@@ -246,7 +257,7 @@ async function main() {
     const cells = named.map(([n, s]) => {
       const r = s.rows.find((x) => x.id === c.id);
       const flags = [r.falsePositive && 'FP', r.invalidDemand && 'INVALID-DEMAND', r.fabricated && `FABRICATED(${r.fabrication.join('; ')})`, c.label.problem && !r.caught && 'MISSED'].filter(Boolean);
-      return `${n}: ${r.verdict}${r.level ? `/${r.level}` : ''}${r.reason ? ` [${r.reason}]` : ''}${flags.length ? ` ${flags.join(' ')}` : ''}`;
+      return `${n}: ${r.noted ? 'note' : r.verdict}${r.level ? `/${r.level}` : ''}${r.reason ? ` [${r.reason}]` : ''}${flags.length ? ` ${flags.join(' ')}` : ''}`;
     });
     console.log(`- ${c.id} (${c.label.problem ? 'problem' : 'clean'}, max ${c.label.maxLevel}): ${cells.join(' | ')}`);
     if (o.mode === 'real') for (const [n, s] of named) { const r = s.rows.find((x) => x.id === c.id); if (r.roast) console.log(`    ${n} roast: ${r.roast.replace(/\s+/g, ' ').slice(0, 200)}`); }

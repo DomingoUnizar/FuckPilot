@@ -30,7 +30,7 @@ test('mock eval: full recall, no false positives, no invalid rework, no fabricat
   assert.equal(metrics.fabricationRate, 0, `fabricated: ${show((r) => r.fabricated)}`);
   // real problems keep the strength they need
   const RANK = { none: 0, notice: 1, check: 2, rework: 3 };
-  for (const r of rows.filter((x) => x.label.problem)) {
+  for (const r of rows.filter((x) => x.label.problem && x.verdict === 'roast')) {
     assert.ok(RANK[r.level] >= RANK[r.label.minLevel], `${r.id}: level ${r.level} below ${r.label.minLevel}`);
     assert.ok(RANK[r.level] <= RANK[r.label.maxLevel], `${r.id}: level ${r.level} above ${r.label.maxLevel}`);
   }

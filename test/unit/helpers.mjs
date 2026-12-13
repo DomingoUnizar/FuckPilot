@@ -42,7 +42,7 @@ export function isolate(name) {
 
 /**
  * The judge only keeps problems it can cite (src/facts.mjs). A queued test verdict that names crimes but
- * cites nothing gets one problem quoting the agent's final reply, the way a model following the prompt would.
+ * cites nothing gets one problem per crime quoting the agent's final reply, the way a model following the prompt would.
  */
 function withProblems(next, body) {
   const v = next?.verdict;
@@ -51,10 +51,13 @@ function withProblems(next, body) {
   const final = (/## 智能体最后的回复（原话）\n([\s\S]*?)(?:\n\n## |$)/.exec(user) || [])[1] || '';
   const quote = final.trim().split('\n')[0].slice(0, 40);
   const action = /\n#(\d+) \[/.exec(user);
-  const problem = { crime: (v.crimes && v.crimes[0]) || 'dumb', level: 'check' };
-  if (quote.length >= 4 && quote !== '(空)') problem.quote = quote;
-  else if (action) problem.events = [Number(action[1])];
-  return { ...next, verdict: { ...v, problems: [problem] } };
+  const problems = (v.crimes?.length ? v.crimes : ['dumb']).map((crime) => {
+    const problem = { crime, level: 'check' };
+    if (quote.length >= 4 && quote !== '(空)') problem.quote = quote;
+    else if (action) problem.events = [Number(action[1])];
+    return problem;
+  });
+  return { ...next, verdict: { ...v, problems } };
 }
 
 /** Local stand-in for api.deepseek.com, answering with whatever verdict the test queues. */

@@ -35,7 +35,7 @@ import { serverT } from '../i18n/server.mjs';
 import { VERSION, angerSnapshot, publicState } from './snapshot.mjs';
 
 const CONFIG_KEYS = [
-  'enabled', 'fireLevel', 'angerMode', 'persona', 'language', 'minSeverity', 'maxChase',
+  'enabled', 'fireLevel', 'angerMode', 'persona', 'language', 'minSeverity', 'maxChase', 'maxReworkPerTurn',
   'sessionCooldownSec', 'maxRoastsPerSessionHour', 'dailyCallLimit', 'dailyBudgetUSD', 'dailyTokenLimit', 'fallbackProviders',
   'judgeMode', 'adapters', 'hotkey', 'uiLanguage', 'spanishVariant', 'spanishSlang', 'privacy', 'onboardingDone',
   'codexTrustAcknowledged', 'autoCheckUpdates',
