@@ -11,9 +11,20 @@ FuckPilot 在智能体回合结束时读证据、裁判、把一句纠正送回*
 | 原生 Hooks | Claude Code、Codex、Cursor、Gemini CLI、Antigravity | `src/adapters/*.mjs`，`src/hooks.mjs` | 设计已落地。Claude Code 的真机闭环见 [`docs/ACCEPTANCE.md`](docs/ACCEPTANCE.md) |
 | 会话文件 | 上面这些 hook 带回来的 transcript | `src/transcripts.mjs` | 随 hook 使用。文件格式会变，解析必须宽容 |
 | 浏览器 DOM | ChatGPT、Claude、Gemini、DeepSeek 网页 | `extension/` | 只监听页面。协议要求真机证据才算 full，见 [`docs/protocol/adapter-v1.md`](docs/protocol/adapter-v1.md) |
-| 宿主本地库只读 | Orca 1.4.310 原生聊天 | `src/adapters/orca-journal.mjs` | 2026-12-14 桌面客户端验过。支持矩阵在 [`docs/orca.md`](docs/orca.md) |
+| 宿主本地库只读 | Orca 1.4.310 原生聊天 | `src/adapters/orca-journal.mjs` | 2026-12-14 桌面客户端验到连接、证据、一次裁判和宿主侧投递。智能体执行纠正、修好任务都没验过。支持矩阵在 [`docs/orca.md`](docs/orca.md) |
 
 Orca 终端若已有上表第一种 hook，仍走那种 hook，不要再读一遍。Orca Bot、没装 hook 的终端、别的机器上的会话，还没有对等的用户消息通道。
+
+## 验收要证明 FuckPilot 的增益
+
+智能体没犯错，或者自己改对了，都不算 FuckPilot 的功劳。等级、因果链和各宿主现状见 [`docs/acceptance-efficacy.md`](docs/acceptance-efficacy.md)。新增监督功能或适配器时：
+
+- **按等级报。** 连接、证据、裁判、投递（宿主接收 / 进入智能体输入）、误报、行为纠正、质量改善，各自要有该等级的证据。低等级的结果不能写成高等级的结论。
+- **纠错要有对照组。** 同一任务、同一模型、同一环境，跑关闭和开启两组，外加一组正常干活的看误报。真模型要重复跑，报计数，不报单次成功。
+- **故障靠注入，不靠运气。** 用 `test/e2e/controlled-agent.mjs` 的脚本智能体稳定复现故障。它走真实 hook、真实管线、真实裁判模型。它的反应是脚本写的，所以只能证明到投递和误报，不能证明行为纠正。
+- **修好由隐藏用例判定。** 不信智能体说的，也不信它能改的测试文件。
+- **记成本。** 裁判调用次数、tokens、费用、额外耗时，和检出率、误报率、纠正成功率一起报。
+- **隔离。** 验收用一次性 `FUCKPILOT_HOME`，不起守护进程，密钥只在 hook 进程内存里。不动用户已装的 hook 和别的会话。
 
 ## 文档地图
 
@@ -22,6 +33,7 @@ Orca 终端若已有上表第一种 hook，仍走那种 hook，不要再读一�
 - 经验与失败方案：[`docs/experience/README.md`](docs/experience/README.md)
 - 先核实再开骂：[`docs/judging-facts-first.md`](docs/judging-facts-first.md)
 - 真机验收怎么算数：[`docs/ACCEPTANCE.md`](docs/ACCEPTANCE.md)
+- 增益怎么证明、各宿主到了哪一级：[`docs/acceptance-efficacy.md`](docs/acceptance-efficacy.md)
 - 投递回执：[`docs/protocol/delivery.md`](docs/protocol/delivery.md)
 - 外部适配协议：[`docs/protocol/adapter-v1.md`](docs/protocol/adapter-v1.md)
 - Orca 当前行为与限制：[`docs/orca.md`](docs/orca.md)

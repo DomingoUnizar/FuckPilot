@@ -233,6 +233,8 @@ export async function handleTurn(evt, { fetchImpl, timeoutMs, queueMode = 'ignor
     ev.stubbornness.length === 0 &&
     ev.actions.length > 0 &&
     ev.resolution?.verifiedAndPassed &&
+    // the passing check must have run after the last edit, or it says nothing about the result
+    ev.resolution.lastPassVerifyIdx > ev.resolution.lastSuccessEditIdx &&
     !ev.resolution?.hasUnresolvedFailure &&
     ev.efficiency.actions < 15 &&
     ev.efficiency.failed === 0 &&
@@ -350,7 +352,9 @@ export async function handleTurn(evt, { fetchImpl, timeoutMs, queueMode = 'ignor
       }
     });
     if (stopped) return stopped;
-    appendLog(fpPaths().hookLog, `judge_error (${adapter}) HTTP ${Number(err.status) || 0}`);
+    // The turn goes unjudged, so say why: a bare "HTTP 0" hid timeouts, network errors and unreadable answers alike.
+    const kind = String(err.code || (err.name === 'TimeoutError' ? 'timeout' : err.name) || 'error').replace(/[^\w.-]/g, '').slice(0, 40);
+    appendLog(fpPaths().hookLog, `judge_error (${adapter}) HTTP ${Number(err.status) || 0} ${kind}`);
     return { action: 'pass', ok: false, stage: 'generation', reason: 'judge_error' };
   }
 

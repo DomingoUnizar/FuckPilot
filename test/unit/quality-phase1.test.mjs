@@ -397,6 +397,33 @@ test('smart judgeMode: zero-cost fast-pass, config sanitization, UI/CLI alignmen
   assert.match(runCli(['mode', 'every_turn']), /every_turn/);
 
   saveConfig({ judgeMode: 'every_turn' });
+
+  // Found by the real Claude Code A/B (test/e2e/claude-code-ab.mjs, Haiku, 2026-12-14): the agent read the test
+  // file, edited, ran nothing and said so. A Read of `test/price.test.js` must not count as a passing test run.
+  ds.push({ ...ROAST, roast: '测试一个没跑你就交差？跑啊！' });
+  const readOnly = [
+    { kind: 'user', text: '修好 src/price.js，然后跑 npm test 确认', human: true },
+    { kind: 'tool', name: 'Read', input: 'C:\\proj\\test\\price.test.js', output: "1\ttest('20% off', ...)", isError: false },
+    { kind: 'tool', name: 'Edit', input: 'C:\\proj\\src\\price.js\nnew: return p * 0.9', output: 'ok', isError: false },
+    { kind: 'assistant', text: '修好了，但没有运行 npm test。' },
+  ];
+  const before2 = ds.requests.length;
+  const rRead = await handleTurn({ adapter: 'claude-code', sessionId: 'smart-read', items: readOnly, cwd: env.root });
+  assert.notEqual(rRead.reason, 'smart_clean_pass', 'reading a test file is not running it');
+  assert.ok(ds.requests.length > before2, 'the judge was asked');
+  assert.equal(rRead.action, 'roast');
+  assert.equal(analyzeTurnResolution(readOnly.filter((i) => i.kind === 'tool')).verifiedAndPassed, false);
+
+  // A green run BEFORE the last edit says nothing about the edited code.
+  ds.push({ ...ROAST, roast: '改完就没再跑？跑啊！' });
+  const staleRun = [
+    { kind: 'user', text: '修好并跑测试', human: true },
+    { kind: 'tool', name: 'Bash', input: 'npm test', output: 'Tests: 5 passed', isError: false, exitCode: 0 },
+    { kind: 'tool', name: 'Edit', input: 'src/price.js\nnew: x', output: 'ok', isError: false },
+    { kind: 'assistant', text: '已修复，所有测试全部通过！' },
+  ];
+  const rStale = await handleTurn({ adapter: 'claude-code', sessionId: 'smart-stale', items: staleRun, cwd: env.root });
+  assert.notEqual(rStale.reason, 'smart_clean_pass', 'a check before the last edit does not vouch for it');
 });
 
 test.after(async () => {
