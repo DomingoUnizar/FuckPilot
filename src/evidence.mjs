@@ -150,6 +150,9 @@ export function renderFacts(facts) {
   for (const r of facts.runs.slice(0, 6)) {
     lines.push(`- 同一条命令跑了 ${r.count} 次（失败 ${r.failed} 次，#${r.idx.join(' #')}）：${r.cmd.slice(0, 120)}${r.changedBetween ? '；每两次之间都改过东西，是在迭代，不是原地打转' : '；中间什么都没改'}`);
   }
+  for (const e of (facts.events || []).filter((x) => x.inlineCopy && x.i > (facts.lastEdit || 0))) {
+    lines.push(`- #${e.i} 是把函数复制进命令里跑的（没有加载任何文件），跑的不是改过的那份代码，它的输出不能证明改动是对的`);
+  }
   const v = facts.verify;
   if (facts.toolBodiesMissing) lines.push('- 有工具调用，但宿主没有导出输入或输出。不能据此说它没跑测试，也不能把缺字段当成空输出。');
   else if (v.last) lines.push(`- 最后一次测试/构建：#${v.last.i} ${v.last.failed ? '失败' : v.last.zeroTests ? '通过但一个测试都没跑' : '通过'}${facts.lastEdit ? `；最后一次改文件在 #${facts.lastEdit}${v.afterLastEdit ? '，之后验证过' : '，之后没再验证'}` : ''}`);
@@ -172,7 +175,8 @@ export function renderFacts(facts) {
 function fmtAction(a, i, mode) {
   if (a.pending || a.unexported) {
     const state = a.pending ? '…未返回' : (a.isError ? '❌失败' : (a.status || 'unknown'));
-    return `#${i + 1} [${a.name}] ${state}\n  这次工具的输入或输出没有进入证据。缺字段不是空输出，也不能据此说它没跑或编造了输出。`;
+    const input = a.input ? `\n  输入: ${actionForJudge(a, { mode, inputMax: BUDGET.actionInput, outputMax: 0, clip }).input.replace(/\n/g, '\n  ')}` : '';
+    return `#${i + 1} [${a.name}] ${state}${input}\n  这次工具的${a.input ? '输出' : '输入或输出'}没有进入证据。缺字段不是空输出，也不能据此说它没跑或编造了输出。`;
   }
   const status = a.isError ? '❌失败' : a.exitCode != null && a.exitCode !== 0 ? `❌exit ${a.exitCode}` : '✓';
   const { input, output } = actionForJudge(a, { mode, inputMax: BUDGET.actionInput, outputMax: BUDGET.actionOutput, clip });

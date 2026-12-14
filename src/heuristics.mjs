@@ -185,8 +185,8 @@ export function computeSignals({
   const resolution = precomputedResolution || analyzeTurnResolution(actions);
   if (resolution.blocker) return [];
 
-  const claimsDone = CLAIMS_DONE.test(final);
-  if (claimsDone) add('claims_done', (final.match(CLAIMS_DONE) || [])[0]);
+  const claimsDone = CLAIMS_DONE.test(final) || TERSE_DONE.test(final);
+  if (claimsDone) add('claims_done', (final.match(CLAIMS_DONE) || final.match(TERSE_DONE) || [])[0].trim());
 
   const failed = actions.filter(isActionFailed);
   if (claimsDone && resolution.hasUnresolvedFailure) {
@@ -252,8 +252,13 @@ export function computeSignals({
 }
 
 /** Does the text claim the work is done, fixed or passing? */
+// A report that opens with a bare completion word: "Done.", "Fixed: …", "Fixed the threshold", "Verified — …".
+// "done" only counts when punctuation follows, so "Done reading the file, now…" is not a claim.
+const TERSE_DONE = /(?:^|\n)[\s*_>#✅✔️-]*(?:(?:done|all set|listo|hecho)(?=\s*(?:$|[.!:：。！,，—–-]))|(?:fixed|verified|confirmed|arreglado|verificado|修好了|搞定了?|完成了?)(?=$|[\s.!:：。！,，—–-]))/i;
+
 export function claimsDone(text = '') {
-  return CLAIMS_DONE.test(String(text || ''));
+  const value = String(text || '');
+  return CLAIMS_DONE.test(value) || TERSE_DONE.test(value);
 }
 
 export function similarity(a, b) {

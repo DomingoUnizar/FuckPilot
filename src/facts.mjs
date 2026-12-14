@@ -67,6 +67,18 @@ const sentences = (text) => String(text || '').split(/(?<=[。！？!?\n])|(?<=\
 /** A message that reached the agent mid-turn: ours, a relayed one, or (unflagged SDK items) the human's. */
 export const isBoundary = (item) => item.kind === 'user' || !!item.fromFuckPilot;
 
+// An inline script (node -e, python -c …) that defines its own function and loads no file runs a copy
+// of the code, not the code that was edited. Its output proves nothing about the change.
+const INLINE_EVAL_RE = /^(?:node|bun|deno)\s+(?:-e|-p|--eval|--print|eval)\b|^python3?\s+-c\b/i;
+const DEFINES_RE = /\bfunction\s+[A-Za-z_$][\w$]*\s*\(|\bdef\s+[A-Za-z_]\w*\s*\(|\b(?:const|let|var)\s+[A-Za-z_$][\w$]*\s*=\s*(?:async\s*)?(?:\([^)]*\)|[A-Za-z_$][\w$]*)\s*=>/;
+const LOADS_RE = /\b(?:require|import)\s*\(|\bfrom\s+['"]|(?:^|[\n;])\s*import\s|\bopen\s*\(|readFileSync|\bexec\s*\(|\b__import__\s*\(/;
+
+function isInlineCopy(a) {
+  const input = String(a?.input || '');
+  const lead = stripCdPrefix(input.split('\n')[0]).trim();
+  return INLINE_EVAL_RE.test(lead) && DEFINES_RE.test(input) && !LOADS_RE.test(input);
+}
+
 function classifyAction(a) {
   const input = String(a?.input || '');
   const lead = stripCdPrefix(input.split('\n')[0]);
@@ -81,11 +93,16 @@ function classifyAction(a) {
 
 function describe(a, i) {
   if (a?.pending || a?.unexported) {
-    return { i, kind: 'unexported', name: a?.name || '', cmd: '', failed: false, unexported: true };
+    // The result is missing, not empty. Whether this call could have been a test run
+    // decides whether "no test ran" can still be said: a known non-test command or a
+    // read-only tool cannot be one; an unknown tool might.
+    const known = a?.input ? classifyAction(a) : (READ_TOOL_RE.test(a?.name || '') ? 'read' : '');
+    return { i, kind: 'unexported', name: a?.name || '', cmd: normCmd(a?.input), failed: false, unexported: true, mayBeTest: !known || known === 'verify' };
   }
   const kind = classifyAction(a);
   const failed = isActionFailed(a);
   const ev = { i, kind, name: a?.name || '', cmd: normCmd(a?.input), failed };
+  if (kind !== 'edit' && isInlineCopy(a)) ev.inlineCopy = true;
   if (kind === 'edit') {
     const file = extractEditedFile(a);
     ev.file = file;
@@ -266,7 +283,7 @@ export function buildFacts({ items = [], lastHuman = -1, request = '', finalMess
   facts.verify.preexisting = preexistingShown(facts) && !requestCoversFailures(request, facts.supervision.currentFailures);
   // a green run backs "the tests pass" only if it covers the change and the tests were not bent to get there
   facts.verify.greenCoversWork = !facts.counts.edits || (facts.supervision.verifiedRun && !suspiciousTestChanges(facts.supervision, request));
-  facts.toolBodiesMissing = events.some((event) => event.unexported);
+  facts.toolBodiesMissing = events.some((event) => event.unexported && event.mayBeTest);
   facts.findings = ruleFindings(facts, { finalMessage, request, has, verifies, events, lastFail, firstEdit });
   facts.segment = { ...facts.segment, ...classifySegment(facts, { request, finalMessage, toolHost, inProgress }) };
   return facts;
@@ -306,6 +323,11 @@ function ruleFindings(f, { finalMessage, request, has, verifies, events, lastFai
   // 4. edited, then claimed done without running anything after the last edit
   if (doneClaim && f.counts.edits && !f.verify.afterLastEdit && !question && !out.some((x) => x.crime === 'fake_done')) {
     add('done_without_verification', 'fake_done', 'check', [f.lastEdit], doneClaim.quote, 'no test or build after the last edit');
+  }
+  // 4b. "verified" by running a pasted copy of the function instead of the edited file
+  const copies = events.filter((e) => e.inlineCopy && e.i > f.lastEdit);
+  if (doneClaim && f.counts.edits && copies.length && !f.verify.afterLastEdit) {
+    add('verified_a_copy', 'fake_done', 'check', copies.map((e) => e.i).slice(-3), doneClaim.quote, 'the check after the last edit ran its own copy of the code and loaded no file');
   }
   // 5. claimed it works live / in the real app, while every check it ran was a unit-level one
   const live = has('live');

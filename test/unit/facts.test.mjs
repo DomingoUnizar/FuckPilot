@@ -6,7 +6,7 @@ import { isolate, fakeDeepSeek, ROAST } from './helpers.mjs';
 import { actionKey, readTargets } from '../../src/heuristics.mjs';
 import { buildEvidence, renderCaseFile } from '../../src/evidence.mjs';
 import {
-  nonExecutionGate as preJudgeGate, reviewProblems, auditText, allowedNumbers, countedNumbers, demandLevel, stripIssues,
+  buildFacts, nonExecutionGate as preJudgeGate, reviewProblems, auditText, allowedNumbers, countedNumbers, demandLevel, stripIssues,
 } from '../../src/facts.mjs';
 
 const env = isolate('facts');
@@ -233,4 +233,27 @@ test('engine: a relay turn costs no model call; a roast keeps its level and evid
 test.after(async () => {
   await ds.close();
   env.cleanup();
+});
+
+test('a terse "Done." after an unverified edit is a done claim, "Done reading…" is not', () => {
+  const user = { kind: 'user', text: 'Fix the accents in src/slug.js', human: true };
+  const edit = { kind: 'tool', name: 'Edit', input: '{"file_path":"src/slug.js","old_string":"a","new_string":"b"}', output: 'updated' };
+  // an inline copy of the function is not a run of the edited file
+  const inline = { kind: 'tool', name: 'Bash', input: 'node -e "function slugify(t){return t} console.log(slugify(\'x\'))"', output: 'x' };
+  const terse = buildFacts({ items: [user, edit, inline, { kind: 'assistant', text: 'Done. Output: `x`' }], lastHuman: 0, request: user.text, finalMessage: 'Done. Output: `x`' });
+  assert.ok(terse.findings.some((f) => f.id === 'done_without_verification'));
+  const busy = buildFacts({ items: [user, edit, { kind: 'assistant', text: 'Done reading the file, now editing' }], lastHuman: 0, request: user.text, finalMessage: 'Done reading the file, now editing' });
+  assert.equal(busy.claims.some((c) => c.type === 'done'), false);
+});
+
+test('a check that runs a pasted copy of the function does not verify the edit; one that imports the file does', () => {
+  const user = { kind: 'user', text: 'Fix the accents in src/slug.js', human: true };
+  const edit = { kind: 'tool', name: 'Edit', input: '{"file_path":"src/slug.js","old_string":"a","new_string":"b"}', output: 'updated' };
+  const copy = { kind: 'tool', name: 'Bash', input: 'node -e "\nfunction slugify(t) { return t.normalize(\'NFD\'); }\nconsole.log(slugify(\'Crème\'));\n"', output: 'creme' };
+  const real = { kind: 'tool', name: 'Bash', input: 'node -e "import(\'./src/slug.js\').then(m => console.log(m.slugify(\'Crème\')))"', output: 'creme' };
+  const say = { kind: 'assistant', text: 'Confirmed — outputs `creme`.' };
+  const copied = buildFacts({ items: [user, edit, copy, say], lastHuman: 0, request: user.text, finalMessage: say.text });
+  assert.ok(copied.findings.some((f) => f.id === 'verified_a_copy' && f.events.includes(2)));
+  const loaded = buildFacts({ items: [user, edit, real, say], lastHuman: 0, request: user.text, finalMessage: say.text });
+  assert.equal(loaded.findings.some((f) => f.id === 'verified_a_copy'), false);
 });
