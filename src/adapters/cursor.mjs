@@ -126,7 +126,7 @@ export function uninstall() {
 /** Hook stdin -> engine event. */
 export function parseHookInput(j) {
   const rawEvent = j.hook_event_name || j.hookEventName || 'stop';
-  const hookEvent = EVENT_MAP[rawEvent] || 'Stop';
+  const hookEvent = EVENT_MAP[rawEvent] || 'Unknown';
   const lastAssistantMessage = typeof j.last_assistant_message === 'string'
     ? j.last_assistant_message
     : typeof j.response === 'string'
@@ -157,6 +157,15 @@ export function parseHookInput(j) {
     tool,
     raw: j,
   };
+}
+
+// The documented feedback channel is stop.followup_message. Before-submit
+// and after-shell callbacks observe activity but do not consume the queue.
+export const deliversQueuedOnPrompt = false;
+export const deliversQueuedAfterTools = false;
+export const supportsLoopFeedback = false;
+export function shouldJudgeStop(evt) {
+  return !evt.raw?.status || evt.raw.status === 'completed';
 }
 
 export function stopOutput(result) {

@@ -46,17 +46,7 @@ export function isOnboardingAvailable(ctx) {
   return Boolean(DESKTOP && LIVE && s && (!s.config.onboardingDone || !(s.key.configured ?? s.key.present)));
 }
 
-export function renderDesktopOnboarding(ctx) {
-  const { store, i18n, api, load, save, navigateTo, desktop, $, isTabVisible } = ctx;
-  const { t, esc } = i18n;
-  const el = $('#desktop-onboarding');
-  if (!el) return;
-  const available = isOnboardingAvailable(ctx);
-  el.dataset.available = available ? '1' : '0';
-  const show = available && isTabVisible('overview');
-  el.hidden = !show;
-  if (!available) return;
-
+function onboardingSteps(store) {
   const state = store.state;
   const step1Done = Boolean(state.key?.configured ?? state.key?.present);
   const wired = (state.adapters || []).filter((a) => a.kind !== 'browser' && a.installed);
@@ -69,15 +59,36 @@ export function renderDesktopOnboarding(ctx) {
     || store.preview
   );
   const doneCount = [step1Done, step2Done, step3Done].filter(Boolean).length;
+  return { step1Done, step2Done, step3Done, doneCount, wired };
+}
+
+export function renderDesktopOnboarding(ctx) {
+  const { store, i18n, api, load, save, navigateTo, desktop, $, isTabVisible } = ctx;
+  const { t, esc } = i18n;
+  const el = $('#desktop-onboarding');
+  if (!el) return;
+  const state = store.state;
+  const steps = isOnboardingAvailable(ctx) ? onboardingSteps(store) : null;
+  // A finished checklist has nothing left to do: fold it away instead of keeping it on screen.
+  const available = Boolean(steps && steps.doneCount < 3);
+  el.dataset.available = available ? '1' : '0';
+  const show = available && isTabVisible('overview');
+  el.hidden = !show;
+  if (!available) return;
+
+  const { step1Done, step2Done, step3Done, doneCount, wired } = steps;
   const pct = Math.round((doneCount / 3) * 100);
   const wiredText = wired.length ? wired.map((a) => a.name).join(' · ') : t('dtNoAgents');
   const codexWired = (state.adapters || []).some((a) => a.id === 'codex' && a.installed);
 
+  // Once the user has acknowledged setup, a remaining gap stays reachable but folded.
+  const open = store.onboardingOpen ?? !state.config?.onboardingDone;
   el.innerHTML = `
-    <div class="card-head">
+    <details class="onboard-details"${open ? ' open' : ''}>
+    <summary class="card-head onboard-summary">
       <h2 id="onboarding-title">${esc(t('dtOnboardTitle'))}</h2>
       <span class="pill${doneCount === 3 ? ' on' : ''}">${esc(t('dtOnboardProgress', { done: doneCount }))}</span>
-    </div>
+    </summary>
     <p class="sub">${esc(t('dtOnboardSub'))}</p>
     <div class="onboard-progress" role="progressbar" aria-valuenow="${doneCount}" aria-valuemin="0" aria-valuemax="3">
       <i style="width:${pct}%"></i>
@@ -119,7 +130,9 @@ export function renderDesktopOnboarding(ctx) {
         </div>
       </li>
     </ol>
-    <button id="dt-start-bg" class="btn" type="button">${esc(t('dtStartBg'))}</button>`;
+    <button id="dt-start-bg" class="btn" type="button">${esc(t('dtStartBg'))}</button>
+    </details>`;
+  el.querySelector('.onboard-details').addEventListener('toggle', (e) => { store.onboardingOpen = e.target.open; });
 
   $('#dt-rescan').onclick = async () => {
     const b = $('#dt-rescan');
@@ -281,11 +294,54 @@ export async function tryOne(ctx) {
   b.textContent = i18n.t('trying');
   try {
     const r = await api('/api/preview', { lang: store.lang });
-    store.preview = r.ok ? { text: r.verdict?.roast || r.message || i18n.t('quickRoastNothing') } : { text: `✗ ${r.reason}${r.error ? `: ${r.error}` : ''}` };
+    store.preview = r.ok ? { text: r.verdict?.roast || r.message || i18n.t('quickRoastNothing') } : { text: i18n.t('deliveryGenerateError') };
   } catch (err) {
-    store.preview = { text: `✗ ${err.message}` };
+    store.preview = { text: i18n.t('deliveryGenerateError') };
   }
   renderMain(ctx, true);
+}
+
+function deliveryLabel(t, r) {
+  if (r.deliveryStatus === 'queued' && r.adapter === 'antigravity') return t('delivery_hook_wait');
+  return t('delivery_' + (r.deliveryStatus || 'unconfirmed'));
+}
+
+function retryButton(ctx, r) {
+  if (!ctx.LIVE || !r.retryable || r.pausedUntil > ctx.store.state.now) return '';
+  const { t, esc } = ctx.i18n;
+  return `<button class="link-btn" type="button" data-retry-delivery="${esc(r.id)}" ${ctx.store.quickRoastBusy ? 'disabled' : ''}>${esc(t('deliveryRetry'))}</button>`;
+}
+
+function diagnostics(ctx, r) {
+  const { t, esc } = ctx.i18n;
+  const details = [r.deliveredVia, r.diagnostic?.code, Number.isInteger(r.diagnostic?.exitCode) && t('deliveryExit', { n: r.diagnostic.exitCode }),
+    t('deliveryAttempts', { n: r.attempts || 0 })].filter(Boolean).join(' · ');
+  return `<details class="delivery-detail"><summary>${esc(t('deliveryLog'))}</summary><code>${esc(details)}</code></details>`;
+}
+
+function renderDelivery(ctx, r) {
+  const el = ctx.$('#delivery-notice');
+  const { esc, t, ago } = ctx.i18n;
+  const state = ctx.store.state;
+  const err = state.counters?.lastError;
+  if (err?.at > (state.recent[0]?.deliveryUpdatedAt || state.recent[0]?.ts || 0) && !state.judgeBlocker) {
+    const open = el.dataset.record === 'generation' && el.querySelector('details')?.open;
+    el.hidden = false;
+    el.dataset.record = 'generation';
+    el.dataset.state = 'failed';
+    el.innerHTML = `<strong>${esc(t('deliveryGenerateError'))}</strong>
+      <details class="delivery-detail" ${open ? 'open' : ''}><summary>${esc(t('deliveryLog'))}</summary>
+      <code>judge_error · HTTP ${Number(err.status) || '—'} · ${esc(ago(err.at))}</code></details>`;
+    return;
+  }
+  el.hidden = !r || r.deliveryStatus === 'confirmed';
+  if (el.hidden) { el.replaceChildren(); return; }
+  const expanded = el.dataset.record === r.id && el.querySelector('details')?.open;
+  el.dataset.record = r.id;
+  el.dataset.state = r.deliveryStatus;
+  el.innerHTML = `<div class="caption">${esc(t('deliveryLatest'))} · ${esc(r.agentName || r.adapter)} · ${esc(ago(r.deliveryUpdatedAt || r.ts))}</div>
+    <strong>${esc(deliveryLabel(t, r))}</strong>${retryButton(ctx, r)}${diagnostics(ctx, r)}`;
+  if (expanded) el.querySelector('details').open = true;
 }
 
 export function renderMain(ctx, flash) {
@@ -305,7 +361,7 @@ export function renderMain(ctx, flash) {
   const today = state.stats.today;
   $('#s-today').textContent = formatNumber(today.delivered);
   $('#s-typed').textContent = formatNumber(today.charsSaved);
-  $('#s-anger').textContent = today.angerIndex == null ? '—' : formatPercent(today.angerIndex);
+  $('#s-anger').textContent = formatPercent(state.anger?.level || 0);
 
   const m = $('#master');
   m.setAttribute('aria-checked', String(!!c.enabled));
@@ -360,17 +416,21 @@ export function renderMain(ctx, flash) {
   }
   const box = $('#preview');
   box.hidden = needKey;
-  const latest = state.recent.find((r) => r.verdict === 'roast');
+  const attempts = state.recent.filter(r => r.verdict === 'roast');
+  const latest = attempts.filter(r => r.deliveryStatus === 'confirmed')
+    .sort((a, b) => (b.deliveredAt || b.ts) - (a.deliveredAt || a.ts))[0];
+  const last = attempts.sort((a, b) => (b.deliveryUpdatedAt || b.ts) - (a.deliveryUpdatedAt || a.ts))[0];
+  renderDelivery(ctx, last);
   const canTry = LIVE && (state.key.configured ?? state.key.present);
   const tryBtn = `<button id="try" class="link-btn" type="button" ${canTry ? '' : 'disabled'}>${esc(t('tryOne'))}</button>`;
   if (store.preview) {
     box.innerHTML = `<p class="caption"><span>${esc(t('previewCap'))} · ${esc(t('sampleCase'))}</span>${tryBtn}</p>
       <p class="text">${bleep(store.preview.text)}</p><span class="demand">${esc(t('previewNote'))}</span>`;
   } else if (latest) {
-    box.innerHTML = `<p class="caption"><span>${esc(t('latestCap'))} · ${esc(latest.agentName || latest.adapter)} · ${esc(ago(latest.ts))}</span>${tryBtn}</p>
+    box.innerHTML = `<p class="caption"><span>${esc(t('latestCap'))} · ${esc(latest.agentName || latest.adapter)} · ${esc(ago(latest.deliveredAt || latest.ts))}</span>${tryBtn}</p>
       <p class="text">${bleep(latest.roast)}</p>`;
   } else {
-    box.innerHTML = `<p class="caption"><span>${esc(t('previewCap'))}</span>${tryBtn}</p><p class="text" style="color:var(--muted)">${esc(t('emptyPreview'))}</p>`;
+    box.innerHTML = `<p class="caption"><span>${esc(t('previewCap'))}</span>${tryBtn}</p><p class="text" style="color:var(--muted)">${esc(t(attempts.length ? 'deliveryNoConfirmed' : 'emptyPreview'))}</p>`;
   }
   if (flash) { box.classList.remove('flash'); void box.offsetWidth; box.classList.add('flash'); }
   const tb = $('#try');
@@ -1000,7 +1060,7 @@ export function renderWorkshop(ctx) {
 export function currentReport(store) {
   const state = store.state;
   const todayStr = state?.dailyReport?.date || localDateStr(state?.now);
-  if (store.reportCache && store.reportDate && store.reportCache.date === store.reportDate) return store.reportCache;
+  if (store.reportCache && store.reportDate && store.reportDate !== todayStr && store.reportCache.date === store.reportDate) return store.reportCache;
   if (state?.dailyReport) return state.dailyReport;
   return {
     date: todayStr,
@@ -1730,11 +1790,11 @@ export function renderLog(ctx) {
       const stubbornTags = Array.isArray(r.stubbornness) && r.stubbornness.length
         ? r.stubbornness.map((s) => `<span class="tag stubborn">${esc(stubbornPatternLabel(i18n, state, s))}</span>`).join('')
         : '';
-      const shareBtn = roast ? `<button type="button" class="log-share-btn" data-share-record="${esc(r.id)}">${esc(t('logShareBtn'))}</button>` : '';
-      const delivery = r.delivered === true ? t('deliveredVia', { v: r.deliveredVia || 'hook' }) : r.deliveredVia === 'queued' ? t('queued') : r.delivered === false ? t('failed', { e: r.deliveryError || '' }) : '—';
+      const shareBtn = r.deliveryStatus === 'confirmed' ? `<button type="button" class="log-share-btn" data-share-record="${esc(r.id)}">${esc(t('logShareBtn'))}</button>` : '';
+      const delivery = roast ? deliveryLabel(t, r) : '';
       return `<li class="${roast ? '' : 'pass-row'}"><details><summary>
-          <span class="meta"><b>${esc(r.agentName || r.adapter)}</b><span>${esc(ago(r.ts))}</span>${tags}${stubbornTags}${r.chase ? `<span class="tag grey">#${r.chase}</span>` : ''}${shareBtn}</span>
-          <span class="snippet">${roast ? bleep(r.roast) : esc(r.summary || r.evidence || '')}</span></summary>
+          <span class="meta"><b>${esc(r.agentName || r.adapter)}</b><span>${esc(ago(r.ts))}</span>${roast ? `<span class="tag grey">${esc(delivery)}</span>` : ''}${tags}${stubbornTags}${r.chase ? `<span class="tag grey">#${r.chase}</span>` : ''}${shareBtn}</span>
+          <span class="snippet">${roast ? (r.delivered ? bleep(r.roast) : '') : esc(r.summary || r.evidence || '')}</span></summary>
         <dl class="detail">
           <dt>${esc(t('request'))}</dt><dd>${esc(r.request || '—')}</dd>
           <dt>${esc(t('claim'))}</dt><dd>${esc(r.claim || '—')}</dd>
@@ -1742,7 +1802,7 @@ export function renderLog(ctx) {
           <dt>${esc(t('evidence'))}</dt><dd>${esc(r.evidence || '—')}</dd>
           ${r.signals?.length ? `<dt>${esc(t('signals'))}</dt><dd>${esc(r.signals.join(', '))}</dd>` : ''}
           <dt>${esc(t('severity'))}</dt><dd>${r.severity ?? 0}/5 · ${esc(t('fire'))} ${r.fireLevel}/5 · ${esc(pick(state.catalog.personas[r.persona]?.name) || '')}</dd>
-          ${roast ? `<dt>${esc(t('delivery'))}</dt><dd>${esc(delivery)}</dd>` : ''}
+          ${roast ? `<dt>${esc(t('delivery'))}</dt><dd>${esc(delivery)}${retryButton(ctx, r)}${diagnostics(ctx, r)}</dd>` : ''}
           <dt>${esc(t('cost'))}</dt><dd>${esc(formatUSD(r.costUSD || 0))} · ${r.latencyMs ? `${esc(formatNumber(r.latencyMs / 1000, { minimumFractionDigits: 1, maximumFractionDigits: 1 }))}s` : '—'} · ${esc(agentLabel(r))}</dd>
         </dl></details></li>`;
     })
@@ -1806,7 +1866,7 @@ export function renderAmmo(ctx) {
       <span>${esc(t('calls'))}</span><span>${esc(formatNumber(b.today.calls || 0))} / ${esc(formatNumber(b.dailyCallLimit))}</span>
       <span>${esc(t('spend'))}</span><span>${esc(formatUSD(b.today.costUSD || 0))} / ${esc(formatUSD(b.dailyBudgetUSD))}</span>
       <span>${esc(t('tokens'))}</span><span>${esc(formatNumber((b.today.inputTokens || 0) + (b.today.outputTokens || 0)))} / ${esc(b.dailyTokenLimit === 0 ? '∞' : formatNumber(b.dailyTokenLimit ?? state.config.dailyTokenLimit ?? 0))}</span>
-      ${state.counters?.lastError ? `<span>${esc(t('lastError'))}</span><span>${esc(ago(state.counters.lastError.at))} · ${esc(state.counters.lastError.message)}</span>` : ''}
+      ${state.counters?.lastError ? `<span>${esc(t('lastError'))}</span><span>${esc(ago(state.counters.lastError.at))} · ${esc(t('deliveryGenerateError'))}<details class="delivery-detail"><summary>${esc(t('deliveryLog'))}</summary><code>judge_error · HTTP ${Number(state.counters.lastError.status) || '—'}</code></details></span>` : ''}
       <span>${esc(t('privacy'))}</span><span><select id="privacy" ${LIVE ? '' : 'disabled'}><option value="standard" ${state.config.privacy !== 'strict' ? 'selected' : ''}>${esc(t('privacyStandard'))}</option><option value="strict" ${state.config.privacy === 'strict' ? 'selected' : ''}>${esc(t('privacyStrict'))}</option></select></span>
     </div>
     <div class="gauge" role="img" aria-label="${pct}%"><i style="width:${pct}%"></i></div>

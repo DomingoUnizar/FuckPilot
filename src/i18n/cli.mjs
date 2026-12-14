@@ -166,7 +166,7 @@ const zh = {
   backupVoiceUnchanged: '未包含',
 
   roastNowDelivered: '已送达',
-  roastNowLoaded: '已装填，下一次智能体动作时送达',
+  roastNowLoaded: '已排队，等待客户端确认',
 
   ttsOnMsg: '🔊 语音代骂已开启（以后收到新吐槽将自动开口开喷）',
   ttsOffMsg: '🔇 语音代骂已关闭',
@@ -245,8 +245,8 @@ const zh = {
     'Codex 要你点一次信任：CLI 里输入 /hooks，桌面版在 设置 › Hooks 里点信任。以后更新不用再点。',
   codexWatchingStatus: 'FuckPilot 正在盯着这一轮',
 
-  hookStatusRoasted: '🔥 FuckPilot 替你骂了 {agent}：{crimes}',
-  hookStatusDelivered: '🔥 FuckPilot 代骂已送达',
+  hookStatusRoasted: '🔥 FuckPilot 正在向 {agent} 提交反馈（{crimes}）',
+  hookStatusDelivered: '🔥 FuckPilot 正在提交反馈',
   hookHotkeyIntro: '用户的嘴替 FuckPilot 抢先发言（用户按了代骂快捷键）：',
 };
 
@@ -415,7 +415,7 @@ const en = {
   backupVoiceUnchanged: 'unchanged',
 
   roastNowDelivered: 'delivered',
-  roastNowLoaded: "loaded, fires on the agent's next move",
+  roastNowLoaded: "queued, awaiting client confirmation",
 
   ttsOnMsg: '🔊 Voice roast (TTS) ON',
   ttsOffMsg: '🔇 Voice roast (TTS) OFF',
@@ -494,8 +494,8 @@ You make the requests. The agent does the work. FuckPilot does the yelling.
     'Codex asks you to approve the hooks once: /hooks in the CLI, or Settings › Hooks in the app. Updates keep them approved.',
   codexWatchingStatus: 'FuckPilot is watching this turn',
 
-  hookStatusRoasted: '🔥 FuckPilot roasted {agent} for you: {crimes}',
-  hookStatusDelivered: '🔥 FuckPilot roast delivered',
+  hookStatusRoasted: '🔥 FuckPilot submitting feedback to {agent} ({crimes})',
+  hookStatusDelivered: '🔥 FuckPilot submitting feedback',
   hookHotkeyIntro: 'FuckPilot jumps in for the user (they hit the roast hotkey):',
 };
 
@@ -664,7 +664,7 @@ const es = {
   backupVoiceUnchanged: 'sin cambios',
 
   roastNowDelivered: 'entregada',
-  roastNowLoaded: 'cargada, saldrá en el próximo movimiento del agente',
+  roastNowLoaded: 'en cola, pendiente de confirmación',
 
   ttsOnMsg: '🔊 Bronca por voz (TTS) activada',
   ttsOffMsg: '🔇 Bronca por voz (TTS) desactivada',
@@ -743,8 +743,8 @@ Tú pides. El agente trabaja. FuckPilot se encarga de echar la bronca.
     'Codex te pide aprobar los hooks una vez: /hooks en la CLI o Ajustes › Hooks en la app. Las actualizaciones conservan el permiso.',
   codexWatchingStatus: 'FuckPilot está vigilando este turno',
 
-  hookStatusRoasted: '🔥 FuckPilot le echó la bronca a {agent} por ti: {crimes}',
-  hookStatusDelivered: '🔥 Bronca de FuckPilot entregada',
+  hookStatusRoasted: '🔥 FuckPilot envía comentarios a {agent} ({crimes})',
+  hookStatusDelivered: '🔥 FuckPilot está enviando comentarios',
   hookHotkeyIntro: 'FuckPilot interviene por el usuario (activó el atajo de bronca):',
 };
 
@@ -772,7 +772,7 @@ const esES = {
   installerDaemonStartFailed: 'el servicio no ha arrancado; revisa {log}',
   installerAdapterSkipped: 'no encontrado en este ordenador',
   installerLogAdapterFailed: '{name}: HA FALLADO {error}',
-  hookStatusRoasted: '🔥 FuckPilot le ha echado la bronca a {agent} por ti: {crimes}',
+  hookStatusRoasted: '🔥 FuckPilot envía comentarios a {agent} ({crimes})',
   hookHotkeyIntro: 'FuckPilot interviene por el usuario (ha pulsado el atajo de bronca):',
 };
 
@@ -842,8 +842,8 @@ Tú pides. El agente trabaja. FuckPilot los putea por ti.
   fuckpilot export <dir>       instantánea de solo lectura (--redact antes de compartir)
   fuckpilot backup [export [file]|import <file>]                 exporta/restaura copia portátil (sin claves)
   fuckpilot uninstall [--purge]`,
-  hookStatusRoasted: '🔥 FuckPilot puteó a {agent} por ti: {crimes}',
-  hookStatusDelivered: '🔥 Puteada de FuckPilot entregada',
+  hookStatusRoasted: '🔥 FuckPilot envía comentarios a {agent} ({crimes})',
+  hookStatusDelivered: '🔥 FuckPilot está enviando comentarios',
   hookHotkeyIntro: 'FuckPilot interviene por el usuario (presionó el atajo de puteada):',
 };
 

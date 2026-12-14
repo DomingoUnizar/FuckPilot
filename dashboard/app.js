@@ -97,6 +97,7 @@ const store = {
   theme: THEMES.includes(storedTheme) ? storedTheme : 'system',
   activeTab: parseHashTab(),
   quickRoastBusy: false,
+  selectedTarget: '',
   sloganIdx: 0,
   filter: 'all',
   shown: 30,
@@ -148,10 +149,20 @@ const i18n = createI18n(() => store.lang, () => store.state);
 const slogans = () => (store.state?.brand?.slogans?.length ? store.state.brand.slogans : FALLBACK_SLOGANS);
 
 let toastTimer = null;
-function toast(msg, kind = 'info') {
+function toast(msg, kind = 'info', retryId = '') {
   const el = $('#toast');
   if (!el) return;
-  el.textContent = msg;
+  const raw = String(msg || '');
+  const sensitive = /command failed|--as-user|agentapi|language_server\.exe|[a-z]:[\\/]|\/(?:home|Users|var|tmp)\/|[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}|\[FuckPilot\b|\b(?:sk-|Bearer\s+)\S+/i;
+  el.textContent = kind === 'err' && sensitive.test(raw) ? i18n.t('deliveryUnknown') : raw;
+  if (retryId && LIVE) {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'link-btn';
+    button.dataset.retryDelivery = retryId;
+    button.textContent = i18n.t('deliveryRetry');
+    el.append(button);
+  }
   const variant = kind === 'ok' ? ' toast--ok' : kind === 'err' ? ' toast--err' : '';
   el.className = `toast show${variant}`;
   clearTimeout(toastTimer);
@@ -199,13 +210,17 @@ function applyTabVisibility() {
   }
   const tabs = $('#workspace-tabs');
   const current = tabs.querySelector('[aria-selected="true"]');
-  if (current && tabs.scrollWidth > tabs.clientWidth) {
+  if (current && tabs.scrollWidth > tabs.clientWidth + 1) {
     const bounds = tabs.getBoundingClientRect();
     const active = current.getBoundingClientRect();
     if (active.left < bounds.left || active.right > bounds.right) {
       tabs.scrollLeft += (active.left + active.right - bounds.left - bounds.right) / 2;
     }
   }
+  document.body.dataset.tab = store.activeTab;
+  const titleEl = $('#page-title');
+  const titleKey = current?.querySelector('[data-i18n]')?.dataset.i18n;
+  if (titleEl && titleKey) titleEl.textContent = i18n.t(titleKey);
   for (const sec of document.querySelectorAll('section[data-tab]')) {
     const visible = isTabVisible(sec.dataset.tab);
     sec.classList.toggle('is-tab-hidden', !visible);
@@ -247,11 +262,10 @@ async function api(path, body) {
     body: body === undefined ? undefined : JSON.stringify(body),
   });
   if (!res.ok) {
-    let msg = `HTTP ${res.status}`;
+    const msg = i18n.t('requestFailed');
     let code;
     try {
       const errJson = await res.json();
-      if (errJson?.error) msg = errJson.error;
       code = errJson?.code;
     } catch {}
     throw Object.assign(new Error(msg), { code });
@@ -312,6 +326,22 @@ function renderTopbar() {
     angerEl.className = `pill top-anger-pill${pct >= 70 ? ' is-hot' : pct >= 40 ? ' is-warm' : ''}`;
   }
 
+  const targets = state?.quickTargets || [];
+  const target = $('#quick-target');
+  const choose = targets.length > 1 && targets.some(t => t.surface === 'app');
+  target.hidden = !LIVE || (!choose && targets[0]?.surface !== 'app' && !store.selectedTarget);
+  target.setAttribute('aria-label', t('quickTarget'));
+  if (!target.hidden && document.activeElement !== target) {
+    const list = targets.map((item, index) => {
+      const surface = item.surface === 'app' ? ' App' : item.surface ? ' ' + item.surface.toUpperCase() : '';
+      const time = i18n.formatDate(item.lastSeen, { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+      return new Option(item.name + surface + ' · ' + time + ' (#' + (index + 1) + ')', item.ref);
+    });
+    target.replaceChildren(new Option(t('quickTarget'), ''), ...list);
+    target.value = store.selectedTarget || (choose ? '' : targets[0]?.ref || '');
+    if (target.selectedIndex < 0) target.value = '';
+  }
+  target.disabled = store.quickRoastBusy;
   const roastBtn = $('#quick-roast');
   if (roastBtn) {
     roastBtn.textContent = store.quickRoastBusy ? t('quickRoastBusy') : t('quickRoast');
@@ -354,6 +384,9 @@ function render(opts = {}) {
   const notices = $('#blocker-notices');
   const messages = (store.state?.sessions || []).flatMap((s) => (s.blockers || []).map((b) =>
     (s.agentName || s.adapter) + ' · ' + t('blocker_' + b.kind, { operation: b.operation })));
+  for (const s of store.state?.sessions || []) {
+    if (s.pausedUntil > store.state.now) messages.push((s.agentName || s.adapter) + ' · ' + t('delivery_paused'));
+  }
   if (store.state?.judgeBlocker) messages.unshift(t('blocker_quota', { operation: store.state.judgeBlocker.operation }));
   const noticeText = messages.join('\n');
   if (notices.textContent !== noticeText) notices.textContent = noticeText;
@@ -408,12 +441,17 @@ function refreshTtsVoices() {
   }).catch(() => {});
 }
 
+let stateRequest = 0;
 async function load() {
+  const seq = ++stateRequest;
   try {
-    store.state = LIVE
+    const state = LIVE
       ? await api('/api/state')
       : await (await fetch('state.json', { cache: 'no-store' })).json();
+    if (seq !== stateRequest) return;
+    store.state = state;
   } catch {
+    if (seq !== stateRequest) return;
     store.state = null;
   }
   if (DESKTOP) {
@@ -443,49 +481,72 @@ async function save(patch) {
 }
 
 async function refresh(flash) {
+  const seq = ++stateRequest;
   try {
-    store.state = await api('/api/state');
+    const state = await api('/api/state');
+    if (seq !== stateRequest) return;
+    store.state = state;
   } catch {
     return;
   }
   render({ flash });
 }
 
-async function triggerQuickRoast() {
+async function triggerQuickRoast(retryId = '') {
   if (!LIVE || !store.state || store.quickRoastBusy) return;
   const { t } = i18n;
-  if (!(store.state.key?.configured ?? store.state.key?.present) && !store.state.sessions?.[0]?.blockers?.length) {
+  if (!retryId && !(store.state.key?.configured ?? store.state.key?.present) && !store.state.sessions?.[0]?.blockers?.length) {
     const localNeedsModel = store.state.key?.required === false;
     toast(t(localNeedsModel ? 'providerModelRequired' : 'quickRoastNeedKey'), 'err');
     navigateTo('ecosystem', localNeedsModel ? '#provider-model' : '#provider-api-key', { focus: true });
     return;
   }
+  const picker = $('#quick-target');
+  const targetRef = picker.hidden ? store.state.quickTargets?.[0]?.ref : picker.value;
+  if (!retryId && !picker.hidden && !targetRef) {
+    toast(t('quickTarget'));
+    picker.focus();
+    return;
+  }
   store.quickRoastBusy = true;
   renderTopbar();
   try {
-    const r = await api('/api/roast-now', {});
-    if (r?.ok) {
-      toast(t('quickRoastOk', { target: r.target || 'AI' }), 'ok');
-      await refresh(true);
+    const r = retryId ? await api('/api/delivery/retry', { recordId: retryId }) : await api('/api/roast-now', { targetRef });
+    if (r.delivery === 'confirmed') {
+      store.preview = null;
+      toast(t('delivery_confirmed'), 'ok');
+    } else if (['sent', 'unconfirmed'].includes(r.delivery)) {
+      toast(t('delivery_' + r.delivery));
+    } else if (r.reason === 'sidecar_required' && !r.recordId) {
+      toast(t('sidecarOffline'), 'err');
+    } else if (r.reason === 'select_session' || r.reason === 'session_changed') {
+      toast(t('quickTarget'));
+    } else if (r.delivery === 'queued') {
+      store.preview = null;
+      toast(t(r.target === 'antigravity' ? 'delivery_hook_wait' : 'delivery_queued'));
     } else if (r?.blocker) {
       toast(t('blocker_' + r.blocker.kind, { operation: r.blocker.operation }), 'info');
-      await refresh();
     } else if (r?.reason === 'paused') {
       toast(t('quickRoastPaused'), 'info');
     } else if (r?.reason === 'no_active_session') {
       toast(t('quickRoastNoSession'), 'info');
     } else if (r?.reason === 'no_key') {
       toast(t('quickRoastNeedKey'), 'err');
-    } else if (r?.reason === 'nothing_to_roast' || r?.reason === 'pass') {
-      toast(t('quickRoastNothing'), 'info');
+    } else if (['nothing_to_roast', 'judge_pass', 'pass', 'no_signals', 'empty_turn'].includes(r?.reason)) {
+      toast(t('quickRoastNothing'));
+    } else if (r?.reason === 'judge_error') {
+      toast(t('deliveryGenerateError'), 'err');
+    } else if (r.delivery === 'failed') {
+      toast(t('delivery_failed'), 'err', r.retryable ? r.recordId : '');
     } else {
-      toast(r?.error || r?.reason || t('quickRoastNothing'), 'err');
+      toast(t(r.reason === 'delivery_paused' ? 'delivery_paused' : 'deliveryBlocked'), 'err');
     }
-  } catch (err) {
-    toast(err.message, 'err');
+  } catch {
+    toast(t('deliveryUnknown'), 'err');
   } finally {
     store.quickRoastBusy = false;
     renderTopbar();
+    await refresh(false);
   }
 }
 
@@ -572,10 +633,17 @@ function connectEvents() {
     es.addEventListener('record', async (e) => {
       let rec = null;
       try { rec = JSON.parse(e.data); } catch {}
-      const roast = rec?.verdict === 'roast';
-      if (roast) store.preview = null;
-      await refresh(roast);
-      if (roast) toast(i18n.t('toast', { a: i18n.agentLabel(rec) }));
+      const before = new Map((store.state?.recent || []).map(r => [r.id, r.deliveryStatus]));
+      const confirmedId = rec?.confirmed?.at(-1);
+      if (confirmedId) store.preview = null;
+      await refresh(Boolean(confirmedId));
+      const rows = store.state?.recent || [];
+      const failed = rows.find(r => r.deliveryStatus === 'failed' && before.get(r.id) !== 'failed');
+      if (failed) {
+        toast(i18n.t('delivery_failed'), 'err', failed.retryable && failed.pausedUntil <= store.state.now ? failed.id : '');
+      } else if (confirmedId && rows.some(r => r.id === confirmedId && r.deliveryStatus === 'confirmed')) {
+        toast(i18n.t('delivery_confirmed'), 'ok');
+      }
     });
     es.addEventListener('config', () => refresh(false));
     es.addEventListener('tts', (e) => {
@@ -636,7 +704,15 @@ function bindControls() {
   });
 
   $('#theme-toggle').addEventListener('click', cycleTheme);
-  $('#quick-roast').addEventListener('click', triggerQuickRoast);
+  $('#quick-target').addEventListener('change', event => { store.selectedTarget = event.target.value; });
+  $('#quick-roast').addEventListener('click', () => triggerQuickRoast());
+  document.addEventListener('click', event => {
+    const retry = event.target.closest('[data-retry-delivery]');
+    if (retry && LIVE && !store.quickRoastBusy) {
+      retry.disabled = true;
+      triggerQuickRoast(retry.dataset.retryDelivery);
+    }
+  });
 
   window.addEventListener('hashchange', () => setActiveTab(parseHashTab(), { syncHash: false }));
   document.addEventListener('keydown', (e) => {

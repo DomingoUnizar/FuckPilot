@@ -68,14 +68,12 @@ const loop = client.startFeedbackLoop({
   pollIntervalMs: 1_000,
   via: 'my-agent-user-input',
   deliver: async (text, feedback) => {
-    // Required: submit this as a user-role instruction, not merely display it.
-    await myAgent.sendUserInstruction(text);
-    // The SDK ACKs only after this callback resolves. Deduplicate by feedback.id
-    // in the host if its own send operation can be retried.
+    const receipt = await myAgent.sendUserInstruction(text, { id: feedback.id });
+    return receipt.confirmed === true;
   },
   onError: async (error, feedback) => {
     myHost.logDeliveryFailure(feedback.id, error);
-    // No ACK on failure: the next poll can retry the same feedback.
+    // The host deduplicates resubmissions by feedback.id.
   },
 });
 
@@ -110,5 +108,7 @@ The module has no Node-only imports and can be processed by modern bundlers. How
 - Trusted Node or Electron plugin hosts may bundle the SDK as long as the token remains in a non-public, permission-restricted context.
 
 ## Support maturity
+
+The delivery callback must return `true` after the host confirms input. A missing or false result leaves the message unacknowledged. With an error handler the loop stops with `delivery_paused` after an ambiguous receipt or three consecutive failures. Without a handler, errors propagate. Inspect the host before resuming the loop.
 
 The SDK's contract tests run against the real local daemon with a controlled model transport. Those tests prove SDK/daemon behavior, not compatibility with any third-party agent. Host adapters must separately verify listening, automatic roast, user-role feedback, and safe stop before declaring `full` support.

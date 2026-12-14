@@ -282,7 +282,7 @@ class FuckPilotClient:
 
     def run_feedback_loop(
         self,
-        deliver: Callable[[str, Mapping[str, Any]], Any],
+        deliver: Callable[[str, Mapping[str, Any]], bool],
         *,
         stop_event: Optional[threading.Event] = None,
         poll_interval: float = 1.0,
@@ -298,6 +298,8 @@ class FuckPilotClient:
         interval = min(60.0, max(0.05, float(poll_interval)))
         stopped = stop_event or threading.Event()
         delivered_count = 0
+        failures = 0
+        awaiting_ack = None
         while not stopped.is_set():
             result = self.poll_feedback(adapter=identity["adapter"], session_id=identity["sessionId"])
             if result.get("stopped"):
@@ -309,14 +311,25 @@ class FuckPilotClient:
                 if stopped.is_set():
                     break
                 try:
-                    deliver(str(item["text"]), item)
-                    self.acknowledge(
+                    if awaiting_ack != item["id"]:
+                        if deliver(str(item["text"]), item) is not True:
+                            if self.get_session_status(adapter=identity["adapter"], session_id=identity["sessionId"]).get("stopped"):
+                                return {"reason": "session_stopped", "delivered": delivered_count}
+                            raise FuckPilotError("Host did not confirm delivery", code="delivery_unconfirmed")
+                        awaiting_ack = item["id"]
+                    ack = self.acknowledge(
                         [str(item["id"])],
                         delivered=True,
                         via=via,
                         adapter=identity["adapter"],
                         session_id=identity["sessionId"],
                     )
+                    if item["id"] not in ack.get("acknowledged", []):
+                        if self.get_session_status(adapter=identity["adapter"], session_id=identity["sessionId"]).get("stopped"):
+                            return {"reason": "session_stopped", "delivered": delivered_count}
+                        raise FuckPilotError("Feedback acknowledgement missing", code="ack_missing")
+                    awaiting_ack = None
+                    failures = 0
                     delivered_count += 1
                     if len(items) > 1:
                         continue
@@ -326,12 +339,15 @@ class FuckPilotClient:
                     if on_error is None:
                         raise
                     on_error(exc, item)
+                    failures += 1
+                    if getattr(exc, "code", None) in ("delivery_unconfirmed", "ack_missing") or failures >= 3:
+                        return {"reason": "delivery_paused", "delivered": delivered_count}
             stopped.wait(interval)
         return {"reason": "aborted", "delivered": delivered_count}
 
     def start_feedback_loop(
         self,
-        deliver: Callable[[str, Mapping[str, Any]], Any],
+        deliver: Callable[[str, Mapping[str, Any]], bool],
         **options: Any,
     ) -> FeedbackLoop:
         """Start run_feedback_loop in a daemon thread and return a stoppable handle."""

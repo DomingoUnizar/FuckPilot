@@ -68,7 +68,7 @@ export function uninstall() {
 /** Hook stdin -> engine event. */
 export function parseHookInput(j) {
   const rawEvent = j.hook_event_name || 'AfterAgent';
-  const hookEvent = EVENT_MAP[rawEvent] || 'Stop';
+  const hookEvent = EVENT_MAP[rawEvent] || 'Unknown';
   const lastAssistantMessage = typeof j.prompt_response === 'string'
     ? j.prompt_response
     : typeof j.last_assistant_message === 'string'

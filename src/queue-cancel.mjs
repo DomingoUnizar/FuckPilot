@@ -1,6 +1,7 @@
 // Cancel undelivered roasts when the user pauses FuckPilot. A pause is often the user saying
 // "you got that wrong", so roasts already waiting must not reach the agent once they resume.
 import { updateState, updateRecord } from './store.mjs';
+import { transition } from './delivery.mjs';
 
 /**
  * Drop every queued roast whose session key matches, and mark its record as cancelled.
@@ -16,7 +17,10 @@ export function cancelQueued(match, reason = 'paused') {
         if (!match(key)) continue;
         for (const item of state.queue[key] || []) {
           count++;
-          if (item.recordId) ids.push(item.recordId);
+          if (!item.recordId) continue;
+          // the delivery state machine records a cancellation as failed/queue_cancelled (no circuit penalty)
+          transition(state, item.recordId, 'failed', { key, via: 'cancelled', code: 'queue_cancelled' });
+          ids.push(item.recordId);
         }
         delete state.queue[key];
       }
@@ -26,7 +30,7 @@ export function cancelQueued(match, reason = 'paused') {
   }
   const at = Date.now();
   for (const id of ids) {
-    try { updateRecord(id, { delivered: false, deliveredVia: 'cancelled', cancelledReason: reason, cancelledAt: at }); } catch {}
+    try { updateRecord(id, { cancelledReason: reason, cancelledAt: at }); } catch {}
   }
   return count;
 }

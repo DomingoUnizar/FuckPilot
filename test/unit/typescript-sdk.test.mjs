@@ -122,7 +122,7 @@ test('stopping in a delivery callback discards the rest of the polled batch', as
   const outcome = await sdk.startFeedbackLoop({
     deliver: async () => { await sdk.stopSession(); }, pollIntervalMs: 50, signal: AbortSignal.timeout(3000),
   });
-  assert.deepEqual(outcome, { reason: 'session_stopped', delivered: 1 });
+  assert.deepEqual(outcome, { reason: 'session_stopped', delivered: 0 });
 });
 
 test('automatic feedback loop ACKs only after host delivery and can be aborted', async () => {
@@ -136,7 +136,7 @@ test('automatic feedback loop ACKs only after host delivery and can be aborted',
     signal: abort.signal,
     pollIntervalMs: 50,
     via: 'sdk-loop-host',
-    deliver: async (text, item) => { delivered.push({ text, id: item.id }); },
+    deliver: async (text, item) => { delivered.push({ text, id: item.id }); return true; },
   });
   await eventually(() => readRecords().find((item) => item.id === judged.recordId)?.delivered === true, 'feedback was not acknowledged');
   abort.abort();
@@ -170,6 +170,23 @@ test('a failed host callback is not ACKed and remains available for retry', asyn
   assert.equal(pending.items[0].id, errors[0].id);
   assert.equal(readRecords().find((item) => item.id === judged.recordId).delivered, false);
   await retryClient.stopSession();
+});
+
+test('void host callbacks never ACK and repeated exceptions pause the feedback loop', async () => {
+  for (const ambiguous of [true, false]) {
+    const client = new FuckPilotClient({ baseUrl, token: srv.token, adapter: 'sdk-agent', sessionId: 'pause-' + ambiguous });
+    ds.push(ROAST);
+    const turnResult = await client.submitTurn(turn('pause-' + ambiguous));
+    let calls = 0;
+    const outcome = await client.startFeedbackLoop({
+      signal: AbortSignal.timeout(3000), pollIntervalMs: 50, onError: () => {},
+      deliver() { calls++; if (!ambiguous) throw new Error('not available'); },
+    });
+    assert.equal(calls, ambiguous ? 1 : 3);
+    assert.deepEqual(outcome, { reason: 'delivery_paused', delivered: 0 });
+    assert.equal(readRecords().find(r => r.id === turnResult.recordId).delivered, false);
+    await client.stopSession();
+  }
 });
 
 test('authentication, timeout, blocker, and safe-stop surfaces use typed SDK results', async () => {

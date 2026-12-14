@@ -1,7 +1,6 @@
 // Google Antigravity (App, CLI): hooks.json maps hook names to event lists.
 // A Stop hook that answers {"decision":"continue","reason": ...} re-enters the agent loop and
-// injects the reason into the conversation. Idle conversations can also be messaged through the
-// bundled `agentapi send-message --as-user <conversationId> <text>` command.
+// injects the reason into the conversation. Only App-managed sidecars can use --as-user.
 import fs from 'node:fs';
 import path from 'node:path';
 import { execFile } from 'node:child_process';
@@ -12,15 +11,67 @@ export const id = 'antigravity';
 export const name = 'Antigravity';
 export const kind = 'hook';
 const HOOK_NAME = 'fuckpilot';
+const SIDECAR = 'fuckpilot-delivery';
+
+function files() {
+  const root = path.join(geminiDir(), 'config');
+  return { manifest: path.join(root, 'sidecars', SIDECAR, 'sidecar.json'), settings: path.join(root, 'config.json') };
+}
+
+function managed(doc) {
+  return doc.display_name === 'FuckPilot' && Array.isArray(doc.args) && doc.args[1] === 'antigravity-sidecar'
+    && doc.args[2] === '--managed-v1' && /(^|[\\/])fuckpilot\.mjs$/i.test(doc.args[0]);
+}
+
+// Only the application installer wires the App integration. No runtime hook
+// edits global settings. Existing disabled or third-party entries stay intact.
+export function installSidecar({ script, nodePath = process.execPath } = {}) {
+  if (!script || !agentApiPath()) return { configured: false, reason: 'not_app' };
+  const { manifest, settings } = files();
+  const cfg = readConfigJSON(settings);
+  const old = readConfigJSON(manifest);
+  const exists = fs.existsSync(manifest);
+  if (cfg.sidecars != null && (typeof cfg.sidecars !== 'object' || Array.isArray(cfg.sidecars))) throw new Error('invalid_sidecar_settings');
+  if (exists && !managed(old) || !exists && cfg.sidecars?.[SIDECAR] != null) {
+    return { configured: false, reason: 'sidecar_name_in_use' };
+  }
+  const doc = { display_name: 'FuckPilot', command: path.resolve(nodePath),
+    args: [path.resolve(script), 'antigravity-sidecar', '--managed-v1'], restart_policy: 'on-failure' };
+  if (JSON.stringify(doc) !== JSON.stringify(old)) {
+    if (exists) backupFile(manifest);
+    writeConfigJSON(manifest, doc);
+  }
+  if (!cfg.sidecars?.[SIDECAR]) {
+    backupFile(settings);
+    (cfg.sidecars ||= {})[SIDECAR] = { enabled: true };
+    writeConfigJSON(settings, cfg);
+  }
+  return { configured: cfg.sidecars[SIDECAR].enabled === true };
+}
+
+export function uninstallSidecar() {
+  const { manifest, settings } = files();
+  if (!fs.existsSync(manifest) || !managed(readConfigJSON(manifest))) return false;
+  const cfg = readConfigJSON(settings);
+  if (cfg.sidecars?.[SIDECAR]) {
+    backupFile(settings);
+    delete cfg.sidecars[SIDECAR];
+    if (!Object.keys(cfg.sidecars).length) delete cfg.sidecars;
+    writeConfigJSON(settings, cfg);
+  }
+  backupFile(manifest);
+  fs.unlinkSync(manifest);
+  const parent = path.dirname(manifest);
+  if (!fs.readdirSync(parent).length) fs.rmdirSync(parent);
+  return true;
+}
 
 export function configPaths() {
   const g = geminiDir();
-  const out = [];
-  // Antigravity App: global customization directory
-  if (fs.existsSync(path.join(g, 'antigravity')) || fs.existsSync(path.join(g, 'config'))) out.push(path.join(g, 'config', 'hooks.json'));
-  // Antigravity CLI (agy)
-  if (fs.existsSync(path.join(g, 'antigravity-cli'))) out.push(path.join(g, 'antigravity-cli', 'hooks.json'));
-  return out;
+  // Current CLI, IDE and App share the customization file. Remove our legacy CLI
+  // entry on uninstall, but never install two callbacks for a single execution.
+  return ['config', 'antigravity', 'antigravity-cli', 'antigravity-ide'].some(dir => fs.existsSync(path.join(g, dir)))
+    ? [path.join(g, 'config', 'hooks.json')] : [];
 }
 
 export function configPath() {
@@ -44,7 +95,7 @@ export function detect() {
 
 function ourEntryIn(doc) {
   const h = doc[HOOK_NAME];
-  return h && Array.isArray(h.Stop) && h.Stop.some((x) => isOurCommand(x?.command));
+  return h && h.enabled !== false && Array.isArray(h.Stop) && h.Stop.some((x) => isOurCommand(x?.command));
 }
 
 export function isInstalled() {
@@ -70,16 +121,17 @@ export function install(opts = {}) {
     writeConfigJSON(file, doc);
     results.push({ file, backup });
   }
-  return { file: results.map((r) => r.file).join(' + '), backup: results.map((r) => r.backup).filter(Boolean).join(' + ') || null, command: cmd, note: null };
+  const sidecar = opts.command ? undefined : installSidecar(opts);
+  return { sidecar, file: results.map((r) => r.file).join(' + '), backup: results.map((r) => r.backup).filter(Boolean).join(' + ') || null, command: cmd, note: null };
 }
 
 export function uninstall() {
-  let changed = false;
+  let changed = uninstallSidecar();
   const files = [];
-  for (const file of configPaths()) {
+  for (const file of [...configPaths(), path.join(geminiDir(), 'antigravity-cli', 'hooks.json')]) {
     if (!fs.existsSync(file)) continue;
     const doc = readConfigJSON(file);
-    if (!doc[HOOK_NAME]) continue;
+    if (!doc[HOOK_NAME]?.Stop?.some(x => isOurCommand(x?.command))) continue;
     backupFile(file);
     delete doc[HOOK_NAME];
     writeConfigJSON(file, doc);
@@ -99,7 +151,7 @@ export function parseHookInput(j) {
     model: j.modelName || '',
     lastUserInput: typeof j.lastUserInput === 'string' ? j.lastUserInput : '',
     lastAssistantMessage: '',
-    continuation: !!j.continuationActive,
+    continuation: !!j.continuationActive || /^\s*\[FuckPilot\b/.test(j.lastUserInput || ''),
     fullyIdle: j.fullyIdle !== false,
     terminationReason: j.terminationReason || '',
     raw: j,
@@ -113,8 +165,8 @@ function expandHome(p) {
 
 /** Stop events we should judge: a normal finish, not a cancel, a crash or a budget cut-off. */
 export function shouldJudgeStop(evt) {
-  if (!evt.fullyIdle) return false;
-  return !['USER_CANCELED', 'ERROR', 'MAX_TOKEN_BUDGET_EXCEEDED'].includes(evt.terminationReason);
+  if (!evt.fullyIdle || !evt.sessionId || evt.raw?.error) return false;
+  return !['USER_CANCELED', 'ERROR', 'MAX_TOKEN_BUDGET_EXCEEDED', 'MAX_INVOCATIONS', 'MAX_FORCED_INVOCATIONS'].includes(evt.terminationReason);
 }
 
 export function stopOutput(result) {
@@ -139,14 +191,49 @@ export function agentApiCommand() {
   return null;
 }
 
-/** Send a message to an Antigravity conversation as the user, even when it is idle. */
+export function probeStandaloneFailure() {
+  const cmd = agentApiCommand();
+  if (!cmd || process.env.ANTIGRAVITY_LS_ADDRESS) throw new Error('standalone_probe_unavailable');
+  return executeAgentApi(cmd, '00000000-0000-0000-0000-000000000000', 'local-delivery-check');
+}
+
+// Called only by the optional App sidecar. A zero exit is a submission, never a receipt.
 export function sendAsUser(conversationId, text) {
   const cmd = agentApiCommand();
-  if (!cmd) return Promise.resolve({ ok: false, error: 'agentapi not found' });
-  if (!/^[A-Za-z0-9-]{8,80}$/.test(String(conversationId))) return Promise.resolve({ ok: false, error: 'bad conversation id' });
-  return new Promise((resolve) => {
-    execFile(cmd.file, [...cmd.prefix, 'send-message', '--as-user', conversationId, text], { windowsHide: true, timeout: 30000 }, (err, stdout, stderr) => {
-      resolve(err ? { ok: false, error: String(stderr || err.message).slice(0, 300) } : { ok: true, output: String(stdout).slice(0, 300) });
-    });
+  if (!cmd) return Promise.resolve({ status: 'failed', code: 'agentapi_missing' });
+  if (!/^[a-z0-9][a-z0-9-]{7,79}$/i.test(conversationId) || !text || text.includes('\0')) {
+    return Promise.resolve({ status: 'failed', code: 'invalid_target' });
+  }
+  if (!process.env.ANTIGRAVITY_LS_ADDRESS) return Promise.resolve({ status: 'failed', code: 'sidecar_required' });
+  return executeAgentApi(cmd, conversationId, text);
+}
+
+// Kept separate so a non-sidecar regression check can run the actual bundled
+// executable against a nonexistent target, without exposing stdout or stderr.
+function executeAgentApi(cmd, conversationId, text) {
+  return new Promise(resolve => {
+    execFile(cmd.file, [...cmd.prefix, 'send-message', '--as-user', conversationId, text],
+      { shell: false, windowsHide: true, timeout: 30000, maxBuffer: 65536 }, (err, stdout, stderr) => {
+        const exitCode = Number.isInteger(err?.code) ? err.code : undefined;
+        // agentapi returns JSON errors on stdout. Node's err.message embeds every argument.
+        const output = [stdout, stderr].map(v => String(v || '').trim()).filter(Boolean);
+        if (err?.killed || err?.signal) return resolve({ status: 'unconfirmed', code: 'agentapi_timeout' });
+        if (output.some(v => /ANTIGRAVITY_LS_ADDRESS|only available to sidecars/i.test(v))) {
+          return resolve({ status: 'failed', code: 'sidecar_required', exitCode });
+        }
+        for (const value of output) {
+          let result;
+          try { result = JSON.parse(value); } catch { continue; }
+          if (result?.error || result?.ok === false || result?.success === false) {
+            return resolve({ status: 'failed', code: 'agentapi_rejected', exitCode });
+          }
+        }
+        if (err) {
+          if (['ENOENT', 'EACCES', 'EPERM'].includes(err.code)) return resolve({ status: 'failed', code: 'agentapi_spawn' });
+          return resolve({ status: 'unconfirmed', code: 'agentapi_exit', exitCode });
+        }
+        if (stderr.trim() || /^error\b/i.test(stdout.trim())) return resolve({ status: 'unconfirmed', code: 'agentapi_invalid_response' });
+        resolve({ status: 'sent' });
+      });
   });
 }

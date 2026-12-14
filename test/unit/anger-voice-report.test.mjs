@@ -243,14 +243,15 @@ test('store: computeDailyReport aggregates daily metrics, agents, and availableD
     { id: '5', ts: yest, adapter: 'codex', agentName: 'Codex CLI', verdict: 'roast', delivered: true, severity: 5, crimes: ['dumb'], roast: '昨天的' },
   ];
   const rep = computeDailyReport(records, { date: '2026-12-10', now });
-  assert.equal(rep.roasts, 2);
+  assert.equal(rep.generated, 2);
+  assert.equal(rep.roasts, 1);
   assert.equal(rep.delivered, 1);
   assert.equal(rep.passes, 1);
   assert.equal(rep.judged, 3);
   assert.ok(rep.charsSaved > 0);
-  assert.equal(rep.agents.length, 2);
+  assert.equal(rep.agents.length, 1);
   assert.equal(rep.agents[0].name, 'Claude Code');
-  assert.equal(rep.agents[0].pct, 50);
+  assert.equal(rep.agents[0].pct, 100);
   assert.equal(rep.bestRoast.id, '1');
   assert.deepEqual(rep.availableDates, ['2026-12-10', '2026-12-09']);
 });

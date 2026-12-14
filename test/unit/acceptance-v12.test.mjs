@@ -151,8 +151,9 @@ test('invalid selection and imported URLs cannot replace a key or move its desti
 
 test('malformed provider content is counted and never sent to another provider', async () => {
   main.pushRaw('invalid ' + secret);
-  const invalid = await client.submitTurn(turn('bad-response'));
-  assert.equal(invalid.reason, 'judge_error');
+  await assert.rejects(client.submitTurn(turn('bad-response')), error =>
+    error.status === 502 && error.code === 'judge_error' && error.details.stage === 'generation' &&
+    !JSON.stringify(error.details).includes(secret));
   assert.equal(main.requests.length, 1);
   assert.equal(backup.requests.length, 0);
   assert.equal(today().inputTokens, 1200);

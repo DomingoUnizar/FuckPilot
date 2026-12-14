@@ -172,6 +172,8 @@ A GitHub SSH public-key failure establishes which authentication method failed. 
 | DeepSeek Chat (web) | Browser extension on `chat.deepseek.com` | Typed into the composer and sent |
 | Custom agents and self-built integrations | `POST /api/v1/turns`, the legacy `POST /api/adapter/turn`, or the TypeScript / Python SDK | Your integration returns or delivers `{ action, message }`; delivery must be verified for that host |
 
+**Delivery receipts.** Only client-confirmed messages count toward daily roasts, typing saved and reports. The overview and header share the live anger reading. Antigravity App sends immediately through its managed sidecar. Select a target in the dashboard if multiple conversations are eligible. An offline App never defers the message to a future turn. Antigravity CLI still uses the next eligible Stop. Retry only definite failures. Check the original conversation when the result is unknown. See [delivery and client acceptance](docs/protocol/delivery.md).
+
 Everything runs in the background. FuckPilot never takes over your mouse or keyboard and never touches your clipboard.
 
 External adapters can send tool exit codes, structured errors, or host events such as `{ "kind": "runtime", "status": "workspace_initializing" }` in `items`. A blocked turn returns `action: "pass"`, an empty `message`, and user-facing `guidance`. If the judge API itself returns HTTP 402 or 429, further turn judgments wait for `Retry-After` or 60 seconds when that header is absent.

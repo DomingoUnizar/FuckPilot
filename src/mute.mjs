@@ -13,6 +13,7 @@ import { ADAPTER_NAMES } from './catalog.mjs';
 import { normalizeUiLocale, resolveUiLocale } from './i18n/index.mjs';
 import { createCliT } from './i18n/cli.mjs';
 import { cancelQueued } from './queue-cancel.mjs';
+import { sha1 } from './util.mjs';
 
 export const SCOPES = ['session', 'agent', 'global'];
 
@@ -113,6 +114,21 @@ export function findSessionKey(id, { adapterId, state = readState() } = {}) {
   });
   if (keys.length) return keys[0];
   return adapterId ? `${adapterId}:${id}` : null;
+}
+
+/** The dashboard names a session by this opaque ref: native session IDs never leave the daemon. */
+export const sessionRef = (key) => 's_' + sha1('session:' + key).slice(0, 20);
+
+/** Resolve a dashboard ref back to the session key, or null. */
+export function sessionKeyForRef(ref, state = readState()) {
+  if (typeof ref !== 'string' || !ref.startsWith('s_')) return null;
+  return Object.keys(state.sessions || {}).find((k) => sessionRef(k) === ref) || null;
+}
+
+/** muteSummary() for the dashboard and exports: sessions by ref only. */
+export function publicMuteSummary(cfg = loadConfig(), state = readState()) {
+  const m = muteSummary(cfg, state);
+  return { ...m, mutedSessions: m.mutedSessions.map(({ key, adapter, mutedAt }) => ({ key: sessionRef(key), adapter, mutedAt })) };
 }
 
 /** Everything `fuckpilot status` (and the dashboard) need to say who is being roasted. */

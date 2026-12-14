@@ -256,10 +256,9 @@ async function main() {
     { startServer, roastNow },
     { loadConfig, saveConfig, availableProviders },
     { fpPaths },
-    { readState },
+    { readState, readRecords, computeStats },
     { HOOK_ADAPTERS, adapterStatus },
     { isValidNodeCommand, defaultScriptPath },
-    { localDate },
     { currentAngerSummary },
     { loadVoiceProfile },
   ] = await Promise.all([
@@ -269,7 +268,6 @@ async function main() {
     importCore('src/store.mjs'),
     importCore('src/adapters/index.mjs'),
     importCore('src/adapters/common.mjs'),
-    importCore('src/util.mjs'),
     importCore('src/anger.mjs'),
     importCore('src/voice.mjs'),
   ]);
@@ -314,10 +312,10 @@ async function main() {
     const cfg = loadConfig();
     const st = readState();
     const vp = loadVoiceProfile();
-    const today = st.daily[localDate()] || { roasts: 0 };
+    const today = computeStats(readRecords()).today;
     return {
       hasKey: availableProviders(cfg).length > 0,
-      todayRoasts: today.roasts || 0,
+      todayRoasts: today.delivered,
       anger: currentAngerSummary(st, { patience: vp?.patience || 'normal', ceiling: cfg.fireLevel }),
     };
   };
@@ -327,19 +325,17 @@ async function main() {
     try {
       const res = await roastNow();
       if (res?.guidance) notifyUser('FuckPilot', res.guidance);
-      else if (res?.ok) {
-        notifyUser(
-          t('notify.roastTitle'),
-          res.message || t('notify.roastDelivered', {
-            delivery: res.delivery || 'sent',
-            target: res.target || '',
-          })
-        );
+      else {
+        const status = res?.delivery;
+        const key = status === 'confirmed' ? 'notify.roastConfirmed' : status === 'queued' ? 'notify.roastQueued'
+          : ['sent', 'unconfirmed'].includes(status) ? 'notify.roastPending'
+            : res?.reason === 'select_session' ? 'notify.selectSession' : 'notify.roastUnavailable';
+        notifyUser(t('notify.roastTitle'), t(key));
       }
       trayCtrl?.refresh();
       return res;
     } catch (err) {
-      notifyUser(t('notify.roastTitle'), t('notify.roastFailed', { reason: err?.message || 'error' }));
+      notifyUser(t('notify.roastTitle'), t('notify.roastUnavailable'));
       return { ok: false, reason: 'error' };
     }
   };

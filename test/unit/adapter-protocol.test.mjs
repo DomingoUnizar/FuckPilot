@@ -118,7 +118,9 @@ test('queued feedback is at-least-once until ACK and duplicate turns do not judg
   assert.equal(record.delivered, true);
   assert.equal(record.deliveredVia, 'contract-host');
 
-  const repeatAck = await (await post('/api/v1/feedback/ack', { ...session, feedbackIds: [first.items[0].id] })).json();
+  const incomplete = await post('/api/v1/feedback/ack', { ...session, feedbackIds: [first.items[0].id] });
+  assert.equal(incomplete.status, 400);
+  const repeatAck = await (await post('/api/v1/feedback/ack', { ...session, delivered: true, feedbackIds: [first.items[0].id] })).json();
   assert.deepEqual(repeatAck.acknowledged, []);
   assert.deepEqual(repeatAck.missing, [first.items[0].id]);
 
@@ -127,6 +129,25 @@ test('queued feedback is at-least-once until ACK and duplicate turns do not judg
   assert.equal(duplicate.action, 'pass');
   assert.equal(duplicate.reason, 'duplicate');
   assert.equal(ds.requests.length, calls);
+});
+
+test('sync feedback requires a post-submission ACK scoped to the original client and record', async () => {
+  const identity = { schema: ADAPTER_PROTOCOL, adapter: 'contract-agent', sessionId: 'sync-receipt' };
+  ds.push(ROAST);
+  const sent = await (await post('/api/v1/turns', envelope(identity.sessionId, 'turn-sync', 'sync'))).json();
+  const record = () => readRecords().find(r => r.id === sent.recordId);
+  assert.equal(record().deliveryStatus, 'sending');
+  assert.equal(record().delivered, false);
+  const ack = { ...identity, feedbackIds: [sent.recordId], delivered: false, error: 'diagnostic-must-not-leak' };
+  const mismatch = await (await post('/api/v1/feedback/ack', { ...ack, sessionId: 'elsewhere' })).json();
+  assert.deepEqual(mismatch.acknowledged, []);
+  const rejected = await (await post('/api/v1/feedback/ack', ack)).json();
+  assert.deepEqual(rejected.acknowledged, [sent.recordId]);
+  assert.equal(record().deliveryStatus, 'failed');
+  assert.equal(record().deliveredAt, undefined);
+  assert.ok(!JSON.stringify(record()).includes(ack.error));
+  const stale = await (await post('/api/v1/feedback/ack', { ...ack, delivered: true })).json();
+  assert.deepEqual(stale.missing, [sent.recordId]);
 });
 
 test('safe stop discards queued feedback, blocks new calls, and requires explicit resume', async () => {

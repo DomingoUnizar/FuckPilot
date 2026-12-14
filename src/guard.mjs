@@ -113,7 +113,7 @@ export function settleCall(state, { sessionKey, verdict, chain, severity = 3, re
   });
   s.angerUpdatedAt = now;
   if (verdict === 'roast') {
-    bucket.roasts++;
+    bucket.generated = (bucket.generated || 0) + 1;
     s.lastAction = 'roast';
     s.chain = chain + 1;
     s.lastRoastAt = now;

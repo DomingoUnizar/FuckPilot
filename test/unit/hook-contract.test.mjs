@@ -39,7 +39,7 @@ test('Claude Code Stop hook: blocks with the roast as reason', async () => {
   assert.match(out.reason, /^\[FuckPilot roast\]\n/);
   // the first roast in an agent also tells the user what this is and how to stop it, in the status line only
   const [status, notice] = out.systemMessage.split('\n');
-  assert.equal(status, '🔥 FuckPilot roasted Claude Code for you: Fake "done"');
+  assert.equal(status, '🔥 FuckPilot submitting feedback to Claude Code (Fake "done")');
   assert.match(notice, /fuckpilot off/);
   assert.doesNotMatch(out.reason, /fuckpilot off/);
 });

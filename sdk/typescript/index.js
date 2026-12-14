@@ -162,7 +162,7 @@ export class FuckPilotClient {
 
   /**
    * Poll and deliver queued feedback. `deliver` must submit the text as a user-role
-   * instruction to the host. Successful callback execution is what triggers ACK.
+   * instruction to the host and return true only after host confirmation.
    */
   async startFeedbackLoop({
     deliver,
@@ -176,6 +176,8 @@ export class FuckPilotClient {
     const identity = this._session(session);
     const interval = Math.min(60000, Math.max(50, Number(pollIntervalMs) || 1000));
     let delivered = 0;
+    let failures = 0;
+    let awaitingAck = null;
     while (!signal?.aborted) {
       let result;
       try {
@@ -191,14 +193,31 @@ export class FuckPilotClient {
       if (item) {
         if (signal?.aborted) break;
         try {
-          await deliver(item.text, item);
-          await this.acknowledge([item.id], { ...identity, delivered: true, via });
+          if (awaitingAck !== item.id) {
+            const receipt = await deliver(item.text, item);
+            if (receipt !== true) {
+              if ((await this.getSessionStatus(identity)).stopped) return { reason: 'session_stopped', delivered };
+              throw new FuckPilotError('Host did not confirm delivery', { code: 'delivery_unconfirmed' });
+            }
+            awaitingAck = item.id;
+          }
+          const ack = await this.acknowledge([item.id], { ...identity, delivered: true, via });
+          if (!ack.acknowledged?.includes(item.id)) {
+            if ((await this.getSessionStatus(identity)).stopped) return { reason: 'session_stopped', delivered };
+            throw new FuckPilotError('Feedback acknowledgement missing', { code: 'ack_missing' });
+          }
+          awaitingAck = null;
+          failures = 0;
           delivered += 1;
           if (result.items.length > 1) continue;
         } catch (error) {
           if (signal?.aborted) return { reason: 'aborted', delivered };
           if (typeof onError !== 'function') throw error;
           await onError(error, item);
+          // A host may have submitted without a receipt. Do not send it again.
+          if (error.code === 'delivery_unconfirmed' || error.code === 'ack_missing' || ++failures >= 3) {
+            return { reason: 'delivery_paused', delivered };
+          }
         }
       }
       await wait(interval, signal);

@@ -46,7 +46,7 @@ test('CLI_CATALOG passes assertCatalogComplete and has zh/en parity', () => {
   assert.match(tEs('installBrowserPrompt'), /\[s\/N\]/);
   assert.match(t419('installBrowserPrompt'), /\[s\/N\]/);
   assert.match(tEs('installNeedKey'), /clave de API \(API key\)/);
-  assert.match(tEs('hookStatusRoasted', { agent: 'Codex', crimes: 'Falso' }), /le ha echado la bronca/);
+  assert.match(tEs('hookStatusRoasted', { agent: 'Codex', crimes: 'Falso' }), /envía comentarios a Codex/);
   assert.match(t419('installHeader'), /putee a la IA/);
   assert.equal(t419('labelSwears'), 'Groserías');
   assert.equal(t419('labelAvg'), 'promedio');
@@ -187,7 +187,7 @@ test('hooks.mjs outputs localized Spanish statusMessage when roasting Spanish se
     assert.equal(hookRes.code, 0, hookRes.err);
     const out = JSON.parse(hookRes.out);
     assert.equal(out.decision, 'block');
-    assert.match(out.systemMessage, /FuckPilot le ha echado la bronca a Claude Code por ti/);
+    assert.match(out.systemMessage, /FuckPilot envía comentarios a Claude Code/);
   } finally {
     await ds.close();
   }

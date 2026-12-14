@@ -194,6 +194,7 @@ r = c.submit_turn(turn("python-loop-1"))
 delivered = []
 def deliver(text, item):
     delivered.append({"text": text, "id": item["id"]})
+    return True
 loop = c.start_feedback_loop(deliver, poll_interval=0.05, via="python-loop-host")
 deadline = time.time() + 3
 while time.time() < deadline:
@@ -226,7 +227,7 @@ with make_client("python-batch") as client:
     loop = client.start_feedback_loop(lambda *_: client.stop_session(), poll_interval=0.05)
     print(json.dumps(loop.join(3)))
 `);
-  assert.deepEqual(out, { reason: 'session_stopped', delivered: 1 });
+  assert.deepEqual(out, { reason: 'session_stopped', delivered: 0 });
 });
 
 test('Python failed host delivery is not ACKed and remains available for retry', async () => {

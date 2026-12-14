@@ -171,7 +171,7 @@ export declare class FuckPilotError extends Error {
 }
 
 export interface FeedbackLoopOptions extends SessionIdentity {
-  deliver: (text: string, item: FeedbackItem) => void | Promise<void>;
+  deliver: (text: string, item: FeedbackItem) => boolean | Promise<boolean>;
   signal?: AbortSignal;
   pollIntervalMs?: number;
   via?: string;
@@ -179,7 +179,7 @@ export interface FeedbackLoopOptions extends SessionIdentity {
 }
 
 export interface FeedbackLoopResult {
-  reason: 'aborted' | 'session_stopped';
+  reason: 'aborted' | 'session_stopped' | 'delivery_paused';
   delivered: number;
 }
 

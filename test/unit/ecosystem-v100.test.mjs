@@ -397,11 +397,12 @@ test('daemon: POST /api/adapter/turn, /api/webhooks/test, /api/backup/*, /api/do
     assert.equal(turnRes.ok, true);
     assert.equal(turnRes.action, 'roast');
     assert.match(turnRes.message, /Tests failed/);
-    assert.equal(turnRes.record.delivered, true);
-    assert.equal(turnRes.record.deliveredVia, 'cline-panel');
+    assert.equal(turnRes.record.delivered, false);
+    assert.equal(turnRes.record.deliveredVia, 'api');
 
     const stored = readRecords().find((r) => r.id === turnRes.record.id);
-    assert.equal(stored?.delivered, true);
+    assert.equal(stored?.delivered, false);
+    assert.equal(stored?.deliveryStatus, 'sending');
 
     // Snapshot redaction strips webhook URLs
     const snapDir = path.join(env.root, 'snap-v100');

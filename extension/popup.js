@@ -59,7 +59,7 @@ chrome.runtime.sendMessage({ type: 'status' }, (r) => {
     pill.textContent = msg('pillPaused');
     pill.className = 'pill';
   }
-  $('count').textContent = String(s.roasts || 0);
+  $('count').textContent = ok ? String(s.roasts || 0) : '—';
   if (s.last) {
     const box = $('last');
     box.hidden = false;

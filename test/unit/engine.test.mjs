@@ -26,7 +26,7 @@ test('no key: stays silent and never calls the API', async () => {
   assert.equal(ds.requests.length, 0);
 });
 
-test('roast: verdict from the judge becomes the delivered message and a record', async () => {
+test('roast: verdict generates a message without claiming delivery', async () => {
   saveApiKey('sk-testkeytestkeytestkey');
   ds.push(ROAST);
   const r = await handleTurn(evt());
@@ -127,10 +127,12 @@ test('disabled adapter and global off switch', async () => {
 
 test('stats: delivered roasts, typing saved, leaderboard', () => {
   const s = computeStats(readRecords());
-  assert.ok(s.totals.roasts >= 4);
-  assert.ok(s.totals.charsSaved > 0);
-  assert.equal(s.leaderboard[0].agent, 'Claude Code · claude-test-1');
-  assert.ok(s.best.roast);
+  assert.ok(s.totals.generated >= 4);
+  assert.equal(s.totals.delivered, 0);
+  assert.equal(s.totals.roasts, 0);
+  assert.equal(s.totals.charsSaved, 0);
+  assert.equal(s.best, null);
+  assert.ok(s.leaderboard.every(a => a.roasts === 0));
 });
 
 test('normalizeVerdict tolerates sloppy model output', () => {

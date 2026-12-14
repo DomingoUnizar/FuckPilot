@@ -237,7 +237,7 @@ test('share themes, pinnedMoments persistence (max 100), filters, Markdown expor
 
   const now = Date.now();
   appendRecord({
-    id: 'm_plain',
+    id: 'm_plain', delivered: true,
     ts: now - 120000,
     adapter: 'codex',
     agentName: 'Codex',
@@ -250,7 +250,7 @@ test('share themes, pinnedMoments persistence (max 100), filters, Markdown expor
     cwd: 'D:\\work\\secret-project',
   });
   appendRecord({
-    id: 'm_stubborn',
+    id: 'm_stubborn', delivered: true,
     ts: now - 60000,
     adapter: 'claude-code',
     agentName: 'Claude Code',

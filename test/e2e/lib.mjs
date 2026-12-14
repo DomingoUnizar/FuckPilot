@@ -33,6 +33,18 @@ export function findCodex() {
   return null;
 }
 
+/**
+ * How to spawn Codex without a shell: { file, prefix }. A Windows npm install exposes only
+ * shims (codex / codex.cmd), so run its codex.js with this Node instead.
+ */
+export function codexCommand() {
+  const found = findCodex();
+  if (!found) return null;
+  if (process.platform !== 'win32' || /\.exe$/i.test(found)) return { file: found, prefix: [] };
+  const js = path.join(path.dirname(found), 'node_modules', '@openai', 'codex', 'bin', 'codex.js');
+  return fs.existsSync(js) ? { file: process.execPath, prefix: [js] } : null;
+}
+
 export function findClaude() {
   try {
     const out = execFileSync(process.platform === 'win32' ? 'where.exe' : 'which', ['claude'], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] });

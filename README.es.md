@@ -174,6 +174,8 @@ Un rechazo de clave pública de GitHub identifica el fallo de SSH. FuckPilot bus
 | DeepSeek Chat (web) | Extensión en `chat.deepseek.com` | Se escribe en el cuadro de texto y se envía |
 | Agentes propios e integraciones personalizadas | `POST /api/v1/turns`, la API anterior `POST /api/adapter/turn` o los SDK de TypeScript / Python | Tu integración procesa `{ action, message }`; la entrega debe verificarse en ese entorno |
 
+**Confirmación de entrega.** Solo las entregas confirmadas cuentan en el resumen y los informes. Antigravity App envía el mensaje al instante mediante su Sidecar. Si hay varias conversaciones, elige una en el panel. Si la app está desconectada, el mensaje no se envía en el siguiente turno. Antigravity CLI mantiene la cola hasta el siguiente Stop. Si la entrega es incierta, revisa la conversación antes de reintentar. Consulta las [reglas de entrega y pruebas](docs/protocol/delivery.md).
+
 Todo corre en segundo plano. FuckPilot nunca toma el control de tu mouse/ratón o teclado y nunca toca tu portapapeles.
 
 Los adaptadores externos pueden enviar códigos de salida, errores estructurados o eventos del entorno como `{ "kind": "runtime", "status": "workspace_initializing" }` en `items`. Un turno bloqueado devuelve `action: "pass"`, un `message` vacío y `guidance` para el usuario. Si la propia API del juez devuelve HTTP 402 o 429, los siguientes turnos esperan el plazo de `Retry-After` o, si falta esa cabecera, 60 segundos.
