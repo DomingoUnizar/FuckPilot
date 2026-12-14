@@ -10,7 +10,7 @@ It collects real stories of AI coding agents failing their users, from public co
 | --- | --- | --- |
 | Collector | `rageradar/`, run by `.github/workflows/rageradar.yml` every 3 hours | Collects, filters, analyzes, checks, scores, publishes, renders cards and reports |
 | Data | `rageradar-data` branch (one commit, replaced each run) | `feed.<lang>.json`, `items/`, `reports/`, `social/`, `cards/`, `runs/` |
-| API and share pages | `site/functions/` (Cloudflare Pages Functions) | Feed + votes + submissions, `/rage/e/<id>` share pages, card images |
+| API and share pages | `site/functions/` in [DomingoUnizar/fuckpilot-site](https://github.com/DomingoUnizar/fuckpilot-site) (Cloudflare Pages Functions) | Feed + votes + submissions, `/rage/e/<id>` share pages, card images |
 | Votes and submissions | Cloudflare D1 `rageradar` | One vote per visitor and story (salted hash, no IPs stored) |
 | AI analysis | Workers AI (binding `AI`) behind `/api/rage/analyze` | Story analysis for the collector; moderation, scoring and translation of user stories |
 
@@ -88,6 +88,20 @@ keys and accepts only `rageradar.yml` on `main` of this repository, with a daily
 
 Adding a source: write `rageradar/sources/<id>.mjs` with `collect`, `check` and optionally `enrich`,
 register it in `sources/index.mjs` and `config.mjs`.
+
+## Website copies
+
+The website repository keeps copies of `rageradar/config.mjs`, `rageradar/score.mjs`, `src/redaction.mjs` and
+`dashboard/js/community-data.js`. After changing one of them here, run
+`node scripts/site-sync.mjs <fuckpilot-site>/site` and commit the result there; `--check` fails when a copy is stale.
+
+## Changing the model supplier
+
+The model is an OpenAI-compatible endpoint chosen by three repository secrets (`RAGERADAR_FREE_URL`,
+`RAGERADAR_FREE_KEY`, `RAGERADAR_FREE_MODEL`), with Workers AI's free plan as the fallback. Replacing the supplier
+means replacing those secrets; removing them leaves Workers AI alone. Budgets are in `rageradar/config.mjs`
+(`freeOkPerDay`, `freeAttemptsPerDay`) and batch sizes in `rageradar/batching.mjs`; none of the code depends on a
+particular supplier.
 
 ## Running it by hand
 

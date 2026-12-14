@@ -1,6 +1,7 @@
-// Website side of RageCoding (site/functions): OIDC auth for the analyze endpoint, submission validation,
-// feed entries. site/ is deployed from the maintainer's checkout and is not in git, so these tests skip
-// when it is absent (CI); the deploy machine runs them.
+// Website side of RageCoding (functions/ of the DomingoUnizar/fuckpilot-site repository): OIDC auth for the
+// analyze endpoint, submission validation, feed entries. Looks for the site at RAGERADAR_SITE_DIR or next to this
+// checkout (../fuckpilot-site/site); skips when it is absent (CI). Also checks that the site's shared copies
+// are in step with this repository (scripts/site-sync.mjs).
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -9,7 +10,8 @@ import crypto from 'node:crypto';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
-const FN = path.join(ROOT, 'site', 'functions', '_lib');
+const SITE = [process.env.RAGERADAR_SITE_DIR, path.join(ROOT, '..', 'fuckpilot-site', 'site')].find((d) => d && fs.existsSync(path.join(d, 'functions', '_lib', 'oidc.js')));
+const FN = SITE ? path.join(SITE, 'functions', '_lib') : path.join(ROOT, 'missing');
 const skip = !fs.existsSync(path.join(FN, 'oidc.js')) && 'site/ is not part of this checkout';
 const load = (file) => import(pathToFileURL(path.join(FN, file)).href);
 
@@ -64,4 +66,9 @@ test('published user submissions become labelled feed entries', { skip }, async 
   const entry = toFeedEntry(row, 'es');
   assert.deepEqual([entry.origin, entry.title, entry.summary, entry.roast, entry.agentName], ['user', 'Título', 'Resumen', 'Rename means rename.', 'Cursor']);
   assert.equal(toFeedEntry({ ...row, review: '{"title":{}}' }, 'zh'), null, 'untranslated stories are not shown');
+});
+
+test('the website copies of shared modules are in step with this repository', { skip }, async () => {
+  const { execFileSync } = await import('node:child_process');
+  execFileSync(process.execPath, [path.join(ROOT, 'scripts', 'site-sync.mjs'), SITE, '--check'], { stdio: 'pipe' });
 });
