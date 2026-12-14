@@ -145,3 +145,26 @@ export function softScore(t) {
   if (!t || !t.checked) return 0;
   return t.polite.length * 2 + (t.report.length >= 3 ? 1 + t.report.length / 3 : 0) + (t.formalOrder ? 1 : 0) + (t.essay ? 1.5 : 0) + t.rhetoric.length + (t.dialect?.length || 0) * 2 + (t.swears ? 0 : 2);
 }
+
+export const EROSION_JARGON_RE = /架构腐化|圈复杂度|单一职责|开闭原则|设计模式|策略模式|工厂模式|高内聚|低耦合|技术债|\b(?:cyclomatic complexity|single responsibility|open-closed|architecture erosion|technical debt|spaghetti code)\b/i;
+
+export function hasErosionJargon(text) {
+  return EROSION_JARGON_RE.test(String(text || '').replace(QUOTED, ' '));
+}
+
+/** Drop clauses carrying static-analysis jargon without altering ordinary roast lines. */
+export function stripErosionJargon(text) {
+  const raw = String(text || '');
+  if (!raw.trim()) return '';
+  const sentences = raw.split(/(?<=[。！？!?\n])|(?<=[.;])\s+/);
+  const kept = sentences
+    .map((s) => {
+      if (!EROSION_JARGON_RE.test(s.replace(QUOTED, ' '))) return s;
+      const clauses = s.split(/(?<=[,，;；:：—–])\s*/);
+      const clean = clauses.filter((c) => !EROSION_JARGON_RE.test(c.replace(QUOTED, ' '))).join(' ').replace(/[,，;；:：—–\s]+$/u, '');
+      const trail = !/[?？!！.。]$/.test(clean) && /[?？!！.。]$/.test(s.trim()) ? s.trim().slice(-1) : '';
+      return clean ? `${clean}${trail}` : '';
+    })
+    .filter((s) => s.replace(/[\s\p{P}]/gu, '').length > 0);
+  return kept.join(' ').replace(/\s+/g, ' ').trim();
+}

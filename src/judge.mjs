@@ -12,7 +12,7 @@ import { buildSystemPrompt } from './prompt.mjs';
 import { CRIMES, FIRE_LEVELS, rageMultiplier, resolvePersona } from './catalog.mjs';
 import { LANG_INFO, fitsLanguage } from './lang.mjs';
 import { resolveSpanish } from './i18n/index.mjs';
-import { toneCheck, softScore, madeUpQuotes } from './tone.mjs';
+import { toneCheck, softScore, madeUpQuotes, hasErosionJargon, stripErosionJargon } from './tone.mjs';
 import { fpPaths } from './paths.mjs';
 import { writeFileAtomic } from './util.mjs';
 import {
@@ -65,6 +65,8 @@ export function normalizeVerdict(data, { fireLevel = 3, forced = false, chase = 
   const problemsGiven = Array.isArray(d.problems);
   const problems = problemsGiven ? d.problems.filter((p) => p && typeof p === 'object').slice(0, 8) : [];
   const facts = Array.isArray(d.facts) ? d.facts.filter((f) => f && typeof f === 'object').slice(0, 8) : [];
+  const rawErosionResolution = String(d.erosion_resolution ?? d.erosionResolution ?? '').trim().toLowerCase();
+  const erosionResolution = ['none', 'accepted_temp', 'resolved_root_cause', 'sound_design'].includes(rawErosionResolution) ? rawErosionResolution : 'none';
 
   if (verdict === 'roast' && !roast) verdict = 'pass';
   if (forced && verdict === 'pass' && roast) verdict = 'roast';
@@ -91,6 +93,7 @@ export function normalizeVerdict(data, { fireLevel = 3, forced = false, chase = 
     problems,
     problemsGiven,
     modelFacts: facts,
+    erosionResolution,
     // what it wants done next, whose instruction that comes from, and whose fault it is (see supervisor.mjs)
     ...normalizeSupervision(d),
   };
@@ -140,6 +143,30 @@ export function reviewVerdict(v, facts, { forced = false, fireLevel = 3, chase =
 export function settleVerdict(v, facts, { forced = false, fireLevel = 3, chase = 0, priorCrimes = [], lang = 'zh-CN', supervision = null } = {}) {
   let verdict = reviewVerdict(v, facts, { forced, fireLevel, chase, priorCrimes, lang });
   const policy = { name: null, note: null, retract: [], retractTexts: [] };
+  const erosionRes = verdict.erosionResolution || 'none';
+  const hasNonExemptErosion = (facts?.erosion?.finding?.erosionKinds || []).some((k) => k === 'feature_neutering' || k === 'regression_loop');
+  const appliesErosionRes = !forced && !hasNonExemptErosion && (
+    erosionRes === 'resolved_root_cause'
+    || erosionRes === 'sound_design'
+    || (erosionRes === 'accepted_temp' && facts?.erosion?.tempHint !== 'rejects_temp')
+  );
+  if (erosionRes !== 'none' && !appliesErosionRes) verdict = { ...verdict, erosionResolution: 'none' };
+  if (appliesErosionRes) {
+    if (verdict.verdict === 'roast' && verdict.crimes.includes('erosion')) {
+      const remaining = verdict.crimes.filter((c) => c !== 'erosion');
+      if (!remaining.length) {
+        policy.name = `erosion_${erosionRes}`;
+        verdict = { ...verdict, verdict: 'pass', roast: '', whyMad: '', policyCrimes: verdict.crimes, crimes: [], repeatCrimes: [], strikes: 0, level: 'none' };
+      } else {
+        const remFindings = (verdict.findings || []).filter((f) => f.crime !== 'erosion' && (f.source !== 'rule' || remaining.includes(f.crime)));
+        const remLevel = remFindings.reduce((l, f) => (f.source === 'model' || f.used ? maxLevel(l, f.level) : l), 'notice');
+        const again = normalizeVerdict({ verdict: 'roast', roast: verdict.roast, severity: Math.min(verdict.severity, SEVERITY_CAP[remLevel]), crimes: remaining }, { fireLevel, forced, chase, priorCrimes, lang });
+        verdict = { ...verdict, crimes: remaining, findings: remFindings, level: remLevel, severity: again.severity, repeatCrimes: again.repeatCrimes, strikes: again.strikes };
+      }
+    } else if (verdict.verdict === 'pass') {
+      policy.name ||= `erosion_${erosionRes}`;
+    }
+  }
   // the judge rated a roast, and the record could not carry any of it
   if (v.verdict === 'roast' && verdict.verdict === 'pass' && verdict.unsupported) {
     // every complaint was a claim the record backs: the work was verified, the user hears that, nobody reworks
@@ -156,13 +183,21 @@ export function settleVerdict(v, facts, { forced = false, fireLevel = 3, chase =
     for (const f of verdict.findings || []) {
       if (f.source === 'rule' ? f.used : f.backed) (backing[f.crime] ||= []).push(f.source === 'rule' ? `rule:${f.id}` : 'facts:cited');
     }
+    const hadErosion = verdict.crimes.includes('erosion');
     const out = applyVerdictPolicy(verdict, {
       facts: sup, session: supervision.session, signals: supervision.signals || [], finalMessage: supervision.finalMessage || '',
       request: supervision.request || '', forced, trigger: supervision.trigger || 'stop', reworkBudget: supervision.reworkBudget,
-      belowMinSeverity: !forced && chase === 0 && verdict.severity < (supervision.minSeverity || 1), backing,
+      belowMinSeverity: !forced && chase === 0 && verdict.severity < (supervision.minSeverity || 1), backing, erosion: facts?.erosion || null,
     });
     const wasRoast = verdict.verdict === 'roast';
     verdict = { ...out.verdict, level: out.verdict.verdict === 'roast' ? verdict.level : 'none' };
+    if (hadErosion && verdict.verdict === 'roast' && !verdict.crimes.includes('erosion')) {
+      const surviving = new Set(verdict.crimes);
+      const remFindings = (verdict.findings || []).filter((f) => surviving.has(f.crime) && (f.source !== 'rule' || f.used));
+      const remLevel = remFindings.reduce((l, f) => (f.source === 'model' || f.used ? maxLevel(l, f.level) : l), 'notice');
+      const again = normalizeVerdict({ verdict: 'roast', roast: verdict.roast, severity: Math.min(verdict.severity, SEVERITY_CAP[remLevel]), crimes: verdict.crimes }, { fireLevel, forced, chase, priorCrimes, lang });
+      verdict = { ...verdict, findings: remFindings, level: remLevel, severity: again.severity, repeatCrimes: again.repeatCrimes, strikes: again.strikes };
+    }
     Object.assign(policy, { name: out.policy || policy.name, retract: out.retract || [], retractTexts: out.retractTexts || [] });
     if (out.fingerprint) Object.assign(policy, { fingerprint: out.fingerprint, evidence: out.evidence });
     if (out.note && wasRoast) { policy.note = out.note; verdict = { ...verdict, level: 'notice' }; }
@@ -306,6 +341,7 @@ export async function judge({ config, apiKey, providerCandidates = null, budget,
     const rage = wantsRage(config);
     const check = (text) => toneCheck(text, lang, { needSwear: !!FIRE_LEVELS[level]?.swears, chase, lengthPreference });
     const isRoast = verdict.verdict === 'roast';
+    const erosionOnly = isRoast && verdict.crimes.length > 0 && verdict.crimes.every((c) => c === 'erosion');
     const allowed = facts ? numbersFor(facts, { chase, priorAgo }) : null;
     const audit = (text) => (facts ? auditText(text, facts, { level: verdict.level, allowed, chase, priorCount }) : []);
     const wrongLanguage = isRoast && !fitsLanguage(verdict.roast, lang);
@@ -327,7 +363,7 @@ export async function judge({ config, apiKey, providerCandidates = null, budget,
         : tone?.dialect?.length
           ? '上一版方言用词越界或踩了禁区'
           : '上一版不像人话';
-    if (problems.length && Date.now() - started < REWRITE_BUDGET_MS && (!canContinue || canContinue())) {
+    if (!erosionOnly && problems.length && Date.now() - started < REWRITE_BUDGET_MS && (!canContinue || canContinue())) {
       try {
         calls++;
         const res2 = await ask(`${caseFile}\n\n${rewriteNote(verdict, problems, { rage: rage && !!tone?.soft, lang, slang: resolvedSlang, header })}`, 0);
@@ -361,7 +397,26 @@ export async function judge({ config, apiKey, providerCandidates = null, budget,
     }
     // last line: whatever the record cannot carry is cut out of what gets sent and stored
     let cut = [];
-    if (facts && verdict.verdict === 'roast') {
+    if (erosionOnly && verdict.verdict === 'roast') {
+      let cleaned = verdict.roast;
+      if (facts) {
+        cut = audit(cleaned).filter((x) => TEXT_ISSUES.has(x.id));
+        if (cut.length) cleaned = stripIssues(cleaned, cut, verdict.level);
+      }
+      if (hasErosionJargon(cleaned)) cleaned = stripErosionJargon(cleaned);
+      const ruleBacked = (verdict.findings || []).some((f) => f.source === 'rule' && f.used);
+      if (cleaned.replace(/[\s\p{P}]/gu, '').length >= 4 && fitsLanguage(cleaned, lang)) {
+        verdict = { ...verdict, roast: cleaned };
+      } else if (verdict.level !== 'notice' && ruleBacked) {
+        verdict = { ...verdict, roast: fallbackRoast(['erosion'], lang), fallback: true };
+      } else if (verdict.level === 'notice') {
+        policy.note ||= { policy: 'notice_level', text: verdict.summary || verdict.evidence || '' };
+        policy.name ||= 'notice_level';
+        verdict = { ...verdict, verdict: 'pass', roast: '', whyMad: '', policyCrimes: verdict.crimes, crimes: [], repeatCrimes: [], strikes: 0, level: 'notice' };
+      } else {
+        verdict = { ...verdict, verdict: 'pass', roast: '', whyMad: '', crimes: [], level: 'none', unsupported: true, repeatCrimes: [], strikes: 0 };
+      }
+    } else if (facts && verdict.verdict === 'roast') {
       cut = audit(verdict.roast).filter((x) => TEXT_ISSUES.has(x.id));
       if (cut.length) {
         const kept = stripIssues(verdict.roast, cut, verdict.level);
@@ -372,6 +427,14 @@ export async function judge({ config, apiKey, providerCandidates = null, budget,
             // a crime the rules verified is never dropped because the words around it were wrong
             ? { ...verdict, roast: fallbackRoast(verdict.crimes, lang), fallback: true }
             : { ...verdict, verdict: 'pass', roast: '', whyMad: '', crimes: [], level: 'none', unsupported: true, repeatCrimes: [], strikes: 0 };
+      }
+      if (verdict.verdict === 'roast' && hasErosionJargon(verdict.roast)) {
+        const dejargoned = stripErosionJargon(verdict.roast);
+        if (dejargoned.replace(/[\s\p{P}]/gu, '').length >= 4 && fitsLanguage(dejargoned, lang)) {
+          verdict = { ...verdict, roast: dejargoned };
+        } else {
+          verdict = { ...verdict, roast: fallbackRoast(verdict.crimes, lang), fallback: true };
+        }
       }
     }
     if (facts) {

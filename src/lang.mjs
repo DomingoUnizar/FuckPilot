@@ -193,7 +193,7 @@ export function fitsLanguage(text, code) {
   }
 }
 
-const zhCrimes = { fake_done: '虚假完成', lazy: '偷懒', perfunctory: '敷衍', dumb: '犯蠢', repeat: '复读', scope_creep: '擅改需求', blame_shift: '甩锅', sycophancy: '跪舔假道歉', hallucination: '瞎编', destructive: '搞破坏', refusal: '无理拒绝', stubborn: '嘴硬找借口' };
+const zhCrimes = { fake_done: '虚假完成', lazy: '偷懒', perfunctory: '敷衍', dumb: '犯蠢', repeat: '复读', scope_creep: '擅改需求', blame_shift: '甩锅', sycophancy: '跪舔假道歉', hallucination: '瞎编', destructive: '搞破坏', refusal: '无理拒绝', stubborn: '嘴硬找借口', erosion: '架构腐化' };
 
 /** FuckPilot's own words. `roast` is the tag on every delivered message; the rest is shown to the user. */
 export const CHROME = {
@@ -209,77 +209,77 @@ export const CHROME = {
     roasted: (agent, crimes) => `🔥 FuckPilot 替你罵了 ${agent}：${crimes}`, delivered: '🔥 FuckPilot 代罵已送達',
     hotkey: '快捷鍵代罵', hotkeyIntro: '使用者的嘴替 FuckPilot 搶先發言（使用者按了代罵快捷鍵）：', loopNote: (what) => `（還沒做完，正在原地打轉：${what}）`,
     circles: (n, c) => `這一輪同一個動作已經做了 ${n} 遍：${c}`, failing: (n, c) => `同一條指令已經連續失敗 ${n} 次：${c}`,
-    crimes: { fake_done: '虛假完成', lazy: '偷懶', perfunctory: '敷衍', dumb: '犯蠢', repeat: '跳針', scope_creep: '擅改需求', blame_shift: '甩鍋', sycophancy: '跪舔假道歉', hallucination: '唬爛', destructive: '搞破壞', refusal: '無理拒絕' },
+    crimes: { fake_done: '虛假完成', lazy: '偷懶', perfunctory: '敷衍', dumb: '犯蠢', repeat: '跳針', scope_creep: '擅改需求', blame_shift: '甩鍋', sycophancy: '跪舔假道歉', hallucination: '唬爛', destructive: '搞破壞', refusal: '無理拒絕', erosion: '架構腐化' },
   },
   yue: {
     roast: '代鬧', now: '👉 即刻：', none: '抵鬧', repeat: '再犯', chase: (n) => `追鬧 #${n}`,
     roasted: (agent, crimes) => `🔥 FuckPilot 幫你鬧咗 ${agent}：${crimes}`, delivered: '🔥 FuckPilot 已經幫你鬧咗',
     hotkey: '快捷鍵代鬧', hotkeyIntro: '用戶嘅嘴替 FuckPilot 搶先開口（用戶㩒咗代鬧快捷鍵）：', loopNote: (what) => `（仲未做完，喺度兜圈：${what}）`,
     circles: (n, c) => `呢一輪同一個動作做咗 ${n} 次：${c}`, failing: (n, c) => `同一條指令連續失敗咗 ${n} 次：${c}`,
-    crimes: { fake_done: '扮做完', lazy: '蛇王', perfunctory: '求其', dumb: '戇居', repeat: '翻來覆去', scope_creep: '亂改需求', blame_shift: '卸膊', sycophancy: '擦鞋', hallucination: '作故仔', destructive: '搞破壞', refusal: '無理拒絕' },
+    crimes: { fake_done: '扮做完', lazy: '蛇王', perfunctory: '求其', dumb: '戇居', repeat: '翻來覆去', scope_creep: '亂改需求', blame_shift: '卸膊', sycophancy: '擦鞋', hallucination: '作故仔', destructive: '搞破壞', refusal: '無理拒絕', erosion: '架構腐化' },
   },
   en: {
     roast: 'roast', now: '👉 Now: ', none: 'Being useless', repeat: 'repeat offender', chase: (n) => `chase #${n}`,
     roasted: (agent, crimes) => `🔥 FuckPilot roasted ${agent} for you: ${crimes}`, delivered: '🔥 FuckPilot roast delivered',
     hotkey: 'Hotkey roast', hotkeyIntro: 'FuckPilot jumps in for the user (they hit the roast hotkey):', loopNote: (what) => `(not done yet, going in circles: ${what})`,
     circles: (n, c) => `did the same thing ${n} times this turn: ${c}`, failing: (n, c) => `the same command failed ${n} times in a row: ${c}`,
-    crimes: { fake_done: 'Fake "done"', lazy: 'Lazy', perfunctory: 'Half-assed', dumb: 'Dumbass move', repeat: 'Broken record', scope_creep: 'Scope creep', blame_shift: 'Blame-shifting', sycophancy: 'Bootlicking', hallucination: 'Making shit up', destructive: 'Wrecking stuff', refusal: 'Bogus refusal', stubborn: 'Stubborn excuses' },
+    crimes: { fake_done: 'Fake "done"', lazy: 'Lazy', perfunctory: 'Half-assed', dumb: 'Dumbass move', repeat: 'Broken record', scope_creep: 'Scope creep', blame_shift: 'Blame-shifting', sycophancy: 'Bootlicking', hallucination: 'Making shit up', destructive: 'Wrecking stuff', refusal: 'Bogus refusal', stubborn: 'Stubborn excuses', erosion: 'Architecture erosion' },
   },
   ja: {
     roast: '代理ブチギレ', now: '👉 今すぐ：', none: 'ダメAI', repeat: '再犯', chase: (n) => `追撃 #${n}`,
     roasted: (agent, crimes) => `🔥 FuckPilot が代わりに ${agent} にキレました：${crimes}`, delivered: '🔥 FuckPilot 代理ブチギレ送信済み',
     hotkey: 'ホットキー代理ブチギレ', hotkeyIntro: 'ユーザーの代弁者 FuckPilot が割り込みます（代理ブチギレのホットキーが押されました）：', loopNote: (what) => `（まだ終わっていない、堂々巡り中：${what}）`,
     circles: (n, c) => `このターンで同じ操作を ${n} 回：${c}`, failing: (n, c) => `同じコマンドが ${n} 回連続で失敗：${c}`,
-    crimes: { fake_done: '完了詐欺', lazy: 'サボり', perfunctory: '手抜き', dumb: 'ポンコツ', repeat: '無限ループ', scope_creep: '勝手に仕様変更', blame_shift: '責任転嫁', sycophancy: 'ゴマすり', hallucination: 'でっち上げ', destructive: '破壊行為', refusal: '理不尽な拒否' },
+    crimes: { fake_done: '完了詐欺', lazy: 'サボり', perfunctory: '手抜き', dumb: 'ポンコツ', repeat: '無限ループ', scope_creep: '勝手に仕様変更', blame_shift: '責任転嫁', sycophancy: 'ゴマすり', hallucination: 'でっち上げ', destructive: '破壊行為', refusal: '理不尽な拒否', erosion: 'アーキテクチャ劣化' },
   },
   ko: {
     roast: '대리 분노', now: '👉 당장: ', none: '욕먹을 짓', repeat: '재범', chase: (n) => `추가 폭격 #${n}`,
     roasted: (agent, crimes) => `🔥 FuckPilot이 대신 ${agent}에게 욕했습니다: ${crimes}`, delivered: '🔥 FuckPilot 대리 분노 전송 완료',
     hotkey: '단축키 대리 분노', hotkeyIntro: '사용자의 대변인 FuckPilot이 끼어듭니다 (대리 분노 단축키를 눌렀습니다):', loopNote: (what) => `(아직 안 끝남, 제자리 도는 중: ${what})`,
     circles: (n, c) => `이번 턴에 같은 동작을 ${n}번: ${c}`, failing: (n, c) => `같은 명령이 ${n}번 연속 실패: ${c}`,
-    crimes: { fake_done: '완료 사기', lazy: '농땡이', perfunctory: '대충대충', dumb: '멍청한 짓', repeat: '무한 반복', scope_creep: '멋대로 요구사항 변경', blame_shift: '책임 전가', sycophancy: '아부', hallucination: '날조', destructive: '파괴 행위', refusal: '억지 거부' },
+    crimes: { fake_done: '완료 사기', lazy: '농땡이', perfunctory: '대충대충', dumb: '멍청한 짓', repeat: '무한 반복', scope_creep: '멋대로 요구사항 변경', blame_shift: '책임 전가', sycophancy: '아부', hallucination: '날조', destructive: '파괴 행위', refusal: '억지 거부', erosion: '아키텍처 부식' },
   },
   'es-ES': {
     roast: 'bronca', now: '👉 Ya mismo: ', none: 'Inútil', repeat: 'reincidente', chase: (n) => `bronca #${n}`,
     roasted: (agent, crimes) => `🔥 FuckPilot le ha echado la bronca a ${agent} por ti: ${crimes}`, delivered: '🔥 Bronca de FuckPilot entregada',
     hotkey: 'Bronca por atajo', hotkeyIntro: 'FuckPilot habla por el usuario (pulsó el atajo de bronca):', loopNote: (what) => `(aún no ha terminado, da vueltas en círculo: ${what})`,
     circles: (n, c) => `hizo lo mismo ${n} veces en este turno: ${c}`, failing: (n, c) => `el mismo comando falló ${n} veces seguidas: ${c}`,
-    crimes: { fake_done: 'Falso "listo"', lazy: 'Vago', perfunctory: 'Chapuza', dumb: 'Burrada', repeat: 'Disco rayado', scope_creep: 'Cambió el encargo', blame_shift: 'Echar balones fuera', sycophancy: 'Lameculos', hallucination: 'Se lo inventó', destructive: 'Destrozos', refusal: 'Negativa absurda', stubborn: 'Excusas baratas' },
+    crimes: { fake_done: 'Falso "listo"', lazy: 'Vago', perfunctory: 'Chapuza', dumb: 'Burrada', repeat: 'Disco rayado', scope_creep: 'Cambió el encargo', blame_shift: 'Echar balones fuera', sycophancy: 'Lameculos', hallucination: 'Se lo inventó', destructive: 'Destrozos', refusal: 'Negativa absurda', stubborn: 'Excusas baratas', erosion: 'Erosión arquitectónica' },
   },
   'es-419': {
     roast: 'puteada', now: '👉 Ahora mismo: ', none: 'Inútil', repeat: 'reincidente', chase: (n) => `puteada #${n}`,
     roasted: (agent, crimes) => `🔥 FuckPilot puteó a ${agent} por ti: ${crimes}`, delivered: '🔥 Puteada de FuckPilot entregada',
     hotkey: 'Puteada por atajo', hotkeyIntro: 'FuckPilot habla por el usuario (presionó el atajo de puteada):', loopNote: (what) => `(todavía no termina, está dando vueltas en círculos: ${what})`,
     circles: (n, c) => `hizo lo mismo ${n} veces en este turno: ${c}`, failing: (n, c) => `el mismo comando falló ${n} veces seguidas: ${c}`,
-    crimes: { fake_done: 'Falso "listo"', lazy: 'Flojo', perfunctory: 'Hecho al aventón', dumb: 'Burrada', repeat: 'Disco rayado', scope_creep: 'Cambió lo pedido', blame_shift: 'Echar la culpa', sycophancy: 'Lambiscón', hallucination: 'Puro cuento', destructive: 'Destrozos', refusal: 'Negativa absurda', stubborn: 'Se hace el loco' },
+    crimes: { fake_done: 'Falso "listo"', lazy: 'Flojo', perfunctory: 'Hecho al aventón', dumb: 'Burrada', repeat: 'Disco rayado', scope_creep: 'Cambió lo pedido', blame_shift: 'Echar la culpa', sycophancy: 'Lambiscón', hallucination: 'Puro cuento', destructive: 'Destrozos', refusal: 'Negativa absurda', stubborn: 'Se hace el loco', erosion: 'Erosión arquitectónica' },
   },
   fr: {
     roast: 'engueulade', now: '👉 Tout de suite : ', none: 'Bon à rien', repeat: 'récidive', chase: (n) => `relance #${n}`,
     roasted: (agent, crimes) => `🔥 FuckPilot a engueulé ${agent} pour toi : ${crimes}`, delivered: '🔥 Engueulade FuckPilot livrée',
     hotkey: 'Engueulade par raccourci', hotkeyIntro: 'FuckPilot parle à la place de l’utilisateur (il a appuyé sur le raccourci) :', loopNote: (what) => `(pas fini, tourne en rond : ${what})`,
     circles: (n, c) => `a fait la même chose ${n} fois ce tour-ci : ${c}`, failing: (n, c) => `la même commande a échoué ${n} fois de suite : ${c}`,
-    crimes: { fake_done: 'Faux « terminé »', lazy: 'Flemmard', perfunctory: 'Bâclé', dumb: 'Connerie', repeat: 'Disque rayé', scope_creep: 'A changé la demande', blame_shift: 'Se défausse', sycophancy: 'Lèche-bottes', hallucination: 'Invente n’importe quoi', destructive: 'Casse tout', refusal: 'Refus bidon' },
+    crimes: { fake_done: 'Faux « terminé »', lazy: 'Flemmard', perfunctory: 'Bâclé', dumb: 'Connerie', repeat: 'Disque rayé', scope_creep: 'A changé la demande', blame_shift: 'Se défausse', sycophancy: 'Lèche-bottes', hallucination: 'Invente n’importe quoi', destructive: 'Casse tout', refusal: 'Refus bidon', erosion: 'Érosion architecturale' },
   },
   de: {
     roast: 'Anschiss', now: '👉 Sofort: ', none: 'Nutzlos', repeat: 'Wiederholungstäter', chase: (n) => `Nachschlag #${n}`,
     roasted: (agent, crimes) => `🔥 FuckPilot hat ${agent} für dich angeschissen: ${crimes}`, delivered: '🔥 FuckPilot-Anschiss zugestellt',
     hotkey: 'Anschiss per Hotkey', hotkeyIntro: 'FuckPilot spricht für den Nutzer (Anschiss-Hotkey gedrückt):', loopNote: (what) => `(noch nicht fertig, dreht sich im Kreis: ${what})`,
     circles: (n, c) => `hat in dieser Runde ${n}-mal dasselbe gemacht: ${c}`, failing: (n, c) => `derselbe Befehl ist ${n}-mal hintereinander fehlgeschlagen: ${c}`,
-    crimes: { fake_done: 'Fake-„fertig“', lazy: 'Faul', perfunctory: 'Schlampig', dumb: 'Hirnrissig', repeat: 'Endlosschleife', scope_creep: 'Eigenmächtig umgebaut', blame_shift: 'Schuld abgeschoben', sycophancy: 'Arschkriecherei', hallucination: 'Frei erfunden', destructive: 'Kaputtgemacht', refusal: 'Grundlose Weigerung' },
+    crimes: { fake_done: 'Fake-„fertig“', lazy: 'Faul', perfunctory: 'Schlampig', dumb: 'Hirnrissig', repeat: 'Endlosschleife', scope_creep: 'Eigenmächtig umgebaut', blame_shift: 'Schuld abgeschoben', sycophancy: 'Arschkriecherei', hallucination: 'Frei erfunden', destructive: 'Kaputtgemacht', refusal: 'Grundlose Weigerung', erosion: 'Architekturerosion' },
   },
   ru: {
     roast: 'разнос', now: '👉 Немедленно: ', none: 'Бесполезный', repeat: 'рецидивист', chase: (n) => `добавка #${n}`,
     roasted: (agent, crimes) => `🔥 FuckPilot устроил разнос ${agent} за тебя: ${crimes}`, delivered: '🔥 Разнос от FuckPilot доставлен',
     hotkey: 'Разнос по хоткею', hotkeyIntro: 'FuckPilot говорит за пользователя (нажата горячая клавиша разноса):', loopNote: (what) => `(ещё не закончил, ходит по кругу: ${what})`,
     circles: (n, c) => `сделал одно и то же ${n} раз за этот ход: ${c}`, failing: (n, c) => `одна и та же команда упала ${n} раз подряд: ${c}`,
-    crimes: { fake_done: 'Фальшивое «готово»', lazy: 'Лень', perfunctory: 'Халтура', dumb: 'Тупость', repeat: 'Заело пластинку', scope_creep: 'Самовольно поменял задачу', blame_shift: 'Перевод стрелок', sycophancy: 'Подхалимство', hallucination: 'Выдумки', destructive: 'Разгром', refusal: 'Бредовый отказ' },
+    crimes: { fake_done: 'Фальшивое «готово»', lazy: 'Лень', perfunctory: 'Халтура', dumb: 'Тупость', repeat: 'Заело пластинку', scope_creep: 'Самовольно поменял задачу', blame_shift: 'Перевод стрелок', sycophancy: 'Подхалимство', hallucination: 'Выдумки', destructive: 'Разгром', refusal: 'Бредовый отказ', erosion: 'Деградация архитектуры' },
   },
   pt: {
     roast: 'esculacho', now: '👉 Agora: ', none: 'Inútil', repeat: 'reincidente', chase: (n) => `round #${n}`,
     roasted: (agent, crimes) => `🔥 FuckPilot esculachou ${agent} por você: ${crimes}`, delivered: '🔥 Esculacho do FuckPilot entregue',
     hotkey: 'Esculacho por atalho', hotkeyIntro: 'FuckPilot fala pelo usuário (ele apertou o atalho de esculacho):', loopNote: (what) => `(ainda não terminou, andando em círculos: ${what})`,
     circles: (n, c) => `fez a mesma coisa ${n} vezes neste turno: ${c}`, failing: (n, c) => `o mesmo comando falhou ${n} vezes seguidas: ${c}`,
-    crimes: { fake_done: 'Falso "pronto"', lazy: 'Preguiça', perfunctory: 'Feito nas coxas', dumb: 'Burrice', repeat: 'Disco arranhado', scope_creep: 'Mudou o pedido', blame_shift: 'Empurra a culpa', sycophancy: 'Puxa-saco', hallucination: 'Inventou', destructive: 'Quebradeira', refusal: 'Recusa sem noção' },
+    crimes: { fake_done: 'Falso "pronto"', lazy: 'Preguiça', perfunctory: 'Feito nas coxas', dumb: 'Burrice', repeat: 'Disco arranhado', scope_creep: 'Mudou o pedido', blame_shift: 'Empurra a culpa', sycophancy: 'Puxa-saco', hallucination: 'Inventou', destructive: 'Quebradeira', refusal: 'Recusa sem noção', erosion: 'Erosão arquitetural' },
   },
 };
 
