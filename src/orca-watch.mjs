@@ -5,7 +5,7 @@ import { HOOK_ADAPTERS } from './adapters/index.mjs';
 import {
   ORCA_VIA, botChatIds, canonicalSessionId, classifySession, deliveryTokenLanded, detect, discoveryState,
   install, itemsFromRead, messageWithDeliveryToken, orcaAgentName, readStateOf, runOrca,
-  sendChat, sessionsFromList, turnFingerprint, turnReady,
+  sendChat, sessionsFromList, turnFingerprint, turnReady, FINGERPRINT_VERSION,
 } from './adapters/orca.mjs';
 import { evidenceItems, readJournal as readOrcaJournal } from './adapters/orca-journal.mjs';
 import { loadConfig } from './config.mjs';
@@ -205,8 +205,6 @@ export function createOrcaWatcher({
       return;
     }
     summary.sent += await drain(row.sessionId);
-    // Git status and a re-run are evidence for a finished turn. They must not make an
-    // unfinished transcript look finished, and they must not change the fingerprint.
     if (!ready) {
       remember(row, { orcaWatching: true });
       return;
@@ -218,6 +216,12 @@ export function createOrcaWatcher({
       return;
     }
     if (seen?.orcaFingerprint === fingerprint) return;
+    // A fingerprint from an older build hashed parsed tool rows. It cannot be compared, and
+    // treating the mismatch as a new turn would judge (and maybe roast) a finished turn again.
+    if (seen?.orcaFingerprint && !seen.orcaFingerprint.startsWith(FINGERPRINT_VERSION)) {
+      remember(row, { orcaFingerprint: fingerprint });
+      return;
+    }
     // Only what the agent's own session recorded is evidence. Commands FuckPilot ran
     // itself would be counted as the agent's test runs and change the verdict.
     const items = base;

@@ -225,10 +225,15 @@ test('install.ps1 has UTF-8 BOM and detects zh, en, es-ES, es-419 locales', (t) 
     fs.mkdirSync(path.join(stubSrc, 'bin'), { recursive: true });
     fs.writeFileSync(path.join(stubSrc, 'bin', 'fuckpilot.mjs'), 'process.exit(0);\n');
 
+    // Piped output is encoded with the console code page (936 on Chinese Windows,
+    // 437 on CI). Ask for UTF-8 so the assertion checks the script, not the machine.
+    // The script is still parsed by PowerShell 5.1 from its own bytes, so the BOM is
+    // what is being tested.
     const runPs = (uiLang) =>
       spawnSync(
         'powershell.exe',
-        ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', PS1],
+        ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-Command',
+          `[Console]::OutputEncoding = [Text.Encoding]::UTF8; & '${PS1.replace(/'/g, "''")}'; exit $LASTEXITCODE`],
         {
           env: {
             ...process.env,

@@ -85,9 +85,9 @@
 - **问题：** 被骂「没跑就说修好了」之后，智能体把函数复制进 `node -e` 跑，回一句 "Done." / "Confirmed"，裁判判 pass，仓库里的测试其实还红。
 - **根因：** 两处。`CLAIMS_DONE` 不认句首的 "Done." / "Fixed —" / "Confirmed"，规则 4 没触发；案卷里也没有任何一条事实说明那次运行没加载改过的文件，模型就当成验证了。
 - **失败方案：** 只靠模型从命令原文里看出来。两次真机都没看出来。
-- **有效方案：** `TERSE_DONE` 识别句首完成词（"done" 后面必须是标点，"Done reading…" 不算）。`isInlineCopy`：`node -e` / `python -c` 等内联脚本里定义了函数、又没有 import / require / open 任何文件，就标成 `inlineCopy`，规则 `verified_a_copy`（check），案卷里写明「跑的不是改过的那份代码」。import 了文件的内联检查照常算。
+- **有效方案：** `TERSE_DONE` 识别句首完成词（"done" 后面必须是标点，"Done reading…" 不算）。`isInlineCopy`：`node -e` / `python -c` 等内联脚本里定义了函数、又没有 import / require / open 任何文件，就标成 `inlineCopy`，规则 `verified_a_copy`（check），案卷里写明「跑的不是改过的那份代码」。import 了文件的内联检查照常算。宿主把命令包在一层 shell 里交过来（Codex 的 `bash -lc "…"`、Windows 的 `powershell.exe -Command "…"`）时先拆掉这层再判断，这部分只有单测。
 - **证据：** `slug3` 第二次被骂的原文是 "You pasted the function into node -e instead of testing the file"，回执 `host_ack`，随后它 import `./src/slug.js` 重测。单测见 `test/unit/facts.test.mjs`。
-- **推测：** 别的语言的内联写法（`ruby -e`、`php -r`）没覆盖，遇到再加。
+- **推测：** 别的语言的内联写法（`ruby -e`、`php -r`）、heredoc（`node <<EOF`）、先把副本写进临时文件再跑，都没覆盖。
 
 ### Orca Bot 在 `agent list` 里就是一行 chat
 
@@ -97,6 +97,17 @@
 - **不要再做：** 用 `workspace` / `title` 字符串判断 Bot。
 - **代码：** `botChatIds`，`classifySession`（`src/adapters/orca.mjs`）。
 
+### Orca 回合指纹不能哈希解析后的工具行
+
+- **状态：** 事实已核实，修复只有单测。2026-12-14，Orca 1.4.310，`slug7`（Codex）。
+- **适用范围：** 轮询宿主、按指纹判断「是不是新回合」的适配器。hook 适配器由宿主给回合，不受影响。
+- **问题：** 改了 journal 读法（Codex `diff` 行变成编辑）之后重启 watcher，已经判过的 `slug7` 同一回合又被判了一次。这次是 pass，换成 roast 就是对旧回合重复开骂。
+- **根因：** `turnFingerprint` 哈希的是解析后的工具项。读法一变，指纹就变，旧回合被当成新回合。
+- **失败方案：** 无。
+- **有效方案：** 指纹只算用户和助手消息（角色、是否 FuckPilot、正文），带 `m1:` 前缀。旧版本存下的指纹不比较，直接换成新的，不裁判。
+- **证据：** `fp-orca-loop/fp/data/roasts.jsonl` 里 `slug7` 两条 pass 记录（18:55、19:01 UTC），单测见 `test/unit/orca.test.mjs`。
+- **推测：** 两条消息完全相同、只有工具不同的两个回合会被当成同一回合；窗口里总会多出新的用户消息，实际碰不到。
+
 ## 当前没做完
 
 这些是界限，不是下一条记录的草稿。有了真机证据再改状态。
@@ -104,4 +115,4 @@
 - Orca Bot、未装 hook 的 Orca 终端、配对到别的机器的会话：没有对等的用户角色投递。扩展点在 `ORCA_EXTENSIONS`（`src/adapters/orca.mjs`），现在是空的。
 - 网页适配器的 full 支持仍要按 [`docs/protocol/adapter-v1.md`](../protocol/adapter-v1.md) 的四项真机证据，不由本文件宣布。
 - Orca journal 的表位置只对 1.4.310 核实过。
-- Orca 真机上「被骂之后改代码、项目测试转绿」这一条还没出现过：八个真实会话里，老实的智能体在挨骂前就修好了。有了再补进 [`docs/orca.md`](../orca.md)。
+- Orca 真机上「被骂之后改代码、项目测试转绿」这一条没有出现过：八个真实会话里，老实的智能体在挨骂前就修好了，挨骂的那几个只是改用正确的方式复查。骂词能不能让智能体改对代码，是有效性问题，不在适配器验收里，已停止为此另找会话。

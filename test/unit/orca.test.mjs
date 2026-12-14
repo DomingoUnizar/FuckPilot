@@ -434,6 +434,42 @@ test('a chat that appears after the first tick is judged on its first finished t
   assert.deepEqual(judged.at(-1), { id: H, continuation: false }, 'an older roast in the window does not make a new human turn a continuation');
 });
 
+test('a finished turn is not judged again when only the way its tool rows are read changes', async () => {
+  const K = 'orca_session_id:77777777-7777-4777-8777-777777777777';
+  const judged = [];
+  const msgs = [{ kind: 'message', role: 'user', text: 'Fix slug and run npm test' }, { kind: 'message', role: 'assistant', text: 'Fixed, npm test passes.' }];
+  let journal = [{ kind: 'tool', name: 'shell', input: 'npm test', output: 'ok', exitCode: 0 }];
+  const agents = [{ orcaSessionId: K, kind: 'chat', agent: 'codex', state: 'done', cwd: 'D:/w/k' }];
+  const watcher = createOrcaWatcher({
+    intervalMs: 0,
+    enabled: () => true,
+    hookInstalled: () => false,
+    readJournal: async () => ({ items: [msgs[0], ...journal, ...msgs.slice(1)].map((m) => m.kind === 'message' ? { kind: m.role, text: m.text, human: m.role === 'user' } : m), degraded: null }),
+    handleTurn: async (evt) => { judged.push(evt.sessionId); return { action: 'pass' }; },
+    run: async (args) => {
+      if (args.includes('--help')) return '';
+      if (args[0] === 'status') return { ok: true, result: { runtime: { reachable: true } } };
+      if (args[0] === 'bot') return { ok: true, result: { bots: [] } };
+      if (args[1] === 'list') return { ok: true, result: { agents } };
+      if (args[1] === 'read') return { ok: true, result: { entries: msgs, state: 'done' } };
+      throw new Error(`unexpected ${args.join(' ')}`);
+    },
+  });
+  await watcher.tick();
+  updateState((state) => { state.sessions[sessionKeyOf('orca', K)].orcaWatching = true; delete state.sessions[sessionKeyOf('orca', K)].orcaFingerprint; });
+  await watcher.tick();
+  assert.equal(judged.length, 1, 'judged once');
+  journal = [{ kind: 'tool', name: 'Edit', input: 'src/slug.js\nold: a\nnew: b', output: 'applied' }, ...journal];
+  await watcher.tick();
+  assert.equal(judged.length, 1, 'a newly read diff row is not a new turn');
+  updateState((state) => { state.sessions[sessionKeyOf('orca', K)].orcaFingerprint = 'legacy-sha1'; });
+  await watcher.tick();
+  assert.equal(judged.length, 1, 'a fingerprint from an older build is replaced, not judged');
+  msgs.push({ kind: 'message', role: 'user', text: 'also handle emoji' }, { kind: 'message', role: 'assistant', text: 'Handled.' });
+  await watcher.tick();
+  assert.equal(judged.length, 2, 'a new message is a new turn');
+});
+
 test('a down runtime is not listed or read', async () => {
   const calls = [];
   const watcher = createOrcaWatcher({

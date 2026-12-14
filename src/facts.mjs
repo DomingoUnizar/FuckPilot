@@ -8,7 +8,7 @@
 // numbers, invented "again" claims and demands stronger than the evidence allows.
 import {
   isActionFailed, isEditAction, isVerifyInput, claimsDone, extractEditedFile, isPureQuestionRequest,
-  hasActionVerbInRequest, readTargets, stripCdPrefix,
+  hasActionVerbInRequest, readTargets, stripCdPrefix, unwrapShell,
 } from './heuristics.mjs';
 import { CRIMES } from './catalog.mjs';
 import { analyzeSupervision, preJudgeGate as supervisionGate, requestCoversFailures, suspiciousTestChanges, openBlockingDirective } from './supervisor.mjs';
@@ -75,7 +75,7 @@ const LOADS_RE = /\b(?:require|import)\s*\(|\bfrom\s+['"]|(?:^|[\n;])\s*import\s
 
 function isInlineCopy(a) {
   const input = String(a?.input || '');
-  const lead = stripCdPrefix(input.split('\n')[0]).trim();
+  const lead = stripCdPrefix(unwrapShell(input).replace(/^["']/, '').split('\n')[0]).trim();
   return INLINE_EVAL_RE.test(lead) && DEFINES_RE.test(input) && !LOADS_RE.test(input);
 }
 

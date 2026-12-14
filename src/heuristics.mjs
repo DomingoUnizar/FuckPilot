@@ -283,6 +283,22 @@ const PATH_TOKEN = /[\w.\-~/\\]+\.[A-Za-z0-9]{1,6}\b/;
 
 const CD_PREFIX = /^\s*(?:cd|pushd|Set-Location|sl)\s+(?:"[^"]*"|'[^']*'|[^\s;&|]+)\s*(?:&&|;|\|\|)\s*/i;
 
+// A host may hand a command over still wrapped in the shell that ran it, as one string:
+// `bash -lc "node -e ..."`, `"C:\\...\\powershell.exe" -Command "node -e ..."`.
+const SHELL_WRAP = /^\s*(?:"[^"]*[\\/])?(?:[^\s"]*[\\/])?(?:ba|z|da)?sh(?:\.exe)?"?\s+(?:-[a-z]*c)\s+([\s\S]+)$|^\s*(?:"[^"]*[\\/])?(?:[^\s"]*[\\/])?(?:pwsh|powershell)(?:\.exe)?"?\s+(?:-(?:NoProfile|NonInteractive|NoLogo|ExecutionPolicy\s+\S+)\s+)*-(?:c|Command)\s+([\s\S]+)$/i;
+
+/** The command inside a one-string shell wrapper, outer quotes removed; anything else as given. */
+export function unwrapShell(cmd = '') {
+  let s = String(cmd || '');
+  for (let i = 0; i < 2; i++) {
+    const m = SHELL_WRAP.exec(s);
+    if (!m) break;
+    s = (m[1] ?? m[2]).trim();
+    if (/^(["'])[\s\S]*\1$/.test(s)) s = s.slice(1, -1);
+  }
+  return s;
+}
+
 /** Drop leading `cd <dir> &&` hops: the folder an agent works in is not the thing it reads or runs. */
 export function stripCdPrefix(cmd = '') {
   let s = String(cmd || '');

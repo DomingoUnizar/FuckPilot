@@ -302,14 +302,16 @@ export function readStateOf(payload) {
   return String(result?.state || '').toLowerCase();
 }
 
+// A turn is identified by the messages in it, not by how FuckPilot reads its tool rows.
+// Hashing parsed tool items made every reader change (Codex diff rows, a new output
+// field) look like a new turn, and the watcher judged finished turns again.
+export const FINGERPRINT_VERSION = 'm1:';
+
 export function turnFingerprint(items) {
-  const parts = (items || []).map((item) => {
-    if (item.kind === 'tool') {
-      return `t:${item.name}:${item.status || ''}:${item.isError ? 1 : 0}:${sha1(String(item.output || '').slice(0, 4000))}`;
-    }
-    return `${item.kind}:${item.fromFuckPilot ? 1 : 0}:${sha1(String(item.text || '').slice(0, 8000))}`;
-  });
-  return sha1(parts.join('\n'));
+  const parts = (items || [])
+    .filter((item) => item.kind === 'user' || item.kind === 'assistant')
+    .map((item) => `${item.kind}:${item.fromFuckPilot ? 1 : 0}:${sha1(String(item.text || '').slice(0, 8000))}`);
+  return FINGERPRINT_VERSION + sha1(parts.join('\n'));
 }
 
 export function turnReady({ items = [], readState = '', listState = '' } = {}) {
