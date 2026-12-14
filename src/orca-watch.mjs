@@ -190,26 +190,23 @@ export function createOrcaWatcher({
     }
     if (journal.degraded) logLine(log, `journal ${journal.degraded}`);
     const base = evidenceItems(cliItems, journal.items);
-    let local = [];
-    try { local = [...await inspectWorkspace(row.cwd), ...await verifyTests(row.cwd, base)]; } catch { local = []; }
-    const items = [...base, ...local];
     const key = remember(row);
-    confirmPending(key, cliItems.length ? cliItems : items);
+    confirmPending(key, cliItems.length ? cliItems : base);
     if (plan.action === 'listen') {
-      remember(row, { orcaMode: 'listen', orcaFingerprint: turnFingerprint(items) });
+      remember(row, { orcaMode: 'listen', orcaFingerprint: turnFingerprint(base) });
       return;
     }
     const live = readState().sessions[key];
-    const fingerprint = turnFingerprint(items);
+    const fingerprint = turnFingerprint(base);
+    const ready = turnReady({ items: base, readState: readStateOf(page), listState: row.state });
     if (live?.protocolStopped || live?.muted) {
       takeQueued(key, ORCA_VIA);
       if (!live.orcaFingerprint) remember(row, { orcaFingerprint: fingerprint, orcaBaselined: true });
       return;
     }
     summary.sent += await drain(row.sessionId);
-    const ready = turnReady({ items, readState: readStateOf(page), listState: row.state });
-    // A turn already finished the first time we see it is a baseline. A turn we watched
-    // leave `working` is new work and is judged.
+    // Git status and a re-run are evidence for a finished turn. They must not make an
+    // unfinished transcript look finished, and they must not change the fingerprint.
     if (!ready) {
       remember(row, { orcaWatching: true });
       return;
@@ -220,6 +217,9 @@ export function createOrcaWatcher({
       return;
     }
     if (seen?.orcaFingerprint === fingerprint) return;
+    let local = [];
+    try { local = [...await inspectWorkspace(row.cwd), ...await verifyTests(row.cwd, base)]; } catch { local = []; }
+    const items = [...base, ...local];
     const result = await judge({
       adapter: 'orca',
       sessionId: row.sessionId,

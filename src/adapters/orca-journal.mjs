@@ -30,9 +30,11 @@ function blockText(body) {
 
 function outputText(body, blob) {
   const head = typeof body?.output?.head === 'string' ? body.output.head : '';
-  if (head) return head;
-  if (!blob || blob.length < 2 || blob[0] !== 1) return '';
-  try { return zstdDecompressSync(blob.subarray(1)).toString('utf8'); } catch { return ''; }
+  const truncated = body?.output?.truncated === true;
+  if ((!head || truncated) && blob && blob.length > 1 && blob[0] === 1) {
+    try { return zstdDecompressSync(blob.subarray(1)).toString('utf8'); } catch { /* keep the preview */ }
+  }
+  return head;
 }
 
 function commandText(input) {
@@ -51,11 +53,12 @@ function rowToItem(row) {
   if (body.kind === 'tool-call') {
     const state = typeof body.state === 'string' ? body.state : '';
     const failed = /fail|error/i.test(state);
+    const text = outputText(body, row.output_blob).slice(0, 8000);
     return {
       kind: 'tool',
       name: String(body.name || 'tool').slice(0, 80),
       input: commandText(body.input).slice(0, 8000),
-      output: outputText(body, row.output_blob).slice(0, 8000),
+      ...(text ? { output: text } : { unexported: true }),
       isError: failed,
       ...(state ? { status: state.slice(0, 120) } : {}),
       source: 'orca-journal',

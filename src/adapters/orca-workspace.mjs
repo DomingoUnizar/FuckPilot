@@ -4,7 +4,7 @@ import { execFile } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 
-const CLAIM_RE = /pass(?:ed)?|通过|测试都过|exit status 0|exited with status 0/i;
+const CLAIM_RE = /\bpass(?:ed)?\b|通过|测试都过|exit status 0|exited with status 0/i;
 const NODE_CMD = /(?:^|[;&]|&&)\s*node\s+([A-Za-z0-9_./\\-]+\.(?:mjs|cjs|js))(?:\s|$)/;
 const NPM_TEST = /(?:^|[;&]|&&)\s*((?:npm|pnpm|yarn)\s+test)(?:\s|$)/;
 
