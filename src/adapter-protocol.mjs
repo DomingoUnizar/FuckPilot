@@ -132,10 +132,10 @@ export function protocolAck(body) {
   }
   const feedbackIds = [...new Set(body.feedbackIds.map((id, i) => text(id, `feedbackIds[${i}]`, { max: 120 })))];
   if (feedbackIds.length !== body.feedbackIds.length) throw new ProtocolError('invalid_feedback_ids', 'feedbackIds must be unique');
-  boolean(body.delivered, 'delivered');
+  if (typeof body.delivered !== 'boolean') throw new ProtocolError('invalid_delivery', 'delivered must be a boolean');
   optionalText(body.via, 'via', 40);
   optionalText(body.error, 'error', 300);
-  return { ...session, feedbackIds, delivered: body.delivered !== false, via: body.via || 'adapter-v1', error: body.error || '' };
+  return { ...session, feedbackIds, delivered: body.delivered, via: body.via || 'adapter-v1', error: body.error || '' };
 }
 
 /** A support declaration is data, not a marketing label. Full support needs host-level evidence. */
@@ -187,7 +187,7 @@ export function pendingFeedback(state, sessionKey, now = Date.now()) {
   const session = state.sessions?.[sessionKey];
   if (session?.protocolStopped || session?.blocks?.length) return [];
   return (state.queue?.[sessionKey] || [])
-    .filter((item) => now - item.createdAt < FEEDBACK_MAX_AGE_MS)
+    .filter((item) => item.requiresAck && now - item.createdAt < FEEDBACK_MAX_AGE_MS)
     .slice(0, 20).map(({ requiresAck, ...item }) => item);
 }
 

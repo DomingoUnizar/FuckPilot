@@ -9,7 +9,13 @@ import { isolate } from './helpers.mjs';
 
 const env = isolate('installer');
 const CLI = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..', 'bin', 'fuckpilot.mjs');
-const cli = (...args) => spawnSync(process.execPath, [CLI, ...args], { env: { ...process.env, ...env.env }, encoding: 'utf8' });
+// The uninstaller also cleans OS login entries. Never address a real user's
+// registry value or Startup folder, even when testing a --no-autostart install.
+const sandbox = {
+  ...process.env, ...env.env, HOME: env.root, USERPROFILE: env.root, APPDATA: path.join(env.root, 'appdata'),
+  XDG_CONFIG_HOME: path.join(env.root, 'xdg'), FUCKPILOT_AUTOSTART_REG_VALUE: path.basename(env.root),
+};
+const cli = (...args) => spawnSync(process.execPath, [CLI, ...args], { env: sandbox, encoding: 'utf8' });
 
 // pretend these agents are installed, each with settings of their own
 fs.writeFileSync(path.join(env.claude, 'settings.json'), JSON.stringify({ theme: 'dark', hooks: { Stop: [{ hooks: [{ type: 'command', command: 'notify.sh' }] }] } }));

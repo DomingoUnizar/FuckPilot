@@ -93,8 +93,15 @@ test('browser bridge: a web turn is judged and the roast comes back for the exte
   const r = await (await fetch(base + '/api/web/turn', { method: 'POST', headers: EXT, body: JSON.stringify({ platform: 'chatgpt', conversationId: 'abc-123', userText: '给我一个可运行的 Python 脚本，统计文件行数', assistantText: '统计行数有很多方法，你可以考虑使用各种工具……', messageId: 'm1' }) })).json();
   assert.equal(r.action, 'roast');
   assert.match(r.message, /写散文/);
-  const del = await fetch(base + '/api/web/delivered', { method: 'POST', headers: EXT, body: JSON.stringify({ recordId: r.recordId, ok: true }) });
-  assert.equal(del.status, 200);
+  const receipt = overrides => fetch(base + '/api/web/delivered', { method: 'POST', headers: EXT,
+    body: JSON.stringify({ platform: 'chatgpt', conversationId: 'abc-123', recordId: r.recordId, attempt: r.attempt, ...overrides }) });
+  assert.equal((await receipt({ ok: true })).status, 400);
+  assert.equal((await receipt({ status: 'confirmed', proof: 'exact_user_turn' })).status, 409);
+  assert.equal((await receipt({ status: 'sent', conversationId: 'another' })).status, 409);
+  assert.equal((await receipt({ status: 'sent' })).status, 200);
+  assert.equal((await receipt({ status: 'confirmed' })).status, 409);
+  assert.equal((await receipt({ status: 'confirmed', proof: 'exact_user_turn' })).status, 200);
+  assert.equal((await receipt({ status: 'failed' })).status, 409);
   const st = await (await fetch(base + '/api/state', { headers: H })).json();
   const rec = st.recent.find((x) => x.id === r.recordId);
   assert.equal(rec.delivered, true);
@@ -113,6 +120,31 @@ test('roast-now on the latest web session queues it for the extension to pick up
   assert.match(p.items[0].text, /快捷键/);
   const again = await (await fetch(base + '/api/web/pending?platform=chatgpt&conversationId=abc-123', { headers: EXT })).json();
   assert.equal(again.items.length, 0);
+  const [item] = p.items;
+  const report = { platform: 'chatgpt', conversationId: 'abc-123', recordId: item.recordId,
+    attempt: item.attempt, status: 'failed', code: 'draft_present', error: 'private raw command text' };
+  const failed = await fetch(base + '/api/web/delivered', { method: 'POST', headers: EXT, body: JSON.stringify(report) });
+  assert.equal(failed.status, 200);
+  const state = await (await fetch(base + '/api/state', { headers: H })).json();
+  const row = state.recent.find(x => x.id === item.recordId);
+  assert.equal(row.deliveryStatus, 'failed');
+  assert.equal(row.retryable, true);
+  assert.equal(row.roast, undefined);
+  assert.equal(row.diagnostic.code, 'draft_present');
+  assert.equal(JSON.stringify(state).includes(report.error), false);
+  assert.equal((await (await fetch(base + '/api/web/status', { headers: EXT })).json()).roasts, 1);
+  const calls = ds.requests.length;
+  const retry = headers => fetch(base + '/api/delivery/retry', { method: 'POST', headers, body: JSON.stringify({ recordId: item.recordId }) });
+  assert.equal((await retry(EXT)).status, 403);
+  const retries = await Promise.all([retry(H), retry(H)]);
+  const results = await Promise.all(retries.map(x => x.json()));
+  assert.equal(results.filter(x => x.delivery === 'queued').length, 1);
+  assert.equal(ds.requests.length, calls);
+  const next = await (await fetch(base + '/api/web/pending?platform=chatgpt&conversationId=abc-123', { headers: EXT })).json();
+  assert.equal(next.items.length, 1);
+  assert.equal(next.items[0].text, item.text);
+  assert.notEqual(next.items[0].attempt, item.attempt);
+  assert.equal((await fetch(base + '/api/web/delivered', { method: 'POST', headers: EXT, body: JSON.stringify(report) })).status, 409);
 });
 
 test('export writes a read-only snapshot; redaction strips prompts and paths', async () => {
@@ -140,7 +172,7 @@ test('adapter API returns user guidance outside the agent message and exposes th
   assert.deepEqual(r.blocker, { kind: 'approval', operation: 'Write · settings.json' });
   assert.equal((await post({ actions: [action], continuation: true, forced: true })).reason, 'repeated_blocker');
   const state = await (await fetch(base + '/api/state', { headers: H })).json();
-  assert.deepEqual(state.sessions.find((s) => s.key === 'external:denied').blockers, [r.blocker]);
+  assert.deepEqual(state.sessions.find((s) => s.adapter === 'external').blockers, [r.blocker]);
   const quota = await post({ turnId: 'new', items: [{ kind: 'runtime', status: 'quota_exhausted' }] });
   assert.equal(quota.blocker.kind, 'quota');
   assert.equal(ds.requests.length, before);

@@ -5,9 +5,13 @@ import path from 'node:path';
 import crypto from 'node:crypto';
 import { fpPaths, DASHBOARD_DIR } from '../paths.mjs';
 import { loadConfig, getTtsApiKey } from '../config.mjs';
-import { readState, readRecords, updateRecord } from '../store.mjs';
+import { readState, readRecords, updateState, isConfirmed } from '../store.mjs';
+import { changeDelivery, reconcileDeliveries, canRetry, circuitOpen, recordKey } from '../delivery.mjs';
+import { optedOut } from '../privacy.mjs';
 import { HOOK_ADAPTERS, WEB_ADAPTERS } from '../adapters/index.mjs';
-import { handleTurn, enqueue, latestSession } from '../engine.mjs';
+import { handleTurn, enqueue, enqueueLocked } from '../engine.mjs';
+import { antigravitySurface, desktopReady, sendDesktop } from '../antigravity-sidecar.mjs';
+import { quickTargets } from './targets.mjs';
 import { dispatchWebhooks } from '../webhook.mjs';
 import { appendLog, readJSON } from '../util.mjs';
 import { writeDaemonInfo } from '../installer.mjs';
@@ -72,15 +76,33 @@ function readBody(req, limit = 256 * 1024) {
   });
 }
 
-export async function roastNow() {
-  const state = readState();
-  const target = latestSession(state);
-  if (!target) return { ok: false, reason: 'no_active_session' };
-  const s = target.s;
+const quickBusy = new Set();
+
+export async function roastNow(ref) {
+  const targets = quickTargets(readState());
+  if (!ref && targets.length > 1 && targets.some(t => t.surface === 'app')) {
+    return { ok: false, reason: 'select_session' };
+  }
+  const target = ref ? targets.find(t => t.ref === ref) : targets[0];
+  if (!target) return { ok: false, reason: ref ? 'session_changed' : 'no_active_session' };
+  if (quickBusy.has(target.key)) return { ok: false, reason: 'delivery_in_progress' };
+  quickBusy.add(target.key);
+  try { return await roastTarget(target); }
+  finally { quickBusy.delete(target.key); }
+}
+
+async function roastTarget(target) {
+  const { s, surface } = target;
   const adapter = s.adapter;
+  reconcileDeliveries({ key: target.key });
+  if (adapter === 'antigravity' && surface !== 'cli') {
+    if (surface !== 'app' || !fs.existsSync(s.transcriptPath)) return { ok: false, reason: 'invalid_target' };
+    if (circuitOpen(s)) return { ok: false, reason: 'delivery_paused' };
+    if (!await desktopReady()) return { ok: false, reason: 'sidecar_required', target: adapter };
+  }
   const evt = {
     adapter,
-    sessionId: s.sessionId || target.key.split(':').slice(1).join(':'),
+    sessionId: s.sessionId,
     cwd: s.cwd,
     model: s.model,
     forced: true,
@@ -91,21 +113,40 @@ export async function roastNow() {
   const result = await handleTurn(evt);
   // the hotkey may skip the auto-chase limits, never a pause the user set
   const pausedBy = { disabled: 'global', adapter_disabled: 'agent', session_paused: 'session' }[result.reason];
-  if (pausedBy) return { ok: false, reason: 'paused', scope: pausedBy, target: target.key };
-  if (result.action !== 'roast') return { ok: false, reason: result.reason || 'nothing_to_roast', target: target.key,
+  if (pausedBy) return { ok: false, reason: 'paused', scope: pausedBy, target: adapter };
+  if (result.action !== 'roast') return { ok: false, reason: result.reason || 'nothing_to_roast', target: adapter,
     ...(result.blocker ? { blocker: result.blocker, guidance: result.guidance } : {}) };
-  const message = result.message;
-  if (adapter === 'antigravity') {
-    const sent = await HOOK_ADAPTERS.antigravity.sendAsUser(evt.sessionId, message);
-    updateRecord(result.record.id, { delivered: sent.ok, deliveredVia: 'agentapi', deliveredAt: Date.now(), deliveryError: sent.ok ? undefined : sent.error });
-    return { ok: sent.ok, target: target.key, delivery: sent.ok ? 'sent' : 'failed', error: sent.error, message };
+  const { record } = result;
+  if (surface === 'app') return sendDesktop(record.id);
+  if (!enqueue(target.key, { text: result.message, recordId: record.id, lang: record.lang })) {
+    changeDelivery(record.id, 'failed', { code: 'queue_cancelled' });
+    return { ok: false, reason: 'feedback_blocked', delivery: 'failed' };
   }
-  if (!enqueue(target.key, { text: message, recordId: result.record.id, lang: result.record.lang })) {
-    updateRecord(result.record.id, { delivered: false });
-    return { ok: false, reason: 'objective_blocker', target: target.key };
+  return { ok: true, target: adapter, recordId: record.id, delivery: 'queued' };
+}
+
+// Reuse the original message and conversation, even if a different client has
+// become active. Recheck all gates and claim the failed record exactly once.
+export function retryDelivery(id) {
+  const original = readRecords().find(r => r.id === id);
+  if (original?.adapter === 'antigravity') {
+    const s = readState().sessions[recordKey(original)];
+    if (antigravitySurface(s) === 'app' || original.deliveredVia === 'agentapi') return sendDesktop(id, { retry: true });
   }
-  updateRecord(result.record.id, { delivered: false, deliveredVia: 'queued' });
-  return { ok: true, target: target.key, delivery: 'queued', message };
+  return updateState(state => {
+    const record = readRecords().find(r => r.id === id);
+    if (!record || !canRetry(record)) return { ok: false, reason: 'not_retryable' };
+    const key = recordKey(record);
+    const s = state.sessions[key];
+    const cfg = loadConfig();
+    if (circuitOpen(s)) return { ok: false, reason: 'delivery_paused' };
+    if (!cfg.enabled || cfg.adapters[record.adapter] === false || !s || s.sessionId !== record.sessionId ||
+        s.adapter !== record.adapter || s.protocolStopped || s.blocks?.length || optedOut(record.cwd) || optedOut(s.cwd) ||
+        !enqueueLocked(state, key, { text: record.message, recordId: id, lang: record.lang })) {
+      return { ok: false, reason: 'feedback_blocked' };
+    }
+    return { ok: true, target: record.adapter, recordId: id, delivery: 'queued' };
+  });
 }
 
 export async function startServer({ port: wantedPort, quiet = false, enableHotkey = true, onShutdown = null, onStateChange = null, manageSignals = true } = {}) {
@@ -179,7 +220,8 @@ export async function startServer({ port: wantedPort, quiet = false, enableHotke
   // watch the verdict log so open dashboards update live
   let lastSize = 0;
   let lastMtimeMs = 0;
-  let lastRecordId = readRecords({ limit: 1 })[0]?.id || null;
+  let lastStateChange = 0;
+  let confirmed = new Set(readRecords().filter(isConfirmed).map(r => r.id));
   try {
     const st = fs.statSync(fpPaths().records);
     lastSize = st.size;
@@ -197,7 +239,8 @@ export async function startServer({ port: wantedPort, quiet = false, enableHotke
     } catch {}
   }, 1500);
   pauseWatcher.unref();
-  const watcher = setInterval(() => {
+  function observeChanges() {
+    try { reconcileDeliveries(); } catch { log('receipt_check_failed'); }
     let size = 0;
     let mtimeMs = 0;
     try {
@@ -205,41 +248,48 @@ export async function startServer({ port: wantedPort, quiet = false, enableHotke
       size = st.size;
       mtimeMs = st.mtimeMs;
     } catch {}
+    const stateChange = fs.statSync(fpPaths().state, { throwIfNoEntry: false })?.mtimeMs || 0;
+    const changed = stateChange !== lastStateChange;
+    lastStateChange = stateChange;
     if (size !== lastSize || mtimeMs !== lastMtimeMs) {
       lastSize = size;
       lastMtimeMs = mtimeMs;
-      const tail = readRecords({ limit: 10 });
-      const last = tail[tail.length - 1] || null;
-      broadcast('record', last);
+      const records = readRecords();
+      const delivered = records.filter(isConfirmed);
+      const fresh = delivered.filter(r => !confirmed.has(r.id));
+      confirmed = new Set(delivered.map(r => r.id));
+      // SSE is an invalidation, never a private record or a replay of the last toast.
+      broadcast('record', { confirmed: fresh.map(r => r.id) });
       onStateChange?.();
-      if (last && last.id !== lastRecordId) {
-        const prevIdx = lastRecordId ? tail.findIndex((r) => r.id === lastRecordId) : -1;
-        const fresh = prevIdx >= 0 ? tail.slice(prevIdx + 1) : [last];
-        lastRecordId = last.id;
-        const latestRoast = fresh.filter((r) => r && r.source !== 'preview' && r.verdict === 'roast').slice(-1)[0];
-        if (latestRoast) {
-          const cfg = loadConfig();
-          const uiLocale = resolveUiLocale(cfg);
-          if (Array.isArray(cfg.webhooks) && cfg.webhooks.length) {
-            dispatchWebhooks(latestRoast, { config: cfg, locale: uiLocale }).catch(() => {});
-          }
-          if (cfg.tts?.enabled) {
-            ttsCtrl.speak({
-              text: latestRoast.roast || latestRoast.message,
-              lang: latestRoast.lang || 'zh-CN',
-              slang: latestRoast.slang || resolveSpanish(cfg, { uiLocale }).slang,
-              severity: latestRoast.severity ?? 3,
-              fireLevel: latestRoast.fireLevel ?? cfg.fireLevel ?? 3,
-              anger: latestRoast.anger ?? 0,
-              persona: latestRoast.persona || cfg.persona || 'zuan',
-              agentName: latestRoast.agentName || latestRoast.adapter || '',
-              config: cfg,
-              apiKey: getTtsApiKey().key,
-            }).catch(() => {});
-          }
+      for (const latestRoast of fresh) {
+        const cfg = loadConfig();
+        const uiLocale = resolveUiLocale(cfg);
+        if (Array.isArray(cfg.webhooks) && cfg.webhooks.length) {
+          dispatchWebhooks(latestRoast, { config: cfg, locale: uiLocale }).catch(() => log('webhook_dispatch_failed'));
+        }
+        if (cfg.tts?.enabled) {
+          ttsCtrl.speak({
+            text: latestRoast.roast || latestRoast.message,
+            lang: latestRoast.lang || 'zh-CN',
+            slang: latestRoast.slang || resolveSpanish(cfg, { uiLocale }).slang,
+            severity: latestRoast.severity ?? 3,
+            fireLevel: latestRoast.fireLevel ?? cfg.fireLevel ?? 3,
+            anger: latestRoast.anger ?? 0,
+            persona: latestRoast.persona || cfg.persona || 'zuan',
+            agentName: latestRoast.agentName || latestRoast.adapter || '',
+            config: cfg,
+            apiKey: getTtsApiKey().key,
+          }).catch(() => log('tts_dispatch_failed'));
         }
       }
+    } else if (changed) {
+      // A generation failure or breaker can change state without a verdict.
+      broadcast('config', {});
+      onStateChange?.();
     }
+  }
+  const watcher = setInterval(() => {
+    try { observeChanges(); } catch { log('state_observer_failed'); }
   }, 1200);
   watcher.unref();
 
@@ -281,7 +331,7 @@ export async function startServer({ port: wantedPort, quiet = false, enableHotke
           broadcast,
           onStateChange,
           ttsCtrl,
-          roastNow,
+          roastNow, retryDelivery,
           openEventStream,
           onShutdown,
         });
@@ -313,8 +363,8 @@ export async function startServer({ port: wantedPort, quiet = false, enableHotke
       });
       res.end(content);
     } catch (err) {
-      log(`request error: ${err.stack || err.message}`);
-      try { json(res, err.status || 500, { error: err.message }); } catch {}
+      log('request_failed ' + (Number(err.status) || 500));
+      try { json(res, err.status || 500, { ok: false, code: 'request_failed', error: 'request_failed' }); } catch { res.destroy(); }
     }
   });
 

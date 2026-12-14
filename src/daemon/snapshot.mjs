@@ -2,7 +2,9 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fpPaths, DASHBOARD_DIR, EXTENSION_DIR } from '../paths.mjs';
 import { loadConfig, getApiKey, getTtsApiKey, maskKey, detectKeys, providerStatuses, availableProviders } from '../config.mjs';
-import { readState, readRecords, getRecordsRevision, computeStats, computeDailyReport } from '../store.mjs';
+import { readState, readRecords, getRecordsRevision, computeStats, computeDailyReport, isConfirmed, confirmationTime } from '../store.mjs';
+import { deliveryStatus, diagnostic, canRetry, recordKey } from '../delivery.mjs';
+import { targetOptions } from './targets.mjs';
 import { adapterStatus } from '../adapters/index.mjs';
 import { FIRE_LEVELS, LANGUAGES, CRIMES, allPersonas } from '../catalog.mjs';
 import { ANGER_STAGES, currentAngerSummary } from '../anger.mjs';
@@ -17,7 +19,7 @@ import { detectSystemTts } from '../tts.mjs';
 import { localize, resolveUiLocale } from '../i18n/index.mjs';
 import { serverT } from '../i18n/server.mjs';
 import { activeJudgeQuota, judgeQuotaKey } from '../guard.mjs';
-import { muteSummary } from '../mute.mjs';
+import { publicMuteSummary, sessionRef } from '../mute.mjs';
 
 export const VERSION = JSON.parse(fs.readFileSync(new URL('../../package.json', import.meta.url), 'utf8')).version;
 
@@ -44,7 +46,8 @@ export function petSnapshot(config, state, records, anger, latestSession, { loca
   const watchingAgent = anger?.activeSession?.agentName || latestSession?.agentName || '';
   const watchingAdapter = anger?.activeSession?.adapter || latestSession?.adapter || '';
   const today = localDate();
-  const todayRoasts = (records || []).filter((r) => r && r.source !== 'preview' && r.verdict === 'roast' && r.ts && localDate(r.ts) === today).length;
+  const confirmed = (records || []).filter(isConfirmed);
+  const todayRoasts = confirmed.filter(r => localDate(confirmationTime(r)) === today).length;
 
   const activeLastSeen = Number(anger?.activeSession?.lastSeen || latestSession?.lastSeen || 0);
   const hasRecentSession = activeLastSeen > 0 && (Date.now() - activeLastSeen) < 5 * 60 * 1000;
@@ -56,7 +59,7 @@ export function petSnapshot(config, state, records, anger, latestSession, { loca
   else if (angerLevel >= 25) mood = 'annoyed';
   else if (angerLevel === 0 && hasRecentSession) mood = 'watching';
 
-  const latestRoast = (records || []).filter((r) => r && r.source !== 'preview' && r.verdict === 'roast' && r.roast).slice(-1)[0] || null;
+  const latestRoast = confirmed.sort((a, b) => confirmationTime(b) - confirmationTime(a))[0];
   const line = mood === 'paused'
     ? t('petPausedLine')
     : angerLevel >= 25 && latestRoast?.roast
@@ -157,7 +160,7 @@ export function publicState({ ttsStatus = null, locale = null } = {}) {
   if (!shareCardsMemo || shareCardsMemo.key !== shareKey) {
     shareCardsMemo = {
       key: shareKey,
-      cards: buildShareCards(records, { limit: 12, pinnedIds: pinnedMoments }),
+      cards: buildShareCards(records.filter(isConfirmed), { limit: 12, pinnedIds: pinnedMoments }),
     };
   }
 
@@ -172,13 +175,43 @@ export function publicState({ ttsStatus = null, locale = null } = {}) {
   const today = state.daily[todayDate] || { calls: 0, costUSD: 0, roasts: 0, passes: 0, inputTokens: 0, outputTokens: 0 };
   const webSeen = state.counters.webSeen || {};
   const adapters = adapterStatus().map((a) => (a.kind === 'browser' ? { ...a, lastSeen: webSeen[a.id] || 0, installed: !!webSeen[a.id] } : a));
+  const anger = angerSnapshot(config, state, voiceProfile);
   const sessions = Object.entries(state.sessions)
-    .map(([k, s]) => ({ key: k, adapter: s.adapter, agentName: s.agentName, model: s.model || '', cwd: s.cwd || '', title: s.title || '', lastSeen: s.lastSeen || 0, chain: s.chain || 0, lastAction: s.lastAction || null, anger: s.anger || 0, muted: !!s.muted,
+    .map(([k, s]) => ({ key: sessionRef(k), adapter: s.adapter, agentName: s.agentName, model: s.model || '', lastSeen: s.lastSeen || 0, chain: s.chain || 0, lastAction: s.lastAction === 'roast' ? (s.lastDelivery?.status || 'unconfirmed') : s.lastAction || null,
+      anger: anger.sessions.find(a => a.key === k)?.level || 0, pausedUntil: s.deliveryCircuit?.until || 0, muted: !!s.muted,
       blockers: (s.blocks || []).map(({ kind, operation }) => ({ kind, operation })) }))
     .sort((a, b) => b.lastSeen - a.lastSeen)
     .slice(0, 12);
-  const anger = angerSnapshot(config, state, voiceProfile);
-  const recent = records.filter((r) => r.source !== 'preview').slice(-80).reverse();
+  if (anger.activeSession) delete anger.activeSession.key;
+  for (const summary of anger.sessions) delete summary.key;
+  const recordsByActivity = records.filter(r => r.source !== 'preview').sort((a, b) =>
+    (b.deliveryUpdatedAt || b.deliveredAt || b.ts) - (a.deliveryUpdatedAt || a.deliveredAt || a.ts));
+  const recentRecords = recordsByActivity.slice(0, 80);
+  const latestConfirmed = recordsByActivity.find(isConfirmed);
+  if (latestConfirmed && !recentRecords.includes(latestConfirmed)) recentRecords.push(latestConfirmed);
+  const recent = recentRecords.map(r => {
+    const { sessionId, cwd, receipt, attempt, deliveryError, diagnostic: detail, providerAttempts, ...row } = r;
+    if (r.verdict !== 'roast') return row;
+    row.deliveryStatus = deliveryStatus(r);
+    row.delivered = isConfirmed(r);
+    if (!row.delivered) {
+      // Neither failed command output nor the unsent text belongs in public state.
+      delete row.deliveredAt;
+      delete row.message;
+      delete row.roast;
+      delete row.whyMad;
+      delete row.evidence;
+      delete row.summary;
+    }
+    if (detail || deliveryError) row.diagnostic = diagnostic(detail?.code, detail?.exitCode);
+    row.deliveredVia = ['hook', 'agentapi', 'queued', 'extension', 'api', 'adapter-v1-sync', 'adapter-v1-queue'].includes(r.deliveredVia)
+      ? r.deliveredVia : (r.deliveredVia ? 'adapter' : undefined);
+    row.retryable = Boolean(canRetry(r));
+    row.pausedUntil = state.sessions[recordKey(r)]?.deliveryCircuit?.until || 0;
+    return row;
+  });
+  const { webSeen: ignored, lastError, ...counters } = state.counters;
+  if (lastError) counters.lastError = { at: Number(lastError.at), code: 'judge_error', status: Number(lastError.status) || 0 };
   return {
     version: VERSION,
     installMode: config.installMode || 'cli',
@@ -197,7 +230,7 @@ export function publicState({ ttsStatus = null, locale = null } = {}) {
     tts: {
       ...config.tts,
       hasApiKey: Boolean(ttsKey.key),
-      status: ttsStatus || { speaking: false, available: sysTts.available, backend: sysTts.backend, lastSpokenAt: 0, lastError: '' },
+      status: ttsStatus ? { ...ttsStatus, lastError: ttsStatus.lastError ? 'tts_failed' : '' } : { speaking: false, available: sysTts.available, backend: sysTts.backend, lastSpokenAt: 0, lastError: '' },
     },
     stubborn: {
       enabled: config.stubbornDetector !== false,
@@ -212,14 +245,15 @@ export function publicState({ ttsStatus = null, locale = null } = {}) {
     },
     voiceTriggers: TRIGGER_LABELS,
     voiceProfile,
-    budget: { today, dailyCallLimit: config.dailyCallLimit, dailyBudgetUSD: config.dailyBudgetUSD, dailyTokenLimit: config.dailyTokenLimit },
+    budget: { today: { ...today, roasts: statsMemo.stats.today.delivered, generated: statsMemo.stats.today.generated }, dailyCallLimit: config.dailyCallLimit, dailyBudgetUSD: config.dailyBudgetUSD, dailyTokenLimit: config.dailyTokenLimit },
     adapters,
     sessions,
     // who is paused, at all three levels: global switch, per agent, per session
-    pauses: muteSummary(config, state),
+    pauses: publicMuteSummary(config, state),
     judgeBlocker: route ? activeJudgeQuota(state, judgeQuotaKey(route, route.apiKey)) : null,
     recent,
-    counters: Object.fromEntries(Object.entries(state.counters).filter(([k]) => k !== 'webSeen')),
+    quickTargets: targetOptions(state),
+    counters,
     catalog: catalog(),
     brand: { slogans: SLOGANS },
   };
@@ -237,6 +271,7 @@ export function exportSnapshot(outDir, { redact = false, dashboardDir = DASHBOAR
   st.key = publicKey(st.key);
   for (const provider of st.modelProviders) provider.key = publicKey(provider.key);
   st.snapshot = { generatedAt: Date.now(), redacted: redact };
+  delete st.quickTargets;
   if (redact) {
     for (const provider of st.modelProviders) provider.baseUrl = '';
     for (const profile of Object.values(st.config.providers)) profile.baseUrl = '';
@@ -291,6 +326,7 @@ export function exportSnapshot(outDir, { redact = false, dashboardDir = DASHBOAR
       };
     }
     st.sessions = [];
+    if (st.pauses) st.pauses = { ...st.pauses, mutedSessions: [] };
     st.extensionDir = '';
     st.voiceProfile = null;
     st.adapters = st.adapters.map(({ configPath, ...a }) => ({ ...a, configPath: '' }));

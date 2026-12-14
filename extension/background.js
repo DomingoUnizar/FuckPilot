@@ -41,46 +41,38 @@ async function call(path, { method = 'GET', body, timeoutMs = 95000 } = {}) {
     return { ok: true, data: await r.json() };
   } catch (err) {
     cachedBase = null;
-    return { ok: false, error: String(err && err.message) };
+    return { ok: false, error: 'request_failed' };
   }
-}
-
-async function remember(update) {
-  const { stats = {} } = await chrome.storage.local.get('stats');
-  await chrome.storage.local.set({ stats: { ...stats, ...update, at: Date.now() } });
 }
 
 chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
   (async () => {
     if (msg.type === 'hello') {
       const r = await call('/api/web/hello', { method: 'POST', body: { platform: msg.platform, version: chrome.runtime.getManifest().version } });
-      await remember({ online: r.ok, enabled: r.ok && r.data.enabled, hasKey: r.ok && (r.data.configured ?? r.data.hasKey), configured: r.ok && (r.data.configured ?? r.data.hasKey) });
       return r.ok ? { ok: true, ...r.data } : { ok: false, offline: !!r.offline };
     }
     if (msg.type === 'turn') {
       const r = await call('/api/web/turn', { method: 'POST', body: msg.turn });
-      if (r.ok && r.data.action === 'roast') {
-        const { stats = {} } = await chrome.storage.local.get('stats');
-        await remember({ roasts: (stats.roasts || 0) + 1, last: r.data.message.slice(0, 280) });
-      }
       return r.ok ? { ok: true, ...r.data } : { ok: false, offline: !!r.offline, error: r.error };
     }
     if (msg.type === 'delivered') {
-      await call('/api/web/delivered', { method: 'POST', body: msg.report });
+      const r = await call('/api/web/delivered', { method: 'POST', body: msg.report, timeoutMs: 4000 });
+      if (!r.ok || !r.data?.ok) return { ok: false, status: r.status };
       return { ok: true };
     }
     if (msg.type === 'pending') {
-      const q = new URLSearchParams({ platform: msg.platform, conversationId: msg.conversationId || '' });
-      const r = await call(`/api/web/pending?${q}`, { timeoutMs: 5000 });
+      // Chromium can omit the extension Origin on GET. Use the same authenticated
+      // request path as turn submission, keeping the conversation ID out of URLs.
+      const r = await call('/api/web/pending', { method: 'POST', timeoutMs: 5000,
+        body: { platform: msg.platform, conversationId: msg.conversationId || '' } });
       return r.ok ? { ok: true, items: r.data.items || [] } : { ok: false, items: [] };
     }
     if (msg.type === 'status') {
-      const base = await findDaemon();
-      const { stats = {} } = await chrome.storage.local.get('stats');
-      return { ok: !!base, base, stats };
+      const r = await call('/api/web/status', { method: 'POST', body: {}, timeoutMs: 4000 });
+      return { ok: r.ok, base: cachedBase, stats: r.ok ? r.data : {} };
     }
     return { ok: false, error: 'unknown message' };
-  })().then(sendResponse, (err) => sendResponse({ ok: false, error: String(err) }));
+  })().then(sendResponse, () => sendResponse({ ok: false, error: 'extension_error' }));
   return true;
 });
 
@@ -88,5 +80,5 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
 chrome.commands.onCommand.addListener(async (command) => {
   if (command !== 'roast-now') return;
   const [tab] = await chrome.tabs.query({ active: true, lastFocusedWindow: true });
-  if (tab?.id) chrome.tabs.sendMessage(tab.id, { type: 'roast-now' }).catch(() => {});
+  if (tab?.id) chrome.tabs.sendMessage(tab.id, { type: 'roast-now' }).catch(() => console.warn('FuckPilot: active tab unavailable'));
 });

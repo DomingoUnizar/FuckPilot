@@ -64,16 +64,18 @@
     return 'value' in el && (el.tagName === 'TEXTAREA' || el.tagName === 'INPUT') ? el.value : textOf(el);
   }
 
-  async function insertText(el, text) {
+  const normalize = value => String(value || '').replace(/\s+/g, ' ').trim();
+
+  async function insertText(el, text, valid) {
+    if (!valid() || composerText(el).trim()) return false;
     el.focus();
     if (el.tagName === 'TEXTAREA' || el.tagName === 'INPUT') {
       const proto = el.tagName === 'TEXTAREA' ? HTMLTextAreaElement.prototype : HTMLInputElement.prototype;
       Object.getOwnPropertyDescriptor(proto, 'value').set.call(el, text);
       el.dispatchEvent(new Event('input', { bubbles: true }));
-      return composerText(el).includes(text.slice(0, 16));
+      return normalize(composerText(el)) === normalize(text);
     }
-    const probe = text.replace(/\s+/g, ' ').slice(0, 16);
-    const landed = () => composerText(el).replace(/\s+/g, ' ').includes(probe);
+    const landed = () => normalize(composerText(el)) === normalize(text);
     const selectAll = () => {
       const sel = window.getSelection();
       const range = document.createRange();
@@ -89,11 +91,13 @@
     el.dispatchEvent(new ClipboardEvent('paste', { clipboardData: dt, bubbles: true, cancelable: true }));
     await sleep(60);
     if (landed()) return true;
+    if (!valid() || composerText(el).trim()) return false;
     // 2. the editing command path
     selectAll();
     document.execCommand('insertText', false, text);
     await sleep(60);
     if (landed()) return true;
+    if (!valid() || composerText(el).trim()) return false;
     // 3. write paragraphs and let the editor's DOM observer pick them up
     el.innerHTML = text
       .split('\n')
@@ -150,7 +154,7 @@
           S.stableSig = '';
           return;
         }
-        if (!S.enabled) return;
+        if (!S.enabled || !conv) return;
         const list = turns();
         const idx = list.length - 1;
         const last = list[idx];
@@ -197,60 +201,111 @@
       async function judge(list, idx, forced) {
         S.busy = true;
         try {
-          const r = await send({ type: 'turn', turn: turnPayload(list, idx, forced) });
-          if (r.ok && r.action === 'roast' && r.message) await deliver(r.message, r.recordId);
+          const turn = turnPayload(list, idx, forced);
+          const r = await send({ type: 'turn', turn });
+          if (r.ok && r.action === 'roast' && r.message) await deliver(r.message, r, turn.conversationId);
         } finally {
           S.busy = false;
         }
       }
 
-      async function deliver(message, recordId) {
-        const report = (ok, error) => send({ type: 'delivered', report: { recordId, ok, error } });
-        await waitFor(() => !site.isGenerating(), 60000, 250);
-        const el = await waitFor(() => site.composer(), 8000);
-        if (!el) return report(false, 'composer not found');
-        // never clobber a draft the user is typing
-        if (composerText(el).trim() && !(await waitFor(() => !composerText(site.composer()).trim(), 20000, 250))) {
-          return report(false, 'user is typing; not overwriting their draft');
+      async function deliver(message, { recordId, attempt }, conversationId) {
+        const same = () => (site.conversationId() || 'new') === conversationId;
+        const report = async (status, code) => {
+          const receipt = { recordId, attempt, conversationId, platform: site.platform, status, code,
+            ...(status === 'confirmed' ? { proof: 'exact_user_turn' } : {}) };
+          for (let i = 0; i < 3; i++) {
+            const response = await send({ type: 'delivered', report: receipt });
+            if (response.ok) return true;
+            if (response.status === 409) break;
+            await sleep(350 * (i + 1));
+          }
+          console.warn('FuckPilot: receipt not acknowledged');
+          return false;
+        };
+        let submitted = false;
+        try {
+          if (!same()) return report('failed', 'session_changed');
+          if (site.loginRequired?.()) return report('failed', 'host_rejected');
+          if (!(await waitFor(() => !site.isGenerating(), 45000, 250))) return report('failed', 'page_busy');
+          const el = await waitFor(() => site.composer(), 8000);
+          if (!el) return report('failed', 'composer_missing');
+          const valid = () => same() && site.composer() === el && !site.isGenerating();
+          if (!valid()) return report('failed', 'session_changed');
+          if (composerText(el).trim()) return report('failed', 'draft_present');
+          if (site.loginRequired?.()) return report('failed', 'host_rejected');
+          const matches = () => site.turns().filter(t => t.role === 'user' && normalize(t.text) === normalize(message));
+          const before = matches().length;
+          if (!(await insertText(el, message, valid))) return report('failed', 'insert_failed');
+          // If the host gates the next turn on login, undo our own insertion
+          // only while this is still the exact draft we put into the empty editor.
+          const loginGate = () => {
+            if (!same() || !site.loginRequired?.()) return false;
+            if (site.composer() === el && normalize(composerText(el)) === normalize(message) && matches().length === before) {
+              el.replaceChildren(document.createElement('p'));
+              el.dispatchEvent(new InputEvent('input', { bubbles: true, inputType: 'deleteContentBackward' }));
+            }
+            return true;
+          };
+          if (loginGate()) return report('failed', 'host_rejected');
+          const btn = await waitFor(() => {
+            const b = site.sendButton();
+            return b && !b.disabled && b.getAttribute('aria-disabled') !== 'true' ? b : null;
+          }, 5000);
+          if (!valid()) return report('failed', 'session_changed');
+          if (normalize(composerText(el)) !== normalize(message)) return report('failed', 'draft_present');
+          if (loginGate()) return report('failed', 'host_rejected');
+          submitted = true;
+          if (btn) btn.click();
+          else pressEnter(el);
+          if (!(await report('sent'))) return;
+          // Require the exact new user turn plus evidence the conversation advanced.
+          // An optimistic composer echo can remain visible after a network error.
+          const accepted = await waitFor(() => {
+            if (loginGate()) return 'login';
+            if (!same() || matches().length <= before) return false;
+            const list = site.turns();
+            const ix = list.findLastIndex(t => t.role === 'user' && normalize(t.text) === normalize(message));
+            if (ix < 0 || list[ix].el?.closest('[data-status="failed"], [data-error="true"]')) return false;
+            const next = list.slice(ix + 1).find(t => t.role === 'assistant' || t.role === 'user');
+            return next?.role === 'assistant' && !!normalize(next.text) &&
+              !next.el?.closest('[data-status="failed"], [data-error="true"]');
+          }, 30000, 250);
+          if (accepted === 'login') return report('unconfirmed', 'host_rejected');
+          if (!accepted) return report('unconfirmed', 'receipt_timeout');
+          return report('confirmed');
+        } catch {
+          return report(submitted ? 'unconfirmed' : 'failed', 'extension_error');
         }
-        const markedBefore = turns().filter((t) => t.role === 'user' && t.text.includes(FP_MARK)).length;
-        const typed = await insertText(site.composer() || el, message);
-        if (!typed) return report(false, 'could not type into the composer');
-        const btn = await waitFor(() => {
-          const b = site.sendButton();
-          return b && !b.disabled && b.getAttribute('aria-disabled') !== 'true' ? b : null;
-        }, 5000);
-        if (btn) btn.click();
-        else pressEnter(site.composer() || el);
-        const ok = await waitFor(() => turns().filter((t) => t.role === 'user' && t.text.includes(FP_MARK)).length > markedBefore, 15000, 200);
-        return report(!!ok, ok ? undefined : 'sent, but the message did not show up in the chat');
       }
 
       async function pollPending() {
-        if (S.busy || !S.enabled) return;
-        const r = await send({ type: 'pending', platform: site.platform, conversationId: S.conv || 'new' });
-        for (const item of r.items || []) {
-          S.busy = true;
-          try { await deliver(item.text, item.recordId); } finally { S.busy = false; }
-        }
+        const conv = site.conversationId();
+        if (S.busy || !S.enabled || !conv || S.conv !== conv) return;
+        S.busy = true;
+        try {
+          const r = await send({ type: 'pending', platform: site.platform, conversationId: conv });
+          for (const item of r.items || []) await deliver(item.text, item, conv);
+        } finally { S.busy = false; }
       }
 
       chrome.runtime.onMessage.addListener((msg) => {
         if (msg?.type !== 'roast-now') return;
+        if (site.conversationId() !== S.conv) onConversation(site.conversationId());
         const list = turns();
         let idx = list.length - 1;
         while (idx >= 0 && list[idx].role !== 'assistant') idx--;
-        if (idx >= 0 && !S.busy) judge(list, idx, true);
+        if (idx >= 0 && !S.busy && S.conv) judge(list, idx, true);
       });
 
       let timer = null;
       const schedule = () => {
         clearTimeout(timer);
-        timer = setTimeout(() => check().catch(() => {}), 400);
+        timer = setTimeout(() => check().catch(() => console.warn('FuckPilot: turn check failed')), 400);
       };
       new MutationObserver(schedule).observe(document.documentElement, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ['data-is-streaming', 'data-testid', 'aria-label'] });
-      setInterval(() => check().catch(() => {}), 1000);
-      setInterval(() => pollPending().catch(() => {}), 5000);
+      setInterval(() => check().catch(() => console.warn('FuckPilot: turn check failed')), 1000);
+      setInterval(() => pollPending().catch(() => console.warn('FuckPilot: feedback poll failed')), 5000);
       setInterval(() => hello().catch(() => {}), 60000);
       hello().then(() => check());
       window.__fuckpilotState = S;

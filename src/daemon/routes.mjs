@@ -1,13 +1,15 @@
 import fs from 'node:fs';
 import { fpPaths } from '../paths.mjs';
 import { loadConfig, saveConfig, getApiKey, getProviderApiKey, providerStatuses, saveApiKey, saveProviderApiKey, getTtsApiKey, saveTtsApiKey, maskKey, detectedKey, availableProviders } from '../config.mjs';
-import { readState, readRecords, computeDailyReport, updateState, updateRecord, setMomentPinned } from '../store.mjs';
-import { adapterStatus, invalidateAdapterCache, HOOK_ADAPTERS } from '../adapters/index.mjs';
+import { readState, readRecords, computeDailyReport, updateState, setMomentPinned, isConfirmed } from '../store.mjs';
+import { randomUUID } from 'node:crypto';
+import { transition, changeDelivery, circuitOpen, recordKey } from '../delivery.mjs';
+import { adapterStatus, invalidateAdapterCache, HOOK_ADAPTERS, WEB_ADAPTERS } from '../adapters/index.mjs';
 import { isValidNodeCommand, defaultScriptPath } from '../adapters/common.mjs';
-import { handleTurn, takeQueued, sessionKeyOf, enqueue } from '../engine.mjs';
-import { setMute, muteSummary } from '../mute.mjs';
+import { handleTurn, hasQueued, takeQueued, sessionKeyOf, enqueue } from '../engine.mjs';
+import { setMute, publicMuteSummary, sessionKeyForRef } from '../mute.mjs';
 import {
-  ADAPTER_PROTOCOL, protocolDescriptor, protocolTurn, protocolSession, protocolAck,
+  ADAPTER_PROTOCOL, ProtocolError, protocolDescriptor, protocolTurn, protocolSession, protocolAck,
   pendingFeedback, setProtocolStopped, FEEDBACK_MAX_AGE_MS,
 } from '../adapter-protocol.mjs';
 import { LANGUAGES, DEFAULT_PERSONA, allPersonas } from '../catalog.mjs';
@@ -87,7 +89,8 @@ const WEB_PLATFORM_MAP = {
 };
 
 function webPlatformInfo(platform) {
-  return WEB_PLATFORM_MAP[platform] || WEB_PLATFORM_MAP.chatgpt;
+  if (!Object.hasOwn(WEB_PLATFORM_MAP, platform)) throw Object.assign(new Error('unknown_platform'), { status: 400 });
+  return WEB_PLATFORM_MAP[platform];
 }
 
 function webAdapterId(platform) {
@@ -113,7 +116,10 @@ function webItems(body) {
 async function webTurn(body) {
   const info = webPlatformInfo(body.platform);
   const adapter = info.adapter;
-  const conversationId = String(body.conversationId || '').slice(0, 120) || 'new';
+  const conversationId = String(body.conversationId || '');
+  if (!conversationId || conversationId === 'new' || conversationId.length > 120) {
+    return { action: 'pass', reason: 'invalid_target', recordId: null, message: '' };
+  }
   const items = webItems(body);
   const sessionKey = sessionKeyOf(adapter, conversationId);
   updateState((state) => {
@@ -137,7 +143,15 @@ async function webTurn(body) {
     forced: !!body.forced,
     trigger: body.forced ? 'hotkey' : 'web',
   });
-  return { action: result.action, message: result.message || '', reason: result.reason || '', recordId: result.record?.id || null };
+  if (result.ok === false) return { ok: false, action: 'pass', stage: 'generation', reason: result.reason };
+  const response = { action: result.action, message: result.message || '', reason: result.reason || '', recordId: result.record?.id || null };
+  if (result.action === 'roast') {
+    response.attempt = randomUUID();
+    if (!changeDelivery(response.recordId, 'sending', { key: sessionKey, via: 'extension', attempt: response.attempt })) {
+      return { action: 'pass', reason: 'feedback_blocked' };
+    }
+  }
+  return response;
 }
 
 function adapterTool(it) {
@@ -211,13 +225,13 @@ async function adapterTurn(body, t, protocolV1 = false) {
     forced: !!body.forced,
     trigger: typeof body.trigger === 'string' && body.trigger.trim() ? body.trigger.trim() : 'api',
   });
-  if (result.action === 'roast' && result.record?.id && (body.delivered === true || body.markDelivered === true)) {
-    const deliveredVia = String(body.deliveredVia || 'api').slice(0, 40);
-    const deliveredAt = Date.now();
-    updateRecord(result.record.id, { delivered: true, deliveredVia, deliveredAt });
-    result.record.delivered = true;
-    result.record.deliveredVia = deliveredVia;
-    result.record.deliveredAt = deliveredAt;
+  if (result.ok === false) throw new ProtocolError('judge_error', 'Generation failed', 502);
+  // A submitted turn cannot acknowledge content which has not been generated yet.
+  if (result.action === 'roast' && (!protocolV1 || body.delivery === 'sync')) {
+    if (!changeDelivery(result.record.id, 'sending', { via: protocolV1 ? 'adapter-v1-sync' : 'api' })) {
+      throw new ProtocolError('feedback_blocked', 'Feedback unavailable', 409);
+    }
+    result.record = readRecords().find(r => r.id === result.record.id);
   }
   return {
     ok: true,
@@ -246,11 +260,10 @@ async function protocolTurnV1(body, t) {
   const key = sessionKeyOf(input.adapter, input.sessionId);
   const pending = enqueue(key, { text: result.message, recordId: result.record?.id, lang: result.record?.lang, requiresAck: true });
   if (!pending) {
-    if (result.record?.id) updateRecord(result.record.id, { delivered: false });
+    changeDelivery(result.record.id, 'failed', { code: 'queue_cancelled' });
     const stopped = readState().sessions[key]?.protocolStopped;
     return { ...response, action: 'pass', message: '', reason: stopped ? 'session_stopped' : 'feedback_blocked' };
   }
-  if (result.record?.id) updateRecord(result.record.id, { delivered: false, deliveredVia: 'adapter-v1-queue' });
   return { ...response, message: '', feedback: { mode: 'queue', pending } };
 }
 
@@ -259,6 +272,7 @@ function protocolSessionStatus(body) {
   const key = sessionKeyOf(adapter, sessionId);
   const state = readState();
   const session = state.sessions[key];
+  const cfg = loadConfig();
   return {
     schema: ADAPTER_PROTOCOL,
     ok: true,
@@ -267,7 +281,7 @@ function protocolSessionStatus(body) {
     present: !!session,
     stopped: !!session?.protocolStopped,
     stoppedAt: session?.protocolStoppedAt || null,
-    feedback: pendingFeedback(state, key),
+    feedback: cfg.enabled && cfg.adapters[adapter] !== false && !circuitOpen(session) ? pendingFeedback(state, key) : [],
     blockers: (session?.blocks || []).map((block) => ({ kind: block.kind, operation: block.operation })),
   };
 }
@@ -342,14 +356,29 @@ export async function handleApiRequest({
   broadcast,
   onStateChange,
   ttsCtrl,
-  roastNow,
+  roastNow, retryDelivery,
   openEventStream,
   onShutdown,
 }) {
   const localeFor = (cfg = loadConfig()) => requestLocale(req, cfg);
   const tFor = (cfg = loadConfig()) => serverT(localeFor(cfg));
+  const adapterError = (err, protocol = true) => {
+    const known = err instanceof ProtocolError || err.code === 'adapter_required';
+    const code = known ? err.code : 'adapter_execution_error';
+    if (!known) log('adapter_execution_error');
+    return json(res, known ? err.status : 500, {
+      ...(protocol ? { schema: ADAPTER_PROTOCOL } : {}), ok: false, code,
+      error: known ? err.message : 'Adapter request failed',
+      ...(code === 'judge_error' ? { stage: 'generation', reason: code } : {}),
+    });
+  };
 
   // routes the browser extension may call
+  if (route === 'GET /api/web/status' || route === 'POST /api/web/status') {
+    const cfg = loadConfig();
+    const roasts = readRecords().filter(r => isConfirmed(r) && Object.hasOwn(WEB_ADAPTERS, r.adapter)).length;
+    return json(res, 200, { enabled: cfg.enabled, hasKey: availableProviders(cfg).length > 0, roasts }, extHeaders);
+  }
   if (route === 'POST /api/web/hello') {
     updateState((state) => { (state.counters.webSeen ||= {})[webAdapterId(body.platform)] = Date.now(); });
     const c = loadConfig();
@@ -358,26 +387,45 @@ export async function handleApiRequest({
     const configured = availableProviders(c).length > 0;
     return json(res, 200, { ok: true, enabled: c.enabled && c.adapters[webAdapterId(body.platform)] !== false, hasKey: !!key.key, configured, keyRequired: !!activeProvider?.keyRequired, version: VERSION }, extHeaders);
   }
-  if (route === 'POST /api/web/turn') return json(res, 200, await webTurn(body), extHeaders);
-  if (route === 'POST /api/web/delivered') {
-    if (body.recordId) updateRecord(String(body.recordId), { delivered: !!body.ok, deliveredVia: 'extension', deliveredAt: Date.now(), deliveryError: body.ok ? undefined : String(body.error || '').slice(0, 300) });
-    return json(res, 200, { ok: true }, extHeaders);
+  if (route === 'POST /api/web/turn') {
+    const turn = await webTurn(body);
+    return json(res, turn.ok === false ? 502 : 200, turn, extHeaders);
   }
-  if (route === 'GET /api/web/pending') {
-    const platform = url.searchParams.get('platform');
-    const conv = url.searchParams.get('conversationId') || '';
-    const key = sessionKeyOf(webAdapterId(platform), conv);
-    const items = takeQueued(key);
+  if (route === 'POST /api/web/delivered') {
+    const key = sessionKeyOf(webAdapterId(body.platform), String(body.conversationId || ''));
+    const status = body.status;
+    if (!body.attempt || !['sent', 'confirmed', 'failed', 'unconfirmed'].includes(status)) {
+      return json(res, 400, { ok: false, code: 'invalid_receipt' }, extHeaders);
+    }
+    const result = updateState(state => {
+      const r = readRecords().find(x => x.id === body.recordId);
+      if (!r || r.deliveredVia !== 'extension' || r.attempt !== body.attempt || recordKey(r) !== key) return null;
+      if (r.deliveryStatus === status) return { ok: true, duplicate: true };
+      if (status === 'confirmed' && body.proof !== 'exact_user_turn') return null;
+      const opts = { key, attempt: body.attempt, code: body.code, proof: 'exact_user_turn' };
+      if (!transition(state, r.id, status, opts)) return null;
+      return { ok: true };
+    });
+    return json(res, result ? 200 : 409, result || { ok: false, code: 'stale_receipt' }, extHeaders);
+  }
+  if (route === 'GET /api/web/pending' || route === 'POST /api/web/pending') {
+    const platform = body.platform || url.searchParams.get('platform');
+    const conv = String(body.conversationId || url.searchParams.get('conversationId') || '');
+    const adapter = webAdapterId(platform);
+    const key = sessionKeyOf(adapter, conv);
+    const cfg = loadConfig();
+    const items = cfg.enabled && cfg.adapters[adapter] !== false && conv && conv !== 'new' && hasQueued(readState(), key) ? takeQueued(key, 'extension') : null;
     return json(res, 200, { items: items || [] }, extHeaders);
   }
   if (route === 'POST /api/roast-now') {
-    const r = await roastNow();
+    const r = await roastNow(typeof body.targetRef === 'string' ? body.targetRef : undefined);
     log(`roast-now (${who}): ${r.ok ? `${r.delivery} -> ${r.target}` : `skipped: ${r.reason}`}`);
     return json(res, 200, r, extHeaders);
   }
   if (who === 'extension') return json(res, 403, { error: tFor()('errDashboardOnly'), code: 'dashboard_only' }, extHeaders);
 
   // dashboard-only routes
+  if (route === 'POST /api/delivery/retry') return json(res, 200, await retryDelivery(body.recordId));
   if (route === 'GET /api/state') {
     const cfg = loadConfig();
     return json(res, 200, publicState({ ttsStatus: ttsCtrl.getStatus(), locale: localeFor(cfg) }));
@@ -386,7 +434,8 @@ export async function handleApiRequest({
     // pause or resume one scope from the dashboard; pausing cancels the roasts still waiting in it
     const action = body?.action === 'on' ? 'on' : body?.action === 'off' ? 'off' : null;
     const scope = ['global', 'agent', 'session'].includes(body?.scope) ? body.scope : null;
-    const sessionKey = typeof body?.sessionKey === 'string' ? body.sessionKey : '';
+    // the dashboard only ever sees opaque session refs
+    const sessionKey = scope === 'session' ? sessionKeyForRef(body?.sessionKey) || '' : '';
     const adapterId = scope === 'session' ? sessionKey.split(':')[0] : String(body?.adapter || '');
     const valid = action && scope && (scope === 'global'
       || (scope === 'agent' && Object.hasOwn(loadConfig().adapters, adapterId))
@@ -395,7 +444,7 @@ export async function handleApiRequest({
     setMute({ action, scope, adapterId, sessionKey });
     broadcast('config', {});
     onStateChange?.();
-    return json(res, 200, { ok: true, pauses: muteSummary() });
+    return json(res, 200, { ok: true, pauses: publicMuteSummary() });
   }
   if (route === 'POST /api/config') {
     const patch = Object.fromEntries(Object.entries(body || {}).filter(([k]) => CONFIG_KEYS.includes(k)));
@@ -510,52 +559,64 @@ export async function handleApiRequest({
     try {
       return json(res, 200, await protocolTurnV1(body, tFor()));
     } catch (err) {
-      return json(res, err.status || 400, { schema: ADAPTER_PROTOCOL, ok: false, error: err.message, code: err.code || 'adapter_turn_error' });
+      return adapterError(err);
     }
   }
   if (route === 'POST /api/v1/feedback/poll') {
     try {
       const status = protocolSessionStatus(body);
+      const key = sessionKeyOf(status.adapter, status.sessionId);
+      const cfg = loadConfig();
+      const items = !cfg.enabled || cfg.adapters[status.adapter] === false || !status.feedback.length ? [] : updateState(state => {
+        if (circuitOpen(state.sessions[key])) return [];
+        return pendingFeedback(state, key).filter(item => {
+          const r = readRecords().find(x => x.id === item.recordId);
+          if (!r || recordKey(r) !== key || r.deliveredVia !== 'adapter-v1-queue') return false;
+          if (r.deliveryStatus === 'queued') return transition(state, r.id, 'sending', { key });
+          return ['sending', 'unconfirmed'].includes(r.deliveryStatus);
+        });
+      });
       return json(res, 200, {
         schema: status.schema, ok: true, adapter: status.adapter, sessionId: status.sessionId,
-        stopped: status.stopped, stoppedAt: status.stoppedAt, items: status.feedback,
+        stopped: status.stopped, stoppedAt: status.stoppedAt, items,
       });
     } catch (err) {
-      return json(res, err.status || 400, { schema: ADAPTER_PROTOCOL, ok: false, error: err.message, code: err.code || 'invalid_envelope' });
+      return adapterError(err);
     }
   }
   if (route === 'POST /api/v1/feedback/ack') {
     try {
       const ack = protocolAck(body);
       const key = sessionKeyOf(ack.adapter, ack.sessionId);
-      const selected = updateState((state) => {
-        const queue = (state.queue[key] || []).filter((item) => Date.now() - item.createdAt < FEEDBACK_MAX_AGE_MS);
-        const wanted = new Set(ack.feedbackIds);
-        const found = queue.filter((item) => wanted.has(item.id));
-        const remaining = queue.filter((item) => !wanted.has(item.id));
+      const acknowledged = updateState(state => {
+        if (state.sessions[key]?.protocolStopped) return [];
+        const queue = state.queue[key] || [];
+        const ids = [];
+        for (const id of ack.feedbackIds) {
+          const item = queue.find(q => q.requiresAck && q.id === id && Date.now() - q.createdAt < FEEDBACK_MAX_AGE_MS);
+          // Sync clients ACK the returned recordId. Queue clients must first poll.
+          const r = readRecords().find(x => x.id === (item ? item.recordId : id));
+          if (!r || recordKey(r) !== key || !['sending', 'unconfirmed'].includes(r.deliveryStatus) ||
+              r.deliveredVia !== (item ? 'adapter-v1-queue' : 'adapter-v1-sync')) continue;
+          const via = /^[a-z][a-z0-9_-]{0,31}$/i.test(ack.via) ? ack.via : 'adapter-v1';
+          if (ack.delivered && r.deliveryStatus === 'sending') transition(state, r.id, 'sent', { key });
+          if (transition(state, r.id, ack.delivered ? 'confirmed' : 'failed', { key, via, proof: 'host_ack', code: 'host_rejected' })) ids.push(id);
+        }
+        const remaining = queue.filter(item => !ids.includes(item.id));
         if (remaining.length) state.queue[key] = remaining;
         else delete state.queue[key];
-        return found;
+        return ids;
       });
-      for (const item of selected) {
-        if (item.recordId) updateRecord(item.recordId, {
-          delivered: ack.delivered,
-          deliveredVia: scrub(ack.via),
-          deliveredAt: Date.now(),
-          deliveryError: ack.delivered ? undefined : scrub(ack.error) || 'adapter reported delivery failure',
-        });
-      }
-      const acknowledged = selected.map((item) => item.id);
       return json(res, 200, { schema: ADAPTER_PROTOCOL, ok: true, acknowledged, missing: ack.feedbackIds.filter((id) => !acknowledged.includes(id)) });
     } catch (err) {
-      return json(res, err.status || 400, { schema: ADAPTER_PROTOCOL, ok: false, error: err.message, code: err.code || 'invalid_envelope' });
+      return adapterError(err);
     }
   }
   if (route === 'GET /api/v1/session') {
     try {
       return json(res, 200, protocolSessionStatus(Object.fromEntries(url.searchParams)));
     } catch (err) {
-      return json(res, err.status || 400, { schema: ADAPTER_PROTOCOL, ok: false, error: err.message, code: err.code || 'invalid_envelope' });
+      return adapterError(err);
     }
   }
   if (route === 'POST /api/v1/session/stop' || route === 'POST /api/v1/session/resume') {
@@ -563,11 +624,18 @@ export async function handleApiRequest({
       const { adapter, sessionId } = protocolSession(body);
       const key = sessionKeyOf(adapter, sessionId);
       const stopping = route.endsWith('/stop');
-      const result = updateState((state) => setProtocolStopped(state, key, stopping));
+      const result = updateState(state => {
+        if (stopping) {
+          for (const q of state.queue[key] || []) {
+            if (q.recordId) transition(state, q.recordId, 'failed', { key, code: 'queue_cancelled' });
+          }
+        }
+        return setProtocolStopped(state, key, stopping);
+      });
       onStateChange?.();
       return json(res, 200, { schema: ADAPTER_PROTOCOL, ok: true, adapter, sessionId, stopped: stopping, ...result });
     } catch (err) {
-      return json(res, err.status || 400, { schema: ADAPTER_PROTOCOL, ok: false, error: err.message, code: err.code || 'invalid_envelope' });
+      return adapterError(err);
     }
   }
   if (route === 'POST /api/adapter/turn') {
@@ -575,7 +643,7 @@ export async function handleApiRequest({
     try {
       return json(res, 200, await adapterTurn(body, t));
     } catch (err) {
-      return json(res, err.status || 400, { ok: false, error: err.message, code: err.code || 'adapter_turn_error' });
+      return adapterError(err, false);
     }
   }
   if (route === 'POST /api/webhooks/test') {
@@ -634,7 +702,7 @@ export async function handleApiRequest({
   if (route === 'POST /api/tts/test') {
     const cfg = loadConfig();
     const records = readRecords();
-    const latestRoast = records.filter((r) => r && r.source !== 'preview' && r.verdict === 'roast' && r.roast).slice(-1)[0];
+    const latestRoast = records.filter(isConfirmed).slice(-1)[0];
     const testLocale = normalizeUiLocale(body?.lang) || localeFor(cfg);
     const sampleText = serverT(testLocale)('ttsTestSample');
     const text = typeof body?.text === 'string' && body.text.trim()
@@ -713,7 +781,7 @@ export async function handleApiRequest({
     return json(res, 200, { ok: true });
   }
   if (route === 'POST /api/preview') {
-    try { return json(res, 200, await preview(body, localeFor())); } catch (err) { return json(res, 200, { ok: false, reason: 'judge_error', error: err.message, code: 'preview_failed' }); }
+    try { return json(res, 200, await preview(body, localeFor())); } catch (err) { return json(res, 200, { ok: false, reason: 'judge_error', code: 'preview_failed' }); }
   }
   if (route === 'POST /api/anger/reset') {
     const now = Date.now();
@@ -792,7 +860,7 @@ export async function handleApiRequest({
   }
   if (route === 'GET /api/share-cards') {
     const id = url.searchParams.get('id');
-    const records = readRecords();
+    const records = readRecords().filter(isConfirmed);
     const pinnedIds = readState().pinnedMoments;
     if (id) {
       const card = buildShareCardForRecord(records, id, { pinnedIds });
@@ -821,7 +889,7 @@ export async function handleApiRequest({
     const limit = Number.isFinite(rawLimit) && rawLimit > 0 ? Math.min(100, Math.round(rawLimit)) : 20;
     const cfg = loadConfig();
     const exportLang = url.searchParams.get('lang') || localeFor(cfg);
-    const cards = buildShareCards(readRecords(), { limit, pinnedIds: readState().pinnedMoments, filter });
+    const cards = buildShareCards(readRecords().filter(isConfirmed), { limit, pinnedIds: readState().pinnedMoments, filter });
     if (format === 'json') {
       return json(res, 200, { ok: true, format: 'json', filter, count: cards.length, cards }, {
         'Content-Disposition': 'attachment; filename="fuckpilot-moments.json"',

@@ -436,9 +436,54 @@ export function parseAntigravity(lines) {
   return { items, model };
 }
 
+// Receipt recognition is intentionally narrower than evidence parsing. A hook
+// summary, stderr, echoed assistant response or tool result is not client input.
+export function transcriptReceiptCount(adapter, file, message) {
+  const clean = s => String(s || '').replace(/\s+/g, ' ').trim();
+  const wanted = clean(message);
+  if (!file || !wanted.startsWith(FP_MARK)) return 0;
+  let count = 0;
+  const inspect = text => {
+    const input = clean(text).replace(/\s*<\/(?:SYSTEM_MESSAGE|USER_REQUEST)>$/, '');
+    const start = input.indexOf(FP_MARK);
+    if (start < 0) return;
+    // Hosts without a user-only status line get the first-roast notice ("ℹ️ …") appended to the message.
+    for (const part of input.slice(start).split(/ (?=\[FuckPilot\b)/)) if (part === wanted || part.startsWith(wanted + ' ℹ️ ')) count++;
+  };
+  for (const l of readJSONLTail(file, MAX_TAIL_BYTES, { document: adapter === 'gemini-cli' })) {
+    if (!l || l.isSidechain) continue;
+    if (adapter === 'antigravity') {
+      if (l.status && l.status !== 'DONE') continue;
+      if (l.type === 'SYSTEM_MESSAGE' && l.source === 'SYSTEM') inspect(textOf(l.content));
+      if (l.type === 'USER_INPUT' && l.source === 'USER_EXPLICIT') {
+        const text = textOf(l.content);
+        inspect(/<USER_REQUEST>([\s\S]*?)<\/USER_REQUEST>/.exec(text)?.[1] || text);
+      }
+    } else if (adapter === 'codex') {
+      const p = l.payload;
+      if (l.type === 'response_item' && p?.type === 'message' && ['developer', 'user'].includes(p.role)) inspect(textOf(p.content));
+    } else if (adapter === 'claude-code') {
+      if (l.type === 'user' && l.isMeta) inspect(textOf(l.message?.content));
+      if (l.type === 'attachment' && l.attachment?.type === 'hook_additional_context') inspect(textOf(l.attachment.content));
+    } else if (adapter === 'cursor') {
+      if ((l.role || l.type) === 'user') inspect(textOf(l.message?.content ?? l.content));
+    } else if (adapter === 'gemini-cli') {
+      for (const msg of Array.isArray(l.messages) ? l.messages : [l]) {
+        if (['user', 'system'].includes(msg?.role || msg?.type)) inspect(textOf(msg.content ?? msg.text));
+      }
+    }
+  }
+  return count;
+}
+
 export function parseTranscript(adapter, file) {
   const lines = readJSONLTail(file, MAX_TAIL_BYTES, { document: adapter === 'gemini-cli' });
-  if (adapter === 'claude-code' || adapter === 'cursor') return parseClaudeCode(lines);
+  if (adapter === 'claude-code') return parseClaudeCode(lines);
+  if (adapter === 'cursor') {
+    // Cursor also writes role/message entries without a top-level type.
+    return parseClaudeCode(lines.map(l => !l?.type && ['user', 'assistant'].includes(l?.role)
+      ? { ...l, type: l.role, message: l.message || { content: l.content } } : l));
+  }
   if (adapter === 'codex') return parseCodex(lines);
   if (adapter === 'antigravity') return parseAntigravity(lines);
   if (adapter === 'gemini-cli') {

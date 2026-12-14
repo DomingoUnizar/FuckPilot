@@ -14,6 +14,7 @@ const CORE_ENTRIES = [
   'src',
   'prompts',
   'schema',
+  'docs/protocol',
   'dashboard',
   'extension',
   'package.json',

@@ -96,6 +96,33 @@ test('Antigravity: named hook added beside the user\'s existing hook, removed cl
   assert.deepEqual(read(file), theirs);
 });
 
+test('Antigravity App installs an owned sidecar, preserves peers and respects explicit disable', () => {
+  const cfg = path.join(env.gemini, 'config', 'config.json');
+  const manifest = path.join(env.gemini, 'config', 'sidecars', 'fuckpilot-delivery', 'sidecar.json');
+  const bin = path.join(env.gemini, 'antigravity', 'bin');
+  fs.mkdirSync(bin, { recursive: true });
+  const api = path.join(bin, process.platform === 'win32' ? 'agentapi.exe' : 'agentapi');
+  // Presence detection only. This unit never executes an agent or reports delivery.
+  fs.copyFileSync(process.execPath, api);
+  const initial = { sidecars: { other: { enabled: true } }, plugins: { active: ['other'] } };
+  fs.writeFileSync(cfg, JSON.stringify(initial));
+  const options = { script: path.join(env.root, 'app', 'bin', 'fuckpilot.mjs'), nodePath: process.execPath };
+  assert.equal(antigravity.installSidecar(options).configured, true);
+  assert.deepEqual(read(manifest).args, [options.script, 'antigravity-sidecar', '--managed-v1']);
+  const disabled = read(cfg);
+  disabled.sidecars['fuckpilot-delivery'].enabled = false;
+  fs.writeFileSync(cfg, JSON.stringify(disabled));
+  assert.equal(antigravity.installSidecar(options).configured, false);
+  assert.equal(antigravity.uninstallSidecar(), true);
+  assert.deepEqual(read(cfg), initial);
+  assert.equal(fs.existsSync(manifest), false);
+  fs.mkdirSync(path.dirname(manifest), { recursive: true });
+  fs.writeFileSync(manifest, JSON.stringify({ command: 'my-worker' }));
+  assert.equal(antigravity.installSidecar(options).configured, false);
+  assert.equal(antigravity.uninstallSidecar(), false);
+  assert.equal(read(manifest).command, 'my-worker');
+});
+
 test('Antigravity: payload parsing and which Stop events get judged', () => {
   const evt = antigravity.parseHookInput({
     hookEventName: 'Stop', conversationId: 'ec33ebf9-0cba-4100-8142-c61503f6c587', transcriptPath: '~/.gemini/antigravity/brain/x/t.jsonl',

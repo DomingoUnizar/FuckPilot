@@ -14,6 +14,9 @@
     "test:browser": "node test/browser/extension.test.mjs",
     "test:dashboard": "node test/browser/dashboard-providers.test.mjs",
     "release-scan": "node scripts/release-scan.mjs",
+    "e2e:web-live": "node test/e2e/web-clients.e2e.mjs",
+    "e2e:sdk-live": "node test/e2e/sdk-live.mjs",
+    "e2e:delivery": "node test/e2e/delivery.e2e.mjs",
     "e2e:claude": "node test/e2e/claude-code.e2e.mjs",
     "e2e:codex": "node test/e2e/codex.e2e.mjs"
   },

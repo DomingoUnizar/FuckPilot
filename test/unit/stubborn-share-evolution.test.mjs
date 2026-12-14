@@ -323,12 +323,12 @@ test('engine & daemon: wires stubbornness, turnDurationSec, deduped voiceEvoluti
     assert.equal(st.stubborn.enabled, true);
     assert.equal(st.stubborn.patterns.length, 6);
     assert.ok(st.stubborn.stats.byPattern.fake_empathy >= 1);
-    assert.ok(Array.isArray(st.shareCards) && st.shareCards.length >= 1);
+    assert.deepEqual(st.shareCards, [], 'generated messages cannot become public moments before delivery');
     assert.ok(st.voiceTriggers.skip_tests);
 
     const cardsRes = await (await fetch(`${base}/api/share-cards?limit=5`, { headers: H })).json();
     assert.equal(cardsRes.ok, true);
-    assert.ok(cardsRes.cards.length >= 1);
+    assert.deepEqual(cardsRes.cards, []);
 
     const obsRes = await (await fetch(`${base}/api/voice/observe`, {
       method: 'POST', headers: H, body: JSON.stringify({ prompt: '搞什么，又来这套？', agentName: 'Claude Code' }),

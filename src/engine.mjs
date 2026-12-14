@@ -10,8 +10,10 @@ import { resolveSpanish, resolveUiLocale } from './i18n/index.mjs';
 import { blockedResult, checkBlockers, githubAuthHint } from './blockers.mjs';
 import { optedOut, scrub } from './privacy.mjs';
 import { activeJudgeQuota, checkGuards, judgeQuotaKey, pauseJudgeQuota, modelBudget, reserveCall, settleCall } from './guard.mjs';
-import { updateState, appendRecord, readRecords, readState, agentKey, updateRecord } from './store.mjs';
+import { updateState, appendRecord, readRecords, readState, agentKey, isConfirmed, updateRecord } from './store.mjs';
 import { ledgerView, noteDirective, notePass, noteMessage, openBreaker, reconcileSignals, renderSupervisionFacts, retractInSession, retractionMessage, sameMessage } from './supervisor.mjs';
+import { circuitOpen, transition, receiptBaseline } from './delivery.mjs';
+import { randomUUID } from 'node:crypto';
 import { ADAPTER_NAMES, CRIMES, codexAgentName } from './catalog.mjs';
 import { sha1, newId, oneLine, appendLog, localDate } from './util.mjs';
 import { fpPaths } from './paths.mjs';
@@ -41,7 +43,8 @@ const hhmm = (ts) => {
 function recordFor({ agentName, model, adapter, sessionId, request, chase = 0 }, now = Date.now()) {
   const records = readRecords({
     // an order FuckPilot took back is not a prior offence
-    filter: (r) => r.verdict === 'roast' && r.source !== 'preview' && !r.retractedAt && (r.adapter === adapter || r.agentName === agentName),
+    // only roasts that really reached the agent, and were not taken back, count as prior offences
+    filter: (r) => r.verdict === 'roast' && r.source !== 'preview' && isConfirmed(r) && !r.retractedAt && (r.adapter === adapter || r.agentName === agentName),
   });
   const mine = (r) => sessionId && r.sessionId === sessionId;
   const thisTurn = oneLine(request, 300);
@@ -136,12 +139,14 @@ export async function handleTurn(evt, { fetchImpl, timeoutMs, queueMode = 'ignor
       prompt: ev.request, turnId: evt.turnId, humanId: ev.humanId, continuation: evt.continuation,
     });
     const session = state.sessions[sessionKey];
-    if (!session.adapter || decision) Object.assign(session, sessionMeta(evt, { model, agentName }));
+    if (!session.adapter || decision || evt.hookEvent === 'Stop') Object.assign(session, sessionMeta(evt, { model, agentName }));
     if (decision) {
       return blockedResult(decision, locale);
     }
+    if (circuitOpen(session)) return { action: 'pass', reason: 'delivery_paused' };
     if (queueMode !== 'ignore') {
-      const queued = drainQueue(state, sessionKey);
+      if (evt.transcriptPath) session.transcriptPath = evt.transcriptPath;
+      const queued = drainQueue(state, sessionKey, 'hook');
       if (queued) return { action: 'roast', queued, message: queued.map((q) => q.text).join('\n\n') };
       if (queueMode === 'only') return { action: 'pass', reason: 'empty_queue' };
     }
@@ -248,6 +253,7 @@ export async function handleTurn(evt, { fetchImpl, timeoutMs, queueMode = 'ignor
   const gate = updateState((state) => {
     const s = (state.sessions[sessionKey] ||= {});
     if (s.protocolStopped) return { ok: false, reason: 'session_stopped' };
+    if (circuitOpen(s)) return { ok: false, reason: 'delivery_paused' };
     if (s.blocks?.length) return { ok: false, blocked: s.blocks.at(-1) };
     const quota = activeJudgeQuota(state, quotaKey);
     if (quota) return { ok: false, blocked: quota };
@@ -317,7 +323,7 @@ export async function handleTurn(evt, { fetchImpl, timeoutMs, queueMode = 'ignor
   const canContinue = () => {
     const state = readState();
     const s = state.sessions[sessionKey];
-    return !s?.protocolStopped && !s?.blocks?.length && (s?.blockRevision || 0) === gate.blockRevision && !activeJudgeQuota(state, quotaKey);
+    return !s?.protocolStopped && !circuitOpen(s) && !s?.blocks?.length && (s?.blockRevision || 0) === gate.blockRevision && !activeJudgeQuota(state, quotaKey);
   };
   try {
     verdict = await judge({ config, apiKey, budget, providerCandidates, caseFile, facts: ev.facts, priorCount: history.sessionPrior.length, priorAgo: history.sessionPrior.map((r) => r.ago), fireLevel, effectiveFireLevel: fireLevel, lengthPreference, forced: demandRoast, chase: chain, priorCrimes: history.priorCrimes, lang, slang, anger: projectedAnger, label: agentName, agentName, fetchImpl, timeoutMs, canContinue,
@@ -326,7 +332,6 @@ export async function handleTurn(evt, { fetchImpl, timeoutMs, queueMode = 'ignor
         request: `${ev.earlier}\n${ev.request}`, trigger: evt.trigger || 'stop', reworkBudget: config.maxReworkPerTurn, minSeverity: config.minSeverity,
       } });
   } catch (err) {
-    const error = scrub(err.message, { literals });
     const stopped = updateState((state) => {
       budget.refundUnused(state);
       if (protocolId) state.dedupe = state.dedupe.filter((id) => id !== protocolId);
@@ -335,7 +340,7 @@ export async function handleTurn(evt, { fetchImpl, timeoutMs, queueMode = 'ignor
       if (session?.blocks?.length) return blockedResult({ blocker: session.blocks.at(-1), repeat: true }, locale);
       if (err.code === 'turn_changed' || err.code?.startsWith('daily_')) return { action: 'pass', reason: err.code };
       state.counters.judge_error = (state.counters.judge_error || 0) + 1;
-      state.counters.lastError = { at: Date.now(), message: error.slice(0, 300), status: err.status || 0 };
+      state.counters.lastError = { at: Date.now(), code: 'judge_error', status: Number(err.status) || 0 };
       if (err.status === 402 || err.status === 429) {
         const repeat = !!activeJudgeQuota(state, quotaKey);
         pauseJudgeQuota(state, quotaKey, err.retryAfterMs);
@@ -345,8 +350,8 @@ export async function handleTurn(evt, { fetchImpl, timeoutMs, queueMode = 'ignor
       }
     });
     if (stopped) return stopped;
-    appendLog(fpPaths().hookLog, scrub(`judge failed for ${sessionKey}: ${error}`, { literals }));
-    return { action: 'pass', reason: 'judge_error', error };
+    appendLog(fpPaths().hookLog, `judge_error (${adapter}) HTTP ${Number(err.status) || 0}`);
+    return { action: 'pass', ok: false, stage: 'generation', reason: 'judge_error' };
   }
 
   // judge() already settled the verdict in one pass: evidence, attribution, rework-worthiness, level
@@ -420,13 +425,14 @@ export async function handleTurn(evt, { fetchImpl, timeoutMs, queueMode = 'ignor
     usage: verdict.usage ? { in: verdict.usage.prompt_tokens || 0, out: verdict.usage.completion_tokens || 0 } : null,
     costUSD: verdict.costUSD,
     latencyMs: Date.now() - started,
-    delivered: null,
+    delivered: roastIt ? false : null,
+    ...(roastIt ? { deliveryStatus: 'generated', deliveryUpdatedAt: Date.now() } : {}),
   };
 
   const settled = updateState((state) => {
     if (verdict.quotaPauseMs) pauseJudgeQuota(state, quotaKey, verdict.quotaPauseMs);
     const s = state.sessions[sessionKey] || {};
-    const superseded = gate.blockRevision !== (s.blockRevision || 0) || !!s.blocks?.length || !!s.protocolStopped;
+    const superseded = gate.blockRevision !== (s.blockRevision || 0) || !!s.blocks?.length || !!s.protocolStopped || circuitOpen(s);
     const anger = settleCall(state, {
       sessionKey,
       verdict: superseded ? 'blocked' : record.verdict,
@@ -438,6 +444,7 @@ export async function handleTurn(evt, { fetchImpl, timeoutMs, queueMode = 'ignor
       stubbornCount,
     });
     if (superseded) return { superseded, blocker: s.blocks?.at(-1), sessionStopped: !!s.protocolStopped };
+    if (s.deliveryCircuit?.code === 'judge_error') delete s.deliveryCircuit;
     if (record.verdict === 'roast') noteDirective(s, record, { anchor: facts.humanAnchor });
     else notePass(s, facts);
     const retracted = retractOrders(s, evt.sessionId, policy.retract, policy.retractTexts, policy.policy || 'judge_retract');
@@ -502,6 +509,7 @@ function markRetracted(ids = [], reason = 'retracted') {
 
 function sessionMeta(evt, { model, agentName }) {
   const meta = { lastSeen: Date.now(), adapter: evt.adapter, agentName };
+  if (evt.protocolV1) meta.protocolV1 = true;
   if (model) meta.model = model;
   if (evt.cwd) meta.cwd = evt.cwd;
   if (evt.transcriptPath) meta.transcriptPath = evt.transcriptPath;
@@ -517,32 +525,35 @@ export function touchSession(sessionKey, evt, extra = {}) {
       const s = (state.sessions[sessionKey] ||= {});
       Object.assign(s, sessionMeta(evt, extra));
     });
-  } catch {}
+  } catch { appendLog(fpPaths().hookLog, 'session_update_failed'); }
 }
 
 // --- hotkey queue -------------------------------------------------------------
 
 export function enqueue(sessionKey, item) {
-  return updateState((state) => {
-    const session = state.sessions[sessionKey];
-    if (session?.protocolStopped || session?.blocks?.length) return 0;
-    if (isPaused(sessionKey, session)) return 0;
-    const now = Date.now();
-    const q = (state.queue[sessionKey] || []).filter((entry) => now - entry.createdAt < FEEDBACK_MAX_AGE_MS);
-    q.push({ id: item.id || newId('q'), text: item.text, recordId: item.recordId || null, lang: item.lang || 'zh-CN', createdAt: now,
-      ...(item.requiresAck ? { requiresAck: true } : {}) });
-    // Hotkey bursts keep their old three-item cap. Protocol feedback must survive
-    // both a fourth message and an unrelated hook draining hotkey messages.
-    if (!item.requiresAck && q.filter((entry) => !entry.requiresAck).length > 3) {
-      q.splice(q.findIndex((entry) => !entry.requiresAck), 1);
-    }
-    state.queue[sessionKey] = q;
-    return q.length;
-  });
+  return updateState((state) => enqueueLocked(state, sessionKey, item));
 }
 
-export function takeQueued(sessionKey) {
-  return updateState((state) => drainQueue(state, sessionKey));
+export function enqueueLocked(state, sessionKey, item) {
+  const session = state.sessions[sessionKey];
+  if (session?.protocolStopped || session?.blocks?.length || circuitOpen(session) || isPaused(sessionKey, session)) return 0;
+  const now = Date.now();
+  const q = (state.queue[sessionKey] || []).filter((entry) => now - entry.createdAt < FEEDBACK_MAX_AGE_MS);
+  if (item.recordId && !transition(state, item.recordId, 'queued', { key: sessionKey, via: item.requiresAck ? 'adapter-v1-queue' : 'queued' })) return 0;
+  q.push({ id: item.id || newId('q'), text: item.text, recordId: item.recordId || null, lang: item.lang || 'zh-CN', createdAt: now,
+    ...(item.requiresAck ? { requiresAck: true } : {}) });
+  // Hotkey bursts keep their old three-item cap. Protocol feedback must survive
+  // both a fourth message and an unrelated hook draining hotkey messages.
+  if (!item.requiresAck && q.filter((entry) => !entry.requiresAck).length > 3) {
+    const [old] = q.splice(q.findIndex((entry) => !entry.requiresAck), 1);
+    if (old.recordId) transition(state, old.recordId, 'failed', { key: sessionKey, code: 'queue_full' });
+  }
+  state.queue[sessionKey] = q;
+  return q.length;
+}
+
+export function takeQueued(sessionKey, via = 'hook') {
+  return updateState((state) => drainQueue(state, sessionKey, via));
 }
 
 /** The user paused this session, its agent or everything: nothing may be queued or delivered. */
@@ -552,8 +563,18 @@ function isPaused(sessionKey, session) {
   return !config.enabled || config.adapters[sessionKey.split(':')[0]] === false;
 }
 
-function drainQueue(state, sessionKey) {
-  if (state.sessions[sessionKey]?.protocolStopped || isPaused(sessionKey, state.sessions[sessionKey])) {
+function drainQueue(state, sessionKey, via) {
+  const s = state.sessions[sessionKey];
+  if (circuitOpen(s)) return null;
+  if (isPaused(sessionKey, s)) {
+    // a pause cancels what was waiting: those roasts are never sent, even after a resume
+    for (const item of state.queue[sessionKey] || []) {
+      if (item.recordId) transition(state, item.recordId, 'failed', { key: sessionKey, via: 'cancelled', code: 'queue_cancelled' });
+    }
+    delete state.queue[sessionKey];
+    return null;
+  }
+  if (state.sessions[sessionKey]?.protocolStopped) {
     delete state.queue[sessionKey];
     return null;
   }
@@ -564,7 +585,12 @@ function drainQueue(state, sessionKey) {
   const pending = q.filter((x) => Date.now() - x.createdAt < FEEDBACK_MAX_AGE_MS);
   const reliable = pending.filter((x) => x.requiresAck);
   if (reliable.length) state.queue[sessionKey] = reliable;
-  const fresh = pending.filter((x) => !x.requiresAck);
+  const fresh = pending.filter((x) => !x.requiresAck).filter(item => {
+    if (!item.recordId) return true;
+    item.attempt = randomUUID();
+    return transition(state, item.recordId, 'sending', { key: sessionKey, via, attempt: item.attempt,
+      receipt: via !== 'extension' ? receiptBaseline(s?.adapter, s?.transcriptPath, item.text) : undefined });
+  });
   return fresh.length ? fresh : null;
 }
 

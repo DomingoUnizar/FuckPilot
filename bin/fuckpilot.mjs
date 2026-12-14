@@ -5,7 +5,10 @@ import { fileURLToPath } from 'node:url';
 
 const [, , cmd = 'help', ...rest] = process.argv;
 
-if (cmd === 'hook') {
+if (cmd === 'antigravity-sidecar') {
+  const { startSidecar } = await import('../src/antigravity-sidecar.mjs');
+  await startSidecar();
+} else if (cmd === 'hook') {
   // hot path: keep imports minimal
   const { runHook } = await import('../src/hooks.mjs');
   await runHook(rest[0]);
@@ -691,13 +694,13 @@ async function main(cmd, args) {
       break;
     }
     case 'moments': {
-      const { readRecords, readState } = await import('../src/store.mjs');
+      const { readRecords, readState, isConfirmed } = await import('../src/store.mjs');
       const { buildShareCards, renderMomentsMarkdown } = await import('../src/share.mjs');
       const rawLimit = Number(opt(args, 'limit'));
       const limit = Number.isFinite(rawLimit) && rawLimit > 0 ? Math.min(100, Math.round(rawLimit)) : 5;
       const rawFilter = opt(args, 'filter') || 'all';
       const filter = ['all', 'pinned', 'stubborn'].includes(rawFilter) ? rawFilter : 'all';
-      const cards = buildShareCards(readRecords(), { limit, pinnedIds: readState().pinnedMoments, filter });
+      const cards = buildShareCards(readRecords().filter(isConfirmed), { limit, pinnedIds: readState().pinnedMoments, filter });
       if (flag(args, 'md')) {
         console.log(renderMomentsMarkdown(cards, { lang: t('momentsMarkdownLang') }).trimEnd());
         break;
@@ -1005,7 +1008,7 @@ async function main(cmd, args) {
       const r = await roastNow();
       console.log(
         r.ok
-          ? `🔥 ${r.delivery === 'sent' ? t('roastNowDelivered') : t('roastNowLoaded')} → ${r.target}\n\n${r.message}`
+          ? `🔥 ${r.delivery === 'confirmed' ? t('roastNowDelivered') : t('roastNowLoaded')} → ${r.target}`
           : r.reason === 'paused'
             ? t('roastNowPaused', { scope: t({ global: 'muteScopeGlobal', agent: 'muteScopeThisAgent', session: 'muteScopeSession' }[r.scope]) })
             : '➖ ' + (r.guidance || r.reason)

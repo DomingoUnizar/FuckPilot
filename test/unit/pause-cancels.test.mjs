@@ -34,7 +34,7 @@ const prompt = (session, text) => ({ hook_event_name: 'UserPromptSubmit', sessio
 
 /** A queued roast with its record, as the hotkey leaves it. */
 function queueRoast(key, text) {
-  const rec = { id: `r-${Math.random().toString(36).slice(2)}`, ts: Date.now(), adapter: key.split(':')[0], verdict: 'roast', message: text, delivered: false, deliveredVia: 'queued' };
+  const rec = { id: `r-${Math.random().toString(36).slice(2)}`, ts: Date.now(), adapter: key.split(':')[0], sessionId: key.split(':').slice(1).join(':'), verdict: 'roast', message: text, delivered: false, deliveryStatus: 'generated' };
   appendRecord(rec);
   updateState((s) => { (s.sessions[key] ||= {}).adapter = key.split(':')[0]; s.sessions[key].lastSeen = Date.now(); });
   assert.ok(enqueue(key, { text, recordId: rec.id, lang: 'en' }));
@@ -97,7 +97,7 @@ test('the roast-now hotkey skips the chase limit but never a user pause', async 
   });
   const before = ds.requests.length;
   setMute({ action: 'off', scope: 'session', sessionKey: 'claude-code:h' });
-  assert.deepEqual(await roastNow(), { ok: false, reason: 'paused', scope: 'session', target: 'claude-code:h' });
+  assert.deepEqual(await roastNow(), { ok: false, reason: 'paused', scope: 'session', target: 'claude-code' });
   setMute({ action: 'on', scope: 'session', sessionKey: 'claude-code:h' });
   setMute({ action: 'off', scope: 'agent', adapterId: 'claude-code' });
   assert.equal((await roastNow()).scope, 'agent');
@@ -119,16 +119,21 @@ test('dashboard: pauses at all three levels in /api/state, and /api/pause toggle
   const base = `http://127.0.0.1:${srv.port}`;
   const H = { 'x-fuckpilot-token': srv.token, 'Content-Type': 'application/json' };
   const post = (body) => fetch(base + '/api/pause', { method: 'POST', headers: H, body: JSON.stringify(body) });
+  const { sessionRef } = await import('../../src/mute.mjs');
+  const a3 = sessionRef('claude-code:a3');
   try {
     queueRoast('cursor:d1', 'queued for cursor');
     assert.equal((await post({ scope: 'agent', adapter: 'cursor', action: 'off' })).status, 200);
-    assert.equal((await post({ scope: 'session', sessionKey: 'claude-code:a3', action: 'off' })).status, 200);
+    // the dashboard knows sessions only by opaque ref; a raw native key is refused
+    assert.equal((await post({ scope: 'session', sessionKey: 'claude-code:a3', action: 'off' })).status, 400);
+    assert.equal((await post({ scope: 'session', sessionKey: a3, action: 'off' })).status, 200);
     assert.equal(hasQueued(readState(), 'cursor:d1'), false);
     let st = await (await fetch(base + '/api/state', { headers: H })).json();
     assert.equal(st.pauses.enabled, true);
     assert.deepEqual(st.pauses.pausedAgents, ['cursor']);
-    assert.deepEqual(st.pauses.mutedSessions.map((s) => s.key), ['claude-code:a3']);
-    assert.equal(st.sessions.find((s) => s.key === 'claude-code:a3').muted, true);
+    assert.deepEqual(st.pauses.mutedSessions.map((s) => s.key), [a3]);
+    assert.equal(st.sessions.find((s) => s.key === a3).muted, true);
+    assert.equal(JSON.stringify(st).includes('claude-code:a3'), false);
     assert.equal((await post({ scope: 'global', action: 'off' })).status, 200);
     st = await (await fetch(base + '/api/state', { headers: H })).json();
     assert.equal(st.pauses.enabled, false);
@@ -136,7 +141,7 @@ test('dashboard: pauses at all three levels in /api/state, and /api/pause toggle
     assert.equal((await post({ scope: 'agent', adapter: 'nope', action: 'off' })).status, 400);
     assert.equal((await post({ scope: 'session', sessionKey: 'claude-code:missing', action: 'off' })).status, 400);
     assert.equal((await post({ scope: 'global', action: 'maybe' })).status, 400);
-    for (const body of [{ scope: 'global', action: 'on' }, { scope: 'agent', adapter: 'cursor', action: 'on' }, { scope: 'session', sessionKey: 'claude-code:a3', action: 'on' }]) {
+    for (const body of [{ scope: 'global', action: 'on' }, { scope: 'agent', adapter: 'cursor', action: 'on' }, { scope: 'session', sessionKey: a3, action: 'on' }]) {
       assert.equal((await post(body)).status, 200);
     }
     st = await (await fetch(base + '/api/state', { headers: H })).json();

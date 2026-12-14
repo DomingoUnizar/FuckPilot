@@ -1,11 +1,13 @@
 // Entry point for agent hooks: `fuckpilot hook <adapter>` with the hook payload on stdin.
 // Contract with every agent: always exit 0, never print anything but the agent's hook JSON,
-// and on any internal failure stay silent so the agent carries on as if we were not there.
+// report failures locally without leaking them into the host's JSON stream.
 import fs from 'node:fs';
 import path from 'node:path';
 import { getHookAdapter, HOOK_ADAPTERS } from './adapters/index.mjs';
 import { readStdin } from './adapters/common.mjs';
-import { readState, updateState, updateRecord } from './store.mjs';
+import { randomUUID } from 'node:crypto';
+import { changeDelivery, transition, receiptBaseline, reconcileDeliveries, circuitOpen } from './delivery.mjs';
+import { readState, updateState } from './store.mjs';
 import { fpPaths } from './paths.mjs';
 import { appendLog, sha1 } from './util.mjs';
 import { actionKey } from './heuristics.mjs';
@@ -81,7 +83,7 @@ function keepDaemonAlive(log) {
     const r = reviveDaemon();
     if (r.started) log(`daemon was down; restarted it (pid ${r.pid})`);
   } catch (err) {
-    log(`daemon revive failed: ${err.message}`);
+    log('daemon_revive_failed');
   }
 }
 
@@ -94,9 +96,20 @@ export async function runHook(adapterId) {
     log(err.message);
     return finish('');
   }
+  let evt;
+  let outgoing = [];
   let hookEvent = 'Stop';
+  const fail = code => {
+    log(code);
+    if (!evt?.sessionId) return;
+    // Fail this hook's outgoing records (claimed ones under their attempt guard, unclaimed ones as never sent).
+    // Judge or hook trouble with nothing outgoing is not a delivery failure and never charges the breaker.
+    if (outgoing.length) updateState(state => {
+      for (const q of outgoing) if (q.recordId) transition(state, q.recordId, 'failed', { attempt: q.attempt, code });
+    });
+  };
   const watchdog = setTimeout(() => {
-    log(`watchdog fired during ${hookEvent}`);
+    fail('hook_timeout');
     finish(neutral(adapterId, hookEvent));
   }, WATCHDOG_MS);
   watchdog.unref();
@@ -106,12 +119,41 @@ export async function runHook(adapterId) {
     if (process.env.FUCKPILOT_DEBUG_DIR) dumpPayload(adapterId, raw);
     if (!raw.trim()) return finish(neutral(adapterId, hookEvent));
     const input = JSON.parse(raw);
-    const evt = adapter.parseHookInput(input);
+    evt = adapter.parseHookInput(input);
     hookEvent = evt.hookEvent;
-    const out = await dispatch(adapter, evt, log);
-    return finish(out ?? neutral(adapterId, hookEvent));
+    const response = await dispatch(adapter, evt, log);
+    clearTimeout(watchdog);
+    if (!response?.entries) return finish(response ?? neutral(adapterId, hookEvent));
+    outgoing = response.entries;
+    const cfg = loadConfig();
+    if (!cfg.enabled || cfg.adapters[adapterId] === false || optedOut(evt.cwd)) {
+      fail('queue_cancelled');
+      return finish(neutral(adapterId, hookEvent));
+    }
+    const key = adapterId + ':' + (evt.sessionId || 'default');
+    const allowed = updateState(state => {
+      const s = state.sessions[key];
+      if (!s || s.protocolStopped || s.blocks?.length || circuitOpen(s)) return false;
+      for (const q of outgoing) {
+        if (q.attempt) continue; // already claimed by drainQueue
+        const attempt = randomUUID();
+        if (!transition(state, q.recordId, 'sending', { key, via: 'hook', attempt,
+          receipt: receiptBaseline(adapterId, evt.transcriptPath, q.text) })) return false;
+        q.attempt = attempt;
+      }
+      return true;
+    });
+    if (!allowed) {
+      fail('queue_cancelled');
+      return finish(neutral(adapterId, hookEvent));
+    }
+    return finish(response.text, err => {
+      if (err) return fail('hook_output');
+      for (const q of outgoing) changeDelivery(q.recordId, 'sent', { attempt: q.attempt });
+    });
   } catch (err) {
-    log(`error: ${err.stack || err.message}`);
+    clearTimeout(watchdog);
+    fail('hook_error');
     return finish(neutral(adapterId, hookEvent));
   }
 }
@@ -131,12 +173,24 @@ export function asciiJSON(text) {
 }
 
 let finished = false;
-function finish(text) {
+function finish(text, onFlush) {
   if (finished) return;
   finished = true;
-  if (text) process.stdout.write(asciiJSON(text));
-  // let stdout flush, then leave
-  process.stdout.write('', () => process.exit(0));
+  let done = false;
+  const flush = err => {
+    if (done) return;
+    done = true;
+    try { onFlush?.(err); }
+    catch { appendLog(fpPaths().hookLog, 'hook_delivery_persistence_failed'); }
+    process.exit(0);
+  };
+  process.stdout.once('error', flush);
+  process.stdout.write(asciiJSON(text), flush);
+}
+
+function output(text, result) {
+  const entries = result.queued || [{ recordId: result.record.id, text: result.message }];
+  return { text, entries: entries.filter(q => q.recordId) };
 }
 
 async function dispatch(adapter, evt, log) {
@@ -150,6 +204,7 @@ async function dispatch(adapter, evt, log) {
   }
   const cfg = loadConfig();
   if (!cfg.enabled || cfg.adapters[adapter.id] === false || optedOut(evt.cwd)) return neutral(adapter.id, evt.hookEvent);
+  reconcileDeliveries({ key: sessionKey });
   if (sessionMuted(readState(), sessionKey)) return neutral(adapter.id, evt.hookEvent);
   const notice = (result) => {
     if (result.notify && ['claude-code', 'codex', 'gemini-cli'].includes(adapter.id)) {
@@ -170,26 +225,24 @@ async function dispatch(adapter, evt, log) {
     if (adapter.shouldJudgeStop && !adapter.shouldJudgeStop(evt)) return adapter.stopOutput({ action: 'pass' });
     const { handleTurn } = await import('./engine.mjs');
     const result = await handleTurn({ ...evt, trigger: 'stop' }, { queueMode: 'prefer' });
-    log(`stop ${sessionKey}: ${result.action}${result.reason ? ` (${result.reason})` : ''}`);
+    log(`stop: ${result.action}${result.reason ? ` (${result.reason})` : ''}`);
     if (result.blocker) return notice(result);
     // a retraction, a note or "going quiet" is for the user; it must not push the agent into more work
     if (result.notify && result.action !== 'roast') return notice(result);
     if (result.queued) {
-      for (const q of result.queued) if (q.recordId) markDelivered(q.recordId, 'hook');
       const lang = result.queued.at(-1).lang;
       const shown = introduce(adapter, lang, result.message, deliveredLine(lang));
-      return adapter.stopOutput({ ...result, message: shown.text, statusLine: shown.status });
+      return output(adapter.stopOutput({ ...result, message: shown.text, statusLine: shown.status }), result);
     }
     if (result.action === 'roast') {
-      markDelivered(result.record.id, 'hook');
       const shown = introduce(adapter, result.record.lang, result.message, statusLine(adapter, result.record));
-      return adapter.stopOutput({ ...result, message: shown.text, statusLine: shown.status });
+      return output(adapter.stopOutput({ ...result, message: shown.text, statusLine: shown.status }), result);
     }
     return adapter.stopOutput(result);
   }
 
   if (evt.hookEvent === 'UserPromptSubmit') {
-    const queued = await takeQueuedFor(sessionKey, evt);
+    const queued = adapter.midTurnOutput && adapter.deliversQueuedOnPrompt !== false ? await takeQueuedFor(sessionKey, evt) : null;
     // a new human turn: start counting repeated actions from zero
     if (!evt.continuation && !evt.lastUserInput?.includes(FP_MARK)) {
       touch(sessionKey, evt, { lastPromptAt: Date.now(), turnActions: {}, recentTools: [] }, true);
@@ -221,9 +274,9 @@ async function dispatch(adapter, evt, log) {
     }
     if (queued?.blocker) return notice(queued);
     if (queued && adapter.midTurnOutput) {
-      log(`deliver queued roast with the next prompt (${sessionKey})`);
+      log(`deliver queued roast with the next prompt`);
       const shown = introduce(adapter, queued.lang, `${hotkeyIntroLine(queued.lang)}\n${queued.text}`, deliveredLine(queued.lang));
-      return adapter.midTurnOutput(shown.text, 'UserPromptSubmit', shown.status);
+      return output(adapter.midTurnOutput(shown.text, 'UserPromptSubmit', shown.status), queued);
     }
     return neutral(adapter.id, 'UserPromptSubmit');
   }
@@ -232,26 +285,25 @@ async function dispatch(adapter, evt, log) {
     const loop = trackTool(sessionKey, evt);
     if (loop?.blocker) return notice(blockedResult(loop, resolveUiLocale(cfg)));
     if (evt.hookEvent !== 'PostToolUse') return neutral(adapter.id, evt.hookEvent);
-    const queued = adapter.deliversQueuedAfterTools === false ? null : await takeQueuedFor(sessionKey, evt);
+    const queued = !adapter.midTurnOutput || adapter.deliversQueuedAfterTools === false ? null : await takeQueuedFor(sessionKey, evt);
     if (queued?.blocker) return notice(queued);
     if (queued && adapter.midTurnOutput) {
-      log(`deliver queued roast after a tool call (${sessionKey})`);
+      log(`deliver queued roast after a tool call`);
       touch(sessionKey, evt);
       const shown = introduce(adapter, queued.lang, queued.text, deliveredLine(queued.lang));
-      return adapter.midTurnOutput(shown.text, 'PostToolUse', shown.status);
+      return output(adapter.midTurnOutput(shown.text, 'PostToolUse', shown.status), queued);
     }
-    if (loop && adapter.midTurnOutput) {
+    if (loop && adapter.midTurnOutput && adapter.supportsLoopFeedback !== false) {
       const { handleTurn } = await import('./engine.mjs');
       // the judge reads Chinese case files; the roast itself comes back in the user's language
       const c = chrome('zh-CN');
       const what = loop.kind === 'circles' ? c.circles(loop.count, loop.command) : c.failing(loop.count, loop.command);
       const result = await handleTurn({ ...evt, trigger: 'loop', lastAssistantMessage: c.loopNote(what) });
-      log(`loop ${sessionKey}: ${result.action}${result.reason ? ` (${result.reason})` : ''}`);
+      log(`loop: ${result.action}${result.reason ? ` (${result.reason})` : ''}`);
       if (result.blocker) return notice(result);
       if (result.action === 'roast') {
-        markDelivered(result.record.id, 'hook');
         const shown = introduce(adapter, result.record.lang, result.message, deliveredLine(result.record.lang));
-        return adapter.midTurnOutput(shown.text, 'PostToolUse', shown.status);
+        return output(adapter.midTurnOutput(shown.text, 'PostToolUse', shown.status), result);
       }
     }
     return neutral(adapter.id, 'PostToolUse');
@@ -280,7 +332,7 @@ function touch(sessionKey, evt, extra = {}, newPrompt = false) {
       if (evt.model) s.model = evt.model;
       Object.assign(s, extra);
     });
-  } catch {}
+  } catch { appendLog(fpPaths().hookLog, 'session_update_failed'); }
 }
 
 async function takeQueuedFor(sessionKey, evt) {
@@ -289,12 +341,7 @@ async function takeQueuedFor(sessionKey, evt) {
   const result = await handleTurn({ ...evt, trigger: 'queue' }, { queueMode: 'only' });
   if (result.blocker) return result;
   if (!result.queued) return null;
-  for (const it of result.queued) if (it.recordId) markDelivered(it.recordId, 'hook');
-  return { text: result.message, lang: result.queued.at(-1).lang };
-}
-
-function markDelivered(recordId, via) {
-  try { updateRecord(recordId, { delivered: true, deliveredVia: via, deliveredAt: Date.now() }); } catch {}
+  return { text: result.message, lang: result.queued.at(-1).lang, queued: result.queued };
 }
 
 /** Remember the last few tool results of a session and spot a "same failing command 3x" loop. */

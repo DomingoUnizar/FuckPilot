@@ -40,7 +40,8 @@ result = client.submit_turn({
 # This callback must put text into the agent as a user-role instruction.
 # Displaying it only in a sidebar does not count as automatic feedback.
 def deliver(text, item):
-    my_agent.submit_user_message(text, deduplication_key=item["id"])
+    receipt = my_agent.submit_user_message(text, deduplication_key=item["id"])
+    return receipt.confirmed is True
 
 loop = client.start_feedback_loop(deliver, via="my-python-host")
 # ... host continues running ...
@@ -49,7 +50,7 @@ loop.join(5)
 # client.stop_session() separately disables interventions for this session.
 ```
 
-`deliver(text, item)` runs in a background daemon thread. Do not block it on the host UI thread. `on_error(exc, item)` may handle delivery failures; without it, `loop.join()` re-raises the failure.
+`deliver(text, item)` runs in a background daemon thread. Return `True` only after the host confirms input. With an error handler, an ambiguous receipt or three consecutive failures stop the loop with `delivery_paused`. Verify the original conversation before resuming. Do not block it on the host UI thread. `on_error(exc, item)` may handle delivery failures; without it, `loop.join()` re-raises the failure.
 
 The default port is 2333. Use the actual port in the local daemon file when the default is occupied. A `with FuckPilotClient(...) as client:` block stops its local background loops on exit. Use `loop.join()` to retrieve errors and `stop_session()` for a persistent stop.
 

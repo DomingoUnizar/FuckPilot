@@ -78,6 +78,8 @@ Poll returns up to 20 items. Feedback expires after six hours. An explicit stop 
 }
 ```
 
+An ACK must explicitly carry a boolean `delivered`. In queue mode, first poll the item and then acknowledge its queue ID. In sync mode, use the returned `recordId` in `feedbackIds`. A successful HTTP response alone leaves delivery unconfirmed. Verify that `acknowledged` includes the requested ID before counting it. Legacy `/api/adapter/turn` ignores optimistic `delivered` and `markDelivered` flags. Use v1 for receipts.
+
 Acknowledgement removes the listed items and updates their verdict records. Use `delivered: false` with a short `error` only for terminal delivery failure. If the host intends to retry, it should not acknowledge yet. Repeating an acknowledgement is safe; already absent IDs are reported in `missing`.
 
 The feedback text is a user-role instruction, not content to display only in a side panel. An adapter that can only display it must declare `listen-only` rather than full support.

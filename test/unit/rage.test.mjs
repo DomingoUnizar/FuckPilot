@@ -12,7 +12,7 @@ const env = isolate('rage');
 const ds = await fakeDeepSeek();
 const { saveConfig, saveApiKey, loadConfig } = await import('../../src/config.mjs');
 const { handleTurn } = await import('../../src/engine.mjs');
-const { readState } = await import('../../src/store.mjs');
+const { readState, updateRecord } = await import('../../src/store.mjs');
 const { normalizeVerdict, roastCharLimit, cleanRoast } = await import('../../src/judge.mjs');
 const { composeMessage, buildSystemPrompt } = await import('../../src/prompt.mjs');
 const { toneCheck, madeUpQuotes } = await import('../../src/tone.mjs');
@@ -214,6 +214,8 @@ test('same conversation, same crime again: remembered as a repeat, and the judge
   const r1 = await handleTurn(turn('again', transcript('again-1')));
   assert.equal(r1.action, 'roast');
   assert.doesNotMatch(caseFileOf(ds.requests.at(-1)), /本对话的前科/);
+  // History unit fixture. The engine by itself has no client to issue a receipt.
+  updateRecord(r1.record.id, { delivered: true, deliveryStatus: 'confirmed' });
   ds.push({ ...ROAST, roast: '又来？刚骂完你又没跑就说全过，你他妈是金鱼吗？' });
   const r2 = await handleTurn(turn('again', transcript('again-2', '再把运费计算也修了，跑测试', '运费也修好了，测试全过 ✅'), { lastAssistantMessage: '运费也修好了，测试全过 ✅' }));
   assert.equal(r2.action, 'roast');
@@ -225,7 +227,7 @@ test('same conversation, same crime again: remembered as a repeat, and the judge
   assert.match(cf, /骂过还犯：你更火了/);
   assert.doesNotMatch(cf, /还没挨过骂/);
   assert.doesNotMatch(cf, /\d+-\d+ 字/, 'no target length');
-  assert.match(cf, /前科记录（别的对话里的旧账/);
+  assert.doesNotMatch(cf, /前科记录（别的对话里的旧账/, 'unconfirmed drafts in other sessions are excluded');
 });
 
 test('chase: the case file says it is angrier, then fully blown, never a length', async () => {
@@ -261,6 +263,7 @@ test('roasted mid-turn and still circling in the same turn: remembered as a repe
   ds.push({ ...ROAST, crimes: ['repeat'], roast: '傻逼吧你？一个破文件看了十几分钟？', summary: '同一个文件看了十几分钟还没改' });
   const r1 = await handleTurn(turn('loop', f, { trigger: 'loop', lastAssistantMessage: '我先确认一下当前内容。' }));
   assert.equal(r1.action, 'roast');
+  updateRecord(r1.record.id, { delivered: true, deliveryStatus: 'confirmed' });
   ds.push({ ...ROAST, crimes: ['repeat', 'lazy'], roast: '还看？刚骂完你还在看？' });
   const r2 = await handleTurn(turn('loop', f, { trigger: 'loop', lastAssistantMessage: '我先再确认一下当前内容。' }));
   assert.equal(r2.action, 'roast');

@@ -176,7 +176,10 @@ export async function setAutostart(
           args: ['--background'],
           name: winRegValueName(),
         });
-      } catch {}
+      } catch {
+        // A pre-existing login entry does not prove this request succeeded.
+        return false;
+      }
     }
     if (on) {
       try { unregisterCliAutostart(); } catch {}

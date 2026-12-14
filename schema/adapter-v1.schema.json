@@ -51,7 +51,7 @@
     "ackEnvelope": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["schema", "adapter", "sessionId", "feedbackIds"],
+      "required": ["schema", "adapter", "sessionId", "feedbackIds", "delivered"],
       "properties": {
         "schema": { "const": "fuckpilot.adapter.v1" },
         "adapter": { "$ref": "#/$defs/adapterId" },
@@ -63,7 +63,7 @@
           "uniqueItems": true,
           "items": { "type": "string", "pattern": "\\S", "minLength": 1, "maxLength": 120 }
         },
-        "delivered": { "type": "boolean", "default": true },
+        "delivered": { "type": "boolean" },
         "via": { "type": "string", "maxLength": 40 },
         "error": { "type": "string", "maxLength": 300 }
       }

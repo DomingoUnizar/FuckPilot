@@ -275,27 +275,40 @@ export function readRecords({ limit = 0, filter } = {}) {
 }
 
 export function updateRecord(id, patch) {
-  // rewrite in place (records file stays modest; delivery status updates are rare)
-  return withLock(() => {
-    const p = fpPaths();
-    let text;
-    try { text = fs.readFileSync(p.records, 'utf8'); } catch { return false; }
-    let found = false;
-    const lines = text.split('\n').map((line) => {
-      if (!line.trim()) return line;
-      try {
-        const r = JSON.parse(line);
-        if (r.id === id) { found = true; return JSON.stringify({ ...r, ...patch }); }
-      } catch {}
-      return line;
-    });
-    if (found) {
-      writeFileAtomic(p.records, lines.join('\n'));
-      invalidateRecordsCache();
-    }
-    return found;
-  });
+  return withLock(() => updateRecordLocked(id, patch));
 }
+
+// Caller holds the same lock as updateState. Never discard unknown or damaged lines.
+export function updateRecordLocked(id, patch) {
+  const p = fpPaths();
+  let text;
+  try { text = fs.readFileSync(p.records, 'utf8'); } catch (e) {
+    if (e.code === 'ENOENT') return false;
+    throw e;
+  }
+  let found = false;
+  const lines = text.split('\n').map((line) => {
+    if (found || !line.includes(id)) return line;
+    let r;
+    try { r = JSON.parse(line); } catch { return line; }
+    if (r?.id !== id) return line;
+    found = true;
+    return JSON.stringify({ ...r, ...patch });
+  });
+  if (found) {
+    writeFileAtomic(p.records, lines.join('\n'));
+    invalidateRecordsCache();
+  }
+  return found;
+}
+
+export function isConfirmed(r) {
+  if (r?.verdict !== 'roast' || r.source === 'preview' || r.delivered !== true) return false;
+  // Pre-receipt hook and agentapi records merely meant "attempted".
+  return r.deliveryStatus ? r.deliveryStatus === 'confirmed' : !['hook', 'agentapi'].includes(r.deliveredVia);
+}
+
+export const confirmationTime = (r) => r.deliveredAt || r.ts;
 
 // --- statistics -------------------------------------------------------------
 
@@ -317,19 +330,21 @@ export function agentKey(r) {
 export function computeStats(records, now = Date.now()) {
   const today = localDate(now);
   const real = records.filter((r) => r.source !== 'preview');
-  const roasts = real.filter((r) => r.verdict === 'roast');
-  const delivered = roasts.filter((r) => r.delivered !== false);
+  const generated = real.filter((r) => r.verdict === 'roast');
+  const roasts = generated.filter(isConfirmed);
+  const delivered = roasts.filter((r) => localDate(confirmationTime(r)) === today);
   const judged = real.filter((r) => r.verdict === 'roast' || r.verdict === 'pass');
   const todays = (arr) => arr.filter((r) => localDate(r.ts) === today);
 
-  const chars = delivered.reduce((n, r) => n + (r.message || r.roast || '').length, 0);
-  const minutes = delivered.reduce((n, r) => n + typingMinutes(r.message || r.roast || ''), 0);
+  const chars = roasts.reduce((n, r) => n + (r.message || r.roast || '').length, 0);
+  const minutes = roasts.reduce((n, r) => n + typingMinutes(r.message || r.roast || ''), 0);
 
   const crimeCounts = {};
   for (const r of roasts) for (const c of r.crimes || []) crimeCounts[c] = (crimeCounts[c] || 0) + 1;
 
   const board = new Map();
   for (const r of judged) {
+    if (r.verdict === 'roast' && !isConfirmed(r)) continue;
     const key = agentKey(r);
     if (!board.has(key)) {
       board.set(key, { agent: key, adapter: r.adapter, agentName: r.agentName, model: r.model || '', roasts: 0, passes: 0, severity: 0, crimes: {}, lastCrimeAt: 0, worst: null });
@@ -338,7 +353,7 @@ export function computeStats(records, now = Date.now()) {
     if (r.verdict === 'roast') {
       b.roasts++;
       b.severity += r.severity || 0;
-      b.lastCrimeAt = Math.max(b.lastCrimeAt, r.ts);
+      b.lastCrimeAt = Math.max(b.lastCrimeAt, confirmationTime(r));
       for (const c of r.crimes || []) b.crimes[c] = (b.crimes[c] || 0) + 1;
       if (!b.worst || (r.severity || 0) >= (b.worst.severity || 0)) b.worst = { roast: r.roast, severity: r.severity, ts: r.ts, crimes: r.crimes };
     } else {
@@ -359,21 +374,19 @@ export function computeStats(records, now = Date.now()) {
     totals: {
       judged: judged.length,
       roasts: roasts.length,
-      delivered: delivered.length,
-      passes: judged.length - roasts.length,
+      generated: generated.length,
+      delivered: roasts.length,
+      passes: judged.length - generated.length,
       charsSaved: chars,
       minutesSaved: Math.round(minutes * 10) / 10,
       chases: roasts.filter((r) => r.chase > 0).length,
     },
     today: {
       judged: todays(judged).length,
-      roasts: todays(roasts).length,
-      delivered: todays(delivered).length,
-      charsSaved: todays(delivered).reduce((n, r) => n + (r.message || r.roast || '').length, 0),
-      // 愤怒指数: how much of today's agent work deserved a roast, weighted by how bad it was
-      angerIndex: todays(judged).length
-        ? Math.round((todays(roasts).reduce((n, r) => n + (r.severity || 0), 0) / (5 * todays(judged).length)) * 100)
-        : null,
+      generated: todays(generated).length,
+      roasts: delivered.length,
+      delivered: delivered.length,
+      charsSaved: delivered.reduce((n, r) => n + (r.message || r.roast || '').length, 0),
     },
     crimeCounts,
     leaderboard,
@@ -386,20 +399,22 @@ export function computeDailyReport(records, { date = localDate(), now = Date.now
   const dateSet = new Set([localDate(now)]);
   for (const r of real) {
     if (r.ts) dateSet.add(localDate(r.ts));
+    if (isConfirmed(r)) dateSet.add(localDate(confirmationTime(r)));
   }
   const availableDates = [...dateSet].sort((a, b) => b.localeCompare(a)).slice(0, 30);
 
   const day = real.filter((r) => r.ts && localDate(r.ts) === date);
   const judged = day.filter((r) => r.verdict === 'roast' || r.verdict === 'pass');
-  const roasts = judged.filter((r) => r.verdict === 'roast');
-  const delivered = roasts.filter((r) => r.delivered !== false);
-  const passes = judged.length - roasts.length;
+  const roasts = real.filter((r) => isConfirmed(r) && localDate(confirmationTime(r)) === date);
+  const delivered = roasts;
+  const passed = judged.filter((r) => r.verdict === 'pass');
+  const passes = passed.length;
 
   const charsSaved = delivered.reduce((n, r) => n + (r.message || r.roast || '').length, 0);
   const minutesSaved = Math.round(delivered.reduce((n, r) => n + typingMinutes(r.message || r.roast || ''), 0) * 10) / 10;
 
   const byAgent = new Map();
-  for (const r of judged) {
+  for (const r of [...passed, ...roasts]) {
     const name = r.agentName || ADAPTER_NAMES[r.adapter] || r.adapter || 'Unknown';
     if (!byAgent.has(name)) {
       byAgent.set(name, { name, adapter: r.adapter || '', roasts: 0, passes: 0, severity: 0, charsSaved: 0, crimes: {} });
@@ -408,7 +423,7 @@ export function computeDailyReport(records, { date = localDate(), now = Date.now
     if (r.verdict === 'roast') {
       a.roasts++;
       a.severity += r.severity || 0;
-      if (r.delivered !== false) a.charsSaved += (r.message || r.roast || '').length;
+      a.charsSaved += (r.message || r.roast || '').length;
       for (const c of r.crimes || []) a.crimes[c] = (a.crimes[c] || 0) + 1;
     } else {
       a.passes++;
@@ -433,6 +448,7 @@ export function computeDailyReport(records, { date = localDate(), now = Date.now
 
   return {
     date,
+    generated: judged.length - passes,
     roasts: roasts.length,
     delivered: delivered.length,
     passes,

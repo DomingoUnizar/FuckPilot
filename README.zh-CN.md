@@ -176,6 +176,8 @@ FuckPilot 先在本地核对本轮工具结果和宿主事件。Auto Mode 明确
 | DeepSeek（网页） | 浏览器扩展监听 `chat.deepseek.com` | 打进输入框，按发送 |
 | 自研智能体与自定义集成 | `POST /api/v1/turns`、旧版 `POST /api/adapter/turn`，或 TypeScript / Python SDK | 由集成方处理 `{ action, message }`；是否送达须在对应宿主实机验证 |
 
+**投递状态。** 控制台只把客户端确认的消息计入今日代骂、节省打字和战报。顶部和总览共用当前愤怒值。Antigravity 桌面版通过 App 启动的 Sidecar 立即发送。存在多个候选会话时请在控制台选定目标。桌面直发离线时不会转入下一轮队列。Antigravity CLI 的快捷键仍由下一次 Stop 钩子接收。明确失败后可重试同一条消息，结果不明时请先检查原会话。详见[投递规则与实机验收](docs/protocol/delivery.md)。
+
 全程后台运行。FuckPilot 从不抢你的鼠标键盘，也从不碰你的剪贴板。
 
 外部适配器可用带有退出码、错误状态的工具结果，或在 `items` 中传入 `{ "kind": "runtime", "status": "workspace_initializing" }` 等宿主事件。受阻时接口返回 `action: "pass"` 和空 `message`。`guidance` 用于向用户显示处理办法。判官 API 自身返回 HTTP 402 或 429 时，按 `Retry-After` 暂停后续判定。服务未指定等待时间时，默认等 60 秒。
