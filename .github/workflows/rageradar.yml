@@ -1,0 +1,146 @@
+name: RageRadar
+
+# Unattended collector for the RageCoding wall on the website (https://fuckpilot.todomingo.company/rage/).
+# Every three hours: collect public posts, analyze them with the free model channel from repository secrets
+# (RAGERADAR_FREE_*), falling back to Cloudflare Workers AI through the website's /api/rage/analyze endpoint
+# (authenticated by this workflow's OIDC token), check facts, score, publish or
+# pool, render share cards, and store everything on the `rageradar-data` branch, which the website reads.
+# Without the RAGERADAR_FREE_* secrets it runs on Workers AI alone.
+on:
+  schedule:
+    - cron: '17 */3 * * *'
+  workflow_dispatch:
+    inputs:
+      sources:
+        description: 'Comma-separated source ids (empty = all)'
+        required: false
+        default: ''
+      analyze:
+        description: 'Max posts sent to the model this run'
+        required: false
+        default: '320'
+      backfill:
+        description: 'One-off backfill: all-time best matches instead of the newest posts'
+        type: boolean
+        required: false
+        default: false
+      site:
+        description: 'Website origin for analysis and votes: empty = production, or a fuckpilot-site.pages.dev preview'
+        required: false
+        default: ''
+
+permissions:
+  contents: write
+  id-token: write
+
+concurrency:
+  group: rageradar
+  cancel-in-progress: false
+
+jobs:
+  collect:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: |
+            rageradar
+            src
+          sparse-checkout-cone-mode: true
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Check out the data branch
+        env:
+          TOKEN: ${{ github.token }}
+        run: |
+          remote="https://x-access-token:${TOKEN}@github.com/${GITHUB_REPOSITORY}.git"
+          if git ls-remote --exit-code --heads "$remote" rageradar-data >/dev/null; then
+            git clone --quiet --depth 1 --branch rageradar-data "$remote" data
+            # the commit this run starts from: the push below only replaces exactly this one (no lost updates)
+            echo "DATA_BASE=$(git -C data rev-parse HEAD)" >> "$GITHUB_ENV"
+          else
+            mkdir data && cd data && git init --quiet -b rageradar-data && git remote add origin "$remote"
+          fi
+
+      - name: Cache the card renderer
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-chromium-1.65.1
+
+      - name: Install the card renderer and CJK fonts
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq fonts-noto-cjk >/dev/null
+          npm install --no-save --no-package-lock --ignore-scripts playwright@1.65.1 >/dev/null
+          npx playwright install --with-deps chromium >/dev/null
+
+      - name: Collect, analyze and publish
+        id: collect
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          # Free OpenAI-compatible channel (first choice, 100 successes / 300 attempts a day); empty = skipped.
+          RAGERADAR_FREE_URL: ${{ secrets.RAGERADAR_FREE_URL }}
+          RAGERADAR_FREE_KEY: ${{ secrets.RAGERADAR_FREE_KEY }}
+          RAGERADAR_FREE_MODEL: ${{ secrets.RAGERADAR_FREE_MODEL }}
+          IN_SOURCES: ${{ inputs.sources }}
+          IN_ANALYZE: ${{ inputs.analyze }}
+          IN_SITE: ${{ inputs.site }}
+          IN_BACKFILL: ${{ inputs.backfill }}
+        run: |
+          set -o pipefail
+          args=(--data data --cards)
+          if [[ "$IN_SOURCES" =~ ^[a-z0-9,-]+$ ]]; then args+=(--sources "$IN_SOURCES"); fi
+          if [[ "$IN_ANALYZE" =~ ^[0-9]+$ ]]; then args+=(--analyze "$IN_ANALYZE"); fi
+          # Only our own site (production or a Pages preview) may receive the workflow's OIDC token.
+          if [[ "$IN_SITE" =~ ^https://(fuckpilot\.todomingo\.company|([a-z0-9-]+\.)?fuckpilot-site\.pages\.dev)$ ]]; then export RAGERADAR_SITE="$IN_SITE"; fi
+          if [ "$IN_BACKFILL" = "true" ]; then args+=(--backfill); fi
+          node rageradar/run.mjs "${args[@]}" | tee run-summary.json
+
+      - name: Store the results
+        # also after a failed run: then only the analysis cache is kept, so answers already paid for are not
+        # requested again; everything else stays as it was
+        if: always() && steps.collect.outcome != 'skipped'
+        working-directory: data
+        env:
+          OUTCOME: ${{ steps.collect.outcome }}
+        run: |
+          if [ "$OUTCOME" != "success" ]; then
+            if [ -n "$DATA_BASE" ]; then
+              git ls-files | grep -v '^cache/' | xargs -r git checkout --quiet "$DATA_BASE" --
+              git clean -fdq -e cache
+            fi
+            [ -f cache/analyses.json ] || exit 0
+          fi
+          git config user.name "RageRadar"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          cat > README.md <<'EOF'
+          # RageRadar data
+
+          Generated by `.github/workflows/rageradar.yml` on the main branch. Do not edit by hand.
+          `feed.<lang>.json` is the public RageCoding feed, `items/` holds one record per published event,
+          `reports/` the daily and weekly rage reports, `social/` copy candidates, `cards/` share images,
+          `runs/` the run log. Every event links to its original public post.
+          EOF
+          git add -A
+          # One commit, replaced on every run: the run log keeps the history, the branch stays small.
+          git commit --quiet -m "RageRadar data $(date -u +%Y-%m-%dT%H:%MZ)" --amend --reset-author 2>/dev/null || git commit --quiet -m "RageRadar data $(date -u +%Y-%m-%dT%H:%MZ)"
+          if [ -n "$DATA_BASE" ]; then
+            git push --quiet --force-with-lease=rageradar-data:"$DATA_BASE" origin HEAD:rageradar-data
+          else
+            git push --quiet origin HEAD:rageradar-data
+          fi
+
+      - name: Run summary
+        if: always()
+        run: |
+          {
+            echo '### RageRadar run'
+            echo '```json'
+            cat run-summary.json 2>/dev/null || echo '{}'
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"

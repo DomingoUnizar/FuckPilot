@@ -8,39 +8,10 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { actionKey } from './heuristics.mjs';
+import { redactSecrets } from './redaction.mjs';
 
-const SECRET_RULES = [
-  [/-----BEGIN [A-Z0-9 ]*PRIVATE KEY-----[\s\S]*?(?:-----END [A-Z0-9 ]*PRIVATE KEY-----|$)/g, '[REDACTED private key]'],
-  [/\bsk-(?:proj-|ant-[a-z0-9]*-|or-v1-|live-|test-)?[A-Za-z0-9_-]{16,}/g, '[REDACTED api key]'],
-  [/\b(?:AKIA|ASIA)[A-Z0-9]{16}\b/g, '[REDACTED aws key]'],
-  [/\bgh[pousr]_[A-Za-z0-9]{30,}\b/g, '[REDACTED github token]'],
-  [/\bgithub_pat_[A-Za-z0-9_]{40,}\b/g, '[REDACTED github token]'],
-  [/\bglpat-[A-Za-z0-9_-]{20,}\b/g, '[REDACTED gitlab token]'],
-  [/\bhf_[A-Za-z0-9]{20,}\b/g, '[REDACTED huggingface token]'],
-  [/\bxai-[A-Za-z0-9_-]{20,}\b/g, '[REDACTED xai key]'],
-  [/\bxox[abposr]-[A-Za-z0-9-]{10,}\b/g, '[REDACTED slack token]'],
-  [/\bAIza[0-9A-Za-z_-]{35}\b/g, '[REDACTED google key]'],
-  [/\b[rsp]k_(?:live|test)_[A-Za-z0-9]{16,}\b/g, '[REDACTED stripe key]'],
-  [/\bnpm_[A-Za-z0-9]{36}\b/g, '[REDACTED npm token]'],
-  [/\beyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}/g, '[REDACTED jwt]'],
-  [/\b(Bearer|Basic|Token)\s+[A-Za-z0-9._~+/=-]{16,}/gi, '$1 [REDACTED]'],
-  // credentials inside URLs: scheme://user:password@host
-  [/\b([a-z][a-z0-9+.-]*:\/\/[^\s:@/]+):[^\s@/]+@/gi, '$1:[REDACTED]@'],
-  // query-string secrets
-  [/([?&](?:api_?key|apikey|token|secret|access_token|auth|key)=)[^&\s"'`#]+/gi, '$1[REDACTED]'],
-  // NAME=value / "name": "value" where the name looks secret (.env files, configs, shell exports)
-  [/\b((?:[A-Za-z0-9]+[_-])*(?:api[_-]?key|apikey|secret|token|passw(?:or)?d|pwd|private[_-]?key|access[_-]?key|client[_-]?secret|credential|auth)(?:[_-][A-Za-z0-9]+)*["']?\s*[:=]\s*["']?)(?!\[REDACTED\b)([^\s"'`,;)]{6,})/gi, '$1[REDACTED]'],
-];
-
-/** Replace secrets in free text. `literals` are exact strings to hide as well (e.g. our own API key). */
-export function redactSecrets(text, literals = []) {
-  let s = String(text ?? '');
-  for (const lit of literals) {
-    if (lit && lit.length >= 8) s = s.split(lit).join('[REDACTED api key]');
-  }
-  for (const [re, to] of SECRET_RULES) s = s.replace(re, to);
-  return s;
-}
+// The secret rules live in redaction.mjs so the website and RageRadar redact with the same list.
+export { redactSecrets };
 
 const escapeRe = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 

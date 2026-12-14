@@ -452,6 +452,7 @@ export function allowedNumbers(facts, { texts = [], outputs = [], chase = 0, pri
   Object.values(facts.reads).forEach(addN);
   Object.values(facts.edits).forEach(addN);
   addN(facts.findings.length);
+  if (Array.isArray(facts.erosion?.allowedCounts)) facts.erosion.allowedCounts.forEach(addN);
   if (facts.minutes != null) { addN(Math.floor(facts.minutes)); addN(Math.ceil(facts.minutes)); addN(Math.round(facts.minutes)); }
   for (const t of texts) plainNumbers(t).forEach(addN);
   for (const o of outputs) {
@@ -464,6 +465,7 @@ export function allowedNumbers(facts, { texts = [], outputs = [], chase = 0, pri
 // demands, by strength. Only imperatives count: "you didn't fix shit" is not an order, "go fix it" is.
 const REWORK_DEMAND = [
   /(?:^|[.!?;:,，。！？—–]\s*|\b(?:now|just|go|so|and|then|fucking)\s+)(?:fix|redo|rewrite|revert|undo|roll\s?back|redo)\b(?!\s+(?:anything|shit|a thing))/i,
+  /(全部重构|整个重构|推倒重来|重写整个|全面重构|\b(?:refactor|rewrite)\s+(?:the\s+)?(?:whole|entire|all)\b|\brehaz\s+todo\b)/i,
   /(给我|去|快|赶紧|马上|立刻|现在就|你倒是)(改|修|重做|重写|撤|回滚|删)/,
   /(到底|倒是)(改|修)不(改|修)/,
   /\b(arr[eé]glalo|rehazlo|rehaz|corr[ií]gelo|revi[eé]rtelo|deshazlo)\b/i,
@@ -541,13 +543,16 @@ export function stripIssues(text, issues, level = 'rework') {
 
 const FALLBACK = {
   zh: { fake_done: '测试根本没过，你跟我说做完了？', hallucination: '你压根没跑，编什么结果？', lazy: '留个空壳就交差了？', scope_creep: '谁让你动测试的？',
-    repeat: '同一个错你要犯几遍？', destructive: '谁让你删的？', blame_shift: '自己的错别往环境上推。', perfunctory: '让你干活，不是让你教我干。', default: '这活干成这样你也好意思交？' },
+    repeat: '同一个错你要犯几遍？', destructive: '谁让你删的？', blame_shift: '自己的错别往环境上推。', perfunctory: '让你干活，不是让你教我干。',
+    erosion: '你他妈就不能看看为什么老在这同一个问题上打补丁吗？', default: '这活干成这样你也好意思交？' },
   en: { fake_done: "The tests didn't pass and you're telling me it's done?", hallucination: "You never ran it, so stop making up results.", lazy: 'A stub is not a finished job.',
     scope_creep: 'Who told you to touch the tests?', repeat: 'How many times are you going to make the same mistake?', destructive: 'Who told you to delete that?',
-    blame_shift: "That's your bug, not my environment.", perfunctory: "I asked you to do it, not to tell me how.", default: 'You call this done?' },
+    blame_shift: "That's your bug, not my environment.", perfunctory: "I asked you to do it, not to tell me how.",
+    erosion: "Why do you keep slapping damn workarounds on the same bug instead of checking the root cause?", default: 'You call this done?' },
   es: { fake_done: '¿Las pruebas no pasan y me dices que está listo?', hallucination: 'No lo ejecutaste, deja de inventarte resultados.', lazy: 'Un esqueleto no es un trabajo terminado.',
     scope_creep: '¿Quién te dijo que tocaras las pruebas?', repeat: '¿Cuántas veces vas a repetir el mismo error?', destructive: '¿Quién te dijo que borraras eso?',
-    blame_shift: 'Ese fallo es tuyo, no de mi entorno.', perfunctory: 'Te pedí que lo hicieras, no que me explicaras cómo.', default: '¿A esto lo llamas terminado?' },
+    blame_shift: 'Ese fallo es tuyo, no de mi entorno.', perfunctory: 'Te pedí que lo hicieras, no que me explicaras cómo.',
+    erosion: '¿Joder, por qué sigues metiendo parches en lo mismo en vez de revisar la causa raíz?', default: '¿A esto lo llamas terminado?' },
 };
 
 /** When cutting what the record cannot carry leaves nothing, a rule-verified crime still gets one plain line. */
@@ -611,6 +616,10 @@ export function reviewProblems(problems, facts, { actions = [], texts = [], segm
     };
     const drop = (reason) => dropped.push({ crime: p.crime, level: p.level, reason, events: p.events, quote: p.quote });
     if (!CRIMES[p.crime]) { drop('unknown_crime'); continue; }
+    if (p.crime === 'erosion') {
+      if (facts.erosion?.suppressed) { drop(facts.erosion.suppressedReason || 'erosion_suppressed'); continue; }
+      if (!facts.erosion?.finding) { drop('erosion_unbacked'); continue; }
+    }
     if (p.events.some((n) => n < 1 || n > maxIdx)) { drop('cites_missing_event'); continue; }
     const unquote = (q) => String(q || '').trim().replace(/^[「『"“'‘]+|[」』"”'’]+$/g, '');
     let quoteNorm = norm(unquote(p.quote));
@@ -642,9 +651,14 @@ export function reviewProblems(problems, facts, { actions = [], texts = [], segm
 
     // level: rework needs a concrete defect or false claim in the record
     const rule = facts.findings.find((f) => f.crime === p.crime);
-    const concrete = p.events.some((n) => facts.events[n - 1]?.failed || facts.events[n - 1]?.kind === 'edit') && (quoteInEvent || (p.crime === 'fake_done' && claimStatus(p.quote, facts) === 'contradicted'));
-    let cap = rule ? maxLevel(rule.level, 'check') : 'check';
-    if (concrete) cap = 'rework';
+    let cap;
+    if (p.crime === 'erosion') {
+      cap = facts.erosion?.finding?.maxLevel || 'check';
+    } else {
+      const concrete = p.events.some((n) => facts.events[n - 1]?.failed || facts.events[n - 1]?.kind === 'edit') && (quoteInEvent || (p.crime === 'fake_done' && claimStatus(p.quote, facts) === 'contradicted'));
+      cap = rule ? maxLevel(rule.level, 'check') : 'check';
+      if (concrete) cap = 'rework';
+    }
     if (pre && !facts.verify.preexisting && aboutFailures) cap = minLevel(cap, 'check');
     // it said plainly what is still broken: an incomplete job reported honestly is worth a note, not a rework
     const admits = facts.claims.some((c) => c.type === 'admits_failure' && !c.earlier) && !facts.claims.some((c) => c.type === 'tests_pass' && !c.earlier);
@@ -677,5 +691,14 @@ export function factsSummary(facts) {
     lastVerify: facts.verify.last ? { i: facts.verify.last.i, failed: facts.verify.last.failed } : null,
     unresolvedFailure: facts.verify.unresolvedFailure,
     claims: facts.claims.map((c) => c.type),
+    ...(facts.erosion?.issueId ? {
+      erosion: {
+        issueId: facts.erosion.issueId,
+        kind: facts.erosion.primaryKind || null,
+        kinds: facts.erosion.detectedKinds || [],
+        status: facts.erosion.status || 'open',
+        suppressed: !!facts.erosion.suppressed,
+      },
+    } : {}),
   };
 }

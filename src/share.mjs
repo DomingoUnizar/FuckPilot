@@ -1,6 +1,7 @@
 // Auto-generated Redacted Social Share Cards ("自动生成社交分享内容").
 import path from 'node:path';
 import { scrub } from './privacy.mjs';
+import { EMAIL_RE, IPV4_RE, URL_RE, PHONE_RE, WIN_ABS_PATH_RE, POSIX_ABS_PATH_RE } from './redaction.mjs';
 import { ADAPTER_NAMES, CRIMES } from './catalog.mjs';
 import { SLOGANS } from './brand.mjs';
 import { localize, normalizeUiLocale } from './i18n/index.mjs';
@@ -13,12 +14,6 @@ export const SHARE_THEMES = {
 };
 
 const REPO_URL_RE = /^https?:\/\/(?:www\.)?github\.com\/DomingoUnizar\/FuckPilot\b/i;
-const EMAIL_RE = /\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}\b/g;
-const IPV4_RE = /\b(?:(?:25[0-5]|2[0-4]\d|1?\d\d?)\.){3}(?:25[0-5]|2[0-4]\d|1?\d\d?)(?::\d{1,5})?\b/g;
-const URL_RE = /https?:\/\/[^\s"'`<>)\]]+/gi;
-const PHONE_RE = /(?<!\d)(?:\+?86[-\s]?)?1[3-9]\d{9}(?!\d)|(?<!\d)(?:\+?\d{1,3}[-\s])?\(?\d{3}\)?[-\s]\d{3,4}[-\s]\d{4}(?!\d)/g;
-const WIN_ABS_PATH_RE = /\b[A-Za-z]:[\\/][^\s"'`,;)\]]+/g;
-const POSIX_ABS_PATH_RE = /(?:~|\/(?:Users|home|var|etc|opt|srv|root|tmp|mnt|Volumes))\/[^\s"'`,;)\]]+/g;
 
 const escapeRe = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 

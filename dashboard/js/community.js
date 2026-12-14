@@ -4,7 +4,7 @@
 // new tab; persona and moment tiles jump to the in-app features instead.
 import {
   COPY, CONTRIBUTORS, KINDS, LINKS, PRIMARY_WAYS, ROADMAP, WAYS,
-  docUrl, iconSvg, pickLang, siteCommunityUrl, text,
+  docUrl, iconSvg, pickLang, siteCommunityUrl, text, wayHref,
 } from './community-data.js';
 
 const IN_APP_TARGET = {
@@ -30,7 +30,7 @@ function tile(way, lang) {
   if (IN_APP_TARGET[way.id]) {
     return `<button type="button" class="community-tile" data-community-way="${way.id}">${inner}</button>`;
   }
-  return `<a class="community-tile" href="${esc(way.href)}" target="_blank" rel="noopener noreferrer" data-community-link="${way.id}">${inner}</a>`;
+  return `<a class="community-tile" href="${esc(wayHref(way, lang))}" target="_blank" rel="noopener noreferrer" data-community-link="${way.id}">${inner}</a>`;
 }
 
 function guide(way, lang) {
@@ -39,7 +39,7 @@ function guide(way, lang) {
   const badge = `<span class="community-chip${way.noCode ? ' is-nocode' : ''}">${esc(text(way.noCode ? COPY.noCode : COPY.code, lang))}</span>`;
   const actions = [];
   if (IN_APP_TARGET[way.id]) actions.push(`<button type="button" class="btn small ghost" data-community-way="${way.id}">${esc(text(COPY.openInApp, lang))}</button>`);
-  if (way.href) actions.push(ext(way.href, `${esc(text(way.title, lang))} ↗`, 'btn small'));
+  if (way.href) actions.push(ext(wayHref(way, lang), `${esc(text(way.title, lang))} ↗`, 'btn small'));
   return `<details class="community-guide" data-community-guide="${way.id}">
     <summary><span class="community-guide-icon">${iconSvg(way.id, 18)}</span><span class="community-guide-title">${esc(text(way.title, lang))}</span>${badge}</summary>
     <p>${esc(text(way.body, lang))}</p>${list}

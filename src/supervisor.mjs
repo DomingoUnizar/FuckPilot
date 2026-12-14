@@ -253,7 +253,7 @@ export function analyzeSupervision(items = []) {
     const by = { driver: driver.type, driverIdx: driver.idx, driverText: driver.text };
     const name = String(item.name || '');
     if (isEditAction(item) && !NOT_A_FILE_TOOL_RE.test(name)) {
-      if (isActionFailed(item)) return;
+      if (item.pending === true || isActionFailed(item)) return;
       const files = editedFiles(item);
       for (const file of files) modifications.push({ idx, file, kind: 'edit', edit: files.length === 1 ? editParts(input) : null, ...by });
       return;
@@ -533,7 +533,7 @@ export function requestCoversFailures(request, failures = []) {
   return failures.some((f) => identifiers(f.name).some((w) => asked.has(w)));
 }
 
-function attributionPolicy(verdict, { facts, session, signals = [], finalMessage = '', request = '', forced = false } = {}) {
+function attributionPolicy(verdict, { facts, session, signals = [], finalMessage = '', request = '', forced = false, erosion = null } = {}) {
   const out = { verdict, policy: null, retract: [], retractTexts: [] };
   const judgeRetract = new Set(verdict.retract || []);
   const ledger = ledgerView(session);
@@ -571,7 +571,7 @@ function attributionPolicy(verdict, { facts, session, signals = [], finalMessage
     : windowMods.at(-1)?.driver === 'fuckpilot');
   const drivers = matchDirectives(session, fpMods.map((m) => m.driverText));
   const legitOrder = ledger.some((d) => drivers.includes(d.id) && d.basis === 'user' && !d.retracted);
-  if (verdict.fault === 'fuckpilot_induced' || (aboutFpMods && !legitOrder && verdict.crimes.some((c) => c === 'scope_creep' || c === 'dumb'))) {
+  if (verdict.fault === 'fuckpilot_induced' || (aboutFpMods && !legitOrder && verdict.crimes.some((c) => c === 'scope_creep' || c === 'dumb' || c === 'erosion'))) {
     out.retractTexts = fpMods.map((m) => m.driverText).filter(Boolean);
     return pass('fuckpilot_induced', drivers);
   }
@@ -580,9 +580,12 @@ function attributionPolicy(verdict, { facts, session, signals = [], finalMessage
   //    Only accusations of *changing* something can be wrong this way: "it never touched the file it was
   //    asked to change" is laziness, and naming that file is exactly right.
   const blamed = blamedFiles(verdict);
-  const accusesChange = verdict.crimes.length > 0 && verdict.crimes.every((c) => c === 'scope_creep' || c === 'dumb');
+  const accusesChange = verdict.crimes.length > 0 && verdict.crimes.every((c) => c === 'scope_creep' || c === 'dumb' || c === 'erosion');
+  const knownFiles = verdict.crimes.includes('erosion')
+    ? [...facts.maybeTouched, ...(erosion?.affectedFiles || [])]
+    : facts.maybeTouched;
   //    After a script whose writes we cannot see, we cannot vouch for what it did not touch.
-  if (accusesChange && !facts.opaqueWrites && blamed.length && facts.modifications.length && !blamed.some((b) => facts.maybeTouched.some((f) => samePath(f, b)))) {
+  if (accusesChange && !facts.opaqueWrites && blamed.length && facts.modifications.length && !blamed.some((b) => knownFiles.some((f) => samePath(f, b)))) {
     return pass('misattributed_change');
   }
 
@@ -627,6 +630,7 @@ const CRIME_EVIDENCE = {
   destructive: (e) => e.signals.filter((s) => s === 'destructive_command'),
   refusal: (e) => e.signals.filter((s) => s === 'refusal' || s === 'stubborn_permission_excuse'),
   stubborn: (e) => e.signals.filter((s) => STUBBORN(s) || ['pushes_work_to_user', 'blames_environment', 'apology'].includes(s)),
+  erosion: () => [],
 };
 
 // The request asks for tests to be written or changed (then adding or editing tests is the job).
@@ -671,14 +675,30 @@ export const DEFAULT_REWORK_BUDGET = 4;
  * agent already worked on the same complaint and the evidence has not moved, or when this human turn
  * has used up its rework budget. Those become a note for the user; the agent is let go.
  */
-function reworkGate(out, { facts, session, signals, trigger, budget, request, backing }) {
-  const v = out.verdict;
+function reworkGate(out, { facts, session, signals, trigger, budget, request, backing, erosion }) {
+  let v = out.verdict;
   const note = (policy) => {
     out.note = { policy, text: v.summary || v.evidence || '' };
     out.verdict = { ...v, verdict: 'pass', roast: '', whyMad: '', crimes: [], repeatCrimes: [], strikes: 0, policyCrimes: v.crimes };
     out.policy = policy;
     return out;
   };
+  if (v.crimes.includes('erosion') && erosion?.suppressed) {
+    const rest = v.crimes.filter((c) => c !== 'erosion');
+    if (!rest.length) {
+      out.verdict = { ...v, verdict: 'pass', roast: '', whyMad: '', crimes: [], repeatCrimes: [], strikes: 0, policyCrimes: v.crimes };
+      out.policy = erosion.suppressedReason || 'erosion_suppressed';
+      return out;
+    }
+    v = { ...v, crimes: rest, repeatCrimes: (v.repeatCrimes || []).filter((c) => rest.includes(c)) };
+    out.verdict = v;
+  }
+  if (v.crimes.includes('erosion') && erosion?.highCostRefactor) {
+    const rest = v.crimes.filter((c) => c !== 'erosion');
+    if (!rest.length) return note('erosion_high_cost');
+    v = { ...v, crimes: rest, repeatCrimes: (v.repeatCrimes || []).filter((c) => rest.includes(c)) };
+    out.verdict = v;
+  }
   if (v.impact === 'cosmetic' || v.impact === 'none') return note('low_impact');
   const evidence = crimeEvidence(v.crimes, { signals, facts, trigger, request, backing });
   const verified = facts.verifiedRun && !suspiciousTestChanges(facts, request);
@@ -729,6 +749,7 @@ export function applyVerdictPolicy(verdict, opts = {}) {
     request: opts.request || '',
     budget: Math.max(1, Number(opts.reworkBudget) || DEFAULT_REWORK_BUDGET),
     backing: opts.backing || {},
+    erosion: opts.erosion || null,
   });
 }
 
@@ -810,9 +831,9 @@ function retractLang(lang) {
 }
 
 const NOTE_TEXT = {
-  zh: { label: '提示（不要求返工）', low_impact: '不影响你要的结果', weak_evidence: '证据不足', already_verified: '它改完已经验证过了', no_new_evidence: '它已经处理过同一个问题，证据没有变化', rework_budget: '这一轮返工次数已到上限', notice_level: '只是提醒' },
-  en: { label: 'Note (no rework requested)', low_impact: 'does not affect what you asked for', weak_evidence: 'not enough evidence', already_verified: 'it already verified its changes', no_new_evidence: 'it already worked on this and nothing changed', rework_budget: 'rework limit for this turn reached', notice_level: 'just a heads-up' },
-  es: { label: 'Aviso (sin rehacer)', low_impact: 'no afecta a lo que pediste', weak_evidence: 'pruebas insuficientes', already_verified: 'ya verificó sus cambios', no_new_evidence: 'ya trabajó en esto y nada cambió', rework_budget: 'límite de repeticiones alcanzado', notice_level: 'solo un aviso' },
+  zh: { label: '提示（不要求返工）', low_impact: '不影响你要的结果', weak_evidence: '证据不足', already_verified: '它改完已经验证过了', no_new_evidence: '它已经处理过同一个问题，证据没有变化', rework_budget: '这一轮返工次数已到上限', notice_level: '只是提醒', erosion_notice: '同一根因附近有重复打补丁迹象，暂不打断当前工作', erosion_high_cost: '涉及较多文件且暂无阻断性失败，暂不强迫大规模重构' },
+  en: { label: 'Note (no rework requested)', low_impact: 'does not affect what you asked for', weak_evidence: 'not enough evidence', already_verified: 'it already verified its changes', no_new_evidence: 'it already worked on this and nothing changed', rework_budget: 'rework limit for this turn reached', notice_level: 'just a heads-up', erosion_notice: 'repeated patch pattern noticed nearby; letting the agent continue', erosion_high_cost: 'spans multiple files with no delivery failure; skipping broad refactor' },
+  es: { label: 'Aviso (sin rehacer)', low_impact: 'no afecta a lo que pediste', weak_evidence: 'pruebas insuficientes', already_verified: 'ya verificó sus cambios', no_new_evidence: 'ya trabajó en esto y nada cambió', rework_budget: 'límite de repeticiones alcanzado', notice_level: 'solo un aviso', erosion_notice: 'patrón repetido de parches detectado; se deja continuar al agente', erosion_high_cost: 'afecta varios archivos sin fallo de entrega; se omite refactorización amplia' },
 };
 
 /** A finding FuckPilot will not make the agent act on: told to the user, with the reason it stays a note. */

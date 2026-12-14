@@ -22,6 +22,8 @@ export function fpPaths() {
     data,
     records: path.join(data, 'roasts.jsonl'),
     state: path.join(data, 'state.json'),
+    erosion: path.join(data, 'erosion.json'),
+    erosionLock: path.join(data, 'erosion.lock'),
     // exactly what the last judge call sent to DeepSeek, for `fuckpilot sent` and the dashboard
     lastSent: path.join(data, 'last-sent.txt'),
     lock: path.join(data, 'state.lock'),

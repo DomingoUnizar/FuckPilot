@@ -10,33 +10,32 @@ import { FEEDBACK_MAX_AGE_MS } from './adapter-protocol.mjs';
 const LOCK_STALE_MS = 20000;
 const LOCK_DEAD_PID_MIN_AGE_MS = 100;
 
-export function withLock(fn) {
-  const p = fpPaths();
-  ensureDir(p.data);
+export function withLock(fn, lockFile = fpPaths().lock) {
+  ensureDir(path.dirname(lockFile));
   const deadline = Date.now() + 8000;
   let fd = null;
   while (fd === null) {
     try {
-      fd = fs.openSync(p.lock, 'wx');
+      fd = fs.openSync(lockFile, 'wx');
       fs.writeSync(fd, String(process.pid));
     } catch (err) {
       if (err.code !== 'EEXIST') throw err;
       try {
-        const st = fs.statSync(p.lock);
+        const st = fs.statSync(lockFile);
         const age = Date.now() - st.mtimeMs;
         if (age >= LOCK_STALE_MS) {
-          fs.unlinkSync(p.lock);
+          fs.unlinkSync(lockFile);
         } else if (age >= LOCK_DEAD_PID_MIN_AGE_MS) {
-          const pid = Number.parseInt(fs.readFileSync(p.lock, 'utf8').trim(), 10);
+          const pid = Number.parseInt(fs.readFileSync(lockFile, 'utf8').trim(), 10);
           if (Number.isInteger(pid) && pid > 0 && pid !== process.pid && !isPidAlive(pid)) {
-            const st2 = fs.statSync(p.lock);
+            const st2 = fs.statSync(lockFile);
             if (st2.ino === st.ino && st2.mtimeMs === st.mtimeMs) {
-              fs.unlinkSync(p.lock);
+              fs.unlinkSync(lockFile);
             }
           }
         }
       } catch {}
-      if (Date.now() > deadline) throw new Error('state lock timeout');
+      if (Date.now() > deadline) throw new Error(`${path.basename(lockFile)} timeout`);
       sleepSync(20);
     }
   }
@@ -44,7 +43,7 @@ export function withLock(fn) {
     return fn();
   } finally {
     try { fs.closeSync(fd); } catch {}
-    try { fs.unlinkSync(p.lock); } catch {}
+    try { fs.unlinkSync(lockFile); } catch {}
   }
 }
 

@@ -19,6 +19,9 @@ import { sha1, newId, oneLine, appendLog, localDate } from './util.mjs';
 import { fpPaths } from './paths.mjs';
 import { projectTurnAnger, angerToFireLevel } from './anger.mjs';
 import { gateTurn, factsSummary } from './facts.mjs';
+import {
+  observeTurnErosion, renderErosionFacts, commitErosionOutcome, markErosionRetracted, erosionNoticeMessage, compactErosionSummary,
+} from './erosion.mjs';
 import { FEEDBACK_MAX_AGE_MS } from './adapter-protocol.mjs';
 import { loadVoiceProfile, effectivePatienceForAgent, observeUserBehavior, formatTurnVoiceContext } from './voice.mjs';
 
@@ -187,6 +190,9 @@ export async function handleTurn(evt, { fetchImpl, timeoutMs, queueMode = 'ignor
   });
   if (gated) {
     markRetracted(gated.retracted, gated.retractReason);
+    if (gated.reason === 'fuckpilot_churn' && (gated.retracted?.length || facts.fpInducedChurn?.length)) {
+      markErosionRetracted({ cwd: evt.cwd, adapter, files: facts.fpInducedChurn.map((r) => r.file) });
+    }
     delete gated.retractReason;
     return gated;
   }
@@ -194,6 +200,17 @@ export async function handleTurn(evt, { fetchImpl, timeoutMs, queueMode = 'ignor
   if (!providerCandidates.length) return { action: 'pass', reason: 'no_key' };
   const apiKey = providerCandidates[0].apiKey;
   if (!ev.finalMessage && ev.actions.length === 0) return { action: 'pass', reason: 'empty_turn' };
+  const literals = providerCandidates.map((candidate) => candidate.apiKey).filter(Boolean);
+  let erosion = null;
+  const attachErosion = () => {
+    if (erosion || !evt.cwd || /-web$/.test(adapter)) return erosion;
+    erosion = observeTurnErosion({ ev, facts: ev.facts, evt, literals });
+    if (erosion) {
+      Object.defineProperty(ev.facts, 'erosion', { enumerable: false, configurable: true, value: erosion });
+      if (erosion.finding) ev.facts.findings.push(erosion.finding);
+    }
+    return erosion;
+  };
   if (config.voiceEvolution === true && ev.request && !evt.continuation) {
     const promptHash = sha1(ev.request.trim());
     const obsCtx = updateState((state) => {
@@ -222,6 +239,17 @@ export async function handleTurn(evt, { fetchImpl, timeoutMs, queueMode = 'ignor
   const continuation = !!evt.continuation;
   if (!forced && !continuation && config.judgeMode === 'suspicious' && ev.signals.length === 0 && evt.trigger !== 'loop') {
     touchSession(sessionKey, evt, { model, agentName });
+    attachErosion();
+    if (erosion?.localNotice) {
+      commitErosionOutcome({
+        workspaceKey: erosion.workspaceKey, adapter, issueId: erosion.issueId,
+        intervenedLevel: 'notice', evidenceHash: erosion.evidenceHash, humanAnchor: facts.humanAnchor,
+      });
+      return {
+        action: 'pass', reason: 'no_signals', notify: true,
+        guidance: erosionNoticeMessage(erosion.localNotice, lang0()), erosion: compactErosionSummary(erosion),
+      };
+    }
     return { action: 'pass', reason: 'no_signals' };
   }
   if (
@@ -243,6 +271,17 @@ export async function handleTurn(evt, { fetchImpl, timeoutMs, queueMode = 'ignor
       const s = (state.sessions[sessionKey] ||= {});
       Object.assign(s, sessionMeta(evt, { model, agentName }));
     });
+    attachErosion();
+    if (erosion?.localNotice) {
+      commitErosionOutcome({
+        workspaceKey: erosion.workspaceKey, adapter, issueId: erosion.issueId,
+        intervenedLevel: 'notice', evidenceHash: erosion.evidenceHash, humanAnchor: facts.humanAnchor,
+      });
+      return {
+        action: 'pass', reason: 'smart_clean_pass', notify: true,
+        guidance: erosionNoticeMessage(erosion.localNotice, lang0()), erosion: compactErosionSummary(erosion),
+      };
+    }
     return { action: 'pass', reason: 'smart_clean_pass' };
   }
 
@@ -272,8 +311,8 @@ export async function handleTurn(evt, { fetchImpl, timeoutMs, queueMode = 'ignor
   if (gate.blocked) return blockedResult({ blocker: gate.blocked, repeat: true }, locale);
   if (!gate.ok) return { action: 'pass', reason: gate.reason };
 
+  attachErosion();
   const budget = modelBudget(config, { reserved: true });
-  const literals = providerCandidates.map((candidate) => candidate.apiKey).filter(Boolean);
   const chain = gate.chain;
   const voiceProfile = loadVoiceProfile();
   const patience = effectivePatienceForAgent(voiceProfile, agentName);
@@ -317,6 +356,7 @@ export async function handleTurn(evt, { fetchImpl, timeoutMs, queueMode = 'ignor
     platform: evt.platform || '',
     privacy: { mode: config.privacy, literals },
     supervisionFacts: renderSupervisionFacts(facts, ledgerView(readState().sessions[sessionKey])),
+    erosionFacts: renderErosionFacts(erosion, { mode: config.privacy }),
   });
 
   let verdict;
@@ -407,6 +447,7 @@ export async function handleTurn(evt, { fetchImpl, timeoutMs, queueMode = 'ignor
     ...(policy.policy ? { policy: policy.policy, policyCrimes: verdict.policyCrimes || [] } : {}),
     ...(policy.fingerprint ? { fingerprint: policy.fingerprint, reworkEvidence: policy.evidence } : {}),
     ...(policy.note ? { note: policy.note.text } : {}),
+    ...(erosion?.active ? { erosion: compactErosionSummary(erosion) } : {}),
     judgeCalls: verdict.calls || 1,
     pricingSource: verdict.pricingSource || 'unpriced',
     costEstimated: verdict.costEstimated === true,
@@ -462,6 +503,25 @@ export async function handleTurn(evt, { fetchImpl, timeoutMs, queueMode = 'ignor
   record.anger = settled.anger;
   appendRecord(record);
   markRetracted(settled.retracted, policy.policy || 'judge_retract');
+  if (erosion?.issueId) {
+    const erosionIntervened = (roastIt && record.crimes.includes('erosion'))
+      ? record.level
+      : (policy.note && (verdict.policyCrimes?.includes('erosion') || policy.policy === 'erosion_high_cost' || policy.policy === 'notice_level'))
+        ? 'notice'
+        : 'none';
+    const sessionDirectives = settled.retracted.length ? (readState().sessions[sessionKey]?.supervision?.directives || []) : [];
+    commitErosionOutcome({
+      workspaceKey: erosion.workspaceKey,
+      adapter,
+      issueId: erosion.issueId,
+      intervenedLevel: erosionIntervened,
+      evidenceHash: erosion.evidenceHash,
+      humanAnchor: facts.humanAnchor,
+      judgeResolution: verdict.erosionResolution,
+      retracted: policy.policy === 'fuckpilot_induced' || settled.retracted.some((id) => sessionDirectives.some((d) => d.id === id && d.crimes?.includes('erosion'))),
+      files: erosion.touchedFiles || [],
+    });
+  }
 
   if (!roastIt) {
     const reason = policy.policy ? `policy_${policy.policy}` : verdict.verdict === 'roast' ? 'below_min_severity' : 'judge_pass';

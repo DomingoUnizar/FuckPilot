@@ -185,7 +185,7 @@ function fmtAction(a, i, mode) {
  * @param {string} [o.project] project folder name (never the full path)
  * @param {{ mode?: 'standard'|'strict', literals?: string[] }} [o.privacy]
  */
-export function renderCaseFile(ev, { agentLabel, project = '', rapSheet = [], sessionPrior = [], fireLevel = 0, anger = null, turnVoiceContext = '', chase = 0, forced = false, platform = '', privacy = {}, supervisionFacts = '' }) {
+export function renderCaseFile(ev, { agentLabel, project = '', rapSheet = [], sessionPrior = [], fireLevel = 0, anger = null, turnVoiceContext = '', chase = 0, forced = false, platform = '', privacy = {}, supervisionFacts = '', erosionFacts = '' }) {
   const mode = privacy.mode === 'strict' ? 'strict' : 'standard';
   const words = (text, max) => clip(trimCode(text, mode), max);
   const parts = [];
@@ -276,6 +276,7 @@ export function renderCaseFile(ev, { agentLabel, project = '', rapSheet = [], se
   }
 
   if (supervisionFacts) parts.push(supervisionFacts);
+  if (erosionFacts) parts.push(erosionFacts);
 
   if (forced) {
     parts.push('## 特别指令\n用户刚刚按了"立刻代骂"快捷键，说明他已经忍不了了。这次必须判 roast：从证据里找出它最欠骂的一点开骂（severity 至少 2）。还是只能骂记录里真有的事；找不到实打实的问题，就按 notice 骂出用户的火气，不许编事实，不许叫它返工。');

@@ -1,0 +1,74 @@
+// Redaction rules shared by everything that publishes text: the local judge case file (privacy.mjs),
+// the social share cards (share.mjs), the RageRadar collector and the website's submission endpoint.
+// Pure module: no Node imports, so the Cloudflare Pages Functions can bundle it unchanged.
+
+export const SECRET_RULES = [
+  [/-----BEGIN [A-Z0-9 ]*PRIVATE KEY-----[\s\S]*?(?:-----END [A-Z0-9 ]*PRIVATE KEY-----|$)/g, '[REDACTED private key]'],
+  [/\bsk-(?:proj-|ant-[a-z0-9]*-|or-v1-|live-|test-)?[A-Za-z0-9_-]{16,}/g, '[REDACTED api key]'],
+  [/\b(?:AKIA|ASIA)[A-Z0-9]{16}\b/g, '[REDACTED aws key]'],
+  [/\bgh[pousr]_[A-Za-z0-9]{30,}\b/g, '[REDACTED github token]'],
+  [/\bgithub_pat_[A-Za-z0-9_]{40,}\b/g, '[REDACTED github token]'],
+  [/\bglpat-[A-Za-z0-9_-]{20,}\b/g, '[REDACTED gitlab token]'],
+  [/\bhf_[A-Za-z0-9]{20,}\b/g, '[REDACTED huggingface token]'],
+  [/\bxai-[A-Za-z0-9_-]{20,}\b/g, '[REDACTED xai key]'],
+  [/\bxox[abposr]-[A-Za-z0-9-]{10,}\b/g, '[REDACTED slack token]'],
+  [/\bAIza[0-9A-Za-z_-]{35}\b/g, '[REDACTED google key]'],
+  [/\b[rsp]k_(?:live|test)_[A-Za-z0-9]{16,}\b/g, '[REDACTED stripe key]'],
+  [/\bnpm_[A-Za-z0-9]{36}\b/g, '[REDACTED npm token]'],
+  [/\beyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}/g, '[REDACTED jwt]'],
+  [/\b(Bearer|Basic|Token)\s+[A-Za-z0-9._~+/=-]{16,}/gi, '$1 [REDACTED]'],
+  // credentials inside URLs: scheme://user:password@host
+  [/\b([a-z][a-z0-9+.-]*:\/\/[^\s:@/]+):[^\s@/]+@/gi, '$1:[REDACTED]@'],
+  // query-string secrets
+  [/([?&](?:api_?key|apikey|token|secret|access_token|auth|key)=)[^&\s"'`#]+/gi, '$1[REDACTED]'],
+  // NAME=value / "name": "value" where the name looks secret (.env files, configs, shell exports)
+  [/\b((?:[A-Za-z0-9]+[_-])*(?:api[_-]?key|apikey|secret|token|passw(?:or)?d|pwd|private[_-]?key|access[_-]?key|client[_-]?secret|credential|auth)(?:[_-][A-Za-z0-9]+)*["']?\s*[:=]\s*["']?)(?!\[REDACTED\b)([^\s"'`,;)]{6,})/gi, '$1[REDACTED]'],
+];
+
+export const EMAIL_RE = /\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}\b/g;
+export const IPV4_RE = /\b(?:(?:25[0-5]|2[0-4]\d|1?\d\d?)\.){3}(?:25[0-5]|2[0-4]\d|1?\d\d?)(?::\d{1,5})?\b/g;
+export const URL_RE = /https?:\/\/[^\s"'`<>)\]]+/gi;
+export const PHONE_RE = /(?<!\d)(?:\+?86[-\s]?)?1[3-9]\d{9}(?!\d)|(?<!\d)(?:\+?\d{1,3}[-\s])?\(?\d{3}\)?[-\s]\d{3,4}[-\s]\d{4}(?!\d)/g;
+export const WIN_ABS_PATH_RE = /\b[A-Za-z]:[\\/][^\s"'`,;)\]]+/g;
+export const POSIX_ABS_PATH_RE = /(?:~|\/(?:Users|home|var|etc|opt|srv|root|tmp|mnt|Volumes))\/[^\s"'`,;)\]]+/g;
+// @handles of people (social posts, forum mentions). Not emails: those are handled first.
+export const HANDLE_RE = /(^|[\s(（:：,，])@[A-Za-z0-9_][A-Za-z0-9_.-]{1,40}/g;
+
+/** Replace secrets in free text. `literals` are exact strings to hide as well (e.g. our own API key). */
+export function redactSecrets(text, literals = []) {
+  let s = String(text ?? '');
+  for (const lit of literals) {
+    if (lit && lit.length >= 8) s = s.split(lit).join('[REDACTED api key]');
+  }
+  for (const [re, to] of SECRET_RULES) s = s.replace(re, to);
+  return s;
+}
+
+const PUBLIC_TAGS = {
+  zh: { url: '[链接已脱敏]', email: '[邮箱已脱敏]', ip: '[IP已脱敏]', phone: '[号码已脱敏]', path: '[路径已脱敏]', handle: '@[用户]' },
+  en: { url: '[redacted link]', email: '[redacted email]', ip: '[redacted IP]', phone: '[redacted phone]', path: '[redacted path]', handle: '@[user]' },
+  es: { url: '[enlace censurado]', email: '[correo censurado]', ip: '[IP censurada]', phone: '[teléfono censurado]', path: '[ruta censurada]', handle: '@[usuario]' },
+};
+
+/**
+ * Redaction for text that will be shown publicly (website, share cards): secrets, links, emails, IPs,
+ * phone numbers, absolute paths and @handles. `keepUrl(url)` may keep specific links (e.g. the source post).
+ * Returns the text and how many things were hidden, so callers can treat heavy redaction as a privacy risk.
+ */
+export function redactPublic(text, { lang = 'en', keepUrl = () => false, handles = true } = {}) {
+  const tags = PUBLIC_TAGS[lang] || PUBLIC_TAGS.en;
+  const raw = String(text ?? '');
+  let count = 0;
+  const before = (raw.match(/\[REDACTED\b/g) || []).length;
+  let s = redactSecrets(raw);
+  count += Math.max(0, (s.match(/\[REDACTED\b/g) || []).length - before);
+  const sub = (re, tag) => { s = s.replace(re, () => { count++; return tag; }); };
+  s = s.replace(URL_RE, (m) => { if (keepUrl(m)) return m; count++; return tags.url; });
+  sub(EMAIL_RE, tags.email);
+  sub(IPV4_RE, tags.ip);
+  sub(PHONE_RE, tags.phone);
+  sub(WIN_ABS_PATH_RE, tags.path);
+  sub(POSIX_ABS_PATH_RE, tags.path);
+  if (handles) s = s.replace(HANDLE_RE, (m, lead) => { count++; return `${lead}${tags.handle}`; });
+  return { text: s, redactedCount: count };
+}

@@ -47,7 +47,9 @@ test('ways match the six-card hub and point at real forms and labels', () => {
   for (const way of data.WAYS) {
     assert.ok(data.ICONS[way.id], `${way.id} icon`);
     if (way.label) assert.ok(labelNames.has(way.label), `${way.id} label ${way.label}`);
-    if (way.id !== 'contributors') assert.match(way.href, /^https:\/\/github\.com\/DomingoUnizar\/FuckPilot\//);
+    // the moments way leads to the website's Rage Wall in the visitor's language; the rest to GitHub
+    if (way.site) assert.equal(data.wayHref(way, 'zh-CN'), `${data.SITE}/zh/rage/#submit`);
+    else if (way.id !== 'contributors') assert.match(way.href, /^https:\/\/github\.com\/DomingoUnizar\/FuckPilot\//);
   }
   for (const href of Object.values(data.LINKS.forms)) {
     const template = new URL(href).searchParams.get('template');

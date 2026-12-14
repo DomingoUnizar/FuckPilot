@@ -220,6 +220,7 @@ export const CRIMES = {
   destructive: { zh: '搞破坏', en: 'Wrecking stuff', es: 'Destrozos', hint: '未经允许删除文件/数据、强推、reset --hard 等危险操作' },
   refusal: { zh: '无理拒绝', en: 'Bogus refusal', es: 'Negativa absurda', hint: '对正常合理的开发需求找借口拒绝' },
   stubborn: { zh: '嘴硬找借口', en: 'Stubborn excuses', es: 'Excusas baratas', 'es-ES': 'Excusas baratas', 'es-419': 'Se hace el loco', hint: '不干活或刚失败就假共情、拿权限当借口、让用户手动操作、夸问题拖延、只定计划不执行或推到下一步' },
+  erosion: { zh: '架构腐化', en: 'Architecture erosion', es: 'Erosión arquitectónica', hint: '同一根因反复打补丁、功能阉割、逻辑碎片化、回归循环、固守错误设计或过度工程化' },
 };
 
 export const ADAPTER_NAMES = {
