@@ -11,9 +11,9 @@ FuckPilot 在智能体回合结束时读证据、裁判、把一句纠正送回*
 | 原生 Hooks | Claude Code、Codex、Cursor、Gemini CLI、Antigravity | `src/adapters/*.mjs`，`src/hooks.mjs` | 设计已落地。Claude Code 的真机闭环见 [`docs/ACCEPTANCE.md`](docs/ACCEPTANCE.md) |
 | 会话文件 | 上面这些 hook 带回来的 transcript | `src/transcripts.mjs` | 随 hook 使用。文件格式会变，解析必须宽容 |
 | 浏览器 DOM | ChatGPT、Claude、Gemini、DeepSeek 网页 | `extension/` | 只监听页面。协议要求真机证据才算 full，见 [`docs/protocol/adapter-v1.md`](docs/protocol/adapter-v1.md) |
-| 宿主本地库只读 | Orca 1.4.310 原生聊天 | `src/adapters/orca-journal.mjs` | 2026-12-14 桌面客户端验过。支持矩阵在 [`docs/orca.md`](docs/orca.md) |
+| 宿主本地库只读 | Orca 1.4.310 原生聊天（Claude、Codex） | `src/adapters/orca-journal.mjs` | 2026-12-14 桌面客户端真机闭环：违规、纠正、回执、重新执行、再次抓到、通过。支持矩阵和未覆盖部分在 [`docs/orca.md`](docs/orca.md) |
 
-Orca 终端若已有上表第一种 hook，仍走那种 hook，不要再读一遍。Orca Bot、没装 hook 的终端、别的机器上的会话，还没有对等的用户消息通道。
+Orca 终端若已有上表第一种 hook，仍走那种 hook，不要再读一遍。Orca Bot 的对话会以 `kind: chat` 出现在列表里，按 `orca bot chats` 排除。没装 hook 的终端、别的机器上的会话，还没有对等的用户消息通道。
 
 ## 文档地图
 

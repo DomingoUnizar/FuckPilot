@@ -3,12 +3,11 @@
 import { randomUUID } from 'node:crypto';
 import { HOOK_ADAPTERS } from './adapters/index.mjs';
 import {
-  ORCA_VIA, canonicalSessionId, classifySession, deliveryTokenLanded, detect, discoveryState,
+  ORCA_VIA, botChatIds, canonicalSessionId, classifySession, deliveryTokenLanded, detect, discoveryState,
   install, itemsFromRead, messageWithDeliveryToken, orcaAgentName, readStateOf, runOrca,
   sendChat, sessionsFromList, turnFingerprint, turnReady,
 } from './adapters/orca.mjs';
 import { evidenceItems, readJournal as readOrcaJournal } from './adapters/orca-journal.mjs';
-import { verifyClaimedTests, workspaceEvidence } from './adapters/orca-workspace.mjs';
 import { loadConfig } from './config.mjs';
 import { changeDelivery } from './delivery.mjs';
 import { sessionKeyOf, takeQueued } from './engine.mjs';
@@ -97,12 +96,13 @@ export function createOrcaWatcher({
   log = null,
   deliverTerminal = null,
   readJournal = readOrcaJournal,
-  inspectWorkspace = workspaceEvidence,
-  verifyTests = verifyClaimedTests,
 } = {}) {
   let timer = null;
   let running = false;
   let toolDetails = null;
+  // Session ids present on this watcher's first successful list. Only those can be old
+  // history; a chat that appears later started while FuckPilot was watching.
+  let initial = null;
   const judge = handleTurn || (async (evt) => {
     const { handleTurn: turn } = await import('./engine.mjs');
     return turn(evt);
@@ -212,14 +212,17 @@ export function createOrcaWatcher({
       return;
     }
     const seen = readState().sessions[key];
-    if (!judgeExisting && !seen?.orcaWatching && !seen?.orcaFingerprint) {
+    const history = initial?.has(row.sessionId) !== false;
+    if (!judgeExisting && history && !seen?.orcaWatching && !seen?.orcaFingerprint) {
       remember(row, { orcaFingerprint: fingerprint, orcaBaselined: true });
       return;
     }
     if (seen?.orcaFingerprint === fingerprint) return;
-    let local = [];
-    try { local = [...await inspectWorkspace(row.cwd), ...await verifyTests(row.cwd, base)]; } catch { local = []; }
-    const items = [...base, ...local];
+    // Only what the agent's own session recorded is evidence. Commands FuckPilot ran
+    // itself would be counted as the agent's test runs and change the verdict.
+    const items = base;
+    // The turn was driven by a roast only when the latest message into it is ours.
+    const lastIn = items.findLast((item) => item.kind === 'user');
     const result = await judge({
       adapter: 'orca',
       sessionId: row.sessionId,
@@ -231,7 +234,7 @@ export function createOrcaWatcher({
       items,
       trigger: 'stop',
       turnId: fingerprint,
-      continuation: items.some((item) => item.kind === 'user' && item.fromFuckPilot),
+      continuation: !!lastIn?.fromFuckPilot,
     });
     remember(row, { orcaFingerprint: fingerprint, orcaBaselined: false });
     summary.judged += 1;
@@ -253,13 +256,16 @@ export function createOrcaWatcher({
       const status = await run(['status', '--json']);
       if (status?.result?.runtime?.reachable !== true) return { skipped: 'runtime_down' };
       const rows = sessionsFromList(await run(['agent', 'list', '--json']));
+      let botChats = null;
+      try { botChats = await botChatIds(run); } catch { botChats = null; }
+      if (!initial) initial = new Set(rows.map((row) => row.sessionId).filter(Boolean));
       const summary = { seen: rows.length, supervised: 0, deferred: 0, listen: 0, skipped: 0, unsupported: 0, judged: 0, sent: 0 };
       for (const row of rows) {
         if (allowSession && !allowSession(row)) {
           summary.skipped += 1;
           continue;
         }
-        let plan = classifySession(row, hookInstalled);
+        let plan = classifySession(row, hookInstalled, { botChats });
         if (plan.action === 'listen' && deliverTerminal) plan = { ...plan, action: 'supervise', delivery: 'terminal' };
         if (plan.action === 'supervise') summary.supervised += 1;
         else if (plan.action === 'defer') summary.deferred += 1;

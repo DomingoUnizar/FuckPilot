@@ -166,7 +166,7 @@ A GitHub SSH public-key failure establishes which authentication method failed. 
 | Cursor | `stop`, `afterShellExecution`, `beforeSubmitPrompt` hooks in `~/.cursor/hooks.json` | `stop` hook returns `followup_message` so Cursor keeps working |
 | Gemini CLI | `AfterAgent`, `AfterTool`, `BeforeAgent` hooks in `~/.gemini/settings.json` | `AfterAgent` hook answers `decision: block` with the roast as `reason` |
 | Antigravity (app, CLI) | Named `Stop` hook in `~/.gemini/config/hooks.json` | `decision: continue` puts the roast into the conversation |
-| Orca native chat | Public `orca agent list` / `orca agent read`, one `orca_session_id` per session | `orca agent send` delivers the roast as a user message to that session. Terminal agents that already have a FuckPilot hook stay on that hook. Unhooked terminals and Orca Bot have no user-role channel in this release |
+| Orca native chat | Public `orca agent list` / `orca agent read`, plus a read-only view of Orca's own chat journal for tool commands and output, one `orca_session_id` per session | `orca agent send` delivers the roast as a user message to that session. Terminal agents that already have a FuckPilot hook stay on that hook. Unhooked terminals and Orca Bot chats are not supervised in this release |
 | ChatGPT / ChatGPT Work (web) | Browser extension on `chatgpt.com` | Typed into the composer and sent |
 | Claude (web) | Browser extension on `claude.ai` | Typed into the composer and sent |
 | Gemini (web) | Browser extension on `gemini.google.com` | Typed into the composer and sent |

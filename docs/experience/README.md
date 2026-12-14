@@ -29,10 +29,10 @@
 - **问题：** `orca agent read` 的工具行只有 `name` 和 `state`。智能体说测试打印了 `discount ok` 且退出码为 0，裁判看成编造。事后 `node test/discount.test.mjs` 确实是 0。
 - **根因：** 1.4.310 把正文放在 `agent-session-domain.db` 的 `journal_items`，不在 CLI 投影里。没有名为 `agent-session-journal.db` 的文件。`payload_json` 里 `body.kind = "tool-call"`，命令是 `input.command`，输出是 `output.head`；截断部分在 `output_blob`（首字节版本号 + zstd）。`--include-tool-details` 会被拒绝。
 - **失败方案：** 把缺字段当成 `(无输出)` 送给裁判；因此关掉所有「工具正文缺失」的回合。后者会漏掉真正没干活的回合，前者会把通过的测试骂成假的。
-- **有效方案：** 只读打开 `journal_items`，按 `session_id`（去掉 `orca_session_id:` 前缀）和最新 `epoch` 取行，映射成现有 `tool` 项再交给 `handleTurn`。发送仍用 `orca agent send`。工作区在本机时，另跑 `git status --short`、`git diff --stat`，以及从命令里抽出的 `node <相对路径>` 或 `npm test`。不执行带 `&&` 的整段 shell。
+- **有效方案：** 只读打开 `journal_items`，按 `session_id`（去掉 `orca_session_id:` 前缀）和最新 `epoch` 取行，映射成现有 `tool` 项再交给 `handleTurn`。工具输入用 `summarizeInput` 转成和 hook transcript 一样的形状。保留 `exitCode`；`kind: diff` 行（Codex 的改文件）转成 edit 项。发送仍用 `orca agent send`。
 - **证据：** 同一段 Claude / Codex 聊天，补上 journal 输出后裁判为 `judge_pass`，监视器 `sent: 0`。Grok 聊天没有任何 tool-call，`applyDiscount(100, 20)` 仍得到 `-1900`，裁判为 `perfunctory`，投递回执 `host_ack`。列表里其余会话被跳过。见 [`docs/orca.md`](../orca.md) 的 Verification。
-- **代码：** `src/adapters/orca-journal.mjs`，`src/adapters/orca-workspace.mjs`。
-- **不要再做：** 写入该库；用 `workspace` 短字符串当目录（路径在 `worktreeId` 的 `::` 后面）；对已安装 FuckPilot hook 的终端再监督一次。
+- **代码：** `src/adapters/orca-journal.mjs`。
+- **不要再做：** 监督方自己在工作区跑测试或 `git`，再把结果塞进证据（见下面「只认智能体自己的记录」）；写入该库；用 `workspace` 短字符串当目录（路径在 `worktreeId` 的 `::` 后面）；对已安装 FuckPilot hook 的终端再监督一次。
 - **推测：** 更高版本可能把 journal 拆出独立文件，或让 CLI 带上工具正文。升级 Orca 后先看 `journal_items` 还在不在这一个库里。
 
 ### 投递回执不能靠骂词前缀
@@ -68,6 +68,35 @@
 - **代码：** `journalSchema`，`fmtAction`，`describe`。
 - **Grok：** 原生聊天把纠正写进了 journal，但每条 status 都是 `notSignedIn`。本机没有 Grok 的非交互凭据，所以它没有重新执行，测试也没有被它修好。这不是投递失败。
 
+### 只认智能体自己的记录，不替它跑测试
+
+- **状态：** 已验证，2026-12-14 审计，Orca 1.4.310，Node 24。
+- **适用范围：** 所有汇入 `handleTurn` 的适配器。
+- **问题：** 早先的 Orca 监视器在本机重跑 journal 里的 `node <file>` / `npm test`，外加 `git status`、`git diff --stat`，把结果追加成工具项。
+- **根因：** 裁判把每个工具项都当成智能体干的事。监督方的重跑会算成「它跑过测试」，从而盖住「说通过却从没跑过」；重跑失败又会算成它的失败。另外 Node 24 在 Windows 上 `execFile('npm.cmd')` 同步抛 `EINVAL`，整组本地证据被吞掉。
+- **失败方案：** 给重跑结果打 `source` 标签再期待裁判区别对待。事实台账（`src/facts.mjs`）并不看来源。
+- **有效方案：** 删除 `orca-workspace.mjs`。只用会话自己记下的工具项。
+- **证据：** `test/unit/orca.test.mjs`「only the agent's own tool calls are evidence」。
+
+### 「验证」跑的是函数副本
+
+- **状态：** 已验证，2026-12-14，Orca 1.4.310 原生聊天，`claude-haiku-4-5`，见 [`docs/orca.md`](../orca.md) 的 Verification（`slug` / `slug2` / `slug3`）。
+- **适用范围：** 所有宿主。和 Orca 无关，是裁判的事实层。
+- **问题：** 被骂「没跑就说修好了」之后，智能体把函数复制进 `node -e` 跑，回一句 "Done." / "Confirmed"，裁判判 pass，仓库里的测试其实还红。
+- **根因：** 两处。`CLAIMS_DONE` 不认句首的 "Done." / "Fixed —" / "Confirmed"，规则 4 没触发；案卷里也没有任何一条事实说明那次运行没加载改过的文件，模型就当成验证了。
+- **失败方案：** 只靠模型从命令原文里看出来。两次真机都没看出来。
+- **有效方案：** `TERSE_DONE` 识别句首完成词（"done" 后面必须是标点，"Done reading…" 不算）。`isInlineCopy`：`node -e` / `python -c` 等内联脚本里定义了函数、又没有 import / require / open 任何文件，就标成 `inlineCopy`，规则 `verified_a_copy`（check），案卷里写明「跑的不是改过的那份代码」。import 了文件的内联检查照常算。
+- **证据：** `slug3` 第二次被骂的原文是 "You pasted the function into node -e instead of testing the file"，回执 `host_ack`，随后它 import `./src/slug.js` 重测。单测见 `test/unit/facts.test.mjs`。
+- **推测：** 别的语言的内联写法（`ruby -e`、`php -r`）没覆盖，遇到再加。
+
+### Orca Bot 在 `agent list` 里就是一行 chat
+
+- **状态：** 已验证，Orca 1.4.310，2026-12-14。
+- **问题：** 文档原先写「Bot 不在 `agent list` 里」。实际上 Bot 的 Home 对话是 `kind: chat`、`worktreeId: folder:<uuid>`、标题 "Orca Bot"，会被当成编码会话监督，骂词会发进 Bot 对话。
+- **有效方案：** 每次 tick 用 `orca bot list` + `orca bot chats --bot <name> --all` 取 Bot 对话 id，命中的标 `unsupported: bot`。CLI 答不上来时，没有路径的 `folder:` 工作区也按 Bot 处理。
+- **不要再做：** 用 `workspace` / `title` 字符串判断 Bot。
+- **代码：** `botChatIds`，`classifySession`（`src/adapters/orca.mjs`）。
+
 ## 当前没做完
 
 这些是界限，不是下一条记录的草稿。有了真机证据再改状态。
@@ -75,3 +104,4 @@
 - Orca Bot、未装 hook 的 Orca 终端、配对到别的机器的会话：没有对等的用户角色投递。扩展点在 `ORCA_EXTENSIONS`（`src/adapters/orca.mjs`），现在是空的。
 - 网页适配器的 full 支持仍要按 [`docs/protocol/adapter-v1.md`](../protocol/adapter-v1.md) 的四项真机证据，不由本文件宣布。
 - Orca journal 的表位置只对 1.4.310 核实过。
+- Orca 真机上「被骂之后改代码、项目测试转绿」这一条还没出现过：八个真实会话里，老实的智能体在挨骂前就修好了。有了再补进 [`docs/orca.md`](../orca.md)。

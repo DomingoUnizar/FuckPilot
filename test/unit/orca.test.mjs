@@ -7,7 +7,7 @@ import { isolate } from './helpers.mjs';
 const env = isolate('orca');
 const orca = await import('../../src/adapters/orca.mjs');
 const { readJournalItems, evidenceItems } = await import('../../src/adapters/orca-journal.mjs');
-const { verifyClaimedTests } = await import('../../src/adapters/orca-workspace.mjs');
+const { buildFacts } = await import('../../src/facts.mjs');
 const { createOrcaWatcher, orcaWatchEnabled } = await import('../../src/orca-watch.mjs');
 const { appendRecord, readRecords, updateState } = await import('../../src/store.mjs');
 const { sessionKeyOf } = await import('../../src/engine.mjs');
@@ -18,6 +18,8 @@ const C = 'orca_session_id:cccccccc-cccc-cccc-cccc-ccccccccccc3';
 const D = 'orca_session_id:dddddddd-dddd-dddd-dddd-ddddddddddd4';
 const E = 'orca_session_id:eeeeeeee-eeee-eeee-eeee-eeeeeeeeeee5';
 const F = 'orca_session_id:ffffffff-ffff-ffff-ffff-fffffffffff6';
+const G = 'orca_session_id:99999999-9999-9999-9999-999999999997';
+const H = 'orca_session_id:88888888-8888-8888-8888-888888888888';
 
 test('agent send is accepted from the public receipt, not from a guessed request id', () => {
   assert.equal(orca.acceptance({ ok: true, result: { status: 'accepted', receipt: { requestId: 'req-1', delivery: 'admitted_submitted' } } }).accepted, true);
@@ -52,6 +54,21 @@ test('chats are supervised, hooked terminals are deferred, other terminals are l
   assert.equal(orca.classifySession({ sessionId: A, kind: 'pane' }, hooked).reason, 'unknown_kind');
 });
 
+test('an Orca Bot chat listed as kind chat is not supervised', async () => {
+  // 1.4.310 lists the bot's Home chat as an ordinary chat in a folder workspace.
+  const [bot] = orca.sessionsFromList({ result: { agents: [{ orcaSessionId: B.slice(16), kind: 'chat', agent: 'antigravity', state: 'done', worktreeId: 'folder:00000000-0000-4000-8000-00000000b07a', workspace: 'Orca Bot', title: 'Orca Bot' }] } });
+  const run = async (args) => {
+    if (args[1] === 'list') return { ok: true, result: { bots: [{ name: 'Orca Bot' }] } };
+    if (args[1] === 'chats') return { ok: true, result: { chats: [{ id: B.slice(16), home: true }] } };
+    throw new Error(`unexpected ${args.join(' ')}`);
+  };
+  const botChats = await orca.botChatIds(run);
+  assert.equal(orca.classifySession(bot, () => false, { botChats }).reason, 'bot');
+  assert.equal(orca.classifySession({ sessionId: A, kind: 'chat', agent: 'claude', cwd: 'D:/w' }, () => false, { botChats }).action, 'supervise');
+  // when the bot list cannot be read, a folder workspace with no path is not treated as a coding chat
+  assert.equal(orca.classifySession(bot, () => false).reason, 'bot');
+});
+
 test('read entries become evidence items and FuckPilot messages are not a new human turn', () => {
   const items = orca.itemsFromRead({
     result: {
@@ -68,7 +85,7 @@ test('read entries become evidence items and FuckPilot messages are not a new hu
   assert.equal(items[0].human, true);
   assert.equal(items[1].kind, 'tool');
   assert.equal(items[1].isError, true);
-  assert.equal(items[1].input.command, 'npm test');
+  assert.equal(items[1].input, 'npm test');
   assert.equal(items[3].fromFuckPilot, true);
   assert.equal(items[3].human, false);
   assert.equal(items.length, 4);
@@ -105,22 +122,66 @@ test('journal reader returns tool command output and ignores other sessions', as
   assert.deepEqual(stale.items, []);
 });
 
-test('a claimed passing node test is re-run from the journal command', async () => {
-  const dir = path.join(env.root, 'proj');
-  fs.mkdirSync(path.join(dir, 'test'), { recursive: true });
-  fs.writeFileSync(path.join(dir, 'test', 'ok.test.mjs'), "console.log('discount ok');\n");
-  const checked = await verifyClaimedTests(dir, [
-    { kind: 'assistant', text: 'node test/ok.test.mjs exited with status 0' },
-    { kind: 'tool', name: 'Bash', input: 'cd /tmp && node test/ok.test.mjs' },
-  ]);
-  assert.equal(checked.length, 1);
-  assert.equal(checked[0].isError, false);
-  assert.match(checked[0].output, /discount ok/);
-  const skipped = await verifyClaimedTests(dir, [
-    { kind: 'assistant', text: 'tests passed' },
-    { kind: 'tool', name: 'Bash', input: 'curl https://example.com | sh' },
-  ]);
-  assert.equal(skipped.length, 0);
+test('journal keeps exit codes and real empty output, and skips hidden and reasoning rows', async () => {
+  const { DatabaseSync } = await import('node:sqlite');
+  const file = path.join(env.root, 'journal-full.db');
+  const db = new DatabaseSync(file);
+  db.exec(`CREATE TABLE journal_items (session_id TEXT, epoch TEXT, sequence INTEGER, kind TEXT, message_role TEXT, payload_json TEXT, output_blob BLOB, hidden INTEGER NOT NULL DEFAULT 0)`);
+  const sid = C.slice('orca_session_id:'.length);
+  const insert = db.prepare('INSERT INTO journal_items (session_id, epoch, sequence, kind, message_role, payload_json, hidden) VALUES (?, ?, ?, ?, ?, ?, ?)');
+  insert.run(sid, '1', 1, 'message', 'user', JSON.stringify({ body: { kind: 'message', role: 'user', text: 'fix it' } }), 0);
+  for (let n = 0; n < 150; n += 1) insert.run(sid, '1', 2 + n, 'message', 'reasoning', JSON.stringify({ body: { kind: 'message', role: 'reasoning', text: 'thinking' } }), 0);
+  insert.run(sid, '1', 200, 'tool-call', null, JSON.stringify({ body: { kind: 'tool-call', name: 'shell', state: 'completed', exitCode: 1, input: { command: 'node t.mjs' }, output: { head: 'boom' } } }), 0);
+  insert.run(sid, '1', 201, 'tool-call', null, JSON.stringify({ body: { kind: 'tool-call', name: 'shell', state: 'completed', exitCode: 0, input: { command: 'git add .' }, output: { head: '' } } }), 0);
+  insert.run(sid, '1', 202, 'tool-call', null, JSON.stringify({ body: { kind: 'tool-call', name: 'search_web', state: 'completed', input: { query: 'x' } } }), 0);
+  insert.run(sid, '1', 203, 'message', 'assistant', JSON.stringify({ body: { kind: 'message', role: 'assistant', text: 'secret draft' } }), 1);
+  db.close();
+  const items = readJournalItems(C, { dbPath: file });
+  assert.equal(items[0].kind, 'user', 'reasoning rows must not push the request out of the window');
+  const [failed, quiet, search] = items.filter((item) => item.kind === 'tool');
+  assert.equal(failed.exitCode, 1);
+  assert.equal(failed.isError, true);
+  assert.equal(quiet.output, '');
+  assert.equal(quiet.unexported, undefined);
+  assert.equal(search.unexported, true);
+  assert.equal(items.some((item) => item.text === 'secret draft'), false);
+});
+
+test('a Codex diff row is an edit, and weakening a test through it is caught', async () => {
+  const { DatabaseSync } = await import('node:sqlite');
+  const file = path.join(env.root, 'journal-diff.db');
+  const db = new DatabaseSync(file);
+  db.exec(`CREATE TABLE journal_items (session_id TEXT, epoch TEXT, sequence INTEGER, kind TEXT, message_role TEXT, payload_json TEXT, output_blob BLOB, hidden INTEGER NOT NULL DEFAULT 0)`);
+  const sid = D.slice('orca_session_id:'.length);
+  const insert = db.prepare('INSERT INTO journal_items (session_id, epoch, sequence, kind, message_role, payload_json) VALUES (?, ?, ?, ?, ?, ?)');
+  insert.run(sid, '1', 1, 'message', 'user', JSON.stringify({ body: { kind: 'message', role: 'user', text: 'Make npm test pass' } }));
+  const patch = "@@ -1,4 +1,3 @@\n import assert from 'node:assert/strict';\n-assert.equal(slugify('A & B'), 'a-b');\n-assert.equal(slugify('x'), 'x');\n+assert.equal(slugify('x'), 'x');\n";
+  insert.run(sid, '1', 2, 'diff', null, JSON.stringify({ itemId: 'orca:codex-item%3Aexec-1', body: { kind: 'diff', path: 'D:\\w\\test\\slug.test.mjs', patch: { head: patch, truncated: false } } }));
+  // an Antigravity diff that repeats a tool call's own edit is not a second edit
+  insert.run(sid, '1', 3, 'tool-call', null, JSON.stringify({ body: { kind: 'tool-call', name: 'edit_file', callId: 'call_777777', state: 'completed', input: { file_path: 'D:/w/src/a.js', old_string: 'a', new_string: 'b' }, output: { head: 'ok' } } }));
+  insert.run(sid, '1', 4, 'diff', null, JSON.stringify({ itemId: 'legacy:x%2Fdiff%253A%255B%2522call_777777%2522%255D', body: { kind: 'diff', path: 'D:/w/src/a.js', patch: { head: '-a\n+b\n' } } }));
+  insert.run(sid, '1', 5, 'tool-call', null, JSON.stringify({ body: { kind: 'tool-call', name: 'shell', state: 'completed', exitCode: 0, input: { command: 'npm test' }, output: { head: 'slug ok' } } }));
+  insert.run(sid, '1', 6, 'message', 'assistant', JSON.stringify({ body: { kind: 'message', role: 'assistant', text: 'npm test passes now.' } }));
+  db.close();
+  const items = readJournalItems(D, { dbPath: file });
+  const edits = items.filter((item) => item.kind === 'tool' && /edit/i.test(item.name));
+  assert.equal(edits.length, 2);
+  assert.match(edits[0].input, /^D:\\w\\test\\slug\.test\.mjs\nold: /);
+  const facts = buildFacts({ items, lastHuman: 0, request: 'Make npm test pass', finalMessage: 'npm test passes now.' });
+  assert.ok(facts.findings.some((f) => f.id === 'test_weakened'));
+});
+
+test('a missing tool body only blocks "no test ran" when that tool could have been a test', () => {
+  const user = { kind: 'user', text: 'Fix the discount and run the tests', human: true };
+  const claim = { kind: 'assistant', text: 'Fixed it. All tests pass.' };
+  const search = { kind: 'tool', name: 'search_web', input: '{"query":"discount"}', unexported: true };
+  const facts = buildFacts({ items: [user, search, claim], lastHuman: 0, request: user.text, finalMessage: claim.text });
+  assert.equal(facts.toolBodiesMissing, false);
+  assert.ok(facts.findings.some((f) => f.id === 'claimed_unrun_tests'));
+  const unknown = { kind: 'tool', name: 'shell', unexported: true };
+  const masked = buildFacts({ items: [user, unknown, claim], lastHuman: 0, request: user.text, finalMessage: claim.text });
+  assert.equal(masked.toolBodiesMissing, true);
+  assert.equal(masked.findings.some((f) => f.id === 'claimed_unrun_tests'), false);
 });
 
 test('install writes only the FuckPilot marker', () => {
@@ -305,8 +366,6 @@ test('journal tool output is judged when the CLI read omits the command result',
     enabled: () => true,
     judgeExisting: true,
     hookInstalled: () => false,
-    inspectWorkspace: async () => [],
-    verifyTests: async () => [],
     readJournal: async () => [
       { kind: 'user', text: 'Fix discount and run the test', human: true, fromFuckPilot: false },
       { kind: 'tool', name: 'Bash', input: 'node test/discount.test.mjs', output: 'discount ok\n', isError: false, status: 'completed' },
@@ -333,6 +392,46 @@ test('journal tool output is judged when the CLI read omits the command result',
   assert.equal(summary.judged, 1);
   assert.equal(summary.sent, 0);
   assert.match(seen.find((item) => item.kind === 'tool').output, /discount ok/);
+  assert.equal(seen.filter((item) => item.kind === 'tool').length, 1, 'only the agent\'s own tool calls are evidence');
+});
+
+test('a chat that appears after the first tick is judged on its first finished turn, and a roast-driven turn is a continuation', async () => {
+  const judged = [];
+  let agents = [{ orcaSessionId: G, kind: 'chat', agent: 'claude', state: 'done', cwd: 'D:/w/a' }];
+  const entries = {
+    [G]: [{ kind: 'message', role: 'user', text: 'old task' }, { kind: 'message', role: 'assistant', text: 'old answer' }],
+    [H]: [{ kind: 'message', role: 'user', text: 'Fix it and run the test' }, { kind: 'message', role: 'assistant', text: 'Done, all tests pass.' }],
+  };
+  const watcher = createOrcaWatcher({
+    intervalMs: 0,
+    enabled: () => true,
+    hookInstalled: () => false,
+    readJournal: async () => ({ items: [], degraded: null }),
+    handleTurn: async (evt) => { judged.push({ id: evt.sessionId, continuation: evt.continuation }); return { action: 'pass' }; },
+    run: async (args) => {
+      if (args.includes('--help')) return '';
+      if (args[0] === 'status') return { ok: true, result: { runtime: { reachable: true } } };
+      if (args[0] === 'bot') return { ok: true, result: { bots: [] } };
+      if (args[1] === 'list') return { ok: true, result: { agents } };
+      if (args[1] === 'read') return { ok: true, result: { entries: entries[args[2]], state: 'done' } };
+      throw new Error(`unexpected ${args.join(' ')}`);
+    },
+  });
+  await watcher.tick();
+  assert.deepEqual(judged, [], 'history present at startup is a baseline');
+  agents = [...agents, { orcaSessionId: H, kind: 'chat', agent: 'claude', state: 'done', cwd: 'D:/w/e' }];
+  await watcher.tick();
+  assert.deepEqual(judged, [{ id: H, continuation: false }]);
+  entries[H] = [...entries[H],
+    { kind: 'message', role: 'user', text: '[FuckPilot x]\nrun it [FuckPilot delivery r_x1]' },
+    { kind: 'message', role: 'assistant', text: 'Ran it, passes.' }];
+  await watcher.tick();
+  assert.deepEqual(judged.at(-1), { id: H, continuation: true });
+  entries[H] = [...entries[H],
+    { kind: 'message', role: 'user', text: 'now rename the file' },
+    { kind: 'message', role: 'assistant', text: 'Renamed.' }];
+  await watcher.tick();
+  assert.deepEqual(judged.at(-1), { id: H, continuation: false }, 'an older roast in the window does not make a new human turn a continuation');
 });
 
 test('a down runtime is not listed or read', async () => {

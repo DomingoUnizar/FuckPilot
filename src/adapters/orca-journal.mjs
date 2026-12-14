@@ -8,7 +8,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { zstdDecompressSync } from 'node:zlib';
-import { FP_MARK } from '../transcripts.mjs';
+import { FP_MARK, summarizeInput } from '../transcripts.mjs';
 
 export function journalDbPath(env = process.env) {
   if (env.FUCKPILOT_ORCA_JOURNAL) return env.FUCKPILOT_ORCA_JOURNAL;
@@ -37,29 +37,67 @@ function outputText(body, blob) {
   return head;
 }
 
+// Same shape the hook transcripts produce ("<file>\nold: …\nnew: …" for edits, the command line for
+// shells), so edited files and test-file edits are recognised the same way for every host.
 function commandText(input) {
-  if (typeof input === 'string') return input;
-  if (!input || typeof input !== 'object') return '';
-  if (typeof input.command === 'string') return input.command;
-  if (typeof input.cmd === 'string') return input.cmd;
-  try { return JSON.stringify(input); } catch { return ''; }
+  return summarizeInput(input);
 }
 
-function rowToItem(row) {
+// Codex (and Antigravity) record a file change as its own `diff` row with a unified patch,
+// not as an edit tool call. It becomes the same edit item the hook transcripts produce:
+// "<path>\nold: <removed lines>\nnew: <added lines>".
+function diffToItem(body, blob) {
+  const file = typeof body.path === 'string' ? body.path : '';
+  if (!file) return null;
+  let patch = typeof body.patch?.head === 'string' ? body.patch.head : '';
+  if (body.patch?.truncated === true && blob && blob.length > 1 && blob[0] === 1) {
+    try { patch = zstdDecompressSync(blob.subarray(1)).toString('utf8'); } catch { /* keep the preview */ }
+  }
+  const removed = [];
+  const added = [];
+  for (const line of patch.split(/\r?\n/)) {
+    if (/^(?:---|\+\+\+|Index:|===)/.test(line)) continue;
+    if (line.startsWith('-')) removed.push(line.slice(1));
+    else if (line.startsWith('+')) added.push(line.slice(1));
+  }
+  return {
+    kind: 'tool',
+    name: 'Edit',
+    input: `${file}\nold: ${removed.join('\n')}\nnew: ${added.join('\n')}`.slice(0, 8000),
+    output: 'applied',
+    isError: false,
+    status: 'completed',
+    source: 'orca-journal',
+  };
+}
+
+function rowToItem(row, seenCalls = new Set()) {
   let payload;
   try { payload = JSON.parse(row.payload_json); } catch { return null; }
   const body = payload?.body;
   if (!body || typeof body !== 'object') return null;
+  if (body.kind === 'diff') {
+    // a diff that belongs to a tool call already in the journal is that call's result, not a second edit
+    let itemId = '';
+    try { itemId = decodeURIComponent(decodeURIComponent(String(payload.itemId || ''))); } catch { itemId = String(payload.itemId || ''); }
+    for (const callId of seenCalls) if (itemId.includes(callId)) return null;
+    return diffToItem(body, row.output_blob);
+  }
   if (body.kind === 'tool-call') {
     const state = typeof body.state === 'string' ? body.state : '';
     const failed = /fail|error/i.test(state);
     const text = outputText(body, row.output_blob).slice(0, 8000);
+    // A completed call whose output object exists but is empty printed nothing. Only a
+    // missing output object is unexported: the command is known, its result is not.
+    const hasOutput = body.output && typeof body.output === 'object';
+    const exitCode = Number.isInteger(body.exitCode) ? body.exitCode : undefined;
     return {
       kind: 'tool',
       name: String(body.name || 'tool').slice(0, 80),
       input: commandText(body.input).slice(0, 8000),
-      ...(text ? { output: text } : { unexported: true }),
-      isError: failed,
+      ...(text || hasOutput ? { output: text } : { unexported: true }),
+      isError: failed || (exitCode !== undefined && exitCode !== 0),
+      ...(exitCode !== undefined ? { exitCode } : {}),
       ...(state ? { status: state.slice(0, 120) } : {}),
       source: 'orca-journal',
     };
@@ -83,10 +121,10 @@ export function journalSchema(db) {
   const names = new Set(cols.map((col) => col.name));
   const missing = JOURNAL_COLUMNS.filter((name) => !names.has(name));
   if (missing.length) return { ok: false, reason: 'schema', missing };
-  return { ok: true, hasBlob: names.has('output_blob') };
+  return { ok: true, hasBlob: names.has('output_blob'), hasHidden: names.has('hidden') };
 }
 
-export function readJournal(sessionId, { dbPath = journalDbPath(), limit = 80 } = {}) {
+export function readJournal(sessionId, { dbPath = journalDbPath(), limit = 120 } = {}) {
   const id = sessionKey(sessionId);
   if (!id) return { items: [], degraded: 'bad_session' };
   if (!dbPath || !fs.existsSync(dbPath)) return { items: [], degraded: 'missing' };
@@ -99,10 +137,20 @@ export function readJournal(sessionId, { dbPath = journalDbPath(), limit = 80 } 
     const epoch = db.prepare('SELECT epoch FROM journal_items WHERE session_id = ? ORDER BY rowid DESC LIMIT 1').get(id)?.epoch;
     if (epoch == null) return { items: [], degraded: null };
     const blob = schema.hasBlob ? ', output_blob' : '';
+    const visible = schema.hasHidden ? ' AND hidden = 0' : '';
     const rows = db.prepare(`SELECT kind, message_role, payload_json${blob}
-      FROM journal_items WHERE session_id = ? AND epoch = ? ORDER BY sequence DESC LIMIT ?`).all(id, epoch, bounded);
+      FROM journal_items WHERE session_id = ? AND epoch = ?${visible}
+        AND (kind IN ('tool-call', 'diff') OR (kind = 'message' AND COALESCE(message_role, '') NOT IN ('reasoning', 'system')))
+        ORDER BY sequence DESC LIMIT ?`).all(id, epoch, bounded);
     rows.reverse();
-    return { items: rows.map(rowToItem).filter(Boolean), degraded: null };
+    const seenCalls = new Set();
+    for (const row of rows) {
+      try {
+        const callId = JSON.parse(row.payload_json)?.body?.callId;
+        if (typeof callId === 'string' && callId.length >= 6) seenCalls.add(callId);
+      } catch { /* not a tool call */ }
+    }
+    return { items: rows.map((row) => rowToItem(row, seenCalls)).filter(Boolean), degraded: null };
   } catch {
     return { items: [], degraded: 'unreadable' };
   } finally {

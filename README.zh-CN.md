@@ -170,7 +170,7 @@ FuckPilot 先在本地核对本轮工具结果和宿主事件。Auto Mode 明确
 | Cursor | `~/.cursor/hooks.json` 里的 `stop`、`afterShellExecution`、`beforeSubmitPrompt` 钩子 | `stop` 钩子返回 `followup_message` 注入追骂 |
 | Gemini CLI | `~/.gemini/settings.json` 里的 `AfterAgent`、`AfterTool`、`BeforeAgent` 钩子 | `AfterAgent` 钩子返回 `decision: block`，骂词在 `reason` 中 |
 | Antigravity（App、CLI） | `~/.gemini/config/hooks.json` 里的命名 `Stop` 钩子 | `decision: continue`，骂词注入对话 |
-| Orca 原生聊天 | 公开的 `orca agent list` / `orca agent read`，每个会话一个 `orca_session_id` | `orca agent send` 把骂词作为用户消息送回该会话。已经接上 FuckPilot 钩子的终端智能体仍走原适配器。没有钩子的终端，以及 Orca Bot，这一版没有对等的用户消息通道 |
+| Orca 原生聊天 | 公开的 `orca agent list` / `orca agent read`，加上只读 Orca 自己的聊天日志（工具命令和输出），每个会话一个 `orca_session_id` | `orca agent send` 把骂词作为用户消息送回该会话。已经接上 FuckPilot 钩子的终端智能体仍走原适配器。没有钩子的终端和 Orca Bot 的对话，这一版不监督 |
 | ChatGPT / ChatGPT Work（网页） | 浏览器扩展监听 `chatgpt.com` | 打进输入框，按发送 |
 | Claude（网页） | 浏览器扩展监听 `claude.ai` | 打进输入框，按发送 |
 | Gemini（网页） | 浏览器扩展监听 `gemini.google.com` | 打进输入框，按发送 |

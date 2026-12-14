@@ -168,7 +168,7 @@ Un rechazo de clave pública de GitHub identifica el fallo de SSH. FuckPilot bus
 | Cursor | Hooks `stop`, `afterShellExecution`, `beforeSubmitPrompt` en `~/.cursor/hooks.json` | El hook `stop` devuelve `followup_message` para que Cursor siga trabajando |
 | Gemini CLI | Hooks `AfterAgent`, `AfterTool`, `BeforeAgent` en `~/.gemini/settings.json` | El hook `AfterAgent` responde `decision: block` con la bronca en `reason` |
 | Antigravity (app, CLI) | Hook `Stop` en `~/.gemini/config/hooks.json` | `decision: continue` inyecta la bronca en la conversación |
-| Chat nativo de Orca | `orca agent list` / `orca agent read`, un `orca_session_id` por sesión | `orca agent send` entrega la bronca como mensaje de usuario a esa sesión. Los terminales que ya tienen un hook de FuckPilot siguen en ese adaptador. Los terminales sin hook y Orca Bot no tienen un canal de rol de usuario en esta versión |
+| Chat nativo de Orca | `orca agent list` / `orca agent read`, más una lectura de solo lectura del diario de chat de Orca (comandos y salida de herramientas), un `orca_session_id` por sesión | `orca agent send` entrega la bronca como mensaje de usuario a esa sesión. Los terminales que ya tienen un hook de FuckPilot siguen en ese adaptador. Los terminales sin hook y los chats de Orca Bot no se supervisan en esta versión |
 | ChatGPT / ChatGPT Work (web) | Extensión en `chatgpt.com` | Se escribe en el cuadro de texto y se envía |
 | Claude (web) | Extensión en `claude.ai` | Se escribe en el cuadro de texto y se envía |
 | Gemini (web) | Extensión en `gemini.google.com` | Se escribe en el cuadro de texto y se envía |

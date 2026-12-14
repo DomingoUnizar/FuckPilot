@@ -8,7 +8,7 @@ import path from 'node:path';
 import { execFile } from 'node:child_process';
 import { fpPaths } from '../paths.mjs';
 import { ADAPTER_NAMES } from '../catalog.mjs';
-import { FP_MARK } from '../transcripts.mjs';
+import { FP_MARK, summarizeInput } from '../transcripts.mjs';
 import { sha1 } from '../util.mjs';
 import { readConfigJSON, writeConfigJSON, which } from './common.mjs';
 
@@ -40,7 +40,7 @@ export const ORCA_LIMITS = Object.freeze({
   bot: {
     status: 'unsupported',
     interface: 'readBotSession',
-    reason: 'Orca Bot runs are woken by connectors and are not coding sessions in `orca agent list`. There is no stable per-session read or user-role delivery API for a process that is not the bot.',
+    reason: 'Orca Bot chats do appear in `orca agent list` as `kind: chat`, but they are the bot\'s own conversations with its owner, woken by connectors, not coding sessions. The watcher identifies them from `orca bot chats` and never judges or sends to them.',
   },
   terminalDelivery: {
     status: 'unsupported',
@@ -52,9 +52,9 @@ export const ORCA_LIMITS = Object.freeze({
     reason: 'When FuckPilot already installed that agent\'s own hook, the hook owns the terminal session. The Orca watcher does not read, judge, or deliver it.',
   },
   toolDetails: {
-    status: 'best-effort',
-    interface: 'agent.read.--include-tool-details',
-    reason: 'Tool name and state are on the public read. Command input and output are included only when this Orca build advertises --include-tool-details and the host accepts it.',
+    status: 'journal',
+    interface: 'agent-session-domain.db journal_items (read-only)',
+    reason: 'The public read projects only tool name and state. Command input, output and exit code come from the local journal; a tool with no body there stays unexported, never empty output.',
   },
   history: {
     status: 'baselined',
@@ -176,13 +176,43 @@ export function sessionsFromList(payload) {
       cwd: typeof cwd === 'string' ? cwd : '',
       title: typeof row.title === 'string' ? row.title.slice(0, 120) : '',
       model: typeof row.model === 'string' ? row.model.slice(0, 160) : '',
+      worktreeId: typeof row.worktreeId === 'string' ? row.worktreeId.slice(0, 240) : '',
     });
   }
   return out;
 }
 
-export function classifySession(row, hookInstalled = () => false) {
+/**
+ * Session ids of Orca Bot chats, from Orca's own `bot list` / `bot chats`. A bot chat is
+ * listed by `agent list` as an ordinary `kind: chat`, so without this it would be judged.
+ * Returns null when the CLI cannot answer; the caller must then not treat rows as coding chats blindly.
+ */
+export async function botChatIds(run = runOrca) {
+  const listed = await run(['bot', 'list', '--json']);
+  const bots = Array.isArray(listed?.result?.bots) ? listed.result.bots : [];
+  const ids = new Set();
+  for (const bot of bots) {
+    const name = typeof bot?.name === 'string' ? bot.name : '';
+    if (!name) continue;
+    const chats = await run(['bot', 'chats', '--bot', name, '--all', '--json']);
+    for (const chat of Array.isArray(chats?.result?.chats) ? chats.result.chats : []) {
+      const sessionId = canonicalSessionId(chat?.id || '');
+      if (sessionId) ids.add(sessionId);
+    }
+  }
+  return ids;
+}
+
+/** A workspace that is a bare folder, not a repo worktree. Bot homes are folders. */
+export function folderWorkspace(row) {
+  return String(row?.worktreeId || '').startsWith('folder:') && !row?.cwd;
+}
+
+export function classifySession(row, hookInstalled = () => false, { botChats = null } = {}) {
   if (!row?.sessionId) return { action: 'skip', reason: 'no_session_id' };
+  if (botChats ? botChats.has(row.sessionId) : folderWorkspace(row)) {
+    return { action: 'unsupported', reason: 'bot', sessionId: row.sessionId };
+  }
   if (row.kind === 'bot' || row.agent === 'bot') {
     return { action: 'unsupported', reason: 'bot', sessionId: row.sessionId };
   }
@@ -205,14 +235,7 @@ function clipText(value, max) {
 }
 
 function boundInput(value) {
-  if (value == null) return '';
-  if (typeof value === 'string') return clipText(value, 8000);
-  try {
-    const text = JSON.stringify(value);
-    return text.length <= 8000 ? value : text.slice(0, 8000);
-  } catch {
-    return '';
-  }
+  return clipText(summarizeInput(value), 8000);
 }
 
 function entryToItem(entry) {
