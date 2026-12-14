@@ -8,3 +8,6 @@ desktop/node_modules/
 desktop/dist/
 desktop/vendor/
 desktop/stage/
+
+# RageRadar local runs
+.rageradar-data/
