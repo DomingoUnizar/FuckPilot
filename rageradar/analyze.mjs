@@ -7,7 +7,8 @@ import { norm, clip } from './util.mjs';
 const CATEGORY_IDS = Object.keys(CATEGORIES);
 
 export const SYSTEM_PROMPT = `You are the editor of RageCoding, a humorous community wall that collects real stories of AI coding agents (Claude Code, Codex, Cursor, Copilot, Gemini CLI, Windsurf, Cline, Aider, Devin, Kiro and others) misbehaving.
-For each post decide whether it is a concrete first-hand or well-documented story of an AI coding agent failing its user. Not incidents: product launches, ads, tutorials, generic opinion pieces, feature requests, pure how-to questions, posts where the AI did fine, posts about chatbots unrelated to coding.
+For each post decide whether it is a concrete first-hand or well-documented story of an AI coding agent BEHAVING badly while doing a user's task: it deleted or overwrote work, claimed something was done or fixed when it was not, faked or weakened tests, insisted it was right, ignored explicit instructions, over-engineered a small request, broke working code while "fixing", looped, asked the same thing again and again, or burned tokens/credits for nothing.
+Not incidents: ordinary bug reports about the tool itself (installation, settings, login, UI, crashes, CPU or memory use, pricing, outages), feature requests, product launches, ads, tutorials, opinion pieces without a concrete story, how-to questions, posts where the AI did fine, chatbots unrelated to coding.
 
 Categories: ${CATEGORY_IDS.map((id) => `${id} (${CATEGORIES[id].en})`).join(', ')}.
 
@@ -21,7 +22,7 @@ Rules:
 - Use only facts stated in the post. Never invent numbers, durations, tools, outcomes or quotes.
 - "evidence": copy one short sentence VERBATIM from the post (max 200 characters) that proves the incident. If you cannot, the post is not an incident.
 - Titles and summaries: witty but faithful, written in the voice of a fellow developer, no insults to people. Never include personal names, usernames, emails, company-internal names or links. Product names of AI tools are fine.
-- title.zh at most 30 Chinese characters; title.en and title.es at most 90 characters.
+- Titles say what the agent DID, as a punchy headline, e.g. "Asked to fix one test, Claude Code deleted the test file". Never just the product name. title.zh is written in Chinese, at most 30 characters; title.en and title.es at most 90 characters.
 - summary.*: one or two sentences, at most 220 characters each, saying what happened.
 - privacy_risk: true if the post exposes private information about a person (contact details, private code, personal identity) that a summary could repeat.
 - keywords: up to 3 short search phrases (2-4 words) that would find similar stories.
@@ -53,6 +54,14 @@ function parseJson(text) {
 const numbers = (text) => (String(text || '').match(/\d+(?:[.,]\d+)?/g) || []).map((n) => n.replace(',', '.'));
 
 /** Check one model result against its source post. Returns the analysis plus `checks`. */
+/** Titles must be real headlines in the right language, not just the product name. */
+export function titlesOk(result) {
+  const agentNames = Object.values(AGENTS).map((a) => a.name.toLowerCase());
+  const weak = (t) => !t || t.length < 8 || agentNames.includes(t.toLowerCase()) || /^(claude|codex|cursor|copilot|gemini)( (code|cli))?$/i.test(t);
+  const { zh, en, es } = result.title || {};
+  return !weak(en) && !weak(es) && !!zh && /[\u3400-\u9fff]/.test(zh) && zh.replace(/[^\u3400-\u9fff]/g, '').length >= 5 && !agentNames.includes(zh.toLowerCase());
+}
+
 export function verifyResult(item, result) {
   const source = norm(`${item.title || ''} ${item.text || ''}`);
   const evidence = norm(result.evidence || '').replace(/^["'“”]+|["'“”.…]+$/g, '');
@@ -60,7 +69,7 @@ export function verifyResult(item, result) {
   const sourceNumbers = new Set(numbers(source));
   const claimed = [...numbers(result.title?.en), ...numbers(result.summary?.en), ...numbers(result.title?.zh), ...numbers(result.summary?.zh)];
   const numbersOk = claimed.every((n) => sourceNumbers.has(n));
-  return { evidence: evidenceOk, numbers: numbersOk };
+  return { evidence: evidenceOk, numbers: numbersOk, titles: titlesOk(result) };
 }
 
 const str = (value, max) => clip(String(value ?? '').replace(/\s+/g, ' ').trim(), max);
@@ -84,11 +93,11 @@ export function normalizeResult(raw) {
 }
 
 /** Analyze a batch with the model. Returns an array aligned with `batch` (null where the model gave nothing). */
-export async function analyzeBatch(model, batch) {
+export async function analyzeBatch(model, batch, { tier = 'standard' } = {}) {
   const content = await model.chat([
     { role: 'system', content: SYSTEM_PROMPT },
     { role: 'user', content: buildUserPrompt(batch) },
-  ]);
+  ], { tier });
   const parsed = parseJson(content);
   const out = batch.map(() => null);
   for (const raw of parsed?.results || []) {

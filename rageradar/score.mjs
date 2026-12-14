@@ -35,6 +35,7 @@ export function gates(item) {
   if (item.checks?.evidence === false) failed.push('untraceable');
   if (item.checks?.numbers === false) failed.push('invented_detail');
   if (!item.title?.zh || !item.title?.en || !item.title?.es) failed.push('untranslated');
+  else if (item.checks?.titles === false) failed.push('weak_title');
   return failed;
 }
 

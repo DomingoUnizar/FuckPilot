@@ -17,7 +17,9 @@ export async function collect(ctx) {
   let newest = since;
   const queries = [...ctx.queries.en.slice(0, 14), ...ctx.queries.zh.slice(0, 4)];
   for (const query of queries) {
-    const data = await ctx.request(`${API}/app.bsky.feed.searchPosts?q=${encodeURIComponent(query)}&sort=latest&limit=25&since=${encodeURIComponent(since)}`);
+    const data = await ctx.request(ctx.backfill
+      ? `${API}/app.bsky.feed.searchPosts?q=${encodeURIComponent(query)}&sort=top&limit=25`
+      : `${API}/app.bsky.feed.searchPosts?q=${encodeURIComponent(query)}&sort=latest&limit=25&since=${encodeURIComponent(since)}`);
     for (const post of data?.posts || []) {
       if (items.has(post.uri)) continue;
       const record = post.record || {};

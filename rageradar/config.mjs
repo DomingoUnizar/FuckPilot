@@ -100,10 +100,14 @@ export const THRESHOLDS = { publish: 80, pool: 60 };
 
 export const LIMITS = {
   maxAgeDays: 45, // ignore posts older than this
+  backfillMaxAgeDays: 730, // one-off backfill runs look further back for the best-known stories
+  backfillPerSource: 150,
   perSourcePerRun: 60, // raw items fetched per source per run
   analyzePerRun: 36, // items sent to the model per run (after the pre-filter)
   batchSize: 6, // items per model request
-  modelCallsPerDay: 120, // hard cap (GitHub Models low tier allows 150/day)
+  modelCallsPerDay: 60, // hard cap; with the split below this stays inside Workers AI's free daily allowance
+  premiumCallsPerDay: 16, // calls a day on the stronger (pricier) model: best new posts and title repairs
+  repairPerRun: 6, // pooled stories re-analyzed per run when only their titles/translations failed
   poolDays: 21, // a pooled item is dropped after this many days
   recheckPerRun: 25, // published items whose source is re-checked each run
   recheckAfterDays: 3,
@@ -116,6 +120,9 @@ export const LIMITS = {
   sourceFailuresBeforePause: 4, // consecutive failed runs before a source is paused
   sourcePauseRuns: 6,
 };
+
+// Workers AI models behind /api/rage/analyze: a cheap default and a stronger one for a small daily quota.
+export const WORKERS_AI = { standard: '@cf/openai/gpt-oss-20b', premium: '@cf/meta/llama-3.3-70b-instruct-fp8-fast' };
 
 // Models tried in order on GitHub Models. The catalog is checked at run time, so a retired model is skipped.
 export const MODELS = ['openai/gpt-4.1-mini', 'openai/gpt-4o-mini', 'openai/gpt-5-mini', 'meta/llama-4-scout-17b-16e-instruct', 'mistral-ai/mistral-small-2503'];

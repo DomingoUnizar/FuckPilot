@@ -3,12 +3,12 @@
 //   2. workers-ai: in GitHub Actions, the website's /api/rage/analyze endpoint (Cloudflare Workers AI, free tier),
 //      authenticated with the workflow's own OIDC token (needs `permissions: id-token: write`, no stored secret)
 //   3. github-models: GitHub Models with GITHUB_TOKEN, used only if its catalog answers properly
-import { BRAND, MODELS } from './config.mjs';
+import { BRAND, MODELS, WORKERS_AI } from './config.mjs';
 import { request, HttpError } from './http.mjs';
 
 const GH_BASE = 'https://models.github.ai';
 export const OIDC_AUDIENCE = 'fuckpilot-rageradar';
-export const WORKERS_AI_MODEL = '@cf/qwen/qwen3-30b-a3b-fp8';
+export const WORKERS_AI_MODEL = WORKERS_AI.standard;
 
 export async function createModel({ env = process.env, fetchImpl = globalThis.fetch, log = () => {} } = {}) {
   if (env.RAGERADAR_LLM_URL && env.RAGERADAR_LLM_KEY && env.RAGERADAR_LLM_MODEL) {
@@ -22,7 +22,7 @@ export async function createModel({ env = process.env, fetchImpl = globalThis.fe
       const data = await request(`${env.ACTIONS_ID_TOKEN_REQUEST_URL}${sep}audience=${OIDC_AUDIENCE}`, { headers: { authorization: `bearer ${env.ACTIONS_ID_TOKEN_REQUEST_TOKEN}` }, fetchImpl, gapMs: 0 });
       return data.value;
     };
-    return client({ url: `${site}/api/rage/analyze`, key, model: WORKERS_AI_MODEL, provider: 'workers-ai', fetchImpl, gapMs: 800 });
+    return client({ url: `${site}/api/rage/analyze`, key, model: WORKERS_AI_MODEL, premium: WORKERS_AI.premium, provider: 'workers-ai', fetchImpl, gapMs: 800 });
   }
   const token = env.RAGERADAR_MODELS_TOKEN || env.GITHUB_TOKEN || '';
   if (!token) { log('model: no provider configured, running without a model'); return null; }
@@ -38,17 +38,18 @@ export async function createModel({ env = process.env, fetchImpl = globalThis.fe
   }
 }
 
-function client({ url, key, model, provider, fetchImpl, gapMs }) {
+function client({ url, key, model, premium = null, provider, fetchImpl, gapMs }) {
   let calls = 0;
   let exhausted = false;
   const used = new Set();
   return {
     model,
+    premium,
     provider,
     get calls() { return calls; },
     get exhausted() { return exhausted; },
     get used() { return [...used]; },
-    async chat(messages, { maxTokens = 3500 } = {}) {
+    async chat(messages, { maxTokens = 3500, tier = 'standard' } = {}) {
       if (exhausted) throw new Error('model budget exhausted for this run');
       calls++;
       try {
@@ -56,7 +57,7 @@ function client({ url, key, model, provider, fetchImpl, gapMs }) {
         const data = await request(url, {
           method: 'POST',
           headers: { authorization: `Bearer ${auth}`, 'content-type': 'application/json' },
-          body: JSON.stringify({ model, messages, temperature: 0.2, max_tokens: maxTokens, response_format: { type: 'json_object' } }),
+          body: JSON.stringify({ model: tier === 'premium' && premium ? premium : model, messages, temperature: 0.2, max_tokens: maxTokens, response_format: { type: 'json_object' } }),
           fetchImpl,
           retries: 2,
           gapMs,

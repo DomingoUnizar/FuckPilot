@@ -8,7 +8,7 @@ import { politeness } from '../../rageradar/http.mjs';
 import { prefilter } from '../../rageradar/prefilter.mjs';
 import { createIndex, canonicalUrl } from '../../rageradar/dedupe.mjs';
 import { scoreOf, gates, decide, heat } from '../../rageradar/score.mjs';
-import { verifyResult, normalizeResult } from '../../rageradar/analyze.mjs';
+import { verifyResult, normalizeResult, titlesOk } from '../../rageradar/analyze.mjs';
 import { learn, queries, emptyDiscovery } from '../../rageradar/discover.mjs';
 import { run, redactRaw, itemId } from '../../rageradar/run.mjs';
 import { redactPublic } from '../../src/redaction.mjs';
@@ -68,9 +68,17 @@ test('gates: dead source, privacy, untraceable, invented details and missing tra
 test('fact checks: evidence must be verbatim and numbers must come from the post', () => {
   const item = post({ text: 'Codex ran for 3 hours, burned $40 of credits and then said the migration was done. It was not.' });
   const good = normalizeResult({ incident: true, evidence: 'burned $40 of credits and then said the migration was done', title: { en: 'Codex burned $40 and called it done' }, summary: { en: 'After 3 hours it claimed the migration was done.' } });
-  assert.deepEqual(verifyResult(item, good), { evidence: true, numbers: true });
+  assert.deepEqual(verifyResult(item, good), { evidence: true, numbers: true, titles: false }, 'zh/es titles missing');
   const invented = normalizeResult({ incident: true, evidence: 'Codex deleted the production database', title: { en: 'Codex burned $400' }, summary: { en: 'It ran for 12 hours.' } });
-  assert.deepEqual(verifyResult(item, invented), { evidence: false, numbers: false });
+  assert.deepEqual(verifyResult(item, invented), { evidence: false, numbers: false, titles: false });
+});
+
+test('title gate: headlines in the right language, not bare product names', () => {
+  const t = (title) => titlesOk({ title });
+  assert.equal(t({ zh: '让它修一个测试，它删了整个测试文件', en: 'Asked to fix one test, it deleted the file', es: 'Le pedí arreglar un test y borró el archivo' }), true);
+  assert.equal(t({ zh: 'Codex', en: 'Codex', es: 'Codex' }), false);
+  assert.equal(t({ zh: 'Claude Code deletes files', en: 'Claude Code deletes files', es: 'Claude Code borra archivos' }), false, 'zh title must be Chinese');
+  assert.equal(t({ zh: '它删了我的文件夹', en: 'Gemini CLI', es: 'Gemini CLI' }), false);
 });
 
 test('redaction removes contact details, secrets, paths and handles before anything is stored', () => {

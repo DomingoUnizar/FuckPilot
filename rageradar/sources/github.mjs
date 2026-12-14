@@ -3,7 +3,8 @@
 import { SOURCES } from '../config.mjs';
 
 const API = 'https://api.github.com';
-const TERMS = ['deleted', 'lied', 'fake', 'wiped', 'destroyed', 'hardcoded', 'pretended', 'ignored'];
+// Phrases about the agent's behaviour, not the tool's bugs.
+const TERMS = ['"deleted my"', '"without asking"', '"claimed it"', '"pretended"', '"ignored my"', '"rm -rf"', '"force push"', '"lied"', '"hardcoded the"', '"disabled the test"'];
 
 const headers = () => {
   const token = process.env.GITHUB_TOKEN || process.env.GH_TOKEN || '';
@@ -28,8 +29,9 @@ export async function collect(ctx) {
   // GitHub search allows at most five AND/OR/NOT operators per query: split the terms into pairs.
   for (let i = 0; i < TERMS.length; i += 2) {
     const terms = TERMS.slice(i, i + 2).join(' OR ');
-    const q = `${repoQuery} is:issue created:>${since} ${terms}`;
-    const data = await ctx.request(`${API}/search/issues?q=${encodeURIComponent(q)}&sort=created&order=desc&per_page=30`, { headers: headers(), gapMs: 2500 });
+    const q = ctx.backfill ? `${repoQuery} is:issue ${terms}` : `${repoQuery} is:issue created:>${since} ${terms}`;
+    const sort = ctx.backfill ? 'reactions' : 'created';
+    const data = await ctx.request(`${API}/search/issues?q=${encodeURIComponent(q)}&sort=${sort}&order=desc&per_page=30`, { headers: headers(), gapMs: 2500 });
     for (const issue of data?.items || []) {
       if (items.has(issue.id) || issue.pull_request) continue;
       if (issue.created_at > newest) newest = issue.created_at;

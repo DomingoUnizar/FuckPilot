@@ -25,7 +25,7 @@ import { sha, clip, isoDay, isoWeek, norm } from './util.mjs';
 const LANGS = ['zh', 'en', 'es'];
 
 export function parseArgs(argv) {
-  const args = { data: process.env.RAGERADAR_DATA || '.rageradar-data', sources: null, model: true, cards: false, site: true, analyze: LIMITS.analyzePerRun };
+  const args = { data: process.env.RAGERADAR_DATA || '.rageradar-data', sources: null, model: true, cards: false, site: true, analyze: LIMITS.analyzePerRun, backfill: false };
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
     if (a === '--data') args.data = argv[++i];
@@ -34,6 +34,7 @@ export function parseArgs(argv) {
     else if (a === '--cards') args.cards = true;
     else if (a === '--no-site') args.site = false;
     else if (a === '--analyze') args.analyze = Number(argv[++i]);
+    else if (a === '--backfill') args.backfill = true;
   }
   return args;
 }
@@ -79,6 +80,7 @@ export function buildRecord(raw, analysis, { now = new Date().toISOString(), mod
     checks: {
       evidence: checks.evidence,
       numbers: checks.numbers,
+      titles: checks.titles,
       privacy: analysis.privacyRisk || redactHeavy ? 'risk' : 'clean',
       alive: null,
       checkedAt: null,
@@ -150,6 +152,7 @@ export async function run(args, { fetchImpl = globalThis.fetch, adapters = ADAPT
 
   // 2. Collect.
   const q = discoveryQueries(state.discovery);
+  const maxAge = args.backfill ? LIMITS.backfillMaxAgeDays : LIMITS.maxAgeDays;
   const extra = extraAgents(state.discovery);
   const raws = [];
   for (const [id, adapter] of Object.entries(adapters)) {
@@ -162,9 +165,10 @@ export async function run(args, { fetchImpl = globalThis.fetch, adapters = ADAPT
     const soft = { ok: 0, failed: 0, last: null };
     const softRequest = (url, opts) => ctxRequest(url, opts).then((data) => { soft.ok++; return data; }, (error) => { soft.failed++; soft.last = error; return null; });
     try {
-      const { items: got, cursor } = await adapter.collect({ cursor: state.cursors[id], queries: q, maxAgeDays: LIMITS.maxAgeDays, perSource: LIMITS.perSourcePerRun, request: softRequest, extraTags: hotTags(state.discovery) });
+      // Backfill: the platforms' all-time best matches instead of the newest posts; cursors stay where they are.
+      const { items: got, cursor } = await adapter.collect({ cursor: args.backfill ? null : state.cursors[id], backfill: args.backfill, queries: q, maxAgeDays: maxAge, perSource: args.backfill ? LIMITS.backfillPerSource : LIMITS.perSourcePerRun, request: softRequest, extraTags: hotTags(state.discovery) });
       if (soft.failed && !soft.ok) throw soft.last;
-      state.cursors[id] = cursor;
+      if (!args.backfill) state.cursors[id] = cursor;
       health.fails = 0;
       health.lastOk = started.toISOString();
       raws.push(...got);
@@ -186,7 +190,7 @@ export async function run(args, { fetchImpl = globalThis.fetch, adapters = ADAPT
     if (state.seen[key]) continue;
     state.seen[key] = started.getTime();
     runLog.counts.fresh++;
-    const pf = prefilter(raw, { maxAgeDays: LIMITS.maxAgeDays, extraAgents: extra, now: now() });
+    const pf = prefilter(raw, { maxAgeDays: maxAge, extraAgents: extra, now: now() });
     if (!pf.pass) continue;
     runLog.counts.prefiltered++;
     const dup = index.find({ ...raw, fingerprint: `${raw.title} ${raw.text}` });
@@ -223,7 +227,9 @@ export async function run(args, { fetchImpl = globalThis.fetch, adapters = ADAPT
 
   // 5. Analysis with a daily model budget; heuristic fallback keeps the run going.
   const today = isoDay(started);
-  if (state.budget.day !== today) state.budget = { day: today, calls: 0 };
+  if (state.budget.day !== today) state.budget = { day: today, calls: 0, premium: 0 };
+  state.budget.premium = state.budget.premium || 0;
+  const tierFor = () => (model?.premium && state.budget.premium < LIMITS.premiumCallsPerDay ? 'premium' : 'standard');
   const model = args.model ? await createModel({ env, fetchImpl, log }) : null;
   runLog.model = model ? { provider: model.provider, model: model.model } : { provider: 'none' };
   const analyses = new Map();
@@ -233,7 +239,9 @@ export async function run(args, { fetchImpl = globalThis.fetch, adapters = ADAPT
     if (model && !model.exhausted && state.budget.calls < LIMITS.modelCallsPerDay) {
       try {
         state.budget.calls++;
-        results = await analyzeBatch(model, batch.map((c) => c.raw));
+        const tier = tierFor();
+        if (tier === 'premium') state.budget.premium++;
+        results = await analyzeBatch(model, batch.map((c) => c.raw), { tier });
       } catch (error) { runLog.errors.push(`model: ${error.message.slice(0, 200)}`); }
     }
     batch.forEach((c, j) => {
@@ -301,6 +309,30 @@ export async function run(args, { fetchImpl = globalThis.fetch, adapters = ADAPT
       item.publishedAt = started.toISOString();
       runLog.counts.promoted++;
     }
+  }
+
+  // 7b. Repair: strong pooled stories held back only by weak titles or missing translations get one
+  //     re-analysis on the stronger model (their redacted excerpt is kept for exactly this).
+  const repairable = [...items.values()].filter((item) => item.status === 'pool' && !item.repaired && item.score.total >= THRESHOLDS.publish
+    && item.gates.length > 0 && item.gates.every((g) => g === 'weak_title' || g === 'untranslated')).slice(0, LIMITS.repairPerRun);
+  if (repairable.length && model && !model.exhausted && state.budget.calls < LIMITS.modelCallsPerDay) {
+    try {
+      state.budget.calls++;
+      state.budget.premium++;
+      const raws = repairable.map((item) => ({ source: item.source, title: '', text: item.fingerprint, engagement: item.engagement }));
+      const results = await analyzeBatch(model, raws, { tier: 'premium' });
+      repairable.forEach((item, i) => {
+        item.repaired = true;
+        const res = results[i];
+        if (!res?.incident) return;
+        const checks = verifyResult(raws[i], res);
+        Object.assign(item, { title: res.title, summary: res.summary, ratings: res.ratings });
+        item.checks = { ...item.checks, evidence: checks.evidence, numbers: checks.numbers, titles: checks.titles };
+        rescore(item, votes);
+        if (decide(item.score.total, item.gates) === 'published' && item.checks.alive) { item.status = 'published'; item.publishedAt = started.toISOString(); runLog.counts.promoted++; }
+      });
+      runLog.counts.repaired = repairable.length;
+    } catch (error) { runLog.errors.push(`repair: ${error.message.slice(0, 160)}`); }
   }
 
   // 8. Re-check published items whose source was not checked recently; withdraw dead ones.

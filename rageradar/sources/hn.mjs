@@ -8,7 +8,10 @@ export async function collect(ctx) {
   const items = new Map();
   let newest = since;
   for (const query of ctx.queries.en) {
-    const url = `${API}?query=${encodeURIComponent(query)}&tags=(story,comment)&numericFilters=created_at_i>${since}&hitsPerPage=20`;
+    // backfill: all-time most relevant/popular stories instead of the newest posts
+    const url = ctx.backfill
+      ? `https://hn.algolia.com/api/v1/search?query=${encodeURIComponent(query)}&tags=story&numericFilters=points>20&hitsPerPage=30`
+      : `${API}?query=${encodeURIComponent(query)}&tags=(story,comment)&numericFilters=created_at_i>${since}&hitsPerPage=20`;
     const data = await ctx.request(url);
     for (const hit of data?.hits || []) {
       if (items.has(hit.objectID)) continue;

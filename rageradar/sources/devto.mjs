@@ -14,10 +14,10 @@ export async function collect(ctx) {
   const items = new Map();
   let newest = since;
   for (const tag of SOURCES.devto.tags) {
-    const data = await ctx.request(`${API}/articles?tag=${encodeURIComponent(tag)}&per_page=30`, { gapMs: 1500 });
+    const data = await ctx.request(`${API}/articles?tag=${encodeURIComponent(tag)}&per_page=30${ctx.backfill ? '&top=365' : ''}`, { gapMs: 1500 });
     for (const article of Array.isArray(data) ? data : []) {
       const posted = article.published_timestamp || article.published_at;
-      if (!posted || posted <= since || items.has(article.id)) continue;
+      if (!posted || (!ctx.backfill && posted <= since) || items.has(article.id)) continue;
       if (posted > newest) newest = posted;
       items.set(article.id, {
         source: 'devto',

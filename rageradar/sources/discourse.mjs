@@ -14,7 +14,8 @@ export function forSite(id) {
     const items = new Map();
     let newest = ctx.cursor?.since || '';
     for (const query of FORUM_QUERIES) {
-      const data = await ctx.request(`${base}/search.json?q=${encodeURIComponent(`${query} after:${after} order:latest`)}`, { gapMs: GAP });
+      const q = ctx.backfill ? `${query} order:likes` : `${query} after:${after} order:latest`;
+      const data = await ctx.request(`${base}/search.json?q=${encodeURIComponent(q)}`, { gapMs: GAP });
       const topics = new Map((data?.topics || []).map((topic) => [topic.id, topic]));
       for (const post of data?.posts || []) {
         const topic = topics.get(post.topic_id);

@@ -18,6 +18,11 @@ on:
         description: 'Max posts sent to the model this run'
         required: false
         default: '36'
+      backfill:
+        description: 'One-off backfill: all-time best matches instead of the newest posts'
+        type: boolean
+        required: false
+        default: false
       site:
         description: 'Website origin for analysis and votes: empty = production, or a fuckpilot-site.pages.dev preview'
         required: false
@@ -77,6 +82,7 @@ jobs:
           IN_SOURCES: ${{ inputs.sources }}
           IN_ANALYZE: ${{ inputs.analyze }}
           IN_SITE: ${{ inputs.site }}
+          IN_BACKFILL: ${{ inputs.backfill }}
         run: |
           set -o pipefail
           args=(--data data --cards)
@@ -84,6 +90,7 @@ jobs:
           if [[ "$IN_ANALYZE" =~ ^[0-9]+$ ]]; then args+=(--analyze "$IN_ANALYZE"); fi
           # Only our own site (production or a Pages preview) may receive the workflow's OIDC token.
           if [[ "$IN_SITE" =~ ^https://(fuckpilot\.todomingo\.company|([a-z0-9-]+\.)?fuckpilot-site\.pages\.dev)$ ]]; then export RAGERADAR_SITE="$IN_SITE"; fi
+          if [ "$IN_BACKFILL" = "true" ]; then args+=(--backfill); fi
           node rageradar/run.mjs "${args[@]}" | tee run-summary.json
 
       - name: Store the results
