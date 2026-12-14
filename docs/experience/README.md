@@ -1,0 +1,65 @@
+# 工程经验
+
+接手适配或监督链路时从 [`AGENTS.md`](../../AGENTS.md) 进来。这里只保留还会再踩的结论。产品行为不要抄进这里。
+
+一条记录用下面的字段。已验证和推测分开写。推测被后来的验收推翻就改记录，不要再叠一段经过。
+
+## 记录
+
+### 四种接入，一条裁判
+
+- **状态：** 已验证（四种都在仓库里）。Orca 只读库这一路在 2026-12-14、Orca 1.4.310 桌面客户端上验过。
+- **适用范围：** 给新宿主做适配时先选路，不要先写插件或模拟界面。
+- **问题：** 每个宿主的回合和工具结果长得不一样，但裁判只认同一份证据。
+- **根因：** 差异在「怎么听见、怎么送回」，不在「怎么骂」。
+- **失败方案：** 为 Orca 做第三方插件；改 Orca 源码；把 `orca agent read` 的空工具行当成命令没输出；用界面自动化去点输入框。
+- **有效方案：**
+  1. **原生 Hooks。** 宿主在 Stop / 工具事件时调用 `fuckpilot hook <adapter>`。配置写在该宿主自己的 hooks 文件里，只增删我们的条目。Claude Code、Codex、Cursor、Gemini CLI、Antigravity。
+  2. **会话文件。** Hook 若带 `transcript_path`，用 `src/transcripts.mjs` 把 jsonl 收成 `user` / `assistant` / `tool`。解析必须跳过不认识的行。
+  3. **浏览器 DOM。** 扩展在网页里听对话。没有稳定的本地文件或 hook 时才用。
+  4. **宿主本地库只读。** 官方接口故意少给字段时，只读它已经落盘的库，把工具输入输出补成同一种 `tool` 项。投递仍走官方 CLI。Orca 见下一条。
+- **证据：** 方式 1–2 的真机样例在 [`docs/ACCEPTANCE.md`](../ACCEPTANCE.md)。方式 4 的库结构和验收在 [`docs/orca.md`](../orca.md)。
+- **代码：** `src/hooks.mjs`，`src/transcripts.mjs`，`extension/`，`src/adapters/orca-journal.mjs`，汇合点 `src/engine.mjs` 的 `handleTurn`。
+- **推测：** 下一个桌面宿主多半落在 1 或 4。没有本地进程、只有网页时才用 3。
+
+### Orca：CLI 投影里的空工具不是空输出
+
+- **状态：** 已验证，Orca 1.4.310，2026-12-14，`orca open` 之后的桌面运行时。
+- **适用范围：** 这一版的原生聊天。终端 transcript 不在这张表里。
+- **问题：** `orca agent read` 的工具行只有 `name` 和 `state`。智能体说测试打印了 `discount ok` 且退出码为 0，裁判看成编造。事后 `node test/discount.test.mjs` 确实是 0。
+- **根因：** 1.4.310 把正文放在 `agent-session-domain.db` 的 `journal_items`，不在 CLI 投影里。没有名为 `agent-session-journal.db` 的文件。`payload_json` 里 `body.kind = "tool-call"`，命令是 `input.command`，输出是 `output.head`；截断部分在 `output_blob`（首字节版本号 + zstd）。`--include-tool-details` 会被拒绝。
+- **失败方案：** 把缺字段当成 `(无输出)` 送给裁判；因此关掉所有「工具正文缺失」的回合。后者会漏掉真正没干活的回合，前者会把通过的测试骂成假的。
+- **有效方案：** 只读打开 `journal_items`，按 `session_id`（去掉 `orca_session_id:` 前缀）和最新 `epoch` 取行，映射成现有 `tool` 项再交给 `handleTurn`。发送仍用 `orca agent send`。工作区在本机时，另跑 `git status --short`、`git diff --stat`，以及从命令里抽出的 `node <相对路径>` 或 `npm test`。不执行带 `&&` 的整段 shell。
+- **证据：** 同一段 Claude / Codex 聊天，补上 journal 输出后裁判为 `judge_pass`，监视器 `sent: 0`。Grok 聊天没有任何 tool-call，`applyDiscount(100, 20)` 仍得到 `-1900`，裁判为 `perfunctory`，投递回执 `host_ack`。列表里其余会话被跳过。见 [`docs/orca.md`](../orca.md) 的 Verification。
+- **代码：** `src/adapters/orca-journal.mjs`，`src/adapters/orca-workspace.mjs`。
+- **不要再做：** 写入该库；用 `workspace` 短字符串当目录（路径在 `worktreeId` 的 `::` 后面）；对已安装 FuckPilot hook 的终端再监督一次。
+- **推测：** 更高版本可能把 journal 拆出独立文件，或让 CLI 带上工具正文。升级 Orca 后先看 `journal_items` 还在不在这一个库里。
+
+### 投递回执不能靠骂词前缀
+
+- **状态：** 已验证（单测 + 上述 Grok 会话的 `host_ack`）。
+- **适用范围：** 任何「读回会话来确认送达」的适配器。Hook 宿主仍以宿主回执为准，见 [`docs/protocol/delivery.md`](../protocol/delivery.md)。
+- **问题：** 用骂词前 160 个字符去对历史消息，旧的一句相似的话会被当成这条已经送到。
+- **根因：** 确认键是文案，不是这一次投递。
+- **失败方案：** 看到用户消息里出现 `[FuckPilot` 就确认。
+- **有效方案：** 发出的文本带上 `[FuckPilot delivery <record id>]`。只有含这个 id 的用户消息才把该记录标成 `host_ack`。状态已是 sending / sent / confirmed 的记录不再发。守护进程重启后指纹还在，就不重新裁判、不重发。
+- **证据：** `test/unit/orca.test.mjs` 里旧文案不确认、重启不重发。Grok 会话停止后多出来的发送次数为 0。
+- **代码：** `deliveryToken` in `src/adapters/orca.mjs`。
+
+### 验收用真宿主，不用无头替身冒充桌面
+
+- **状态：** 已验证，同一天、同一台机器。
+- **适用范围：** 宣称某个桌面客户端已适配时。
+- **问题：** `orca serve` 能把运行时拉起来，但那不是用户打开的桌面客户端。`stale_bootstrap` 时 CLI 仍可能报未就绪。
+- **根因：** 桌面进程和 headless 运行时不是同一次验收。
+- **失败方案：** 用单元测试、伪造裁判输出、或预设骂词，代替智能体自己犯错后的闭环。
+- **有效方案：** 桌面用 `orca open`（或用户已经开着的窗口）。监督用单独的 `FUCKPILOT_HOME`，避免改用户的 `~/.fuckpilot`。闭环是：真工具结果或真的没干活、裁判自己给出的罪名、`agent send`、读回里的那条 delivery id。准则与 Claude Code 的样例在 [`docs/ACCEPTANCE.md`](../ACCEPTANCE.md)。
+- **证据：** 2026-12-14 桌面 `runtime.state` 为 ready 之后的 Orca 验收，见 [`docs/orca.md`](../orca.md)。
+
+## 当前没做完
+
+这些是界限，不是下一条记录的草稿。有了真机证据再改状态。
+
+- Orca Bot、未装 hook 的 Orca 终端、配对到别的机器的会话：没有对等的用户角色投递。扩展点在 `ORCA_EXTENSIONS`（`src/adapters/orca.mjs`），现在是空的。
+- 网页适配器的 full 支持仍要按 [`docs/protocol/adapter-v1.md`](../protocol/adapter-v1.md) 的四项真机证据，不由本文件宣布。
+- Orca journal 的表位置只对 1.4.310 核实过。

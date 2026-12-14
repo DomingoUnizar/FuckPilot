@@ -34,10 +34,10 @@ These are the boundaries a later official integration would replace. The functio
 - **Terminal delivery.** `orca agent send` refuses terminal agents. `orca orchestration send` is mail, not a user-role instruction. `orca terminal send` types into the PTY, which is not how Orca messages an agent. Until `deliverTerminal(sessionId, text)` exists, unhooked terminals are identified and not judged, so a roast is not created only to sit undelivered.
 - **Orca Bot.** Bot runs are woken by connectors (Slack, GitHub, and the rest). They are not coding sessions in `orca agent list`, and a process that is not the bot cannot `orca bot reply` as that bot. Until `readBotSession` can return a stable session id and items, bots are out of the watcher.
 - **Other machines.** `orca agent list` on this host does not include agents on paired machines. The watcher does not guess an `--environment`.
-- **Tool evidence.** Without `--include-tool-details`, anomaly detection sees the tool name and state, not the command or its output.
+- **Tool evidence.** `orca agent read` on 1.4.310 does not export tool input or output. The read-only `journal_items` rows do. Do not treat a missing CLI field as an empty result. See [experience](experience/README.md).
 - **In-flight text.** A `working` read can omit assistant text that the window already shows. The watcher waits until the turn is no longer `working`.
 - **Sleeping WSL terminals on Windows.** Orca can refuse the read until that tab is opened again. The tick records the failure and continues with the other sessions.
-- **Support level.** Listening, judging, user-role delivery, and safe stop are not declared `full` until a real local Orca client has exercised them. See the verification note below. Unit tests only lock the session split and the CLI contract.
+- **Support level.** Native chat on the 1.4.310 desktop was exercised end to end; see Verification. The code does not mark the whole Orca host `full`, because Bot and terminal delivery are still open. Unit tests lock the session split, the journal mapping, and the delivery id.
 
 ## Safe stop
 
