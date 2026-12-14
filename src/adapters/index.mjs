@@ -3,6 +3,7 @@ import * as codex from './codex.mjs';
 import * as cursor from './cursor.mjs';
 import * as geminiCli from './gemini-cli.mjs';
 import * as antigravity from './antigravity.mjs';
+import * as orca from './orca.mjs';
 import { claudeDir, codexDir, geminiDir, cursorDir } from '../paths.mjs';
 
 const ADAPTER_CACHE_TTL_MS = 5000;
@@ -38,6 +39,7 @@ export const HOOK_ADAPTERS = {
   cursor: wrapHookAdapter(cursor),
   'gemini-cli': wrapHookAdapter(geminiCli),
   antigravity: wrapHookAdapter(antigravity),
+  orca: wrapHookAdapter(orca),
 };
 
 // Browser adapters live in the extension; the daemon only needs their names.

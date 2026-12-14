@@ -228,6 +228,7 @@ export const ADAPTER_NAMES = {
   cursor: 'Cursor',
   'gemini-cli': 'Gemini CLI',
   antigravity: 'Antigravity',
+  orca: 'Orca',
   'chatgpt-web': 'ChatGPT',
   'claude-web': 'Claude',
   'gemini-web': 'Gemini',

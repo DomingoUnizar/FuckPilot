@@ -10,6 +10,7 @@ import { changeDelivery, reconcileDeliveries, canRetry, circuitOpen, recordKey }
 import { optedOut } from '../privacy.mjs';
 import { HOOK_ADAPTERS, WEB_ADAPTERS } from '../adapters/index.mjs';
 import { handleTurn, enqueue, enqueueLocked } from '../engine.mjs';
+import { startOrcaWatcher } from '../orca-watch.mjs';
 import { antigravitySurface, desktopReady, sendDesktop } from '../antigravity-sidecar.mjs';
 import { quickTargets } from './targets.mjs';
 import { dispatchWebhooks } from '../webhook.mjs';
@@ -403,10 +404,12 @@ export async function startServer({ port: wantedPort, quiet = false, enableHotke
     process.on('SIGINT', () => process.exit(0));
     process.on('SIGTERM', () => process.exit(0));
   }
+  const orcaWatcher = startOrcaWatcher({ log });
   const close = () =>
     new Promise((r) => {
       clearInterval(watcher);
       clearInterval(pauseWatcher);
+      try { orcaWatcher.stop(); } catch {}
       try { ttsCtrl.stop(); } catch {}
       process.off('exit', cleanup);
       cleanup();

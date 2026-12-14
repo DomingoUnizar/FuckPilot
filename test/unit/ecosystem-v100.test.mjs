@@ -46,14 +46,14 @@ function runHook(adapter, payload) {
   });
 }
 
-test('version & catalog: 9 adapters registered across index, catalog, and DEFAULT_CONFIG', () => {
+test('version & catalog: 10 adapters registered across index, catalog, and DEFAULT_CONFIG', () => {
   assert.equal(pkgVersion, JSON.parse(fs.readFileSync(path.join(REPO_ROOT, 'desktop', 'package.json'), 'utf8')).version);
   assert.equal(pkgVersion, JSON.parse(fs.readFileSync(path.join(REPO_ROOT, 'extension', 'manifest.json'), 'utf8')).version);
-  assert.equal(Object.keys(HOOK_ADAPTERS).length, 5);
+  assert.equal(Object.keys(HOOK_ADAPTERS).length, 6);
   assert.equal(Object.keys(WEB_ADAPTERS).length, 4);
   const status = adapterStatus();
-  assert.equal(status.length, 9);
-  for (const id of ['claude-code', 'codex', 'cursor', 'gemini-cli', 'antigravity', 'chatgpt-web', 'claude-web', 'gemini-web', 'deepseek-web']) {
+  assert.equal(status.length, 10);
+  for (const id of ['claude-code', 'codex', 'cursor', 'gemini-cli', 'antigravity', 'orca', 'chatgpt-web', 'claude-web', 'gemini-web', 'deepseek-web']) {
     assert.ok(ADAPTER_NAMES[id], `missing ADAPTER_NAMES[${id}]`);
     assert.equal(DEFAULT_CONFIG.adapters[id], true, `missing DEFAULT_CONFIG.adapters[${id}]`);
     assert.ok(status.some((a) => a.id === id), `missing adapterStatus(${id})`);
@@ -413,7 +413,7 @@ test('daemon: POST /api/adapter/turn, /api/webhooks/test, /api/backup/*, /api/do
     // Doctor HTTP endpoint
     const docRes = await (await fetch(`${base}/api/doctor`, { headers: { 'x-fuckpilot-token': srv.token } })).json();
     assert.equal(docRes.version, pkgVersion);
-    assert.equal(docRes.adapters.length, 9);
+    assert.equal(docRes.adapters.length, 10);
     assert.equal(docRes.redactionSelfTest.ok, true);
     assert.equal(typeof docRes.tts.available, 'boolean');
     assert.equal(docRes.webhooks.total, 1);
@@ -454,7 +454,7 @@ test('daemon: POST /api/adapter/turn, /api/webhooks/test, /api/backup/*, /api/do
   const docReport = await runDoctor();
   assert.equal(docReport.ok, true, JSON.stringify(docReport.issues));
   assert.equal(docReport.version, pkgVersion);
-  assert.equal(docReport.adapters.length, 9);
+  assert.equal(docReport.adapters.length, 10);
   assert.equal(docReport.redactionSelfTest.ok, true);
 
   const cliDoctor = spawnSync(process.execPath, [CLI, 'doctor', '--json'], {
@@ -464,7 +464,7 @@ test('daemon: POST /api/adapter/turn, /api/webhooks/test, /api/backup/*, /api/do
   assert.equal(cliDoctor.status, 0, `${cliDoctor.stderr}\n${cliDoctor.stdout}`);
   const parsedDoc = JSON.parse(cliDoctor.stdout);
   assert.equal(parsedDoc.version, pkgVersion);
-  assert.equal(parsedDoc.adapters.length, 9);
+  assert.equal(parsedDoc.adapters.length, 10);
   assert.equal(parsedDoc.redactionSelfTest.ok, true);
 });
 

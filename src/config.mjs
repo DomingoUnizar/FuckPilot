@@ -44,6 +44,7 @@ export const DEFAULT_CONFIG = {
     cursor: true,
     'gemini-cli': true,
     antigravity: true,
+    orca: true,
     'chatgpt-web': true,
     'claude-web': true,
     'gemini-web': true,

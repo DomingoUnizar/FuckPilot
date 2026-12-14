@@ -476,7 +476,7 @@ export default {
   "workshopFieldRage": "Comprobación de tono humano (lenguaje directo sin filtros)",
   "workshopCreateBtn": "Crear e instalar",
   "ecoTitle": "Ecosistema multiplataforma",
-  "ecoSub": "9 adaptadores de agentes, Webhooks censurados, copia portátil y Adapter API abierta.",
+  "ecoSub": "10 adaptadores de agentes, Webhooks censurados, copia portátil y Adapter API abierta.",
   "ecoAdaptersCount": "{n} adaptadores",
   "ecoWebhookTitle": "Webhooks salientes censurados",
   "ecoWebhookBadge": "Solo HTTPS / loopback",

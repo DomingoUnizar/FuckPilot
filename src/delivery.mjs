@@ -102,7 +102,7 @@ export function transition(state, id, status, opts = {}) {
   if (status === 'sent') patch.sentAt = now;
   if (status === 'confirmed') {
     const required = { hook: 'transcript', agentapi: 'transcript', extension: 'exact_user_turn',
-      'adapter-v1-sync': 'host_ack', 'adapter-v1-queue': 'host_ack' }[r.deliveredVia];
+      'adapter-v1-sync': 'host_ack', 'adapter-v1-queue': 'host_ack', 'orca-agent-send': 'host_ack' }[r.deliveredVia];
     if (!required || opts.proof !== required) return false;
     patch.receipt = undefined;
     patch.confirmedBy = opts.proof;
@@ -127,7 +127,7 @@ export function changeDelivery(id, status, opts) {
 export function canRetry(r, now = Date.now()) {
   // A timeout after submission has unknown outcome. Never replay it.
   return r.deliveryStatus === 'failed' && r.message && r.sessionId &&
-    now - r.ts < FEEDBACK_MAX_AGE_MS && ['hook', 'agentapi', 'extension', 'queued'].includes(r.deliveredVia) &&
+    now - r.ts < FEEDBACK_MAX_AGE_MS && ['hook', 'agentapi', 'extension', 'queued', 'orca-agent-send'].includes(r.deliveredVia) &&
     !['queue_cancelled', 'invalid_target', 'session_changed'].includes(r.diagnostic?.code);
 }
 

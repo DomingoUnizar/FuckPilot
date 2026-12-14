@@ -214,7 +214,7 @@ try {
       for (const sel of visibleList) assert.equal(await page.locator(sel).isVisible(), true, `expected ${sel} visible on ${tab}`);
       for (const sel of hiddenList) assert.equal(await page.locator(sel).isVisible(), false, `expected ${sel} hidden on ${tab}`);
     }
-    assert.equal(await page.locator('#agents li').count(), 9, 'expected 9 adapters in #agents');
+    assert.equal(await page.locator('#agents li').count(), 10, 'expected 10 adapters in #agents');
 
     await page.locator('[data-tab-btn="overview"]').click();
     await page.keyboard.press('2');
@@ -590,7 +590,7 @@ try {
 
   await step('Ecosystem card: Doctor check, Backup export (key-free), and Webhook add/test/delete', async () => {
     await page.locator('[data-tab-btn="ecosystem"]').click();
-    assert.equal(await page.locator('#agents li').count(), 9, 'expected 9 adapters in #agents');
+    assert.equal(await page.locator('#agents li').count(), 10, 'expected 10 adapters in #agents');
 
     const whPayloads = [];
     const whSrv = http.createServer((req, res) => {
@@ -621,7 +621,7 @@ try {
       await page.locator('#eco-doctor-btn').click();
       await page.waitForSelector('#eco-doctor-result .eco-doctor-head');
       const docText = await page.locator('#eco-doctor-result').textContent();
-      assert.match(docText || '', /\/ 9/);
+      assert.match(docText || '', /\/ 10/);
       assert.match(docText || '', /通过|PASS/);
 
       const [bundleDl] = await Promise.all([

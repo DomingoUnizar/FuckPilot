@@ -1951,7 +1951,7 @@ export function renderEcosystem(ctx) {
     esSlangWrap.hidden = cfg.spanishVariant === 'es-ES';
   }
 
-  const adapterCount = Array.isArray(state.adapters) ? state.adapters.length : 9;
+  const adapterCount = Array.isArray(state.adapters) ? state.adapters.length : 10;
   const countPill = $('#eco-adapter-count');
   if (countPill) countPill.textContent = t('ecoAdaptersCount', { n: formatNumber(adapterCount) });
 

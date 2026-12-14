@@ -208,7 +208,18 @@ export async function runDoctor({ verifyRemote = false, locale = null } = {}) {
       issues.push(issue);
     }
 
-    if (installed && adapterIssues.length === 0) {
+    if (a.kind !== 'hook') {
+      if (installed && adapterIssues.length === 0) valid = Boolean(det.present);
+      else if (!installed && det.present && adapterIssues.length === 0) {
+        issues.push({
+          severity: 'warning',
+          code: 'adapter_not_wired',
+          adapter: a.id,
+          path: det.configPath || '',
+          message: t('docAdapterNotWired', { name: a.name }),
+        });
+      }
+    } else if (installed && adapterIssues.length === 0) {
       valid = true;
       if (!scriptExists) {
         valid = false;

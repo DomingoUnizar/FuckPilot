@@ -476,7 +476,7 @@ export default {
   "workshopFieldRage": "暴躁人性检查（要求口语化开喷）",
   "workshopCreateBtn": "创建并安装",
   "ecoTitle": "跨平台开放生态",
-  "ecoSub": "支持 9 大智能体通道、脱敏 Webhook 推送、便携配置迁移与开放 Adapter API。",
+  "ecoSub": "支持 10 大智能体通道、脱敏 Webhook 推送、便携配置迁移与开放 Adapter API。",
   "ecoAdaptersCount": "{n} 个通道",
   "ecoWebhookTitle": "脱敏 Webhook 推送",
   "ecoWebhookBadge": "仅支持 HTTPS / 本机回环",

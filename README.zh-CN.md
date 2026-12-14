@@ -101,10 +101,10 @@ curl -fsSL https://raw.githubusercontent.com/DomingoUnizar/FuckPilot/main/script
 - **多主题社交分享卡片与合集导出。** 自动将高光骂点整理成带 `#0001`+ 编号的吐槽时刻卡片（支持暗黑 / 终端 / 烈焰海报 3 套主题），支持收藏置顶、类别筛选、2 倍清晰度 PNG 下载以及 `.md`/`.json` 合集导出，全程自动脱敏路径、邮箱、IP、手机号、URL 和密钥。
 - **社区人格工坊。** 内置 8 套社区精选人格包（广式毒舌老细、Linus 式暴躁审稿人、催命产品经理、赛博木鱼主持、川渝麻辣嘴替、毒舌东京前辈、地狱测试猎手、冷血一刀流），支持自定义创作、`fp-persona:` 分享码导入导出（防 Prompt 注入），以及个人嘴替匿名导出。
 - **用户专属人格进化。** 默认关闭；开启后仅在本地基于脱敏后的用户提问，私密学习你的口头禅和常用脏话、最易引爆雷区、长短句风格、对不同智能体的容忍度与忍耐阈值。
-- **跨平台开放生态。** 保留现有 9 大智能体通道，新增版本化 `fuckpilot.adapter.v1` 协议、可靠反馈 ACK、安全停止，以及零运行时依赖的 TypeScript / Python SDK；支持脱敏 Webhook 和不含密钥的 `fuckpilot.bundle.v1` 便携备份。**多模型图形化设置：**支持 DeepSeek、OpenAI、Anthropic、Gemini、OpenRouter、Ollama、LM Studio 与自定义 OpenAI 兼容接口，提供模型发现、连接探测、显式故障链、分供应商凭据、调用/token 限制和成本估算；未知价格绝不会标成免费。
+- **跨平台开放生态。** 保留现有 10 大智能体通道，新增版本化 `fuckpilot.adapter.v1` 协议、可靠反馈 ACK、安全停止，以及零运行时依赖的 TypeScript / Python SDK；支持脱敏 Webhook 和不含密钥的 `fuckpilot.bundle.v1` 便携备份。**多模型图形化设置：**支持 DeepSeek、OpenAI、Anthropic、Gemini、OpenRouter、Ollama、LM Studio 与自定义 OpenAI 兼容接口，提供模型发现、连接探测、显式故障链、分供应商凭据、调用/token 限制和成本估算；未知价格绝不会标成免费。
 - **火力 1-5 档、10+1+工坊人格**，想收着点也行：阴阳怪气、暴躁老哥、精神攻击、魔鬼教官、地狱厨神，以及你自己的个人嘴替和社区工坊包。
 
-支持 Claude Code、Codex（CLI、IDE、桌面版）、ChatGPT Work 本地线程、Cursor、Gemini CLI、Antigravity，以及浏览器里的 ChatGPT、Claude、Gemini 和 DeepSeek。**本版没有经实机验证的 OpenCode、Kiro、Aider、Cline、Roo Code、Kilo Code、OpenAI Agents SDK、Claude Agent SDK 或 Google ADK 内置适配器**；自研集成可使用开放协议与 SDK。
+支持 Claude Code、Codex（CLI、IDE、桌面版）、ChatGPT Work 本地线程、Cursor、Gemini CLI、Antigravity、Orca 原生聊天，以及浏览器里的 ChatGPT、Claude、Gemini 和 DeepSeek。**本版没有经实机验证的 OpenCode、Kiro、Aider、Cline、Roo Code、Kilo Code、OpenAI Agents SDK、Claude Agent SDK 或 Google ADK 内置适配器**；自研集成可使用开放协议与 SDK。
 
 ## 安装
 
@@ -170,6 +170,7 @@ FuckPilot 先在本地核对本轮工具结果和宿主事件。Auto Mode 明确
 | Cursor | `~/.cursor/hooks.json` 里的 `stop`、`afterShellExecution`、`beforeSubmitPrompt` 钩子 | `stop` 钩子返回 `followup_message` 注入追骂 |
 | Gemini CLI | `~/.gemini/settings.json` 里的 `AfterAgent`、`AfterTool`、`BeforeAgent` 钩子 | `AfterAgent` 钩子返回 `decision: block`，骂词在 `reason` 中 |
 | Antigravity（App、CLI） | `~/.gemini/config/hooks.json` 里的命名 `Stop` 钩子 | `decision: continue`，骂词注入对话 |
+| Orca 原生聊天 | 公开的 `orca agent list` / `orca agent read`，每个会话一个 `orca_session_id` | `orca agent send` 把骂词作为用户消息送回该会话。已经接上 FuckPilot 钩子的终端智能体仍走原适配器。没有钩子的终端，以及 Orca Bot，这一版没有对等的用户消息通道 |
 | ChatGPT / ChatGPT Work（网页） | 浏览器扩展监听 `chatgpt.com` | 打进输入框，按发送 |
 | Claude（网页） | 浏览器扩展监听 `claude.ai` | 打进输入框，按发送 |
 | Gemini（网页） | 浏览器扩展监听 `gemini.google.com` | 打进输入框，按发送 |

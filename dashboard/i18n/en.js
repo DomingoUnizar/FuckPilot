@@ -476,7 +476,7 @@ export default {
   "workshopFieldRage": "Rage Human-Check (unfiltered conversational tone)",
   "workshopCreateBtn": "Create & Install",
   "ecoTitle": "Cross-Platform Ecosystem",
-  "ecoSub": "9 agent adapters, redacted outbound webhooks, portable config backup, and open Adapter API.",
+  "ecoSub": "10 agent adapters, redacted outbound webhooks, portable config backup, and open Adapter API.",
   "ecoAdaptersCount": "{n} adapters",
   "ecoWebhookTitle": "Redacted Outbound Webhooks",
   "ecoWebhookBadge": "HTTPS / loopback only",
