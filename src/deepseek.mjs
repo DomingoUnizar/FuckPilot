@@ -64,6 +64,15 @@ export function parseJSONLoose(text) {
   return null;
 }
 
+// Tokens a garbled answer used are paid for even when the retry succeeds: carry them into what is reported.
+function sumUsage(a, b) {
+  if (!a) return b || null;
+  if (!b) return a;
+  const out = { ...a };
+  for (const [k, v] of Object.entries(b)) if (typeof v === 'number') out[k] = (Number(out[k]) || 0) + v;
+  return out;
+}
+
 export async function chatJSON({
   apiKey,
   provider = 'deepseek',
@@ -97,6 +106,7 @@ export async function chatJSON({
   if (info.id === 'openrouter') body.usage = { include: true };
   let lastErr;
   let httpAttempts = 0;
+  let spent = null;
   for (let attempt = 0; attempt <= retries; attempt++) {
     if (attempt > 0 && canContinue && !canContinue()) break;
     const started = Date.now();
@@ -124,12 +134,12 @@ export async function chatJSON({
       }
       let json;
       try { json = JSON.parse(text); } catch {
-        throw new DeepSeekError(`${info.label} returned invalid JSON`, { code: 'invalid_response', provider: info.id });
+        throw new DeepSeekError(`${info.label} returned invalid JSON`, { code: 'invalid_response', provider: info.id, retryable: true });
       }
       const content = json?.choices?.[0]?.message?.content ?? '';
       const data = parseJSONLoose(content);
       if (!data || typeof data !== 'object' || Array.isArray(data)) {
-        const error = new DeepSeekError(`${info.label} returned invalid content`, { code: 'invalid_response', provider: info.id });
+        const error = new DeepSeekError(`${info.label} returned invalid content`, { code: 'invalid_response', provider: info.id, retryable: true });
         error.usage = json?.usage;
         error.reportedCostUSD = json?.usage?.cost ?? json?.cost;
         throw error;
@@ -137,16 +147,18 @@ export async function chatJSON({
       return {
         data,
         raw: content,
-        usage: json.usage || null,
+        usage: sumUsage(spent, json.usage || null),
         model: json.model || model,
         provider: info.id,
         httpAttempts,
         latencyMs: Date.now() - started,
-        costUSD: info.id === 'deepseek' ? estimateCostUSD(json.usage) : 0,
+        costUSD: info.id === 'deepseek' ? estimateCostUSD(sumUsage(spent, json.usage || null)) : 0,
         reportedCostUSD: json.usage?.cost ?? json.cost,
       };
     } catch (err) {
-      lastErr = err instanceof DeepSeekError ? err : new DeepSeekError(`${info.label} request failed`, { retryable: true, code: 'network_error', provider: info.id });
+      const timedOut = err?.name === 'TimeoutError' || err?.name === 'AbortError';
+      lastErr = err instanceof DeepSeekError ? err : new DeepSeekError(`${info.label} ${timedOut ? 'timed out' : 'request failed'}`, { retryable: true, code: timedOut ? 'timeout' : 'network_error', provider: info.id });
+      if (lastErr.usage) { spent = sumUsage(spent, lastErr.usage); lastErr.usage = spent; }
       if (!lastErr.retryable || attempt >= retries) break;
       await new Promise((r) => setTimeout(r, 800 * (attempt + 1)));
     }

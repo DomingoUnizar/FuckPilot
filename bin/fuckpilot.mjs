@@ -268,6 +268,13 @@ async function main(cmd, args) {
         for (const m of mutes.mutedSessions) console.log(`  ⏸️  ${m.adapter} · ${m.sessionId}`);
       }
       console.log(c.enabled ? t('statusHowToPause') : t('statusHowToResume'));
+      // turns the judge never looked at are not passes; say how many and the latest reason
+      const unrev = Object.values(st.sessions || {}).filter((s) => s.review?.state === 'unreviewed');
+      if (unrev.length) {
+        const { unreviewedMessage } = await import('../src/review.mjs');
+        const last = unrev.sort((a, b) => (b.review.at || 0) - (a.review.at || 0))[0];
+        console.log(`  ⚠️  ${unrev.length} · ${unreviewedMessage(last.review.kind, c.language, { strict: c.unreviewedPolicy === 'strict' })}`);
+      }
       const quota = activeJudgeQuota(st, judgeQuotaKey(route || c, k.key));
       if (quota) console.log('  · ' + blockedResult({ blocker: quota }, locale).guidance);
       for (const s of Object.values(st.sessions)) {
@@ -298,6 +305,22 @@ async function main(cmd, args) {
       const r = await diag.sendDiagnosticReport(report, { version: VERSION });
       if (r.ok) console.log(t(r.duplicate ? 'diagCliSentDuplicate' : 'diagCliSent', { id: r.id }));
       else { console.log(t('diagCliFailed', { code: r.code })); process.exitCode = 1; }
+      break;
+    }
+    case 'acceptance': {
+      // Exit 0 only when the last hand-back was reviewed and passed. Unreviewed is never a pass.
+      const { readState } = await import('../src/store.mjs');
+      const { acceptanceOf } = await import('../src/review.mjs');
+      const st = readState();
+      const want = (() => { const i = args.indexOf('--session'); return i >= 0 ? args[i + 1] : ''; })();
+      const entries = Object.entries(st.sessions || {})
+        .filter(([key]) => !want || key.endsWith(`:${want}`) || key === want)
+        .sort((a, b) => (b[1].review?.at || b[1].lastSeen || 0) - (a[1].review?.at || a[1].lastSeen || 0));
+      const [key, session] = entries[0] || [];
+      const out = { session: key || null, ...acceptanceOf(session), policy: loadConfig().unreviewedPolicy, unreviewedTurns: st.counters?.unreviewed || 0 };
+      if (args.includes('--json')) console.log(JSON.stringify(out));
+      else console.log(`${out.session || '-'} · ${out.state}${out.kind ? ` (${out.kind})` : ''}`);
+      process.exitCode = out.state === 'accepted' ? 0 : out.state === 'rejected' ? 1 : out.state === 'unreviewed' ? 2 : 3;
       break;
     }
     case 'doctor': {

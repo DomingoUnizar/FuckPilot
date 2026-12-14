@@ -21,6 +21,7 @@ import { ADAPTER_NAMES } from './catalog.mjs';
 import { observeUserBehavior } from './voice.mjs';
 import { FP_MARK, summarizeInput, toolResult } from './transcripts.mjs';
 import { blockedResult, checkBlockers, observeTool, resetBlockers } from './blockers.mjs';
+import { strictHoldMessage } from './review.mjs';
 import { parseControlCommand, setMute, sessionMuted, muteMessage, claimFirstNotice, firstNoticeLine } from './mute.mjs';
 
 const WATCHDOG_MS = 110000;
@@ -227,6 +228,12 @@ async function dispatch(adapter, evt, log) {
     const result = await handleTurn({ ...evt, trigger: 'stop' }, { queueMode: 'prefer' });
     log(`stop: ${result.action}${result.reason ? ` (${result.reason})` : ''}`);
     if (result.blocker) return notice(result);
+    // strict acceptance and the judge could not look: hold the hand-back once (never on the agent's continuation,
+    // so an outage cannot loop it) and ask for what it actually ran. Not a roast: nothing here is its fault.
+    if (result.reviewed === false && result.strict && !evt.continuation) {
+      const held = adapter.stopOutput({ action: 'roast', message: strictHoldMessage(result.kind, result.lang), statusLine: 'FuckPilot · ' + result.guidance });
+      if (held) return held;
+    }
     // a retraction, a note or "going quiet" is for the user; it must not push the agent into more work
     if (result.notify && result.action !== 'roast') return notice(result);
     if (result.queued) {

@@ -323,10 +323,20 @@ export async function judge({ config, apiKey, providerCandidates = null, budget,
     if (result.pricingSource) pricingTrail.push({ source: result.pricingSource, estimated: result.costEstimated === true });
   };
   try {
-    const res = await ask(caseFile, 1);
+    const hasVerdict = (r) => /^(pass|roast)$/i.test(String(r.data?.verdict || '').trim()) || !!r.data?.roast;
+    let res = await ask(caseFile, 1);
     captureRoute(res, 'initial');
-    if (!/^(pass|roast)$/i.test(String(res.data?.verdict || '').trim()) && !res.data?.roast) {
-      throw Object.assign(new Error('Model returned no verdict'), { code: 'invalid_response' });
+    // well-formed JSON without a verdict: ask once more, then give up and say the turn went unreviewed
+    if (!hasVerdict(res) && (!canContinue || canContinue())) {
+      const again = await ask(caseFile, 0);
+      captureRoute(again, 'retry');
+      again.usage = res.usage ? addUsage(res.usage, again.usage) : again.usage;
+      again.costUSD = (res.costUSD || 0) + (again.costUSD || 0);
+      again.attempts = [...(res.attempts || []), ...(again.attempts || [])];
+      res = again;
+    }
+    if (!hasVerdict(res)) {
+      throw Object.assign(new Error('Model returned no verdict'), { code: 'invalid_response', attempts: providerAttempts });
     }
     // one pass after the model: evidence, then attribution and rework-worthiness, then the level
     const settled = settleVerdict(normalizeVerdict(res.data, opts), facts, { ...opts, supervision });
