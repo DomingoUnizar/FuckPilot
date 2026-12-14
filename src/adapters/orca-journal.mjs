@@ -71,24 +71,44 @@ function rowToItem(row) {
   return null;
 }
 
-export function readJournalItems(sessionId, { dbPath = journalDbPath(), limit = 80 } = {}) {
+const JOURNAL_COLUMNS = ['session_id', 'epoch', 'sequence', 'kind', 'message_role', 'payload_json'];
+
+export function journalSchema(db) {
+  let cols;
+  try { cols = db.prepare('PRAGMA table_info(journal_items)').all(); } catch { return { ok: false, reason: 'missing_table' }; }
+  if (!Array.isArray(cols) || !cols.length) return { ok: false, reason: 'missing_table' };
+  const names = new Set(cols.map((col) => col.name));
+  const missing = JOURNAL_COLUMNS.filter((name) => !names.has(name));
+  if (missing.length) return { ok: false, reason: 'schema', missing };
+  return { ok: true, hasBlob: names.has('output_blob') };
+}
+
+export function readJournal(sessionId, { dbPath = journalDbPath(), limit = 80 } = {}) {
   const id = sessionKey(sessionId);
-  if (!id || !dbPath || !fs.existsSync(dbPath)) return [];
+  if (!id) return { items: [], degraded: 'bad_session' };
+  if (!dbPath || !fs.existsSync(dbPath)) return { items: [], degraded: 'missing' };
   const bounded = Math.max(1, Math.min(200, limit | 0));
   let db;
   try {
     db = new DatabaseSync(dbPath, { readOnly: true });
+    const schema = journalSchema(db);
+    if (!schema.ok) return { items: [], degraded: schema.reason };
     const epoch = db.prepare('SELECT epoch FROM journal_items WHERE session_id = ? ORDER BY rowid DESC LIMIT 1').get(id)?.epoch;
-    if (epoch == null) return [];
-    const rows = db.prepare(`SELECT kind, message_role, payload_json, output_blob
+    if (epoch == null) return { items: [], degraded: null };
+    const blob = schema.hasBlob ? ', output_blob' : '';
+    const rows = db.prepare(`SELECT kind, message_role, payload_json${blob}
       FROM journal_items WHERE session_id = ? AND epoch = ? ORDER BY sequence DESC LIMIT ?`).all(id, epoch, bounded);
     rows.reverse();
-    return rows.map(rowToItem).filter(Boolean);
+    return { items: rows.map(rowToItem).filter(Boolean), degraded: null };
   } catch {
-    return [];
+    return { items: [], degraded: 'unreadable' };
   } finally {
     try { db?.close(); } catch { /* already closed */ }
   }
+}
+
+export function readJournalItems(sessionId, opts) {
+  return readJournal(sessionId, opts).items;
 }
 
 /** Journal rows replace the CLI projection when they contain a tool body. */

@@ -56,6 +56,18 @@
 - **有效方案：** 桌面用 `orca open`（或用户已经开着的窗口）。监督用单独的 `FUCKPILOT_HOME`，避免改用户的 `~/.fuckpilot`。闭环是：真工具结果或真的没干活、裁判自己给出的罪名、`agent send`、读回里的那条 delivery id。准则与 Claude Code 的样例在 [`docs/ACCEPTANCE.md`](../ACCEPTANCE.md)。
 - **证据：** 2026-12-14 桌面 `runtime.state` 为 ready 之后的 Orca 验收，见 [`docs/orca.md`](../orca.md)。
 
+### 库对不上时仍要裁判，但不能把缺字段当成空输出
+
+- **状态：** 已验证（单测）。Grok 未登录是 2026-12-14 桌面客户端上的事实。
+- **适用范围：** 只读 `journal_items` 的适配器，以及任何会在工具结果还没配对时就把 `output: ''` 送进裁判的解析器。
+- **问题：** 表结构一变就抛错，或者为了安全直接不裁判。另一头，空字符串会被写成「无输出」，和智能体引用的真实输出打架。
+- **根因：** 缺字段和空输出不是同一件事。进行中的工具（`pending`）也还没有结果。
+- **失败方案：** 整段回合跳过裁判。
+- **有效方案：** 缺少 `session_id`、`epoch`、`sequence`、`kind`、`payload_json` 时返回空列表和 `degraded: schema`，不抛错。CLI 上没有输入也没有输出的工具标 `unexported`。`pending` 和 `unexported` 在案卷里写成「缺字段不是空输出」。有正文的工具照常进 `handleTurn`。
+- **证据：** `test/unit/orca.test.mjs` 的旧表返回 `schema` 且条目为空。Claude / Codex 的 transcript 仍先把 tool_use 标成 `pending`，等 tool_result 再填上，这条没改。
+- **代码：** `journalSchema`，`fmtAction`，`describe`。
+- **Grok：** 原生聊天把纠正写进了 journal，但每条 status 都是 `notSignedIn`。本机没有 Grok 的非交互凭据，所以它没有重新执行，测试也没有被它修好。这不是投递失败。
+
 ## 当前没做完
 
 这些是界限，不是下一条记录的草稿。有了真机证据再改状态。

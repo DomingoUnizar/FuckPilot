@@ -7,7 +7,7 @@ import {
   install, itemsFromRead, messageWithDeliveryToken, orcaAgentName, readStateOf, runOrca,
   sendChat, sessionsFromList, turnFingerprint, turnReady,
 } from './adapters/orca.mjs';
-import { evidenceItems, readJournalItems } from './adapters/orca-journal.mjs';
+import { evidenceItems, readJournal as readOrcaJournal } from './adapters/orca-journal.mjs';
 import { verifyClaimedTests, workspaceEvidence } from './adapters/orca-workspace.mjs';
 import { loadConfig } from './config.mjs';
 import { changeDelivery } from './delivery.mjs';
@@ -96,7 +96,7 @@ export function createOrcaWatcher({
   enabled = null,
   log = null,
   deliverTerminal = null,
-  readJournal = readJournalItems,
+  readJournal = readOrcaJournal,
   inspectWorkspace = workspaceEvidence,
   verifyTests = verifyClaimedTests,
 } = {}) {
@@ -180,9 +180,16 @@ export function createOrcaWatcher({
   async function observe(row, plan, summary) {
     const page = await readSession(row.sessionId);
     const cliItems = itemsFromRead(page);
-    let journalItems = [];
-    try { journalItems = await readJournal(row.sessionId); } catch { journalItems = []; }
-    const base = evidenceItems(cliItems, journalItems);
+    let journal = { items: [], degraded: null };
+    try {
+      const loaded = await readJournal(row.sessionId);
+      journal = Array.isArray(loaded) ? { items: loaded, degraded: null }
+        : (loaded && Array.isArray(loaded.items) ? loaded : { items: [], degraded: 'unreadable' });
+    } catch {
+      journal = { items: [], degraded: 'unreadable' };
+    }
+    if (journal.degraded) logLine(log, `journal ${journal.degraded}`);
+    const base = evidenceItems(cliItems, journal.items);
     let local = [];
     try { local = [...await inspectWorkspace(row.cwd), ...await verifyTests(row.cwd, base)]; } catch { local = []; }
     const items = [...base, ...local];

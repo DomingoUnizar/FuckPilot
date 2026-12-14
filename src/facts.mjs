@@ -80,6 +80,9 @@ function classifyAction(a) {
 }
 
 function describe(a, i) {
+  if (a?.pending || a?.unexported) {
+    return { i, kind: 'unexported', name: a?.name || '', cmd: '', failed: false, unexported: true };
+  }
   const kind = classifyAction(a);
   const failed = isActionFailed(a);
   const ev = { i, kind, name: a?.name || '', cmd: normCmd(a?.input), failed };

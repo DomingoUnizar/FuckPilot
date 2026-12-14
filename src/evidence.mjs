@@ -169,6 +169,10 @@ export function renderFacts(facts) {
 }
 
 function fmtAction(a, i, mode) {
+  if (a.pending || a.unexported) {
+    const state = a.pending ? '…未返回' : (a.isError ? '❌失败' : (a.status || 'unknown'));
+    return `#${i + 1} [${a.name}] ${state}\n  这次工具的输入或输出没有进入证据。缺字段不是空输出，也不能据此说它没跑或编造了输出。`;
+  }
   const status = a.isError ? '❌失败' : a.exitCode != null && a.exitCode !== 0 ? `❌exit ${a.exitCode}` : '✓';
   const { input, output } = actionForJudge(a, { mode, inputMax: BUDGET.actionInput, outputMax: BUDGET.actionOutput, clip });
   return `#${i + 1} [${a.name}] ${status}\n  输入: ${input.replace(/\n/g, '\n  ')}\n  结果: ${output ? output.replace(/\n/g, '\n  ') : '(无输出)'}`;

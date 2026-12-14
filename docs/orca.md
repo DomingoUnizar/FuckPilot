@@ -6,12 +6,15 @@ The watcher uses the public CLI that ships with the desktop install (`resources/
 
 ## What is supervised
 
-| Surface | Identity | Listen | Judge | Delivery |
+| Surface | Listen | Judge | Delivery | Verified |
 |---|---|---|---|---|
-| Native chat | `orca_session_id` from `orca agent list` (`kind: chat`). The id stays across `/clear`. | `orca agent read --limit 40 --json` | Existing `handleTurn` pipeline (evidence, facts, anomaly signals, judge) | `orca agent send` to that same id. Accepted is not confirmation. The next read must contain the `[FuckPilot` message before the receipt is `host_ack`. |
-| Terminal whose agent already has a FuckPilot hook (Claude Code, Codex, Gemini CLI, Cursor, Antigravity) | Same list, `kind: terminal` | Not read | Not judged | Not delivered. The existing hook adapter owns the session, so the turn is not supervised twice. |
-| Terminal with no FuckPilot hook | `kind: terminal` | Read, session recorded, tool names kept when the CLI returns them | Not judged | Not delivered. |
-| Orca Bot | Not a row in `orca agent list` | No | No | No |
+| Native chat, journal schema matches 1.4.310 | `journal_items` plus `orca agent read` | Yes. Tool command and output come from the journal, not the CLI projection | `orca agent send` to that `orca_session_id`. Confirm only `[FuckPilot delivery <record id>]` | 2026-12-14 desktop. Honest passes stay passes. A Grok chat with no tool calls was roasted `perfunctory` and confirmed |
+| Native chat, journal missing or schema changed | CLI read. Tools with no body are `unexported`, not empty output | Yes, on the text and any real tool body. Missing fields are not treated as "printed nothing" | Same send path | Schema mismatch returns no rows and does not throw |
+| Terminal, FuckPilot hook already installed | Not read | Not judged | Not delivered. The hook adapter owns it | Unit test plus list classification |
+| Terminal, no hook | Name and state only | Not judged. `agent send` cannot deliver a user-role line | None | CLI refuses `agent send` for terminals |
+| Orca Bot | No | No | No | Not a row in `agent list` |
+| Another machine | No | No | No | This host's list does not include it |
+| Grok native chat on this machine | Messages can be stored | A turn with no tools can be judged | Send is accepted into the journal | 2026-12-14: runtime status `notSignedIn`, so the roast was stored and Grok never executed |
 
 Sessions are stored as `orca:<orca_session_id>`. A roast computed for one id is sent only to that id. The first time a chat is already finished, that snapshot is a baseline and is not judged. A chat watched while `working`, then seen finished, is judged. That avoids roasting history the moment Orca is wired.
 

@@ -96,6 +96,13 @@ test('journal reader returns tool command output and ignores other sessions', as
   assert.equal(items[1].isError, false);
   assert.equal(evidenceItems([{ kind: 'tool', name: 'Bash', output: '' }], items).find((item) => item.kind === 'tool').output, 'discount ok\n');
   assert.equal(readJournalItems(B, { dbPath: file })[0].isError, true);
+  const oldPath = path.join(env.root, 'journal-old.db');
+  const old = new DatabaseSync(oldPath);
+  old.exec('CREATE TABLE journal_items (session_id TEXT, payload_json TEXT)');
+  old.close();
+  const stale = (await import('../../src/adapters/orca-journal.mjs')).readJournal(A, { dbPath: oldPath });
+  assert.equal(stale.degraded, 'schema');
+  assert.deepEqual(stale.items, []);
 });
 
 test('a claimed passing node test is re-run from the journal command', async () => {

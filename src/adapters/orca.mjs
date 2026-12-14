@@ -219,16 +219,29 @@ function entryToItem(entry) {
   if (!entry || typeof entry !== 'object') return null;
   if (entry.kind === 'tool' || entry.type === 'tool') {
     const details = entry.details && typeof entry.details === 'object' ? entry.details : {};
-    const output = details.output?.text ?? details.output ?? entry.output ?? entry.result ?? '';
+    const hasInput = details.input != null || entry.input != null;
+    const hasOutput = details.output != null || entry.output != null || entry.result != null;
     const state = typeof entry.state === 'string' ? entry.state.slice(0, 120) : '';
     const failed = /fail|error/i.test(state) || entry.isError === true;
     const exitCode = Number.isInteger(entry.exitCode) ? entry.exitCode
       : Number.isInteger(details.exitCode) ? details.exitCode : undefined;
+    if (!hasInput && !hasOutput) {
+      return {
+        kind: 'tool',
+        name: clipText(entry.name || 'tool', 80) || 'tool',
+        ...(entry.callId || entry.id ? { id: clipText(entry.callId || entry.id, 160) } : {}),
+        isError: failed,
+        unexported: true,
+        ...(state ? { status: state } : {}),
+        ...(exitCode !== undefined ? { exitCode } : {}),
+      };
+    }
+    const output = details.output?.text ?? details.output ?? entry.output ?? entry.result ?? '';
     return {
       kind: 'tool',
       name: clipText(entry.name || 'tool', 80) || 'tool',
       ...(entry.callId || entry.id ? { id: clipText(entry.callId || entry.id, 160) } : {}),
-      input: boundInput(details.input ?? entry.input ?? ''),
+      input: boundInput(hasInput ? (details.input ?? entry.input) : ''),
       output: clipText(typeof output === 'string' ? output : JSON.stringify(output ?? ''), 8000),
       isError: failed,
       ...(state ? { status: state } : {}),
