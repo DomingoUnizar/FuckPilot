@@ -1,55 +1,72 @@
-// Chat-completion client for the analysis step.
-// Default: GitHub Models (free tier, authenticated by the GITHUB_TOKEN that GitHub Actions already has,
-// needs `permissions: models: read`). Alternative: any OpenAI-compatible endpoint through
-// RAGERADAR_LLM_URL / RAGERADAR_LLM_KEY / RAGERADAR_LLM_MODEL (for example DeepSeek, which FuckPilot already uses).
-import { MODELS } from './config.mjs';
+// Chat-completion client for the analysis step. Providers, in order of preference:
+//   1. custom: any OpenAI-compatible endpoint via RAGERADAR_LLM_URL / RAGERADAR_LLM_KEY / RAGERADAR_LLM_MODEL
+//   2. workers-ai: in GitHub Actions, the website's /api/rage/analyze endpoint (Cloudflare Workers AI, free tier),
+//      authenticated with the workflow's own OIDC token (needs `permissions: id-token: write`, no stored secret)
+//   3. github-models: GitHub Models with GITHUB_TOKEN, used only if its catalog answers properly
+import { BRAND, MODELS } from './config.mjs';
 import { request, HttpError } from './http.mjs';
 
 const GH_BASE = 'https://models.github.ai';
+export const OIDC_AUDIENCE = 'fuckpilot-rageradar';
+export const WORKERS_AI_MODEL = '@cf/qwen/qwen3-30b-a3b-fp8';
 
 export async function createModel({ env = process.env, fetchImpl = globalThis.fetch, log = () => {} } = {}) {
   if (env.RAGERADAR_LLM_URL && env.RAGERADAR_LLM_KEY && env.RAGERADAR_LLM_MODEL) {
-    return client({ url: env.RAGERADAR_LLM_URL, key: env.RAGERADAR_LLM_KEY, model: env.RAGERADAR_LLM_MODEL, provider: 'custom', fetchImpl });
+    return client({ url: env.RAGERADAR_LLM_URL, key: env.RAGERADAR_LLM_KEY, model: env.RAGERADAR_LLM_MODEL, provider: 'custom', fetchImpl, gapMs: 1000 });
+  }
+  if (env.ACTIONS_ID_TOKEN_REQUEST_URL && env.ACTIONS_ID_TOKEN_REQUEST_TOKEN) {
+    const site = env.RAGERADAR_SITE || BRAND.site;
+    // OIDC tokens are short-lived: fetch a fresh one for every call.
+    const key = async () => {
+      const sep = env.ACTIONS_ID_TOKEN_REQUEST_URL.includes('?') ? '&' : '?';
+      const data = await request(`${env.ACTIONS_ID_TOKEN_REQUEST_URL}${sep}audience=${OIDC_AUDIENCE}`, { headers: { authorization: `bearer ${env.ACTIONS_ID_TOKEN_REQUEST_TOKEN}` }, fetchImpl, gapMs: 0 });
+      return data.value;
+    };
+    return client({ url: `${site}/api/rage/analyze`, key, model: WORKERS_AI_MODEL, provider: 'workers-ai', fetchImpl, gapMs: 800 });
   }
   const token = env.RAGERADAR_MODELS_TOKEN || env.GITHUB_TOKEN || '';
-  if (!token) { log('model: no token, running without a model'); return null; }
-  let available = null;
+  if (!token) { log('model: no provider configured, running without a model'); return null; }
   try {
     const catalog = await request(`${GH_BASE}/catalog/models`, { headers: { authorization: `Bearer ${token}` }, fetchImpl, retries: 1, gapMs: 0 });
-    if (Array.isArray(catalog)) available = new Set(catalog.map((m) => m.id));
+    const available = new Set((Array.isArray(catalog) ? catalog : []).map((m) => m.id));
+    const model = MODELS.find((id) => available.has(id));
+    if (!model) { log('model: GitHub Models has none of the preferred models'); return null; }
+    return client({ url: `${GH_BASE}/inference/chat/completions`, key: token, model, provider: 'github-models', fetchImpl, gapMs: 4500 });
   } catch (error) {
-    log(`model: catalog unavailable (${error.message}); trying the preferred model directly`);
+    log(`model: GitHub Models unavailable (${error.message.slice(0, 80)})`);
+    return null;
   }
-  const model = available ? MODELS.find((id) => available.has(id)) : MODELS[0];
-  if (!model) { log('model: none of the preferred models is in the catalog'); return null; }
-  return client({ url: `${GH_BASE}/inference/chat/completions`, key: token, model, provider: 'github-models', fetchImpl });
 }
 
-function client({ url, key, model, provider, fetchImpl }) {
+function client({ url, key, model, provider, fetchImpl, gapMs }) {
   let calls = 0;
   let exhausted = false;
+  const used = new Set();
   return {
     model,
     provider,
     get calls() { return calls; },
     get exhausted() { return exhausted; },
+    get used() { return [...used]; },
     async chat(messages, { maxTokens = 3500 } = {}) {
       if (exhausted) throw new Error('model budget exhausted for this run');
       calls++;
       try {
+        const auth = typeof key === 'function' ? await key() : key;
         const data = await request(url, {
           method: 'POST',
-          headers: { authorization: `Bearer ${key}`, 'content-type': 'application/json' },
+          headers: { authorization: `Bearer ${auth}`, 'content-type': 'application/json' },
           body: JSON.stringify({ model, messages, temperature: 0.2, max_tokens: maxTokens, response_format: { type: 'json_object' } }),
           fetchImpl,
           retries: 2,
-          gapMs: 4500, // GitHub Models low tier: 15 requests per minute
-          timeoutMs: 90000,
+          gapMs,
+          timeoutMs: 120000,
         });
+        if (data?.model) used.add(data.model);
         return data?.choices?.[0]?.message?.content || '';
       } catch (error) {
-        // 429 after retries means the daily quota is gone: stop calling, keep the rest of the run going.
-        if (error instanceof HttpError && (error.status === 429 || error.status === 403)) exhausted = true;
+        // Quota gone (429) or not allowed (401/403): stop calling, keep the rest of the run going.
+        if (error instanceof HttpError && [401, 403, 429].includes(error.status)) exhausted = true;
         throw error;
       }
     },

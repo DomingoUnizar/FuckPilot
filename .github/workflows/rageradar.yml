@@ -1,9 +1,10 @@
 name: RageRadar
 
 # Unattended collector for the RageCoding wall on the website (https://fuckpilot.todomingo.company/rage/).
-# Every three hours: collect public posts, analyze them with GitHub Models (free tier, GITHUB_TOKEN),
-# check facts, score, publish or pool, render share cards, and store everything on the
-# `rageradar-data` branch, which the website reads. No other secrets are needed.
+# Every three hours: collect public posts, analyze them with Cloudflare Workers AI through the website's
+# /api/rage/analyze endpoint (authenticated by this workflow's OIDC token), check facts, score, publish or
+# pool, render share cards, and store everything on the `rageradar-data` branch, which the website reads.
+# No stored secrets are needed.
 on:
   schedule:
     - cron: '17 */3 * * *'
@@ -17,10 +18,14 @@ on:
         description: 'Max posts sent to the model this run'
         required: false
         default: '36'
+      site:
+        description: 'Website origin for analysis and votes: empty = production, or a fuckpilot-site.pages.dev preview'
+        required: false
+        default: ''
 
 permissions:
   contents: write
-  models: read
+  id-token: write
 
 concurrency:
   group: rageradar
@@ -71,11 +76,14 @@ jobs:
           GITHUB_TOKEN: ${{ github.token }}
           IN_SOURCES: ${{ inputs.sources }}
           IN_ANALYZE: ${{ inputs.analyze }}
+          IN_SITE: ${{ inputs.site }}
         run: |
           set -o pipefail
           args=(--data data --cards)
           if [[ "$IN_SOURCES" =~ ^[a-z0-9,-]+$ ]]; then args+=(--sources "$IN_SOURCES"); fi
           if [[ "$IN_ANALYZE" =~ ^[0-9]+$ ]]; then args+=(--analyze "$IN_ANALYZE"); fi
+          # Only our own site (production or a Pages preview) may receive the workflow's OIDC token.
+          if [[ "$IN_SITE" =~ ^https://(fuckpilot\.todomingo\.company|([a-z0-9-]+\.)?fuckpilot-site\.pages\.dev)$ ]]; then export RAGERADAR_SITE="$IN_SITE"; fi
           node rageradar/run.mjs "${args[@]}" | tee run-summary.json
 
       - name: Store the results

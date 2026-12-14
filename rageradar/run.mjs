@@ -137,12 +137,13 @@ export async function run(args, { fetchImpl = globalThis.fetch, adapters = ADAPT
   const items = new Map(db.items.map((item) => [item.id, item]));
   const runLog = { startedAt: started.toISOString(), sources: {}, counts: { fetched: 0, fresh: 0, prefiltered: 0, duplicates: 0, analyzed: 0, incidents: 0, published: 0, pooled: 0, rejected: 0, promoted: 0, gone: 0 }, model: null, errors: [] };
   const ctxRequest = (url, opts = {}) => request(url, { fetchImpl, ...opts });
+  const siteBase = env.RAGERADAR_SITE || BRAND.site;
 
   // 1. Votes from the website (community heat). Best effort.
   let votes = {};
   if (args.site) {
     try {
-      const data = await ctxRequest(`${BRAND.site}/api/rage/votes`, { retries: 1 });
+      const data = await ctxRequest(`${siteBase}/api/rage/votes`, { retries: 1 });
       votes = data?.votes || {};
     } catch (error) { runLog.errors.push(`votes: ${error.message}`); }
   }
@@ -243,7 +244,7 @@ export async function run(args, { fetchImpl = globalThis.fetch, adapters = ADAPT
   }
   runLog.counts.analyzed = analyses.size;
   runLog.counts.backlog = db.backlog.length;
-  if (model) runLog.model.calls = model.calls;
+  if (model) { runLog.model.calls = model.calls; runLog.model.used = model.used; }
 
   // 6. Records, checks, decisions.
   const accepted = [];
@@ -398,7 +399,7 @@ export async function run(args, { fetchImpl = globalThis.fetch, adapters = ADAPT
 
   // 12. Let the website process pending user submissions (best effort).
   if (args.site) {
-    try { runLog.maintain = await ctxRequest(`${BRAND.site}/api/rage/maintain`, { method: 'POST', retries: 1 }); } catch (error) { runLog.errors.push(`maintain: ${error.message}`); }
+    try { runLog.maintain = await ctxRequest(`${siteBase}/api/rage/maintain`, { method: 'POST', retries: 1 }); } catch (error) { runLog.errors.push(`maintain: ${error.message}`); }
   }
   return runLog;
 }

@@ -12,10 +12,11 @@ It collects real stories of AI coding agents failing their users, from public co
 | Data | `rageradar-data` branch (one commit, replaced each run) | `feed.<lang>.json`, `items/`, `reports/`, `social/`, `cards/`, `runs/` |
 | API and share pages | `site/functions/` (Cloudflare Pages Functions) | Feed + votes + submissions, `/rage/e/<id>` share pages, card images |
 | Votes and submissions | Cloudflare D1 `rageradar` | One vote per visitor and story (salted hash, no IPs stored) |
-| Submission review | Workers AI (binding `AI`) | Moderation, scoring and translation of user stories |
+| AI analysis | Workers AI (binding `AI`) behind `/api/rage/analyze` | Story analysis for the collector; moderation, scoring and translation of user stories |
 
-No secrets beyond what the platforms already provide: the workflow uses `GITHUB_TOKEN` for GitHub Models
-(`permissions: models: read`) and for pushing the data branch.
+No stored secrets. The workflow pushes the data branch with `GITHUB_TOKEN` and calls `/api/rage/analyze` with its
+own GitHub Actions OIDC token (`permissions: id-token: write`); the endpoint checks the signature against GitHub's
+keys and accepts only `rageradar.yml` on `main` of this repository, with a daily call cap.
 
 ## Pipeline
 
@@ -27,7 +28,7 @@ No secrets beyond what the platforms already provide: the workflow uses `GITHUB_
 3. **Dedupe** by source id, canonical link and near-identical text (cross-posts).
 4. **Redact** before anything is analyzed or stored: secrets, emails, phone numbers, IPs, paths, links, @handles
    (`src/redaction.mjs`, shared with the app's share cards).
-5. **Analyze** with a model (GitHub Models, batched, daily cap). The model must quote the post verbatim.
+5. **Analyze** with a model (Workers AI through the website, batched, daily cap). The model must quote the post verbatim.
    Without a model answer the post waits in a backlog instead of being judged on keywords.
 6. **Check facts**: the quote must appear in the post, every number in the title and summary must appear in the post,
    the source must still be online.
@@ -62,14 +63,18 @@ register it in `sources/index.mjs` and `config.mjs`.
 ## Running it by hand
 
 ```sh
-node rageradar/run.mjs --data .rageradar-data --no-site           # full run (needs GITHUB_TOKEN with models access)
+node rageradar/run.mjs --data .rageradar-data --no-site           # full run (needs a model provider, see below)
 node rageradar/run.mjs --data .rageradar-data --no-model --no-site # collect and pre-filter only
 ```
 
-Any OpenAI-compatible model can replace GitHub Models with `RAGERADAR_LLM_URL`, `RAGERADAR_LLM_KEY`
-and `RAGERADAR_LLM_MODEL`.
+Outside GitHub Actions, any OpenAI-compatible model can be used with `RAGERADAR_LLM_URL`, `RAGERADAR_LLM_KEY`
+and `RAGERADAR_LLM_MODEL`. GitHub Models is tried last, and only when its catalog answers.
+
+User stories: moderation (on topic, no abuse, no private data), redaction, an optional evidence link that must
+open, then the same score. 80+ goes on the wall; 60–79 shows only under “New”, labelled as pending, and is
+published as soon as “I felt this” votes lift it to 80.
 
 ## Cost
 
-GitHub Actions minutes (public repository), GitHub Models free tier (at most 120 calls a day by configuration),
-Cloudflare Pages Functions, D1 and Workers AI free allowances. No paid service is required.
+GitHub Actions minutes (public repository) and the Cloudflare free allowances for Pages Functions, D1 and
+Workers AI (the analyze endpoint caps itself at 150 calls a day; the collector at 120). No paid service is required.

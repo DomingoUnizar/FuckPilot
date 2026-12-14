@@ -47,6 +47,18 @@ export function docUrl(doc, lang) {
   return `${REPO}/blob/main/${file}`;
 }
 
+/** The RageCoding wall (破防墙) on the website, in the visitor's language. */
+export function siteRageUrl(lang, hash = '') {
+  const prefix = { en: '', zh: '/zh', es: '/es' }[pickLang(lang)];
+  return `${SITE}${prefix}/rage/${hash ? `#${hash}` : ''}`;
+}
+
+/** Where a way-to-help links: a localized website page when it has one, otherwise its GitHub link. */
+export function wayHref(way, lang) {
+  if (way.site === 'rage') return siteRageUrl(lang, 'submit');
+  return way.href;
+}
+
 export function siteCommunityUrl(lang, hash = '') {
   const prefix = { en: '', zh: '/zh', es: '/es' }[pickLang(lang)];
   return `${SITE}${prefix}/community/${hash ? `#${hash}` : ''}`;
@@ -121,18 +133,18 @@ export const WAYS = [
     },
   },
   {
-    id: 'moments', primary: true, noCode: true, href: LINKS.showAndTell, inApp: 'moments',
+    id: 'moments', primary: true, noCode: true, href: `${SITE}/rage/#submit`, site: 'rage', inApp: 'moments',
     title: { zh: '名场面', en: 'Hall of Shame', es: 'Momentazos' },
     tagline: { zh: '看看其他人的 AI 又干了什么', en: 'See what other people’s AI did this time', es: 'Mira lo que hizo la IA de los demás esta vez' },
     body: {
-      zh: '把驾驶舱里脱敏后的名场面卡片发到社区讨论区，和大家一起围观智能体翻车。只骂 AI，不骂人。',
-      en: 'Share redacted moment cards from the dashboard in Discussions and watch agents faceplant together. Roast the AI, never people.',
-      es: 'Comparte en Discussions las tarjetas anonimizadas del panel y mira juntos cómo meten la pata los agentes. Se critica a la IA, nunca a personas.',
+      zh: '官网的 RageCoding 破防墙自动收录全网真实的 AI 编程翻车现场。把你的脱敏名场面投上墙，和全世界的开发者一起围观。只骂 AI，不骂人。',
+      en: 'The RageCoding wall on the website collects real AI coding fails from across the internet. Put your redacted moment on the wall and watch agents faceplant with developers worldwide. Roast the AI, never people.',
+      es: 'El muro RageCoding de la web recopila fallos reales de la IA programando en todo internet. Sube tu momento anonimizado y mira con desarrolladores de todo el mundo cómo meten la pata los agentes. Se critica a la IA, nunca a personas.',
     },
     steps: {
-      zh: ['在「名场面与战绩」导出脱敏卡片', '发到讨论区的 Show and tell 分类', '为别人的名场面点赞或补刀'],
-      en: ['Export a redacted card from Moments & Stats', 'Post it in the Show and tell category', 'React to other people’s moments'],
-      es: ['Exporta una tarjeta anonimizada desde Momentos', 'Publícala en la categoría Show and tell', 'Reacciona a los momentos de los demás'],
+      zh: ['在「名场面与战绩」复制脱敏名场面', '在破防墙的投稿表单里贴上它', '给别人的翻车现场点「我也破防过」'],
+      en: ['Copy a redacted moment from Moments & Stats', 'Paste it into the wall’s submission form', 'Hit “I felt this” on other people’s fails'],
+      es: ['Copia un momento anonimizado desde Momentos', 'Pégalo en el formulario del muro', 'Pulsa «Me pasó también» en los fallos de los demás'],
     },
   },
   {
