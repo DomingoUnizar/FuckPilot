@@ -60,6 +60,8 @@ jobs:
           remote="https://x-access-token:${TOKEN}@github.com/${GITHUB_REPOSITORY}.git"
           if git ls-remote --exit-code --heads "$remote" rageradar-data >/dev/null; then
             git clone --quiet --depth 1 --branch rageradar-data "$remote" data
+            # the commit this run starts from: the push below only replaces exactly this one (no lost updates)
+            echo "DATA_BASE=$(git -C data rev-parse HEAD)" >> "$GITHUB_ENV"
           else
             mkdir data && cd data && git init --quiet -b rageradar-data && git remote add origin "$remote"
           fi
@@ -78,6 +80,7 @@ jobs:
           npx playwright install --with-deps chromium >/dev/null
 
       - name: Collect, analyze and publish
+        id: collect
         env:
           GITHUB_TOKEN: ${{ github.token }}
           # Free OpenAI-compatible channel (first choice, 100 successes / 300 attempts a day); empty = skipped.
@@ -99,8 +102,20 @@ jobs:
           node rageradar/run.mjs "${args[@]}" | tee run-summary.json
 
       - name: Store the results
+        # also after a failed run: then only the analysis cache is kept, so answers already paid for are not
+        # requested again; everything else stays as it was
+        if: always() && steps.collect.outcome != 'skipped'
         working-directory: data
+        env:
+          OUTCOME: ${{ steps.collect.outcome }}
         run: |
+          if [ "$OUTCOME" != "success" ]; then
+            if [ -n "$DATA_BASE" ]; then
+              git ls-files | grep -v '^cache/' | xargs -r git checkout --quiet "$DATA_BASE" --
+              git clean -fdq -e cache
+            fi
+            [ -f cache/analyses.json ] || exit 0
+          fi
           git config user.name "RageRadar"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           cat > README.md <<'EOF'
@@ -114,7 +129,11 @@ jobs:
           git add -A
           # One commit, replaced on every run: the run log keeps the history, the branch stays small.
           git commit --quiet -m "RageRadar data $(date -u +%Y-%m-%dT%H:%MZ)" --amend --reset-author 2>/dev/null || git commit --quiet -m "RageRadar data $(date -u +%Y-%m-%dT%H:%MZ)"
-          git push --quiet --force origin HEAD:rageradar-data
+          if [ -n "$DATA_BASE" ]; then
+            git push --quiet --force-with-lease=rageradar-data:"$DATA_BASE" origin HEAD:rageradar-data
+          else
+            git push --quiet origin HEAD:rageradar-data
+          fi
 
       - name: Run summary
         if: always()

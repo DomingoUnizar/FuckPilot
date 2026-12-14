@@ -30,7 +30,22 @@ keys and accepts only `rageradar.yml` on `main` of this repository, with a daily
    Requests are polite: per-host delay, retries with backoff, `Retry-After` honoured.
 2. **Pre-filter** with keywords: an agent must be mentioned (or implied by the source) and a rage signal present;
    launches, ads, tutorials and job posts are dropped. No model cost so far.
-3. **Dedupe** by source id, canonical link and near-identical text (cross-posts).
+3. **Dedupe** against everything ever seen, published, pooled, rejected, waiting in the backlog or already merged,
+   using `history.json` on the data branch (hashes only, no text):
+   - every fetched post key (kept 400 days), so nothing is re-analyzed after the working records are pruned;
+   - a fingerprint of every pre-filtered post: two 64-bit SimHashes (3-grams and words), hashes of identity
+     links (the specific issue/post/article, not docs or homepages) and of language-independent anchors
+     (amounts with units such as $78,000 = 7.8万, versions, file names, commands, error codes, code spans),
+     computed after removing bug-report environment blocks.
+
+   | Relation | Rule | Result |
+   | --- | --- | --- |
+   | same post | same source id | skipped |
+   | cross-post | one links to the other or both to the same discussion, or near-identical text | joins the event (`alsoOn`), not analyzed |
+   | cross-language | same agent, other language, ≥ 3 shared anchors (≥ 60 %) | joins the event, not analyzed |
+   | same event after analysis | same agent, close English summaries and ≥ 2 shared anchors | joins the event, not published twice |
+   | similar fail, other user | close summaries but specifics differ or are missing | separate stories, marked `related` |
+
 4. **Redact** before anything is analyzed or stored: secrets, emails, phone numbers, IPs, paths, links, @handles
    (`src/redaction.mjs`, shared with the app's share cards).
 5. **Analyze** with a model (Workers AI through the website, batched, daily cap). The model must quote the post verbatim.
@@ -47,6 +62,15 @@ keys and accepts only `rageradar.yml` on `main` of this repository, with a daily
    queries, capped, and retired when they stop finding anything.
 10. **Output**: trilingual feeds, one record per event, daily and weekly reports with the Hall of Shame,
     social copy candidates, 1200×630 share cards.
+
+## Interruptions and repeats
+
+- Every model answer is written to `cache/analyses.json` right after the call; a run that dies later keeps it
+  (the workflow stores only the cache after a failed run), and the next run reuses it instead of asking again.
+- All files are written atomically; `history.json` is saved before the working records.
+- Item ids are derived from the source post, a post key is never analyzed twice, and the data branch is
+  pushed with `--force-with-lease` against the commit the run started from, so overlapping runs cannot
+  overwrite each other.
 
 ## Sources
 

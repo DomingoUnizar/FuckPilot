@@ -13,7 +13,8 @@ import { BRAND, SOURCES, LIMITS, AGENTS, CATEGORIES, THRESHOLDS } from './config
 import { ADAPTERS } from './sources/index.mjs';
 import { request, stats as httpStats } from './http.mjs';
 import { prefilter } from './prefilter.mjs';
-import { createIndex } from './dedupe.mjs';
+import { fingerprintOf, postKey, simhash, anchors as anchorsOf } from './fingerprint.mjs';
+import { openHistory, dayOf, writeAtomic } from './history.mjs';
 import { createRouter, providersFor } from './model.mjs';
 import { sizeFor, maxTokensFor, learnBatch } from './batching.mjs';
 import { analyzeBatch, editBatch, verifyResult } from './analyze.mjs';
@@ -41,9 +42,9 @@ export function parseArgs(argv) {
 }
 
 const readJson = (file, fallback) => { try { return JSON.parse(fs.readFileSync(file, 'utf8')); } catch { return fallback; } };
+// Atomic: a run that is killed mid-write never leaves a half-written JSON file behind.
 function writeJson(file, value) {
-  fs.mkdirSync(path.dirname(file), { recursive: true });
-  fs.writeFileSync(file, `${JSON.stringify(value, null, 1)}\n`);
+  writeAtomic(file, `${JSON.stringify(value, null, 1)}\n`);
 }
 
 export function itemId(source, sourceId) {
@@ -126,10 +127,34 @@ export function feedEntry(item, lang, cards) {
     score: item.score.total,
     engagement: item.engagement?.n || 0,
     card: cards.has(item.id),
+    alsoOn: (item.alsoOn || []).map((r) => (typeof r === 'string' ? { url: r } : { url: r.url, source: r.source, kind: r.kind })),
+    related: item.related || [],
   };
 }
 
-export async function run(args, { fetchImpl = globalThis.fetch, adapters = ADAPTERS, now = () => Date.now(), log = console.log, env = process.env } = {}) {
+/** One-time import of records made before history.json existed (old seen-set, items, rejected list, backlog). */
+export function migrateHistory(history, state, db, todayN) {
+  if (state.seen) {
+    for (const [k, ms] of Object.entries(state.seen)) { const i = k.indexOf(':'); history.markSeen(postKey(k.slice(0, i), k.slice(i + 1)), dayOf(ms)); }
+    delete state.seen;
+  }
+  for (const item of db.items || []) {
+    const key = postKey(item.source, item.sourceId);
+    history.markSeen(key, todayN);
+    if (history.get(key)) continue;
+    const f = fingerprintOf({ source: item.source, sourceId: item.sourceId, url: item.url, links: item.links, title: '', text: item.fingerprint, lang: item.lang });
+    const isIncident = !['expired'].includes(item.status);
+    history.put(f, { status: isIncident ? 'i' : 'r', day: todayN, agents: [item.agent], id: item.id });
+    history.update(f.key, { summarySim: simhash(`${item.title?.en || ''} ${item.summary?.en || ''}`) });
+  }
+  for (const r of db.rejected || []) {
+    const key = postKey(r.source, r.sourceId);
+    history.markSeen(key, dayOf(r.at));
+    if (!history.get(key)) history.put({ key, sim: '', links: [], self: '', anchors: [], lang: '', words: 0 }, { status: 'r', day: dayOf(r.at) });
+  }
+}
+
+export async function run(args, { fetchImpl = globalThis.fetch, adapters = ADAPTERS, now = () => Date.now(), log = console.log, env = process.env, hooks = {} } = {}) {
   const started = new Date(now());
   const dir = path.resolve(args.data);
   const statePath = path.join(dir, 'state.json');
@@ -138,6 +163,14 @@ export async function run(args, { fetchImpl = globalThis.fetch, adapters = ADAPT
   const db = readJson(dbPath, { items: [], rejected: [], backlog: [] });
   db.backlog = db.backlog || [];
   const items = new Map(db.items.map((item) => [item.id, item]));
+  // Long-term dedupe memory (history.json) and the analysis cache (cache/analyses.json, written after every model
+  // call, so an interrupted run never pays for the same analysis twice).
+  const historyPath = path.join(dir, 'history.json');
+  const history = openHistory(historyPath);
+  const todayN = dayOf(started.getTime());
+  const cachePath = path.join(dir, 'cache', 'analyses.json');
+  const cache = readJson(cachePath, {});
+  migrateHistory(history, state, db, todayN);
   const runLog = { startedAt: started.toISOString(), sources: {}, counts: { fetched: 0, fresh: 0, prefiltered: 0, duplicates: 0, analyzed: 0, incidents: 0, published: 0, pooled: 0, rejected: 0, promoted: 0, gone: 0 }, model: null, errors: [] };
   const ctxRequest = (url, opts = {}) => request(url, { fetchImpl, ...opts });
   const siteBase = env.RAGERADAR_SITE || BRAND.site;
@@ -183,37 +216,56 @@ export async function run(args, { fetchImpl = globalThis.fetch, adapters = ADAPT
   }
   runLog.counts.fetched = raws.length;
 
-  // 3. New posts only, pre-filter, dedupe.
-  const index = createIndex([...items.values(), ...db.rejected]);
+  // 3. New posts only, pre-filter, dedupe against everything ever seen: published, pool, rejected, backlog
+  //    and posts that were merged as reposts. The history outlives the pruned working records.
+  const pending = new Map(); // fingerprint key → candidate not yet analyzed (backlog + this run)
+  const backlog = db.backlog.filter((c) => started.getTime() - c.at < LIMITS.backlogDays * 86400000);
+  for (const c of db.backlog) if (!backlog.includes(c) && c.fpKey) history.update(c.fpKey, { status: 'x' }); // gave up waiting
+  for (const c of backlog) {
+    if (!c.fpKey) { const f = fingerprintOf(c.raw); c.fpKey = f.key; if (!history.get(f.key)) history.put(f, { status: 'c', day: todayN, agents: c.pf?.agents || [] }); }
+    pending.set(c.fpKey, c);
+  }
+  runLog.counts.dupKinds = {};
   const candidates = [];
   for (const raw of raws) {
-    const key = `${raw.source}:${raw.sourceId}`;
-    if (state.seen[key]) continue;
-    state.seen[key] = started.getTime();
+    const key = postKey(raw.source, raw.sourceId);
+    if (history.hasSeen(key)) continue;
+    history.markSeen(key, todayN);
     runLog.counts.fresh++;
     const pf = prefilter(raw, { maxAgeDays: maxAge, extraAgents: extra, now: now() });
     if (!pf.pass) continue;
     runLog.counts.prefiltered++;
-    const dup = index.find({ ...raw, fingerprint: `${raw.title} ${raw.text}` });
-    if (dup) {
+    const f = fingerprintOf(raw);
+    const m = history.match(f, pf.agents);
+    if (m) {
       runLog.counts.duplicates++;
-      const known = items.get(dup);
-      if (known && !known.alsoOn?.some((u) => u === raw.url) && known.url !== raw.url) {
-        known.alsoOn = [...(known.alsoOn || []), raw.url].slice(0, 5);
-        known.engagement = { ...known.engagement, n: (known.engagement?.n || 0) + (raw.engagement?.n || 0) };
-      }
+      runLog.counts.dupKinds[m.kind] = (runLog.counts.dupKinds[m.kind] || 0) + 1;
+      history.put(f, { status: 'd', day: todayN, agents: pf.agents, event: m.entry.key });
+      attachRepost(m.entry, raw, m.kind);
       continue;
     }
-    index.add({ id: itemId(raw.source, raw.sourceId), source: raw.source, sourceId: raw.sourceId, url: raw.url, links: raw.links, fingerprint: `${raw.title} ${raw.text}` });
-    candidates.push({ raw, pf });
+    history.put(f, { status: 'c', day: todayN, agents: pf.agents });
+    const c = { raw, pf, fpKey: f.key, at: started.getTime() };
+    pending.set(f.key, c);
+    candidates.push(c);
+  }
+
+  /** A repost joins its event: on the published/pooled item, or on the candidate still waiting for analysis. */
+  function attachRepost(entry, raw, kind) {
+    const repost = { url: raw.url, source: raw.source, lang: raw.lang || '', kind };
+    const item = entry.id && items.get(entry.id);
+    const target = item || pending.get(entry.key);
+    if (!target) return;
+    const list = (target.alsoOn = target.alsoOn || []);
+    if (target.url !== raw.url && (target.raw?.url !== raw.url) && !list.some((r) => (r.url || r) === raw.url) && list.length < 10) list.push(repost);
+    if (item) item.engagement = { ...item.engagement, n: (item.engagement?.n || 0) + (raw.engagement?.n || 0) };
   }
   candidates.sort((a, b) => b.pf.pre - a.pf.pre);
   // Posts that could not get a model analysis earlier go first; then the best new ones.
-  const backlog = db.backlog.filter((c) => started.getTime() - c.at < 7 * 86400000);
   db.backlog = [];
   const chosen = [...backlog, ...candidates].slice(0, args.analyze);
-  db.backlog.push(...[...backlog, ...candidates].slice(args.analyze).slice(0, 1000)
-    .map((c) => (c.redacted ? c : { ...c, raw: redactRaw(c.raw), redacted: true, at: c.at || started.getTime() })));
+  db.backlog.push(...[...backlog, ...candidates].slice(args.analyze).slice(0, LIMITS.backlogMax)
+    .map((c) => (c.redacted ? c : { ...c, raw: redactRaw(c.raw), redacted: true })));
 
   // 4. Enrich partial posts (forum search blurbs, article descriptions).
   for (const c of chosen) {
@@ -234,7 +286,9 @@ export async function run(args, { fetchImpl = globalThis.fetch, adapters = ADAPT
   // One call per batch does screening, ratings, evidence and trilingual copy. The batch size adapts per provider
   // (batching.mjs); posts missing from an answer are retried on their own, never the whole batch again.
   const analyses = new Map();
-  const queue = [...chosen];
+  for (const c of chosen) if (cache[c.fpKey]?.a) analyses.set(c, cache[c.fpKey].a);
+  runLog.counts.fromCache = analyses.size;
+  const queue = chosen.filter((c) => !analyses.has(c));
   const tries = new Map();
   runLog.batches = [];
   while (queue.length && model && !model.exhausted) {
@@ -251,6 +305,8 @@ export async function run(args, { fetchImpl = globalThis.fetch, adapters = ADAPT
     learnBatch(state, provider, { size: batch.length, complete, finish: info.finish, outTokens: info.usage?.completion_tokens, failed });
     runLog.batches.push({ provider, size: batch.length, complete, finish: info.finish || null, outTokens: info.usage?.completion_tokens || null, failed });
     const retry = [];
+    for (const [j, c] of batch.entries()) if (results[j] && c.fpKey) cache[c.fpKey] = { a: results[j], at: started.getTime() };
+    if (results.some(Boolean)) writeJson(cachePath, cache); // checkpoint: paid answers survive a crash
     batch.forEach((c, j) => {
       if (results[j]) { analyses.set(c, results[j]); return; }
       const n = (tries.get(c) || 0) + 1;
@@ -266,19 +322,36 @@ export async function run(args, { fetchImpl = globalThis.fetch, adapters = ADAPT
   runLog.counts.requests = runLog.batches.length;
   runLog.counts.postsPerRequest = runLog.batches.length ? +(analyses.size / runLog.batches.length).toFixed(1) : 0;
   runLog.counts.backlog = db.backlog.length;
+  await hooks.afterAnalysis?.();
 
 
   // 6. Records, checks, decisions.
   const accepted = [];
   for (const [c, analysis] of analyses) {
     if (!analysis.incident) {
-      db.rejected.push({ id: itemId(c.raw.source, c.raw.sourceId), source: c.raw.source, sourceId: c.raw.sourceId, url: c.raw.url, at: started.getTime(), reason: 'not_incident' });
+      history.update(c.fpKey, { status: 'r' });
       runLog.counts.rejected++;
       continue;
     }
     runLog.counts.incidents++;
     accepted.push({ item: c.raw, analysis });
     const record = rescore(buildRecord(c.raw, analysis, { now: started.toISOString(), model: model?.used.at(-1) || null }), votes);
+    if (items.has(record.id)) { history.update(c.fpKey, { status: 'i', id: record.id }); continue; } // already known: never twice
+    if (c.alsoOn?.length) record.alsoOn = c.alsoOn;
+    // Same event already on the wall or in the pool (e.g. a retelling the pre-analysis checks could not tie to it)?
+    const fp = history.get(c.fpKey);
+    const summarySim = simhash(`${analysis.title.en} ${analysis.summary.en}`);
+    const evt = fp && history.matchEvent({ ...fp, agents: [analysis.agent], summarySim, anchors: [...new Set([...fp.anchors, ...anchorsOf(analysis.evidence)])] });
+    const master = evt?.kind === 'same-event' && evt.entry.id && items.get(evt.entry.id);
+    if (master && ['published', 'pool', 'archived'].includes(master.status)) {
+      history.update(c.fpKey, { status: 'd', event: evt.entry.key, summarySim, agents: [analysis.agent] });
+      attachRepost(evt.entry, c.raw, 'same-event');
+      runLog.counts.duplicates++;
+      runLog.counts.dupKinds['same-event'] = (runLog.counts.dupKinds['same-event'] || 0) + 1;
+      continue;
+    }
+    if (evt?.kind === 'related' && evt.entry.id) record.related = [evt.entry.id];
+    history.update(c.fpKey, { status: 'i', id: record.id, summarySim, agents: [analysis.agent] });
     let status = decide(record.score.total, record.gates);
     if (status !== 'rejected') {
       // Only now spend a request on liveness: the source must still be there before anything is shown.
@@ -296,7 +369,7 @@ export async function run(args, { fetchImpl = globalThis.fetch, adapters = ADAPT
       if (status === 'published' && record.checks.alive !== true) status = 'pool';
     }
     if (status === 'rejected') {
-      db.rejected.push({ id: record.id, source: record.source, sourceId: record.sourceId, url: record.url, at: started.getTime(), reason: `score_${record.score.total}` });
+      history.update(c.fpKey, { status: 'r' });
       runLog.counts.rejected++;
       continue;
     }
@@ -372,10 +445,9 @@ export async function run(args, { fetchImpl = globalThis.fetch, adapters = ADAPT
   // 9. Discovery.
   state.discovery = learn(state.discovery, accepted);
 
-  // 10. Housekeeping: bounded seen-set and rejected list.
-  const seenEntries = Object.entries(state.seen).sort((a, b) => b[1] - a[1]).slice(0, LIMITS.seenMax);
-  state.seen = Object.fromEntries(seenEntries);
-  db.rejected = db.rejected.filter((r) => started.getTime() - r.at < 60 * 86400000).slice(-4000);
+  // 10. Housekeeping: the cache only needs to bridge a few runs; history.json is the long-term memory.
+  for (const [k, v] of Object.entries(cache)) if (started.getTime() - v.at > 14 * 86400000 || history.get(k)?.status !== 'c') delete cache[k];
+  delete db.rejected;
 
   // 11. Outputs.
   const published = [...items.values()].filter((item) => item.status === 'published')
@@ -435,6 +507,9 @@ export async function run(args, { fetchImpl = globalThis.fetch, adapters = ADAPT
   }
 
   db.items = [...items.values()].filter((item) => item.status !== 'expired' || started.getTime() - Date.parse(item.collectedAt) < 60 * 86400000);
+  // history first: if the run dies between these writes, the next run still knows everything it has seen
+  history.save(historyPath, todayN);
+  writeJson(cachePath, cache);
   writeJson(dbPath, db);
   state.lastRun = started.toISOString();
   writeJson(statePath, state);
@@ -445,9 +520,9 @@ export async function run(args, { fetchImpl = globalThis.fetch, adapters = ADAPT
   runLog.budget = state.budget;
   runLog.feed = { published: live.length, pool: meta.counts.pool, cards: cards.size };
   writeJson(path.join(dir, 'runs', 'latest.json'), runLog);
-  const history = readJson(path.join(dir, 'runs', 'history.json'), []);
-  history.unshift({ at: runLog.startedAt, counts: runLog.counts, model: runLog.model, errors: runLog.errors.length, sources: Object.fromEntries(Object.entries(runLog.sources).map(([k, v]) => [k, v.ok === undefined ? 'skipped' : v.ok ? v.fetched : 'failed'])) });
-  writeJson(path.join(dir, 'runs', 'history.json'), history.slice(0, 200));
+  const runHistory = readJson(path.join(dir, 'runs', 'history.json'), []);
+  runHistory.unshift({ at: runLog.startedAt, counts: runLog.counts, model: runLog.model, errors: runLog.errors.length, sources: Object.fromEntries(Object.entries(runLog.sources).map(([k, v]) => [k, v.ok === undefined ? 'skipped' : v.ok ? v.fetched : 'failed'])) });
+  writeJson(path.join(dir, 'runs', 'history.json'), runHistory.slice(0, 200));
 
   // 12. Let the website process pending user submissions (best effort).
   if (args.site) {

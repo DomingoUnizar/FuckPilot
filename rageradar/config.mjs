@@ -117,7 +117,8 @@ export const LIMITS = {
   recheckAfterDays: 3,
   feedMax: 600, // published items kept in the public feed
   cardsMax: 150, // items with a rendered share card
-  seenMax: 8000,
+  backlogDays: 21, // a post waits this long for a model answer before it is given up (it stays deduped)
+  backlogMax: 1500,
   quoteMax: 220, // characters of the original post kept as a quote
   excerptMax: 1200, // characters of the (redacted) original kept for re-analysis
   hostIntervalMs: 1100, // politeness delay between requests to one host

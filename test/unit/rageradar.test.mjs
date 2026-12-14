@@ -6,7 +6,9 @@ import os from 'node:os';
 import path from 'node:path';
 import { politeness } from '../../rageradar/http.mjs';
 import { prefilter } from '../../rageradar/prefilter.mjs';
-import { createIndex, canonicalUrl } from '../../rageradar/dedupe.mjs';
+import { canonicalUrl } from '../../rageradar/dedupe.mjs';
+import { fingerprintOf } from '../../rageradar/fingerprint.mjs';
+import { openHistory } from '../../rageradar/history.mjs';
 import { scoreOf, gates, decide, heat } from '../../rageradar/score.mjs';
 import { verifyResult, normalizeResult, titlesOk } from '../../rageradar/analyze.mjs';
 import { learn, queries, emptyDiscovery } from '../../rageradar/discover.mjs';
@@ -34,11 +36,13 @@ test('pre-filter: keeps agent fails, drops launches, unrelated and stale posts',
 });
 
 test('dedupe: same post, shared story link and cross-posted text are duplicates', () => {
-  const index = createIndex([{ id: 'a', source: 'hn', sourceId: '1', url: 'https://news.ycombinator.com/item?id=1', links: ['https://example.com/blog/agent-wiped-db?utm_source=x'], fingerprint: post().text }]);
-  assert.equal(index.find(post()), 'a');
-  assert.equal(index.find(post({ source: 'bluesky', sourceId: 'z', url: 'https://bsky.app/x', links: ['https://www.example.com/blog/agent-wiped-db'] })), 'a');
-  assert.equal(index.find(post({ source: 'mastodon', sourceId: 'm', url: 'https://m.social/1', text: `${post().text} Unbelievable.` })), 'a');
-  assert.equal(index.find(post({ source: 'devto', sourceId: 'd', url: 'https://dev.to/x', text: 'Cursor rewrote my entire auth module when I asked it to rename one button label.' })), null);
+  const h = openHistory(path.join(tmp(), 'history.json'));
+  h.put(fingerprintOf(post({ links: ['https://example.com/blog/agent-wiped-db?utm_source=x'] })), { status: 'i', day: 1, id: 'a' });
+  const id = (p) => h.match(fingerprintOf(p))?.entry.id || null;
+  assert.equal(id(post()), 'a');
+  assert.equal(id(post({ source: 'bluesky', sourceId: 'z', url: 'https://bsky.app/x', links: ['https://www.example.com/blog/agent-wiped-db'] })), 'a');
+  assert.equal(id(post({ source: 'mastodon', sourceId: 'm', url: 'https://m.social/1', text: `${post().text} Unbelievable.` })), 'a');
+  assert.equal(id(post({ source: 'devto', sourceId: 'd', url: 'https://dev.to/x', text: 'Cursor rewrote my entire auth module when I asked it to rename one button label.' })), null);
   assert.equal(canonicalUrl('https://www.Example.com/a/?utm_medium=1#top'), 'example.com/a');
 });
 
