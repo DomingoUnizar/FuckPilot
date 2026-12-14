@@ -103,10 +103,12 @@ export const LIMITS = {
   backfillMaxAgeDays: 730, // one-off backfill runs look further back for the best-known stories
   backfillPerSource: 150,
   perSourcePerRun: 60, // raw items fetched per source per run
-  analyzePerRun: 36, // items sent to the model per run (after the pre-filter)
-  batchSize: 6, // items per model request
-  modelCallsPerDay: 80, // hard cap; with the split below this stays inside Workers AI's free 10,000 neurons a day
-  premiumCallsPerDay: 8, // editorial calls a day on the stronger model; further finalists are edited by the standard one
+  analyzePerRun: 48, // items sent to the model per run (after the pre-filter)
+  batchSize: 8, // items per model request
+  // Workers AI free plan: 10,000 neurons a day, hard stop. Budget: 70 screening calls (~60 neurons each) + 6 premium
+  // editorial calls (~500 each) ≈ 7,200, leaving ~2,800 for reviewing user submissions on the website.
+  modelCallsPerDay: 70,
+  premiumCallsPerDay: 6, // editorial calls a day on the stronger model; further finalists are edited by the standard one
   repairPerRun: 6, // pooled stories re-analyzed per run when only their titles/translations failed
   poolDays: 21, // a pooled item is dropped after this many days
   recheckPerRun: 25, // published items whose source is re-checked each run
@@ -125,6 +127,3 @@ export const LIMITS = {
 // Chosen by a side-by-side test on real stories (2026-12-14): GLM-4.7-flash screens well and writes good Chinese at
 // ~60 neurons per batch; Qwen3.8-27B writes the best trilingual copy at ~500 neurons, so it is kept for finalists.
 export const WORKERS_AI = { standard: '@cf/zai-org/glm-4.7-flash', premium: '@cf/qwen/qwen3.8-27b' };
-
-// Models tried in order on GitHub Models. The catalog is checked at run time, so a retired model is skipped.
-export const MODELS = ['openai/gpt-4.1-mini', 'openai/gpt-4o-mini', 'openai/gpt-5-mini', 'meta/llama-4-scout-17b-16e-instruct', 'mistral-ai/mistral-small-2503'];

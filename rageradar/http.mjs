@@ -58,7 +58,8 @@ export async function request(url, {
       if (!res.ok) return null;
       return as === 'json' ? res.json() : res.text();
     }
-    const retryable = res.status === 429 || res.status >= 500;
+    // x-no-retry: the server says waiting will not help (e.g. the AI quota for the day is used up)
+    const retryable = (res.status === 429 || res.status >= 500) && !res.headers.get('x-no-retry');
     if (retryable && attempt < retries) {
       stats.retries++;
       const after = Number(res.headers.get('retry-after'));

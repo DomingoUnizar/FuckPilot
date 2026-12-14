@@ -68,8 +68,7 @@ node rageradar/run.mjs --data .rageradar-data --no-model --no-site # collect and
 ```
 
 Outside GitHub Actions, any OpenAI-compatible model can be used with `RAGERADAR_LLM_URL`, `RAGERADAR_LLM_KEY`
-and `RAGERADAR_LLM_MODEL`. GitHub Models is tried last, and only when its catalog answers.
-
+and `RAGERADAR_LLM_MODEL`. 
 User stories: moderation (on topic, no abuse, no private data), redaction, an optional evidence link that must
 open, then the same score. 80+ goes on the wall; 60–79 shows only under “New”, labelled as pending, and is
 published as soon as “I felt this” votes lift it to 80.

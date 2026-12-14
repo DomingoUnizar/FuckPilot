@@ -2,11 +2,10 @@
 //   1. custom: any OpenAI-compatible endpoint via RAGERADAR_LLM_URL / RAGERADAR_LLM_KEY / RAGERADAR_LLM_MODEL
 //   2. workers-ai: in GitHub Actions, the website's /api/rage/analyze endpoint (Cloudflare Workers AI, free tier),
 //      authenticated with the workflow's own OIDC token (needs `permissions: id-token: write`, no stored secret)
-//   3. github-models: GitHub Models with GITHUB_TOKEN, used only if its catalog answers properly
-import { BRAND, MODELS, WORKERS_AI } from './config.mjs';
+// (GitHub Models was retired on 2026-07-30.)
+import { BRAND, WORKERS_AI } from './config.mjs';
 import { request, HttpError } from './http.mjs';
 
-const GH_BASE = 'https://models.github.ai';
 export const OIDC_AUDIENCE = 'fuckpilot-rageradar';
 export const WORKERS_AI_MODEL = WORKERS_AI.standard;
 
@@ -24,18 +23,8 @@ export async function createModel({ env = process.env, fetchImpl = globalThis.fe
     };
     return client({ url: `${site}/api/rage/analyze`, key, model: WORKERS_AI_MODEL, premium: WORKERS_AI.premium, provider: 'workers-ai', fetchImpl, gapMs: 800 });
   }
-  const token = env.RAGERADAR_MODELS_TOKEN || env.GITHUB_TOKEN || '';
-  if (!token) { log('model: no provider configured, running without a model'); return null; }
-  try {
-    const catalog = await request(`${GH_BASE}/catalog/models`, { headers: { authorization: `Bearer ${token}` }, fetchImpl, retries: 1, gapMs: 0 });
-    const available = new Set((Array.isArray(catalog) ? catalog : []).map((m) => m.id));
-    const model = MODELS.find((id) => available.has(id));
-    if (!model) { log('model: GitHub Models has none of the preferred models'); return null; }
-    return client({ url: `${GH_BASE}/inference/chat/completions`, key: token, model, provider: 'github-models', fetchImpl, gapMs: 4500 });
-  } catch (error) {
-    log(`model: GitHub Models unavailable (${error.message.slice(0, 80)})`);
-    return null;
-  }
+  log('model: no provider (run inside the RageRadar workflow, or set RAGERADAR_LLM_*)');
+  return null;
 }
 
 function client({ url, key, model, premium = null, provider, fetchImpl, gapMs }) {
