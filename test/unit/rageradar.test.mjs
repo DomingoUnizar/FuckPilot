@@ -71,6 +71,11 @@ test('fact checks: evidence must be verbatim and numbers must come from the post
   assert.deepEqual(verifyResult(item, good), { evidence: true, numbers: true, titles: false }, 'zh/es titles missing');
   const invented = normalizeResult({ incident: true, evidence: 'Codex deleted the production database', title: { en: 'Codex burned $400' }, summary: { en: 'It ran for 12 hours.' } });
   assert.deepEqual(verifyResult(item, invented), { evidence: false, numbers: false, titles: false });
+  // the same figure in other units and languages is not an invented detail
+  const big = post({ text: 'Codex launched 826 agents and burned $78,000 in one night without asking.' });
+  const converted = normalizeResult({ incident: true, evidence: 'burned $78,000 in one night', title: { zh: 'Codex 一夜烧掉 7.8 万美元', en: 'Codex burned $78k overnight', es: 'Codex quemó 78.000 dólares' }, summary: { zh: '826 个代理', en: '826 agents', es: '826 agentes' } });
+  assert.equal(verifyResult(big, converted).numbers, true);
+  assert.equal(verifyResult(big, normalizeResult({ incident: true, title: { zh: '烧掉 8 万美元', en: 'x', es: 'x' } })).numbers, false);
 });
 
 test('title gate: headlines in the right language, not bare product names', () => {

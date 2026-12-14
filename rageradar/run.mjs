@@ -314,12 +314,13 @@ export async function run(args, { fetchImpl = globalThis.fetch, adapters = ADAPT
     && item.score.total >= THRESHOLDS.publish && item.gates.length > 0 && item.gates.every((g) => g === 'untranslated' || g === 'weak_title'))
     .sort((a, b) => b.score.total - a.score.total);
   for (let i = 0; i < editable.length && model && !model.exhausted; i += LIMITS.batchSize) {
-    if (state.budget.calls >= LIMITS.modelCallsPerDay || state.budget.premium >= LIMITS.premiumCallsPerDay) break;
+    if (state.budget.calls >= LIMITS.modelCallsPerDay) break;
     const batch = editable.slice(i, i + LIMITS.batchSize);
+    const tier = state.budget.premium < LIMITS.premiumCallsPerDay ? 'premium' : 'standard';
     state.budget.calls++;
-    state.budget.premium++;
+    if (tier === 'premium') state.budget.premium++;
     let results = [];
-    try { results = await editBatch(model, batch); } catch (error) { runLog.errors.push(`editorial: ${error.message.slice(0, 160)}`); }
+    try { results = await editBatch(model, batch, { tier }); } catch (error) { runLog.errors.push(`editorial: ${error.message.slice(0, 160)}`); }
     batch.forEach((item, j) => {
       item.edits = (item.edits || 0) + 1;
       const res = results[j];
@@ -328,7 +329,7 @@ export async function run(args, { fetchImpl = globalThis.fetch, adapters = ADAPT
       item.title = res.title;
       item.summary = res.summary;
       item.checks = { ...item.checks, numbers: item.checks.numbers && checks.numbers, titles: checks.titles };
-      item.editedBy = model.premium || model.model;
+      item.editedBy = tier === 'premium' && model.premium ? model.premium : model.model;
       rescore(item, votes);
       if (decide(item.score.total, item.gates) === 'published') {
         item.status = 'published';

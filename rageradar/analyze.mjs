@@ -47,11 +47,11 @@ export function buildEditorPrompt(items) {
 }
 
 /** Stage 2: final trilingual titles and summaries. Returns an array aligned with `items` (null where missing). */
-export async function editBatch(model, items) {
+export async function editBatch(model, items, { tier = 'premium' } = {}) {
   const content = await model.chat([
     { role: 'system', content: EDITOR_PROMPT },
     { role: 'user', content: buildEditorPrompt(items) },
-  ], { tier: 'premium' });
+  ], { tier, maxTokens: 5000 });
   const parsed = parseJson(content);
   const out = items.map(() => null);
   for (const raw of parsed?.results || []) {
@@ -81,8 +81,25 @@ function parseJson(text) {
   try { return JSON.parse(s.slice(start, end + 1)); } catch { return null; }
 }
 
-/** Numbers (with at least one digit) used in a text: "3", "40%", "$200", "2.5". */
-const numbers = (text) => (String(text || '').match(/\d+(?:[.,]\d+)?/g) || []).map((n) => n.replace(',', '.'));
+// Numbers with their unit multipliers, so "$78,000", "$78k" and "7.8 万美元" are the same figure.
+const UNITS = { '万亿': 1e12, '亿': 1e8, '万': 1e4, '千': 1e3, k: 1e3, m: 1e6, b: 1e9, thousand: 1e3, million: 1e6, billion: 1e9, trillion: 1e12, mil: 1e3, millones: 1e6 };
+const NUM_RE = /(\d+(?:[.,]\d+)*)\s*(万亿|亿|万|千|thousand|million|billion|trillion|millones|mil|[kmb](?![a-z]))?/gi;
+function parseNum(raw) {
+  // "78,000" / "1.234.567" are thousands separators; "2,5" / "2.5" are decimals
+  if (/^\d{1,3}([.,]\d{3})+$/.test(raw)) return Number(raw.replace(/[.,]/g, ''));
+  return Number(raw.replace(',', '.'));
+}
+/** Every number in a text, as plain values and with their unit applied. */
+function numbers(text) {
+  const out = [];
+  for (const m of String(text || '').matchAll(NUM_RE)) {
+    const base = parseNum(m[1]);
+    if (!Number.isFinite(base)) continue;
+    out.push({ base, value: base * (UNITS[(m[2] || '').toLowerCase()] || 1) });
+  }
+  return out;
+}
+const near = (a, b) => Math.abs(a - b) <= Math.max(1e-9, Math.abs(b) * 0.011);
 
 /** Check one model result against its source post. Returns the analysis plus `checks`. */
 /** Titles must be real headlines in the right language, not just the product name. */
@@ -90,16 +107,16 @@ export function titlesOk(result) {
   const agentNames = Object.values(AGENTS).map((a) => a.name.toLowerCase());
   const weak = (t) => !t || t.length < 8 || agentNames.includes(t.toLowerCase()) || /^(claude|codex|cursor|copilot|gemini)( (code|cli))?$/i.test(t);
   const { zh, en, es } = result.title || {};
-  return !weak(en) && !weak(es) && !!zh && /[\u3400-\u9fff]/.test(zh) && zh.replace(/[^\u3400-\u9fff]/g, '').length >= 5 && !agentNames.includes(zh.toLowerCase());
+  return !weak(en) && !weak(es) && !!zh && zh.replace(/[^\u3400-\u9fff]/g, '').length >= 3 && zh.length <= 48 && !agentNames.includes(zh.toLowerCase());
 }
 
 export function verifyResult(item, result) {
   const source = norm(`${item.title || ''} ${item.text || ''}`);
   const evidence = norm(result.evidence || '').replace(/^["'“”]+|["'“”.…]+$/g, '');
   const evidenceOk = evidence.length >= 12 && source.includes(evidence.slice(0, 160));
-  const sourceNumbers = new Set(numbers(source));
-  const claimed = [...numbers(result.title?.en), ...numbers(result.summary?.en), ...numbers(result.title?.zh), ...numbers(result.summary?.zh)];
-  const numbersOk = claimed.every((n) => sourceNumbers.has(n));
+  const known = numbers(source).flatMap((n) => [n.base, n.value]);
+  const claimed = ['en', 'zh', 'es'].flatMap((l) => [...numbers(result.title?.[l]), ...numbers(result.summary?.[l])]);
+  const numbersOk = claimed.every((n) => known.some((k) => near(n.value, k) || near(n.base, k)));
   return { evidence: evidenceOk, numbers: numbersOk, titles: titlesOk(result) };
 }
 
