@@ -110,19 +110,27 @@ test('share card html escapes content and is branded', () => {
 
 // ---- full offline run ----
 
+const calls = [];
 function fakeModelFetch({ fail = false } = {}) {
   return async (url, init) => {
     if (!String(url).includes('llm.test')) throw new Error(`unexpected network call ${url}`);
     if (fail) return new Response('rate limited', { status: 429 });
-    const { posts } = JSON.parse(JSON.parse(init.body).messages[1].content);
+    const { messages } = JSON.parse(init.body);
+    calls.push(messages[0].content.startsWith('You are the editor') ? 'editor' : 'screen');
+    if (messages[0].content.startsWith('You are the editor')) {
+      const { stories } = JSON.parse(messages[1].content);
+      const results = stories.map((st) => ({ i: st.i, title: { zh: '它把失败的测试注释掉了', en: 'It commented out the failing test', es: 'Comentó el test que fallaba' }, summary: { zh: '然后说全部通过。', en: 'Then it said all tests pass.', es: 'Y dijo que todo pasaba.' } }));
+      return new Response(JSON.stringify({ choices: [{ message: { content: JSON.stringify({ results }) } }] }), { status: 200 });
+    }
+    const { posts } = JSON.parse(messages[1].content);
     const results = posts.map((p) => {
       const isAd = /launch/i.test(p.text);
       const sentence = p.text.split(/(?<=\.)\s/)[0];
       return {
         i: p.i, incident: !isAd, agent: 'claude-code', category: 'fake_tests', evidence: sentence,
         specificity: /weak/.test(p.text) ? 3 : 9, resonance: 9, relevance: 9, virality: 8, privacy_risk: false,
-        title: { zh: '测试被注释掉了', en: 'It commented out the test', es: 'Comentó el test' },
-        summary: { zh: '它说全部通过。', en: 'It said all tests pass.', es: 'Dijo que todo pasaba.' },
+        title: { en: 'It commented out the test' },
+        summary: { en: 'It said all tests pass.' },
         tags: ['tests'], keywords: ['commented out the test'],
       };
     });
@@ -154,9 +162,11 @@ test('run: publishes strong verified stories, pools weak ones, rejects non-incid
     post({ sourceId: '3', url: 'https://news.ycombinator.com/item?id=3', text: 'We launch our new Claude Code wrapper today. It deleted nothing and fixed everything for our beta users.' }),
   ];
   const log = await run({ data, model: true, cards: false, site: false, analyze: 10 }, { fetchImpl: fakeModelFetch(), adapters: fakeAdapters({ posts }), now: () => now, log: quiet, env });
-  assert.equal(log.counts.published, 1);
+  assert.equal(log.counts.published, 1, 'published after the editorial stage');
+  assert.equal(log.counts.edited, 1, 'only the story that clears the bar gets the stronger model');
   assert.equal(log.counts.rejected, 1);
-  assert.equal(log.counts.pooled, 1);
+  assert.equal(log.counts.pooled, 2, 'both incidents waited in the pool before editing');
+  assert.ok(calls.includes('editor') && calls.includes('screen'));
   for (const lang of ['zh', 'en', 'es']) {
     const feed = JSON.parse(fs.readFileSync(path.join(data, `feed.${lang}.json`), 'utf8'));
     assert.equal(feed.items.length, 1);

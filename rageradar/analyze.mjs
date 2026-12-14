@@ -6,7 +6,8 @@ import { norm, clip } from './util.mjs';
 
 const CATEGORY_IDS = Object.keys(CATEGORIES);
 
-export const SYSTEM_PROMPT = `You are the editor of RageCoding, a humorous community wall that collects real stories of AI coding agents (Claude Code, Codex, Cursor, Copilot, Gemini CLI, Windsurf, Cline, Aider, Devin, Kiro and others) misbehaving.
+// Stage 1, screening (cheap model, English only): is it a real incident, what kind, how good, verbatim evidence.
+export const SYSTEM_PROMPT = `You screen posts for RageCoding, a humorous community wall that collects real stories of AI coding agents (Claude Code, Codex, Cursor, Copilot, Gemini CLI, Windsurf, Cline, Aider, Devin, Kiro and others) misbehaving.
 For each post decide whether it is a concrete first-hand or well-documented story of an AI coding agent BEHAVING badly while doing a user's task: it deleted or overwrote work, claimed something was done or fixed when it was not, faked or weakened tests, insisted it was right, ignored explicit instructions, over-engineered a small request, broke working code while "fixing", looped, asked the same thing again and again, or burned tokens/credits for nothing.
 Not incidents: ordinary bug reports about the tool itself (installation, settings, login, UI, crashes, CPU or memory use, pricing, outages), feature requests, product launches, ads, tutorials, opinion pieces without a concrete story, how-to questions, posts where the AI did fine, chatbots unrelated to coding.
 
@@ -15,20 +16,50 @@ Categories: ${CATEGORY_IDS.map((id) => `${id} (${CATEGORIES[id].en})`).join(', '
 Rate each incident 0-10:
 - specificity: concrete actions and consequences (what the agent did, what broke, what it said). Vague complaints score low.
 - resonance: how many developers would wince and think "this happened to me too".
-- relevance: how directly it is one of these behaviours: claiming done when not, faking or weakening tests, doubling down when wrong, over-engineering, making things worse while fixing, asking the same thing repeatedly, pointless busywork, burning tokens or credits, destroying work (deleting files, force pushes, dropping databases), ignoring explicit instructions.
+- relevance: how directly it is one of the behaviours listed above.
 - virality: how funny, absurd or quotable it is.
 
 Rules:
 - Use only facts stated in the post. Never invent numbers, durations, tools, outcomes or quotes.
-- "evidence": copy one short sentence VERBATIM from the post (max 200 characters) that proves the incident. If you cannot, the post is not an incident.
-- Titles and summaries: witty but faithful, written in the voice of a fellow developer, no insults to people. Never include personal names, usernames, emails, company-internal names or links. Product names of AI tools are fine.
-- Titles say what the agent DID, as a punchy headline, e.g. "Asked to fix one test, Claude Code deleted the test file". Never just the product name. title.zh is written in Chinese, at most 30 characters; title.en and title.es at most 90 characters.
-- summary.*: one or two sentences, at most 220 characters each, saying what happened.
+- "evidence": copy one sentence EXACTLY as written in the post, character for character (max 200 characters), that proves the incident. If you cannot, the post is not an incident.
+- title.en: a punchy headline saying what the agent DID (e.g. "Asked to fix one test, Claude Code deleted the test file"), never just a product name, at most 90 characters. summary.en: one or two factual sentences, at most 220 characters. No personal names, usernames, emails or links.
 - privacy_risk: true if the post exposes private information about a person (contact details, private code, personal identity) that a summary could repeat.
 - keywords: up to 3 short search phrases (2-4 words) that would find similar stories.
 
-Answer with JSON only: {"results":[{"i":0,"incident":true,"agent":"claude-code","category":"fake_tests","evidence":"...","specificity":7,"resonance":8,"relevance":9,"virality":6,"privacy_risk":false,"title":{"zh":"...","en":"...","es":"..."},"summary":{"zh":"...","en":"...","es":"..."},"tags":["..."],"keywords":["..."]}]}
+Answer with JSON only: {"results":[{"i":0,"incident":true,"agent":"claude-code","category":"fake_tests","evidence":"...","specificity":7,"resonance":8,"relevance":9,"virality":6,"privacy_risk":false,"title":{"en":"..."},"summary":{"en":"..."},"tags":["..."],"keywords":["..."]}]}
 The agent value is one of: ${Object.keys(AGENTS).join(', ')} (use "other" plus the product name in tags when it is not listed).`;
+
+// Stage 2, editorial (stronger model, only for stories that will be published): final trilingual copy.
+export const EDITOR_PROMPT = `You are the editor of RageCoding, a humorous wall of real AI coding agent fails, read by developers in Chinese, English and Spanish.
+For each story write the final headline and summary in three languages from the source excerpt and the draft.
+- Faithful: only facts in the excerpt. Keep every number exactly as in the excerpt; add no numbers, names or outcomes.
+- Headline: what the agent did, punchy and witty like a developer telling a friend, never just a product name. Keep AI product names (Claude Code, Cursor…) as they are.
+- zh: natural Simplified Chinese as written by Chinese developers (internet slang such as 删库、嘴硬、假装完成、破防、烧额度 is welcome where it fits); title at most 30 characters.
+- es: natural Spanish; en: natural English; titles at most 90 characters.
+- Summaries: one or two sentences, at most 200 characters (zh at most 90 characters).
+- No personal names, usernames, emails or links.
+Answer with JSON only: {"results":[{"i":0,"title":{"zh":"","en":"","es":""},"summary":{"zh":"","en":"","es":""}}]}`;
+
+export function buildEditorPrompt(items) {
+  return JSON.stringify({
+    stories: items.map((item, i) => ({ i, agent: item.agentName, category: CATEGORIES[item.category]?.en, draft_title: item.title?.en, draft_summary: item.summary?.en, excerpt: clip(item.fingerprint, 1600) })),
+  });
+}
+
+/** Stage 2: final trilingual titles and summaries. Returns an array aligned with `items` (null where missing). */
+export async function editBatch(model, items) {
+  const content = await model.chat([
+    { role: 'system', content: EDITOR_PROMPT },
+    { role: 'user', content: buildEditorPrompt(items) },
+  ], { tier: 'premium' });
+  const parsed = parseJson(content);
+  const out = items.map(() => null);
+  for (const raw of parsed?.results || []) {
+    const i = Number(raw?.i);
+    if (Number.isInteger(i) && i >= 0 && i < items.length) out[i] = { title: tri(raw.title, 120), summary: tri(raw.summary, 260) };
+  }
+  return out;
+}
 
 export function buildUserPrompt(batch) {
   return JSON.stringify({

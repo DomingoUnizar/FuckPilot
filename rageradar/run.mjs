@@ -15,7 +15,7 @@ import { request, stats as httpStats } from './http.mjs';
 import { prefilter } from './prefilter.mjs';
 import { createIndex } from './dedupe.mjs';
 import { createModel } from './model.mjs';
-import { analyzeBatch, verifyResult } from './analyze.mjs';
+import { analyzeBatch, editBatch, verifyResult } from './analyze.mjs';
 import { heat, scoreOf, gates, decide, hotness } from './score.mjs';
 import { redactPublic } from '../src/redaction.mjs';
 import { learn, queries as discoveryQueries, extraAgents, hotTags, emptyDiscovery } from './discover.mjs';
@@ -229,7 +229,6 @@ export async function run(args, { fetchImpl = globalThis.fetch, adapters = ADAPT
   const today = isoDay(started);
   if (state.budget.day !== today) state.budget = { day: today, calls: 0, premium: 0 };
   state.budget.premium = state.budget.premium || 0;
-  const tierFor = () => (model?.premium && state.budget.premium < LIMITS.premiumCallsPerDay ? 'premium' : 'standard');
   const model = args.model ? await createModel({ env, fetchImpl, log }) : null;
   runLog.model = model ? { provider: model.provider, model: model.model } : { provider: 'none' };
   const analyses = new Map();
@@ -239,9 +238,7 @@ export async function run(args, { fetchImpl = globalThis.fetch, adapters = ADAPT
     if (model && !model.exhausted && state.budget.calls < LIMITS.modelCallsPerDay) {
       try {
         state.budget.calls++;
-        const tier = tierFor();
-        if (tier === 'premium') state.budget.premium++;
-        results = await analyzeBatch(model, batch.map((c) => c.raw), { tier });
+        results = await analyzeBatch(model, batch.map((c) => c.raw));
       } catch (error) { runLog.errors.push(`model: ${error.message.slice(0, 200)}`); }
     }
     batch.forEach((c, j) => {
@@ -311,28 +308,35 @@ export async function run(args, { fetchImpl = globalThis.fetch, adapters = ADAPT
     }
   }
 
-  // 7b. Repair: strong pooled stories held back only by weak titles or missing translations get one
-  //     re-analysis on the stronger model (their redacted excerpt is kept for exactly this).
-  const repairable = [...items.values()].filter((item) => item.status === 'pool' && !item.repaired && item.score.total >= THRESHOLDS.publish
-    && item.gates.length > 0 && item.gates.every((g) => g === 'weak_title' || g === 'untranslated')).slice(0, LIMITS.repairPerRun);
-  if (repairable.length && model && !model.exhausted && state.budget.calls < LIMITS.modelCallsPerDay) {
-    try {
-      state.budget.calls++;
-      state.budget.premium++;
-      const raws = repairable.map((item) => ({ source: item.source, title: '', text: item.fingerprint, engagement: item.engagement }));
-      const results = await analyzeBatch(model, raws, { tier: 'premium' });
-      repairable.forEach((item, i) => {
-        item.repaired = true;
-        const res = results[i];
-        if (!res?.incident) return;
-        const checks = verifyResult(raws[i], res);
-        Object.assign(item, { title: res.title, summary: res.summary, ratings: res.ratings });
-        item.checks = { ...item.checks, evidence: checks.evidence, numbers: checks.numbers, titles: checks.titles };
-        rescore(item, votes);
-        if (decide(item.score.total, item.gates) === 'published' && item.checks.alive) { item.status = 'published'; item.publishedAt = started.toISOString(); runLog.counts.promoted++; }
-      });
-      runLog.counts.repaired = repairable.length;
-    } catch (error) { runLog.errors.push(`repair: ${error.message.slice(0, 160)}`); }
+  // 7b. Editorial: stories that clear the bar and are held back only by missing or weak titles get their final
+  //     trilingual headline and summary from the stronger model. Only these few cost premium calls.
+  const editable = [...items.values()].filter((item) => item.status === 'pool' && item.checks.alive === true && (item.edits || 0) < 2
+    && item.score.total >= THRESHOLDS.publish && item.gates.length > 0 && item.gates.every((g) => g === 'untranslated' || g === 'weak_title'))
+    .sort((a, b) => b.score.total - a.score.total);
+  for (let i = 0; i < editable.length && model && !model.exhausted; i += LIMITS.batchSize) {
+    if (state.budget.calls >= LIMITS.modelCallsPerDay || state.budget.premium >= LIMITS.premiumCallsPerDay) break;
+    const batch = editable.slice(i, i + LIMITS.batchSize);
+    state.budget.calls++;
+    state.budget.premium++;
+    let results = [];
+    try { results = await editBatch(model, batch); } catch (error) { runLog.errors.push(`editorial: ${error.message.slice(0, 160)}`); }
+    batch.forEach((item, j) => {
+      item.edits = (item.edits || 0) + 1;
+      const res = results[j];
+      if (!res) return;
+      const checks = verifyResult({ title: '', text: item.fingerprint }, { ...res, evidence: '' });
+      item.title = res.title;
+      item.summary = res.summary;
+      item.checks = { ...item.checks, numbers: item.checks.numbers && checks.numbers, titles: checks.titles };
+      item.editedBy = model.premium || model.model;
+      rescore(item, votes);
+      if (decide(item.score.total, item.gates) === 'published') {
+        item.status = 'published';
+        item.publishedAt = started.toISOString();
+        runLog.counts.published++;
+      }
+    });
+    runLog.counts.edited = (runLog.counts.edited || 0) + batch.length;
   }
 
   // 8. Re-check published items whose source was not checked recently; withdraw dead ones.
