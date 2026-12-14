@@ -1,10 +1,11 @@
 name: RageRadar
 
 # Unattended collector for the RageCoding wall on the website (https://fuckpilot.todomingo.company/rage/).
-# Every three hours: collect public posts, analyze them with Cloudflare Workers AI through the website's
-# /api/rage/analyze endpoint (authenticated by this workflow's OIDC token), check facts, score, publish or
+# Every three hours: collect public posts, analyze them with the free model channel from repository secrets
+# (RAGERADAR_FREE_*), falling back to Cloudflare Workers AI through the website's /api/rage/analyze endpoint
+# (authenticated by this workflow's OIDC token), check facts, score, publish or
 # pool, render share cards, and store everything on the `rageradar-data` branch, which the website reads.
-# No stored secrets are needed.
+# Without the RAGERADAR_FREE_* secrets it runs on Workers AI alone.
 on:
   schedule:
     - cron: '17 */3 * * *'
@@ -79,6 +80,10 @@ jobs:
       - name: Collect, analyze and publish
         env:
           GITHUB_TOKEN: ${{ github.token }}
+          # Free OpenAI-compatible channel (first choice, 100 successes / 300 attempts a day); empty = skipped.
+          RAGERADAR_FREE_URL: ${{ secrets.RAGERADAR_FREE_URL }}
+          RAGERADAR_FREE_KEY: ${{ secrets.RAGERADAR_FREE_KEY }}
+          RAGERADAR_FREE_MODEL: ${{ secrets.RAGERADAR_FREE_MODEL }}
           IN_SOURCES: ${{ inputs.sources }}
           IN_ANALYZE: ${{ inputs.analyze }}
           IN_SITE: ${{ inputs.site }}

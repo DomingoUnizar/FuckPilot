@@ -14,7 +14,7 @@ import { ADAPTERS } from './sources/index.mjs';
 import { request, stats as httpStats } from './http.mjs';
 import { prefilter } from './prefilter.mjs';
 import { createIndex } from './dedupe.mjs';
-import { createModel } from './model.mjs';
+import { createRouter, providersFor } from './model.mjs';
 import { analyzeBatch, editBatch, verifyResult } from './analyze.mjs';
 import { heat, scoreOf, gates, decide, hotness } from './score.mjs';
 import { redactPublic } from '../src/redaction.mjs';
@@ -227,17 +227,15 @@ export async function run(args, { fetchImpl = globalThis.fetch, adapters = ADAPT
 
   // 5. Analysis with a daily model budget; heuristic fallback keeps the run going.
   const today = isoDay(started);
-  if (state.budget.day !== today) state.budget = { day: today, calls: 0, premium: 0 };
-  state.budget.premium = state.budget.premium || 0;
-  const model = args.model ? await createModel({ env, fetchImpl, log }) : null;
-  runLog.model = model ? { provider: model.provider, model: model.model } : { provider: 'none' };
+  if (state.budget.day !== today || !state.budget.providers) state.budget = { day: today, providers: {} };
+  // Router: free channel first, then Workers AI free plan; both out of budget → analysis pauses until tomorrow.
+  const model = args.model ? createRouter({ providers: providersFor(env, fetchImpl), budget: state.budget, log: (m) => runLog.errors.push(m) }) : null;
   const analyses = new Map();
   for (let i = 0; i < chosen.length; i += LIMITS.batchSize) {
     const batch = chosen.slice(i, i + LIMITS.batchSize);
     let results = batch.map(() => null);
-    if (model && !model.exhausted && state.budget.calls < LIMITS.modelCallsPerDay) {
+    if (model && !model.exhausted) {
       try {
-        state.budget.calls++;
         results = await analyzeBatch(model, batch.map((c) => c.raw));
       } catch (error) { runLog.errors.push(`model: ${error.message.slice(0, 200)}`); }
     }
@@ -249,7 +247,7 @@ export async function run(args, { fetchImpl = globalThis.fetch, adapters = ADAPT
   }
   runLog.counts.analyzed = analyses.size;
   runLog.counts.backlog = db.backlog.length;
-  if (model) { runLog.model.calls = model.calls; runLog.model.used = model.used; }
+
 
   // 6. Records, checks, decisions.
   const accepted = [];
@@ -261,7 +259,7 @@ export async function run(args, { fetchImpl = globalThis.fetch, adapters = ADAPT
     }
     runLog.counts.incidents++;
     accepted.push({ item: c.raw, analysis });
-    const record = rescore(buildRecord(c.raw, analysis, { now: started.toISOString(), model: model?.model || null }), votes);
+    const record = rescore(buildRecord(c.raw, analysis, { now: started.toISOString(), model: model?.used.at(-1) || null }), votes);
     let status = decide(record.score.total, record.gates);
     if (status !== 'rejected') {
       // Only now spend a request on liveness: the source must still be there before anything is shown.
@@ -314,11 +312,8 @@ export async function run(args, { fetchImpl = globalThis.fetch, adapters = ADAPT
     && item.score.total >= THRESHOLDS.publish && item.gates.length > 0 && item.gates.every((g) => g === 'untranslated' || g === 'weak_title'))
     .sort((a, b) => b.score.total - a.score.total);
   for (let i = 0; i < editable.length && model && !model.exhausted; i += LIMITS.batchSize) {
-    if (state.budget.calls >= LIMITS.modelCallsPerDay) break;
     const batch = editable.slice(i, i + LIMITS.batchSize);
-    const tier = state.budget.premium < LIMITS.premiumCallsPerDay ? 'premium' : 'standard';
-    state.budget.calls++;
-    if (tier === 'premium') state.budget.premium++;
+    const tier = 'premium'; // the router falls back to the standard model when the premium quota is used
     let results = [];
     try { results = await editBatch(model, batch, { tier }); } catch (error) { runLog.errors.push(`editorial: ${error.message.slice(0, 160)}`); }
     batch.forEach((item, j) => {
@@ -329,7 +324,7 @@ export async function run(args, { fetchImpl = globalThis.fetch, adapters = ADAPT
       item.title = res.title;
       item.summary = res.summary;
       item.checks = { ...item.checks, numbers: item.checks.numbers && checks.numbers, titles: checks.titles };
-      item.editedBy = tier === 'premium' && model.premium ? model.premium : model.model;
+      item.editedBy = model.used.at(-1) || null;
       rescore(item, votes);
       if (decide(item.score.total, item.gates) === 'published') {
         item.status = 'published';
@@ -427,6 +422,7 @@ export async function run(args, { fetchImpl = globalThis.fetch, adapters = ADAPT
 
   runLog.finishedAt = new Date(now()).toISOString();
   runLog.http = { requests: httpStats.requests, retries: httpStats.retries, failures: httpStats.failures };
+  runLog.model = model ? model.summary() : { order: [], exhausted: true };
   runLog.budget = state.budget;
   runLog.feed = { published: live.length, pool: meta.counts.pool, cards: cards.size };
   writeJson(path.join(dir, 'runs', 'latest.json'), runLog);

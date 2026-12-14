@@ -107,6 +107,8 @@ export const LIMITS = {
   batchSize: 8, // items per model request
   // Workers AI free plan: 10,000 neurons a day, hard stop. Budget: 70 screening calls (~60 neurons each) + 6 premium
   // editorial calls (~500 each) ≈ 7,200, leaving ~2,800 for reviewing user submissions on the website.
+  freeOkPerDay: 100, // free channel (Actions secrets): successful requests a day
+  freeAttemptsPerDay: 300, // free channel: attempts a day, failures included
   modelCallsPerDay: 70,
   premiumCallsPerDay: 6, // editorial calls a day on the stronger model; further finalists are edited by the standard one
   repairPerRun: 6, // pooled stories re-analyzed per run when only their titles/translations failed

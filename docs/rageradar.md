@@ -14,7 +14,12 @@ It collects real stories of AI coding agents failing their users, from public co
 | Votes and submissions | Cloudflare D1 `rageradar` | One vote per visitor and story (salted hash, no IPs stored) |
 | AI analysis | Workers AI (binding `AI`) behind `/api/rage/analyze` | Story analysis for the collector; moderation, scoring and translation of user stories |
 
-No stored secrets. The workflow pushes the data branch with `GITHUB_TOKEN` and calls `/api/rage/analyze` with its
+Model order: the free OpenAI-compatible channel in repository secrets `RAGERADAR_FREE_URL`, `RAGERADAR_FREE_KEY`,
+`RAGERADAR_FREE_MODEL` (at most 100 successful requests and 300 attempts a day), then Workers AI's free plan
+(70 calls a day). When both are used up, analysis pauses and posts wait in the backlog. A billing, quota or auth
+answer switches a channel off for the run; there is no paid fallback. To change supplier, replace the three secrets.
+
+The workflow pushes the data branch with `GITHUB_TOKEN` and calls `/api/rage/analyze` with its
 own GitHub Actions OIDC token (`permissions: id-token: write`); the endpoint checks the signature against GitHub's
 keys and accepts only `rageradar.yml` on `main` of this repository, with a daily call cap.
 

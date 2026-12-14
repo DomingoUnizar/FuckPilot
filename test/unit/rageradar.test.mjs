@@ -226,3 +226,63 @@ test('run: published items whose source disappears are withdrawn on re-check', a
   const feed = JSON.parse(fs.readFileSync(path.join(data, 'feed.en.json'), 'utf8'));
   assert.equal(feed.items.length, 0);
 });
+
+// ---- model router: free channel first, Workers AI second, then pause ----
+import { createRouter, providersFor } from '../../rageradar/model.mjs';
+import { LIMITS } from '../../rageradar/config.mjs';
+
+function routerEnv() {
+  return {
+    RAGERADAR_FREE_URL: 'https://free.test/v1', RAGERADAR_FREE_KEY: 'k', RAGERADAR_FREE_MODEL: 'free-model',
+    ACTIONS_ID_TOKEN_REQUEST_URL: 'https://oidc.test/token?x=1', ACTIONS_ID_TOKEN_REQUEST_TOKEN: 't', RAGERADAR_SITE: 'https://site.test',
+  };
+}
+function routerFetch(behaviour) {
+  const seen = [];
+  const fn = async (url, init) => {
+    const u = String(url);
+    if (u.startsWith('https://oidc.test')) return new Response(JSON.stringify({ value: 'jwt' }), { status: 200 });
+    const host = new URL(u).host;
+    seen.push(host);
+    const res = behaviour[host]?.(seen.filter((h) => h === host).length) || { status: 200 };
+    if (res.status !== 200) return new Response(res.body || 'error', { status: res.status });
+    return new Response(JSON.stringify({ model: JSON.parse(init.body).model, choices: [{ message: { content: '{"results":[]}' } }] }), { status: 200 });
+  };
+  fn.seen = seen;
+  return fn;
+}
+
+test('router: free channel stops at 100 successes a day, then Workers AI, then everything pauses', async () => {
+  const fetchImpl = routerFetch({});
+  const budget = { day: 'd', providers: {} };
+  const router = createRouter({ providers: providersFor(routerEnv(), fetchImpl), budget });
+  for (let i = 0; i < LIMITS.freeOkPerDay; i++) await router.chat([{ role: 'user', content: 'x' }]);
+  assert.equal(budget.providers.free.ok, 100);
+  assert.equal(router.provider, 'workers-ai');
+  await router.chat([{ role: 'user', content: 'x' }]);
+  assert.equal(fetchImpl.seen.at(-1), 'site.test');
+  budget.providers['workers-ai'].ok = LIMITS.modelCallsPerDay;
+  assert.equal(router.exhausted, true);
+  await assert.rejects(router.chat([{ role: 'user', content: 'x' }]));
+  assert.equal(fetchImpl.seen.length, 101, 'no request once both budgets are used up');
+});
+
+test('router: failed tries count toward the 300-attempt cap', async () => {
+  const fetchImpl = routerFetch({ 'free.test': () => ({ status: 500 }) });
+  const budget = { day: 'd', providers: {} };
+  const router = createRouter({ providers: providersFor({ ...routerEnv(), ACTIONS_ID_TOKEN_REQUEST_URL: '' }, fetchImpl), budget });
+  for (let i = 0; i < 200; i++) await router.chat([{ role: 'user', content: 'x' }]).catch(() => {});
+  assert.equal(budget.providers.free.attempts, LIMITS.freeAttemptsPerDay);
+  assert.equal(router.exhausted, true);
+  assert.equal(fetchImpl.seen.length, 300);
+});
+
+test('router: a billing or auth answer switches the channel off at once (never paid for)', async () => {
+  const fetchImpl = routerFetch({ 'free.test': () => ({ status: 402, body: 'insufficient balance, please recharge' }) });
+  const budget = { day: 'd', providers: {} };
+  const router = createRouter({ providers: providersFor(routerEnv(), fetchImpl), budget });
+  await router.chat([{ role: 'user', content: 'x' }]);
+  assert.deepEqual(fetchImpl.seen, ['free.test', 'site.test'], 'one try, then the free plan of Workers AI');
+  await router.chat([{ role: 'user', content: 'x' }]);
+  assert.equal(fetchImpl.seen.filter((h) => h === 'free.test').length, 1);
+});
