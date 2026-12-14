@@ -82,6 +82,7 @@ export function createRouter({ providers, budget, log = () => {} }) {
   const off = new Set();
   const used = new Set();
   const stats = {};
+  let last = null; // { provider, usage, finish } of the latest successful call
   const counter = (p) => (budget.providers[p.name] = budget.providers[p.name] || { ok: 0, attempts: 0, premium: 0 });
   const room = (p) => {
     const c = counter(p);
@@ -110,6 +111,7 @@ export function createRouter({ providers, budget, log = () => {} }) {
     if (!content.trim()) { s.failed++; throw new Error(`${p.name}: empty answer`); }
     c.ok++;
     s.ok++;
+    last = { provider: p.name, usage: data?.usage || null, finish: data?.choices?.[0]?.finish_reason || null };
     if (premium && p.limits.premium !== undefined) c.premium++;
     used.add(`${p.name}:${data?.model || model}`);
     return content;
@@ -120,15 +122,17 @@ export function createRouter({ providers, budget, log = () => {} }) {
     get provider() { return providers.find((p) => room(p))?.name || 'none'; },
     get model() { return providers.find((p) => room(p))?.models.standard || null; },
     get used() { return [...used]; },
+    get last() { return last; },
     summary() { return { order: providers.map((p) => p.name), used: [...used], stats, budget: budget.providers, exhausted: this.exhausted }; },
-    async chat(messages, { maxTokens = 4000, tier = 'standard' } = {}) {
-      let last = null;
+    async chat(messages, { maxTokens = 4000, tier = 'standard', only = null } = {}) {
+      let lastError = null;
       for (const p of providers) {
+        if (only && p.name !== only) continue;
         for (let tryNo = 0; tryNo < 2 && room(p); tryNo++) {
           try {
             return await attempt(p, tier, messages, maxTokens);
           } catch (error) {
-            last = error;
+            lastError = error;
             const detail = error instanceof HttpError ? `${error.status} ${error.body}` : String(error.message);
             if (isFatal(error)) {
               off.add(p.name);
@@ -139,7 +143,7 @@ export function createRouter({ providers, budget, log = () => {} }) {
           }
         }
       }
-      throw last || new Error('all model providers are out of budget for today');
+      throw lastError || new Error('all model providers are out of budget for today');
     },
   };
 }

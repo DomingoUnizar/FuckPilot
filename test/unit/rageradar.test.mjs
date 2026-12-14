@@ -121,8 +121,8 @@ function fakeModelFetch({ fail = false } = {}) {
     if (!String(url).includes('llm.test')) throw new Error(`unexpected network call ${url}`);
     if (fail) return new Response('rate limited', { status: 429 });
     const { messages } = JSON.parse(init.body);
-    calls.push(messages[0].content.startsWith('You are the editor') ? 'editor' : 'screen');
-    if (messages[0].content.startsWith('You are the editor')) {
+    calls.push(messages[1].content.includes('"stories"') ? 'editor' : 'screen');
+    if (messages[1].content.includes('"stories"')) {
       const { stories } = JSON.parse(messages[1].content);
       const results = stories.map((st) => ({ i: st.i, title: { zh: '它把失败的测试注释掉了', en: 'It commented out the failing test', es: 'Comentó el test que fallaba' }, summary: { zh: '然后说全部通过。', en: 'Then it said all tests pass.', es: 'Y dijo que todo pasaba.' } }));
       return new Response(JSON.stringify({ choices: [{ message: { content: JSON.stringify({ results }) } }] }), { status: 200 });
@@ -134,8 +134,8 @@ function fakeModelFetch({ fail = false } = {}) {
       return {
         i: p.i, incident: !isAd, agent: 'claude-code', category: 'fake_tests', evidence: sentence,
         specificity: /weak/.test(p.text) ? 3 : 9, resonance: 9, relevance: 9, virality: 8, privacy_risk: false,
-        title: { en: 'It commented out the test' },
-        summary: { en: 'It said all tests pass.' },
+        title: { zh: '它把失败的测试注释掉了', en: 'It commented out the test', es: 'Comentó el test que fallaba' },
+        summary: { zh: '然后说全部通过。', en: 'It said all tests pass.', es: 'Y dijo que todo pasaba.' },
         tags: ['tests'], keywords: ['commented out the test'],
       };
     });
@@ -167,11 +167,12 @@ test('run: publishes strong verified stories, pools weak ones, rejects non-incid
     post({ sourceId: '3', url: 'https://news.ycombinator.com/item?id=3', text: 'We launch our new Claude Code wrapper today. It deleted nothing and fixed everything for our beta users.' }),
   ];
   const log = await run({ data, model: true, cards: false, site: false, analyze: 10 }, { fetchImpl: fakeModelFetch(), adapters: fakeAdapters({ posts }), now: () => now, log: quiet, env });
-  assert.equal(log.counts.published, 1, 'published after the editorial stage');
-  assert.equal(log.counts.edited, 1, 'only the story that clears the bar gets the stronger model');
+  assert.equal(log.counts.published, 1, 'screening, ratings, evidence and copy in one call');
+  assert.equal(log.counts.edited, undefined, 'no second call for stories whose copy passed the local checks');
+  assert.equal(log.counts.requests, 1);
   assert.equal(log.counts.rejected, 1);
-  assert.equal(log.counts.pooled, 2, 'both incidents waited in the pool before editing');
-  assert.ok(calls.includes('editor') && calls.includes('screen'));
+  assert.equal(log.counts.pooled, 1);
+  assert.ok(!calls.includes('editor'));
   for (const lang of ['zh', 'en', 'es']) {
     const feed = JSON.parse(fs.readFileSync(path.join(data, `feed.${lang}.json`), 'utf8'));
     assert.equal(feed.items.length, 1);
@@ -285,4 +286,47 @@ test('router: a billing or auth answer switches the channel off at once (never p
   assert.deepEqual(fetchImpl.seen, ['free.test', 'site.test'], 'one try, then the free plan of Workers AI');
   await router.chat([{ role: 'user', content: 'x' }]);
   assert.equal(fetchImpl.seen.filter((h) => h === 'free.test').length, 1);
+});
+
+// ---- dynamic batches, partial answers ----
+import { learnBatch, sizeFor, BATCHING } from '../../rageradar/batching.mjs';
+import { salvageResults } from '../../rageradar/analyze.mjs';
+
+test('batch size: starts at 64 on the free channel, follows output per post, halves on truncation', () => {
+  const state = {};
+  assert.equal(sizeFor(state, 'free'), 64);
+  learnBatch(state, 'free', { size: 64, complete: 64, finish: 'stop', outTokens: 3400 }); // ~53 tokens a post
+  assert.equal(sizeFor(state, 'free'), 96, 'grows by half when the answer had room');
+  learnBatch(state, 'free', { size: 96, complete: 96, finish: 'stop', outTokens: 5000 });
+  assert.equal(sizeFor(state, 'free'), 128, 'never past the measured ceiling');
+  learnBatch(state, 'free', { size: 128, complete: 90, finish: 'length', outTokens: 16000 });
+  assert.equal(sizeFor(state, 'free'), 64, 'a truncated answer halves the next batch');
+  for (let k = 0; k < 6; k++) learnBatch(state, 'free', { size: sizeFor(state, 'free'), complete: sizeFor(state, 'free'), finish: 'stop', outTokens: 150 * sizeFor(state, 'free') });
+  const settled = sizeFor(state, 'free');
+  assert.ok(settled >= 56 && settled <= 72, `at 150 output tokens a post it settles near 0.6 × 16000 / 150 = 64 (got ${settled})`);
+  assert.equal(sizeFor({}, 'workers-ai'), BATCHING['workers-ai'].start);
+});
+
+test('a truncated answer still yields every complete entry', () => {
+  const text = '{"results":[{"i":0,"incident":false},{"i":1,"incident":true,"evidence":"x","title":{"en":"a \\"quoted\\" }"}},{"i":2,"incident":tr';
+  assert.deepEqual(salvageResults(text).map((r) => r.i), [0, 1]);
+});
+
+test('run: posts missing from an answer are retried alone, the rest is not sent again', async () => {
+  const data = tmp();
+  const stories = ['Claude Code deleted my migrations folder and then said the build was green.', 'Cursor rewrote the whole auth module when asked to rename one button label.', 'Codex burned through all my credits looping on the same failing lint rule.', 'Copilot hardcoded the expected value so the broken parser test would pass.'];
+  const posts = stories.map((text, n) => post({ sourceId: String(n), url: `https://news.ycombinator.com/item?id=${n}`, text }));
+  const sent = [];
+  const fetchImpl = async (url, init) => {
+    const { posts: batch } = JSON.parse(JSON.parse(init.body).messages[1].content);
+    sent.push(batch.length);
+    // first answer drops the last post (as if truncated); later answers are complete
+    const keep = sent.length === 1 ? batch.slice(0, -1) : batch;
+    const results = keep.map((p) => ({ i: p.i, incident: false }));
+    return new Response(JSON.stringify({ choices: [{ message: { content: JSON.stringify({ results }) }, finish_reason: sent.length === 1 ? 'length' : 'stop' }], usage: { completion_tokens: 100 } }), { status: 200 });
+  };
+  const log = await run({ data, model: true, cards: false, site: false, analyze: 10 }, { fetchImpl, adapters: fakeAdapters({ posts }), now: () => now, log: quiet, env });
+  assert.deepEqual(sent, [4, 1], 'one call for the batch, one for the missing post only');
+  assert.equal(log.counts.analyzed, 4);
+  assert.equal(log.counts.requests, 2);
 });

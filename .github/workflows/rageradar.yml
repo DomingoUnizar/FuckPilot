@@ -18,7 +18,7 @@ on:
       analyze:
         description: 'Max posts sent to the model this run'
         required: false
-        default: '48'
+        default: '320'
       backfill:
         description: 'One-off backfill: all-time best matches instead of the newest posts'
         type: boolean

@@ -103,7 +103,7 @@ export const LIMITS = {
   backfillMaxAgeDays: 730, // one-off backfill runs look further back for the best-known stories
   backfillPerSource: 150,
   perSourcePerRun: 60, // raw items fetched per source per run
-  analyzePerRun: 48, // items sent to the model per run (after the pre-filter)
+  analyzePerRun: 320, // posts offered to the model per run; batches of up to 128 (see batching.mjs)
   batchSize: 8, // items per model request
   // Workers AI free plan: 10,000 neurons a day, hard stop. Budget: 70 screening calls (~60 neurons each) + 6 premium
   // editorial calls (~500 each) ≈ 7,200, leaving ~2,800 for reviewing user submissions on the website.

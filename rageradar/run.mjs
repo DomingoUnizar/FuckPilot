@@ -15,6 +15,7 @@ import { request, stats as httpStats } from './http.mjs';
 import { prefilter } from './prefilter.mjs';
 import { createIndex } from './dedupe.mjs';
 import { createRouter, providersFor } from './model.mjs';
+import { sizeFor, maxTokensFor, learnBatch } from './batching.mjs';
 import { analyzeBatch, editBatch, verifyResult } from './analyze.mjs';
 import { heat, scoreOf, gates, decide, hotness } from './score.mjs';
 import { redactPublic } from '../src/redaction.mjs';
@@ -211,7 +212,7 @@ export async function run(args, { fetchImpl = globalThis.fetch, adapters = ADAPT
   const backlog = db.backlog.filter((c) => started.getTime() - c.at < 7 * 86400000);
   db.backlog = [];
   const chosen = [...backlog, ...candidates].slice(0, args.analyze);
-  db.backlog.push(...[...backlog, ...candidates].slice(args.analyze).slice(0, 300)
+  db.backlog.push(...[...backlog, ...candidates].slice(args.analyze).slice(0, 1000)
     .map((c) => (c.redacted ? c : { ...c, raw: redactRaw(c.raw), redacted: true, at: c.at || started.getTime() })));
 
   // 4. Enrich partial posts (forum search blurbs, article descriptions).
@@ -230,22 +231,40 @@ export async function run(args, { fetchImpl = globalThis.fetch, adapters = ADAPT
   if (state.budget.day !== today || !state.budget.providers) state.budget = { day: today, providers: {} };
   // Router: free channel first, then Workers AI free plan; both out of budget → analysis pauses until tomorrow.
   const model = args.model ? createRouter({ providers: providersFor(env, fetchImpl), budget: state.budget, log: (m) => runLog.errors.push(m) }) : null;
+  // One call per batch does screening, ratings, evidence and trilingual copy. The batch size adapts per provider
+  // (batching.mjs); posts missing from an answer are retried on their own, never the whole batch again.
   const analyses = new Map();
-  for (let i = 0; i < chosen.length; i += LIMITS.batchSize) {
-    const batch = chosen.slice(i, i + LIMITS.batchSize);
+  const queue = [...chosen];
+  const tries = new Map();
+  runLog.batches = [];
+  while (queue.length && model && !model.exhausted) {
+    const provider = model.provider;
+    const size = sizeFor(state, provider);
+    const batch = queue.splice(0, size);
     let results = batch.map(() => null);
-    if (model && !model.exhausted) {
-      try {
-        results = await analyzeBatch(model, batch.map((c) => c.raw));
-      } catch (error) { runLog.errors.push(`model: ${error.message.slice(0, 200)}`); }
-    }
+    let failed = false;
+    try {
+      results = await analyzeBatch(model, batch.map((c) => c.raw), { only: provider, maxTokens: maxTokensFor(provider) });
+    } catch (error) { failed = true; runLog.errors.push(`model: ${error.message.slice(0, 200)}`); }
+    const complete = results.filter(Boolean).length;
+    const info = failed ? {} : model.last || {};
+    learnBatch(state, provider, { size: batch.length, complete, finish: info.finish, outTokens: info.usage?.completion_tokens, failed });
+    runLog.batches.push({ provider, size: batch.length, complete, finish: info.finish || null, outTokens: info.usage?.completion_tokens || null, failed });
+    const retry = [];
     batch.forEach((c, j) => {
-      if (results[j]) analyses.set(c, results[j]);
-      // No model answer: keep the post for a later run instead of judging it on keywords alone.
-      else db.backlog.push({ ...c, at: c.at || started.getTime() });
+      if (results[j]) { analyses.set(c, results[j]); return; }
+      const n = (tries.get(c) || 0) + 1;
+      tries.set(c, n);
+      if (n < 2) retry.push(c); // one more chance this run, in a smaller batch
+      else db.backlog.push({ ...c, at: c.at || started.getTime() }); // keep for a later run
     });
+    queue.unshift(...retry);
   }
+  // Budget gone or no provider: what is left waits for the next run.
+  for (const c of queue) db.backlog.push({ ...c, at: c.at || started.getTime() });
   runLog.counts.analyzed = analyses.size;
+  runLog.counts.requests = runLog.batches.length;
+  runLog.counts.postsPerRequest = runLog.batches.length ? +(analyses.size / runLog.batches.length).toFixed(1) : 0;
   runLog.counts.backlog = db.backlog.length;
 
 

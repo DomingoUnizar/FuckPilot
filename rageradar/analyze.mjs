@@ -6,30 +6,28 @@ import { norm, clip } from './util.mjs';
 
 const CATEGORY_IDS = Object.keys(CATEGORIES);
 
-// Stage 1, screening (cheap model, English only): is it a real incident, what kind, how good, verbatim evidence.
-export const SYSTEM_PROMPT = `You screen posts for RageCoding, a humorous community wall that collects real stories of AI coding agents (Claude Code, Codex, Cursor, Copilot, Gemini CLI, Windsurf, Cline, Aider, Devin, Kiro and others) misbehaving.
-For each post decide whether it is a concrete first-hand or well-documented story of an AI coding agent BEHAVING badly while doing a user's task: it deleted or overwrote work, claimed something was done or fixed when it was not, faked or weakened tests, insisted it was right, ignored explicit instructions, over-engineered a small request, broke working code while "fixing", looped, asked the same thing again and again, or burned tokens/credits for nothing.
+// One call per batch does everything the model is needed for: screening, ratings, verbatim evidence and,
+// for real incidents only, the final trilingual headline and summary. Non-incidents get a one-line answer,
+// so large batches stay cheap in output. Facts, numbers, titles, privacy and dedupe are checked locally.
+export const SYSTEM_PROMPT = `You are the editor of RageCoding, a humorous community wall that collects real stories of AI coding agents (Claude Code, Codex, Cursor, Copilot, Gemini CLI, Windsurf, Cline, Aider, Devin, Kiro and others) misbehaving. Readers are developers in Chinese, English and Spanish.
+
+For EVERY post decide whether it is a concrete first-hand or well-documented story of an AI coding agent BEHAVING badly while doing a user's task: it deleted or overwrote work, claimed something was done or fixed when it was not, faked or weakened tests, insisted it was right, ignored explicit instructions, over-engineered a small request, broke working code while "fixing", looped, asked the same thing again and again, or burned tokens/credits for nothing.
 Not incidents: ordinary bug reports about the tool itself (installation, settings, login, UI, crashes, CPU or memory use, pricing, outages), feature requests, product launches, ads, tutorials, opinion pieces without a concrete story, how-to questions, posts where the AI did fine, chatbots unrelated to coding.
 
 Categories: ${CATEGORY_IDS.map((id) => `${id} (${CATEGORIES[id].en})`).join(', ')}.
 
-Rate each incident 0-10:
-- specificity: concrete actions and consequences (what the agent did, what broke, what it said). Vague complaints score low.
-- resonance: how many developers would wince and think "this happened to me too".
-- relevance: how directly it is one of the behaviours listed above.
-- virality: how funny, absurd or quotable it is.
-
-Rules:
-- Use only facts stated in the post. Never invent numbers, durations, tools, outcomes or quotes.
-- "evidence": copy one sentence EXACTLY as written in the post, character for character (max 200 characters), that proves the incident. If you cannot, the post is not an incident.
-- title.en: a punchy headline saying what the agent DID (e.g. "Asked to fix one test, Claude Code deleted the test file"), never just a product name, at most 90 characters. summary.en: one or two factual sentences, at most 220 characters. No personal names, usernames, emails or links.
-- privacy_risk: true if the post exposes private information about a person (contact details, private code, personal identity) that a summary could repeat.
+For each incident:
+- Ratings 0-10. specificity: concrete actions and consequences. resonance: developers will think "this happened to me too". relevance: how directly it is one of the behaviours above. virality: funny, absurd or quotable.
+- evidence: one sentence copied EXACTLY from the post, character for character (max 200 characters), that proves the incident. If you cannot, it is not an incident.
+- title and summary in zh, en and es. Only facts in the post; keep numbers exactly as written; add no numbers, names or outcomes. Title = what the agent DID, punchy like a developer telling a friend, never just a product name; keep AI product names as they are. zh: natural Simplified Chinese as Chinese developers write it (删库、嘴硬、假装完成、破防、烧额度 welcome where they fit), title at most 30 characters, summary at most 90 characters. en/es: titles at most 90 characters, summaries one or two sentences, at most 200 characters. No personal names, usernames, emails or links.
+- privacy_risk: true if the post exposes private information about a person that a summary could repeat.
 - keywords: up to 3 short search phrases (2-4 words) that would find similar stories.
 
-Answer with JSON only: {"results":[{"i":0,"incident":true,"agent":"claude-code","category":"fake_tests","evidence":"...","specificity":7,"resonance":8,"relevance":9,"virality":6,"privacy_risk":false,"title":{"en":"..."},"summary":{"en":"..."},"tags":["..."],"keywords":["..."]}]}
+Answer with JSON only, one entry per post, in order:
+{"results":[{"i":0,"incident":false},{"i":1,"incident":true,"agent":"claude-code","category":"fake_tests","evidence":"...","specificity":7,"resonance":8,"relevance":9,"virality":6,"privacy_risk":false,"title":{"zh":"","en":"","es":""},"summary":{"zh":"","en":"","es":""},"tags":[],"keywords":[]}]}
 The agent value is one of: ${Object.keys(AGENTS).join(', ')} (use "other" plus the product name in tags when it is not listed).`;
 
-// Stage 2, editorial (stronger model, only for stories that will be published): final trilingual copy.
+// Repair only: incidents whose copy from the main call failed the local title check get one rewrite.
 export const EDITOR_PROMPT = `You are the editor of RageCoding, a humorous wall of real AI coding agent fails, read by developers in Chinese, English and Spanish.
 For each story write the final headline and summary in three languages from the source excerpt and the draft.
 - Faithful: only facts in the excerpt. Keep every number exactly as in the excerpt; add no numbers, names or outcomes.
@@ -67,10 +65,33 @@ export function buildUserPrompt(batch) {
       i,
       source: item.source,
       title: clip(item.title, 300),
-      text: clip(item.text, 2400),
+      text: clip(item.text, 1800),
       engagement: item.engagement?.n || 0,
     })),
   });
+}
+
+/**
+ * Entries of the "results" array, recovered one by one, so a truncated or partly broken answer still yields
+ * every complete entry (only the missing posts are retried).
+ */
+export function salvageResults(text) {
+  const s = String(text || '');
+  const whole = parseJson(s);
+  if (Array.isArray(whole?.results)) return whole.results;
+  const start = s.indexOf('[', Math.max(0, s.indexOf('"results"')));
+  if (start < 0) return [];
+  const out = [];
+  let depth = 0; let inStr = false; let esc = false; let from = -1;
+  for (let k = start + 1; k < s.length; k++) {
+    const c = s[k];
+    if (inStr) { if (esc) esc = false; else if (c === '\\') esc = true; else if (c === '"') inStr = false; continue; }
+    if (c === '"') inStr = true;
+    else if (c === '{') { if (depth === 0) from = k; depth++; }
+    else if (c === '}') { depth--; if (depth === 0 && from >= 0) { try { out.push(JSON.parse(s.slice(from, k + 1))); } catch { /* skip a broken entry */ } from = -1; } }
+    else if (c === ']' && depth === 0) break;
+  }
+  return out;
 }
 
 function parseJson(text) {
@@ -141,16 +162,18 @@ export function normalizeResult(raw) {
 }
 
 /** Analyze a batch with the model. Returns an array aligned with `batch` (null where the model gave nothing). */
-export async function analyzeBatch(model, batch, { tier = 'standard' } = {}) {
+export async function analyzeBatch(model, batch, { tier = 'standard', only = null, maxTokens = 4000 } = {}) {
   const content = await model.chat([
     { role: 'system', content: SYSTEM_PROMPT },
     { role: 'user', content: buildUserPrompt(batch) },
-  ], { tier });
-  const parsed = parseJson(content);
+  ], { tier, only, maxTokens });
   const out = batch.map(() => null);
-  for (const raw of parsed?.results || []) {
+  for (const raw of salvageResults(content)) {
     const i = Number(raw?.i);
-    if (Number.isInteger(i) && i >= 0 && i < batch.length) out[i] = normalizeResult(raw);
+    if (!Number.isInteger(i) || i < 0 || i >= batch.length) continue;
+    // an incident without its copy is incomplete: leave it null so only this post is retried
+    if (raw.incident === true && !(raw.title && raw.evidence)) continue;
+    out[i] = normalizeResult(raw);
   }
   return out;
 }
