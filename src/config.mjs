@@ -36,6 +36,9 @@ export const DEFAULT_CONFIG = {
   providers: defaultProviderProfiles(),
   fallbackProviders: [],
   requestTimeoutMs: 40000,
+  // judge failed on a turn: 'continue' lets the agent go on (the turn is marked unreviewed, never passed);
+  // 'strict' also holds the hand-back once and fails `fuckpilot acceptance`
+  unreviewedPolicy: 'continue',
   // 'every_turn' asks the judge after every finished agent turn; 'smart' skips clean verified turns; 'suspicious' only when local signals fire.
   judgeMode: 'every_turn',
   adapters: {
@@ -260,6 +263,7 @@ export function sanitizeConfig(c) {
   out.dailyBudgetUSD = clampNum(c.dailyBudgetUSD, 0.01, 100, d.dailyBudgetUSD);
   out.dailyTokenLimit = Math.round(clampNum(c.dailyTokenLimit, 0, 1000000000, d.dailyTokenLimit));
   out.requestTimeoutMs = clampInt(c.requestTimeoutMs, 5000, 120000, d.requestTimeoutMs);
+  out.unreviewedPolicy = c.unreviewedPolicy === 'strict' ? 'strict' : 'continue';
   out.judgeMode = ['every_turn', 'smart', 'suspicious'].includes(c.judgeMode) ? c.judgeMode : 'every_turn';
   out.port = clampInt(c.port, 1024, 65535, d.port);
   out.provider = isProviderId(c.provider) ? c.provider : DEFAULT_PROVIDER;

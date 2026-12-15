@@ -82,31 +82,50 @@ async function fetchJSON(url, {
     });
   }
   try { return JSON.parse(text); } catch {
+    // a garbled answer is worth one more try; it is not the provider refusing
     throw new DeepSeekError(`${providerInfo(provider).label} returned invalid JSON`, {
-      code: 'invalid_response', provider,
+      code: 'invalid_response', provider, retryable: true,
     });
   }
+}
+
+// Tokens a garbled answer used are paid for even when the retry succeeds: carry them into what is reported.
+function sumUsage(a, b) {
+  if (!a) return b || null;
+  if (!b) return a;
+  const out = { ...a };
+  for (const [k, v] of Object.entries(b)) if (typeof v === 'number') out[k] = (Number(out[k]) || 0) + v;
+  return out;
 }
 
 async function withRetries(operation, { provider, retries = 1, canContinue, budget, onRequest }) {
   let lastErr;
   let httpAttempts = 0;
+  let spent = null;
   for (let attempt = 0; attempt <= retries; attempt++) {
     const reason = canContinue && !canContinue() ? 'turn_changed' : budget?.reserve();
     if (reason) {
       lastErr = new DeepSeekError(reason, { code: reason, provider });
+      // an earlier attempt that was answered (garbled) was still paid for
+      if (spent) lastErr.usage = spent;
       break;
     }
     onRequest?.();
     httpAttempts++;
     try {
       const result = await operation();
-      if (result && typeof result === 'object') result.httpAttempts = httpAttempts;
+      if (result && typeof result === 'object') {
+        result.httpAttempts = httpAttempts;
+        if (spent) result.usage = sumUsage(spent, result.usage);
+      }
       return result;
     } catch (err) {
+      // a timeout is its own failure, not a generic network error: the log and the unreviewed record say which
+      const timedOut = err?.name === 'TimeoutError' || err?.name === 'AbortError';
       lastErr = err instanceof DeepSeekError
         ? err
-        : new DeepSeekError(`${providerInfo(provider).label} request failed`, { retryable: true, code: 'network_error', provider });
+        : new DeepSeekError(`${providerInfo(provider).label} ${timedOut ? 'timed out' : 'request failed'}`, { retryable: true, code: timedOut ? 'timeout' : 'network_error', provider });
+      if (lastErr.usage) { spent = sumUsage(spent, lastErr.usage); lastErr.usage = spent; }
       if (!lastErr.retryable || attempt >= retries) break;
       await new Promise((resolve) => setTimeout(resolve, 800 * (attempt + 1)));
     }
@@ -133,7 +152,7 @@ function normalizedUsage(usage) {
 function parsedResult({ json, content, model, provider, usage, started }) {
   const data = parseJSONLoose(content);
   if (!data || typeof data !== 'object' || Array.isArray(data)) {
-    const error = new DeepSeekError(`${providerInfo(provider).label} returned invalid content`, { code: 'invalid_response', provider });
+    const error = new DeepSeekError(`${providerInfo(provider).label} returned invalid content`, { code: 'invalid_response', provider, retryable: true });
     error.usage = usage;
     throw error;
   }
@@ -254,7 +273,10 @@ function markProviderFailure(options, err) {
 }
 
 function mayFailover(err) {
-  return err.code === 'network_error' || err.status === 408 || err.status === 429 || err.status >= 500;
+  // a garbled answer is retried on the same provider but never sent on: the provider is up, and the case file
+  // goes to a second vendor only when the first one could not be reached
+  return err.code === 'network_error' || err.code === 'timeout'
+    || err.status === 408 || err.status === 429 || err.status >= 500;
 }
 
 function attemptMetadata(options, started, result) {

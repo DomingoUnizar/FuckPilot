@@ -19,10 +19,12 @@ import { sha1, newId, oneLine, appendLog, localDate } from './util.mjs';
 import { fpPaths } from './paths.mjs';
 import { projectTurnAnger, angerToFireLevel } from './anger.mjs';
 import { gateTurn, factsSummary } from './facts.mjs';
+import { workedPastBlocker } from './heuristics.mjs';
 import {
   observeTurnErosion, renderErosionFacts, commitErosionOutcome, markErosionRetracted, erosionNoticeMessage, compactErosionSummary,
 } from './erosion.mjs';
 import { FEEDBACK_MAX_AGE_MS } from './adapter-protocol.mjs';
+import { markUnreviewed, markReviewed, markNotJudged, failureKind, unreviewedMessage } from './review.mjs';
 import { loadVoiceProfile, effectivePatienceForAgent, observeUserBehavior, formatTurnVoiceContext } from './voice.mjs';
 
 export function sessionKeyOf(adapter, sessionId) {
@@ -129,6 +131,9 @@ export async function handleTurn(evt, { fetchImpl, timeoutMs, queueMode = 'ignor
   const protocolId = evt.protocolV1 && evt.turnId ? sha1(JSON.stringify(['adapter-v1', sessionKey, evt.turnId])) : null;
   const locale = resolveUiLocale(config);
   const preflight = updateState((state) => {
+    // every hand-back starts unjudged; only a judge verdict or the local clean pass marks it reviewed. Any early
+    // exit below (no key, a gate, a blocker, a pause) leaves it unjudged, never the previous hand-back's result.
+    if ((evt.trigger || 'stop') === 'stop') markNotJudged(state.sessions[sessionKey] ||= {});
     const existing = state.sessions[sessionKey];
     if (existing?.protocolStopped) return { action: 'pass', reason: 'session_stopped' };
     // a user pause beats everything, the roast-now hotkey included: no judging, nothing queued goes out
@@ -138,11 +143,17 @@ export async function handleTurn(evt, { fetchImpl, timeoutMs, queueMode = 'ignor
     }
     // A replay of an old turn must not clear a newer execution blocker.
     if (protocolId && state.dedupe.includes(protocolId)) return { action: 'pass', reason: 'duplicate' };
-    const decision = checkBlockers(state, sessionKey, ev.observations, {
+    let decision = checkBlockers(state, sessionKey, ev.observations, {
       prompt: ev.request, turnId: evt.turnId, humanId: ev.humanId, continuation: evt.continuation,
     });
     const session = state.sessions[sessionKey];
     if (!session.adapter || decision || evt.hookEvent === 'Stop') Object.assign(session, sessionMeta(evt, { model, agentName }));
+    // it hit the obstacle and kept going (a later edit or passing check): that is not a stop to explain away
+    if (decision && workedPastBlocker(decision.blocker, ev.actions)) {
+      delete session.blocks;
+      if (session.lastAction === 'blocked') session.lastAction = 'pass';
+      decision = null;
+    }
     if (decision) {
       return blockedResult(decision, locale);
     }
@@ -261,6 +272,8 @@ export async function handleTurn(evt, { fetchImpl, timeoutMs, queueMode = 'ignor
     ev.stubbornness.length === 0 &&
     ev.actions.length > 0 &&
     ev.resolution?.verifiedAndPassed &&
+    // the passing check must have run after the last edit, or it says nothing about the result
+    ev.resolution.lastPassVerifyIdx > ev.resolution.lastSuccessEditIdx &&
     !ev.resolution?.hasUnresolvedFailure &&
     ev.efficiency.actions < 15 &&
     ev.efficiency.failed === 0 &&
@@ -270,6 +283,8 @@ export async function handleTurn(evt, { fetchImpl, timeoutMs, queueMode = 'ignor
       state.counters.smart_clean_pass = (state.counters.smart_clean_pass || 0) + 1;
       const s = (state.sessions[sessionKey] ||= {});
       Object.assign(s, sessionMeta(evt, { model, agentName }));
+      // the local rule looked at the record: a green check after the last edit
+      markReviewed(s, { by: 'local_clean_pass', verdict: 'pass' });
     });
     attachErosion();
     if (erosion?.localNotice) {
@@ -378,20 +393,36 @@ export async function handleTurn(evt, { fetchImpl, timeoutMs, queueMode = 'ignor
       const session = state.sessions[sessionKey];
       if (session?.protocolStopped) return { action: 'pass', reason: 'session_stopped' };
       if (session?.blocks?.length) return blockedResult({ blocker: session.blocks.at(-1), repeat: true }, locale);
-      if (err.code === 'turn_changed' || err.code?.startsWith('daily_')) return { action: 'pass', reason: err.code };
+      if (err.code === 'turn_changed') return { action: 'pass', reason: err.code };
+      // the user's own daily cap: not an outage to announce every turn, but the turn is still unreviewed
+      if (err.code?.startsWith('daily_')) {
+        markUnreviewed(state, sessionKey, { err, adapter, trigger: evt.trigger || 'stop' });
+        return { action: 'pass', reviewed: false, reason: err.code };
+      }
       state.counters.judge_error = (state.counters.judge_error || 0) + 1;
       state.counters.lastError = { at: Date.now(), code: 'judge_error', status: Number(err.status) || 0 };
+      // from here on the turn was not reviewed, whatever the reason: say so on the session, never as a pass
+      markUnreviewed(state, sessionKey, { err, adapter, trigger: evt.trigger || 'stop' });
       if (err.status === 402 || err.status === 429) {
         const repeat = !!activeJudgeQuota(state, quotaKey);
         pauseJudgeQuota(state, quotaKey, err.retryAfterMs);
         const s = state.sessions[sessionKey];
         if (s) { s.chain = 0; if (s.lastAction === 'roast') s.lastAction = 'pass'; }
-        return blockedResult({ blocker: activeJudgeQuota(state, quotaKey), repeat }, locale);
+        // the pause is also an unreviewed hand-back: strict acceptance must still see it as one
+        return { ...blockedResult({ blocker: activeJudgeQuota(state, quotaKey), repeat }, locale), reviewed: false, kind: 'rate_limited', strict: config.unreviewedPolicy === 'strict', lang: lang0() };
       }
     });
     if (stopped) return stopped;
-    appendLog(fpPaths().hookLog, `judge_error (${adapter}) HTTP ${Number(err.status) || 0}`);
-    return { action: 'pass', ok: false, stage: 'generation', reason: 'judge_error' };
+    // The turn goes unjudged, so say why: a bare "HTTP 0" hid timeouts, network errors and unreadable answers alike.
+    const kind = failureKind(err);
+    appendLog(fpPaths().hookLog, `judge_error (${adapter}) HTTP ${Number(err.status) || 0} ${kind}`);
+    const strict = config.unreviewedPolicy === 'strict';
+    // the agent is not held up by FuckPilot's own outage (unless strict acceptance is on), but the user is told
+    // the turn went unreviewed, and nothing records it as a pass
+    return {
+      action: 'pass', ok: false, reviewed: false, stage: 'generation', reason: 'judge_error', kind, strict, lang: lang0(),
+      notify: true, guidance: unreviewedMessage(kind, lang0(), { strict }),
+    };
   }
 
   // judge() already settled the verdict in one pass: evidence, attribution, rework-worthiness, level
@@ -488,6 +519,7 @@ export async function handleTurn(evt, { fetchImpl, timeoutMs, queueMode = 'ignor
     if (s.deliveryCircuit?.code === 'judge_error') delete s.deliveryCircuit;
     if (record.verdict === 'roast') noteDirective(s, record, { anchor: facts.humanAnchor });
     else notePass(s, facts);
+    markReviewed(s, { by: 'judge', verdict: record.verdict });
     const retracted = retractOrders(s, evt.sessionId, policy.retract, policy.retractTexts, policy.policy || 'judge_retract');
     s.lastTurnCrimes = record.crimes;
     s.lastTurnSignals = record.signals;

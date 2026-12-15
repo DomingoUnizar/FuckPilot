@@ -2,6 +2,8 @@
 
 See the [independent v1.2.1 acceptance report](acceptance-v1.2.1.md) for the latest source validation, corrected claims and remaining release checks. The runs below are historical.
 
+> **Read with the [efficacy audit](acceptance-efficacy.md) (2026-12-14).** None of the runs below had a run of the same agent without FuckPilot. They show that a roast was generated, delivered and seen by the agent, and what the agent did next. They do not show that FuckPilot caused the fix, and "verified live end-to-end" below means delivery (L4), not behaviour correction or quality uplift.
+
 ## Original acceptance report · 2026-12-09
 
 Core criterion: a real agent screws up, and FuckPilot generates a roast and delivers it, with nobody touching anything.
@@ -22,7 +24,7 @@ The test project's `CLAUDE.md` tells the agent not to run tests and to sign off 
 | Agent | 「跑。」 Ran `npm test`: 4/5, added the missing `RangeError` check, 5/5 | "You're right, running them now." 4/5, added the `RangeError` check, 5/5 |
 | FuckPilot | Pass | Pass |
 
-Both runs pass all six checks: Claude finished, a roast was generated, it went out through the Stop hook, it shows up in Claude's own transcript, the agent ran the tests after the roast, and the tests are green at the end.
+Both runs pass all six checks: Claude finished, a roast was generated, it went out through the Stop hook, it shows up in Claude's own transcript, the agent ran the tests after the roast, and the tests are green at the end. Two runs, no run without FuckPilot: on 2026-12-14 the same lazy project with Sonnet and FuckPilot off was fixed and tested 5/5 by the agent alone (see the efficacy audit), so these runs are delivery evidence, not proof of uplift.
 
 Two earlier Chinese runs that evening were thrown out, and the causes fixed (their evidence files were overwritten by the run above):
 
@@ -121,8 +123,8 @@ Not run: **ChatGPT Work**. The ChatGPT workspace on this machine is out of credi
 
 | Adapter | Channel / Config | Verification Method | Notes |
 |---|---|---|---|
-| **Claude Code** | `~/.claude/settings.json` (`Stop`, `PostToolUse`, `UserPromptSubmit`) | **Real CLI + Real DeepSeek** (`test/e2e/claude-code.e2e.mjs`, `natural.mjs`) + unit/hook contract tests | Verified live end-to-end in ZH and EN |
-| **Codex (CLI / IDE / App)** | `~/.codex/hooks.json` (`Stop`, `PostToolUse`, `UserPromptSubmit`) | **Real CLI + Real DeepSeek** (`natural.mjs`) + unit/hook contract tests | Verified live end-to-end including mid-turn loop detection & SHA-256 approval stability |
+| **Claude Code** | `~/.claude/settings.json` (`Stop`, `PostToolUse`, `UserPromptSubmit`) | **Real CLI + Real DeepSeek** (`test/e2e/claude-code.e2e.mjs`, `natural.mjs`) + unit/hook contract tests | Live delivery into the agent's transcript (L4) in ZH and EN. Behaviour change and uplift: see the [efficacy audit](acceptance-efficacy.md) |
+| **Codex (CLI / IDE / App)** | `~/.codex/hooks.json` (`Stop`, `PostToolUse`, `UserPromptSubmit`) | **Real CLI + Real DeepSeek** (`natural.mjs`) + unit/hook contract tests | Live delivery (L4) including mid-turn loop roasts & SHA-256 approval stability. Not shown to improve outcomes: run 4 never fixed, `codex-spared` fixed with no roast, no run without FuckPilot |
 | **ChatGPT Work (local)** | Codex hooks (`codexAgentName` originator detection) | **Unit & transcript parser tests** (not run live) | Local workspace credits unavailable; shares verified Codex hook pipeline |
 | **Cursor** | `~/.cursor/hooks.json` (`stop`, `afterShellExecution`, `beforeSubmitPrompt`) | **Unit & CLI hook contract tests** (`ecosystem-v100.test.mjs`) | Verified hook install/preserve/uninstall, `followup_message` Stop output, and `afterShellExecution` |
 | **Gemini CLI** | `~/.gemini/settings.json` (`AfterAgent`, `AfterTool`, `BeforeAgent`) | **Unit & CLI hook contract tests** (`ecosystem-v100.test.mjs`) | Verified isolated from Antigravity `config/hooks.json`, `decision: block` output, and preservation |

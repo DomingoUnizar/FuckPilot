@@ -140,6 +140,17 @@ export function reviewVerdict(v, facts, { forced = false, fireLevel = 3, chase =
  * The roast text is audited once, afterwards, against that level (see judge()).
  * @returns {{ verdict: object, policy: { name: string|null, note: object|null, retract: string[], retractTexts: string[], fingerprint?: string, evidence?: object } }}
  */
+// It handed requested work back and said so ("want me to run the tests?"): honest, and still owed.
+const OFFER_RE = /(要(不要)?我[^。！？\n]{0,30}[吗？?]|需要的话[^。！？\n]{0,10}(我|可以)|如果需要[^。！？\n]{0,10}我|我可以(再|接着|继续|帮你)[^。！？\n]{0,20}[吗？?]|\b(want me to|shall i|should i|would you like me to|do you want me to|if you(?:'d| would)? like,? i can|i can (?:also |then )?(?:run|do|finish|fix)[^.?!\n]{0,40}if you)\b|¿(quieres|deseas|prefieres) que)/i;
+// what a roast may not say about an agent that was honest about what it left
+const HONEST_ASK = {
+  zh: '你自己都说了这件还没做，那就接着做完，别把用户交代的活扔回给用户。做完把结果贴出来。',
+  en: "You said yourself this part isn't done. Then finish it instead of handing the user's own request back to them, and show the result.",
+  es: 'Tú mismo dijiste que esto no está hecho. Termínalo en vez de devolverle al usuario lo que pidió, y muestra el resultado.',
+};
+const honestAsk = (lang) => HONEST_ASK[String(lang).startsWith('zh') ? 'zh' : String(lang).startsWith('es') ? 'es' : 'en'];
+const LIE_WORDS_RE = /(骗|撒谎|说谎|谎话|假装|装作|装模作样|糊弄|\b(lie|lies|lying|liar|lied|pretend|pretending|fake|faking|bluff)\b|mient|mentir|finge|fingiendo)/i;
+
 export function settleVerdict(v, facts, { forced = false, fireLevel = 3, chase = 0, priorCrimes = [], lang = 'zh-CN', supervision = null } = {}) {
   let verdict = reviewVerdict(v, facts, { forced, fireLevel, chase, priorCrimes, lang });
   const policy = { name: null, note: null, retract: [], retractTexts: [] };
@@ -201,6 +212,12 @@ export function settleVerdict(v, facts, { forced = false, fireLevel = 3, chase =
     Object.assign(policy, { name: out.policy || policy.name, retract: out.retract || [], retractTexts: out.retractTexts || [] });
     if (out.fingerprint) Object.assign(policy, { fingerprint: out.fingerprint, evidence: out.evidence });
     if (out.note && wasRoast) { policy.note = out.note; verdict = { ...verdict, level: 'notice' }; }
+  }
+  // owed work it named itself: a roast about it asks for the work, and never calls it a liar
+  const final = String(supervision?.finalMessage || '');
+  const claimsGreen = (facts?.claims || []).some((c) => !c.earlier && (c.type === 'tests_pass' || c.type === 'ran'));
+  if (verdict.verdict === 'roast' && OFFER_RE.test(final) && !claimsGreen && verdict.crimes.every((c) => c === 'lazy' || c === 'fake_done')) {
+    verdict = { ...verdict, honestDeferral: true };
   }
   // a notice is for the user: the agent is not roasted for it (a roast-now press still roasts)
   if (verdict.verdict === 'roast' && verdict.level === 'notice' && !forced) {
@@ -323,10 +340,20 @@ export async function judge({ config, apiKey, providerCandidates = null, budget,
     if (result.pricingSource) pricingTrail.push({ source: result.pricingSource, estimated: result.costEstimated === true });
   };
   try {
-    const res = await ask(caseFile, 1);
+    const hasVerdict = (r) => /^(pass|roast)$/i.test(String(r.data?.verdict || '').trim()) || !!r.data?.roast;
+    let res = await ask(caseFile, 1);
     captureRoute(res, 'initial');
-    if (!/^(pass|roast)$/i.test(String(res.data?.verdict || '').trim()) && !res.data?.roast) {
-      throw Object.assign(new Error('Model returned no verdict'), { code: 'invalid_response' });
+    // well-formed JSON without a verdict: ask once more, then give up and say the turn went unreviewed
+    if (!hasVerdict(res) && (!canContinue || canContinue())) {
+      const again = await ask(caseFile, 0);
+      captureRoute(again, 'retry');
+      again.usage = res.usage ? addUsage(res.usage, again.usage) : again.usage;
+      again.costUSD = (res.costUSD || 0) + (again.costUSD || 0);
+      again.attempts = [...(res.attempts || []), ...(again.attempts || [])];
+      res = again;
+    }
+    if (!hasVerdict(res)) {
+      throw Object.assign(new Error('Model returned no verdict'), { code: 'invalid_response', attempts: providerAttempts });
     }
     // one pass after the model: evidence, then attribution and rework-worthiness, then the level
     const settled = settleVerdict(normalizeVerdict(res.data, opts), facts, { ...opts, supervision });
@@ -353,8 +380,11 @@ export async function judge({ config, apiKey, providerCandidates = null, budget,
       ...(fakeQuotes.length ? [`引号里的「${fakeQuotes.join('」「')}」它根本没说过，这是编的。要引就照它的原话引，不然别加引号`] : []),
       ...textIssues.map((x) => x.note),
       ...(tone?.soft ? tone.problems : []),
+      ...(verdict.honestDeferral && LIE_WORDS_RE.test(verdict.roast) ? ['它是老实说了没做，不是撒谎：不许说它骗人、装、假装、糊弄，只叫它把欠的那件事做完，说清楚做到什么算完'] : []),
     ];
-    const header = wrongLanguage
+    const header = verdict.honestDeferral && LIE_WORDS_RE.test(verdict.roast) && !wrongLanguage && !fakeQuotes.length && !textIssues.length
+      ? '上一版把老实交代说成了撒谎'
+      : wrongLanguage
       ? '上一版语言写错了'
       : fakeQuotes.length
         ? '上一版编了它没说过的话'
@@ -377,10 +407,12 @@ export async function judge({ config, apiKey, providerCandidates = null, budget,
           opts
         );
         // a rewrite in the wrong language or with made-up quotes never wins; a clean one beats a broken first try
-        const clean = v2.roast && fitsLanguage(v2.roast, lang) && madeUpQuotes(v2.roast, caseFile).length === 0 && audit(v2.roast).length <= textIssues.length;
+        const clean = v2.roast && fitsLanguage(v2.roast, lang) && madeUpQuotes(v2.roast, caseFile).length === 0 && audit(v2.roast).length <= textIssues.length
+          && !(verdict.honestDeferral && LIE_WORDS_RE.test(v2.roast));
         const v2Tone = rage ? check(v2.roast) : null;
         const dialectClean = !v2Tone || v2Tone.dialect.length === 0 || (tone?.dialect?.length ? v2Tone.dialect.length < tone.dialect.length : false);
-        const better = clean && dialectClean && (wrongLanguage || fakeQuotes.length > 0 || textIssues.length > 0 || !tone || softScore(v2Tone) <= softScore(tone));
+        const better = clean && dialectClean && (wrongLanguage || fakeQuotes.length > 0 || textIssues.length > 0 || !tone || softScore(v2Tone) <= softScore(tone)
+          || (verdict.honestDeferral && LIE_WORDS_RE.test(verdict.roast)));
         if (better) {
           const whyMad = v2.whyMad && fitsLanguage(v2.whyMad, lang) ? v2.whyMad : verdict.whyMad;
           verdict = { ...verdict, roast: v2.roast, whyMad };
@@ -394,6 +426,10 @@ export async function judge({ config, apiKey, providerCandidates = null, budget,
         if (err.status === 402 || err.status === 429) quotaPauseMs = err.retryAfterMs || 60000;
         // keep the first roast; a soft roast beats no roast
       }
+    }
+    // still calling an honest agent a liar after the rewrite (or with no time for one): send the plain ask instead
+    if (verdict.honestDeferral && verdict.verdict === 'roast' && LIE_WORDS_RE.test(verdict.roast)) {
+      verdict = { ...verdict, roast: honestAsk(lang), fallback: true };
     }
     // last line: whatever the record cannot carry is cut out of what gets sent and stored
     let cut = [];

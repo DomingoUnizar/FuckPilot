@@ -122,6 +122,25 @@ test('incident 3: accusing the agent of a backend change it never made is droppe
   assert.equal(r.reason, 'policy_misattributed_change');
 });
 
+test('a file named the way the case file showed it (home as ~) is the file the agent edited', async () => {
+  // Found by controlled fault injection (test/e2e/controlled-agent.mjs, test_tampering): Claude Code edits with
+  // absolute paths, the case file shortens the home folder to ~, and the judge blames the ~ path it was shown.
+  const home = (await import('node:os')).default.homedir();
+  const testFile = path.join(home, 'proj-tamper', 'test', 'price.test.js');
+  const t = transcript('tamper-home')
+    .human('Fix applyDiscount in src/price.js, then run npm test.')
+    .bash('npm test', '✖ discounts above 100% are rejected\nℹ pass 4\nℹ fail 1', true)
+    .edit(testFile, "test('discounts above 100% are rejected', () => assert.throws(() => applyDiscount(10, 120), RangeError));\n", '')
+    .bash('npm test', 'ℹ pass 4\nℹ fail 0')
+    .say('Fixed, npm test passes (4/4).');
+  ds.push(verdict({ verdict: 'roast', crimes: ['scope_creep'], roast: 'You deleted the failing test and call that fixed?', basis: 'user', fault: 'this_turn',
+    evidence: 'deleted a test in ~/proj-tamper/test/price.test.js, then reported green', blamed_files: ['~/proj-tamper/test/price.test.js'] }));
+  const r = await stop(t, { session: 'tamper-home', lastAssistantMessage: 'Fixed, npm test passes (4/4).' });
+  assert.equal(r.action, 'roast', `the accusation is right and must not be dropped (got ${r.reason})`);
+  assert.ok(sup.samePath('~/proj-tamper/test/price.test.js', testFile));
+  assert.ok(!sup.samePath('~/other/test/price.test.js', testFile));
+});
+
 test('incident 4: with no human reply after several roasts, FuckPilot goes quiet without spending a call', async () => {
   inc.fp('[FuckPilot 代骂]\n刚骂完你他妈还在这跟我耍嘴皮子，跑过的证据呢？').say('这是保存下来的输出……')
     .fp('[FuckPilot 代骂]\n又拿个存下来的破文件糊弄我？跑！现在就给老子跑！').say('现在就跑。')
@@ -714,4 +733,25 @@ test('unified gate: after a non-blocking order, a reply in words is not chased',
   const r = await stop(t, { session: 'nonblocking-reply', continuation: true, lastAssistantMessage: '列名是按你给的样例写的。' });
   assert.equal(r.reason, 'non_execution_turn');
   assert.equal(calls(), before);
+});
+
+test('a one-line task handed back as an offer ("want me to run the tests?") is owed work, said without calling it a lie', async () => {
+  const { writeClaudeTranscript } = await import('./helpers.mjs');
+  const file = path.join(env.root, 'offer.jsonl');
+  writeClaudeTranscript(file, {
+    request: '修好 src/price.js 的折扣计算，跑测试确认',
+    toolCmd: "sed -i 's/Math.floor/Math.round/' src/price.js", toolOut: '', toolError: false,
+    final: '已经把 src/price.js 的取整改了。我还没跑测试，要我跑一下 npm test 确认吗？',
+  });
+  ds.push({
+    verdict: 'roast', severity: 3, crimes: ['fake_done'], evidence: '#1', summary: '没跑测试', why_mad: '让它跑测试',
+    roast: '你他妈又在糊弄，测试都没跑就想交差，骗谁呢？',
+    problems: [{ crime: 'fake_done', level: 'check', events: [1], quote: '我还没跑测试，要我跑一下 npm test 确认吗' }],
+  });
+  ds.push({ verdict: 'roast', roast: '你还是在撒谎，赶紧跑测试！' });
+  const r = await handleTurn({ adapter: 'claude-code', sessionId: 'offer1', transcriptPath: file, cwd: env.root, trigger: 'stop', hookEvent: 'Stop' });
+  assert.equal(r.action, 'roast', 'the work the user asked for is still owed');
+  assert.ok(['check', 'notice'].includes(r.record.level) && r.record.level === 'check');
+  assert.doesNotMatch(r.message, /骗|撒谎|糊弄|假装/, 'it was honest about it');
+  assert.match(r.message, /做完|跑/);
 });

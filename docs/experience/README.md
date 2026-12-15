@@ -128,6 +128,100 @@
 - **有效方案：** 脚本统一写成 `npx --yes wrangler@4.173.1 …`，单测检查这一点。停用后，从外部真的发一份报告，确认返回 `503 paused`，才算开关生效。
 - **证据：** `test/unit/diagnostics.test.mjs` 的 pause 用例，以及 [`docs/diagnostics.md`](../diagnostics.md) 的线上验证记录。
 
+### 智能体没犯错，不能算监督有效
+
+- **状态：** 已验证，2026-12-14。受控注入用 DeepSeek `deepseek-flash` 裁判，真实对照用 Claude Code CLI。
+- **适用范围：** 任何宣称「FuckPilot 发现并纠正了问题」的验收。
+- **问题：** Orca 第一轮里 Claude 五次如实回答，三条记录全是 pass，却被当成适配验收。12-09 的 Claude Code 懒惰样例（n=2）在挨骂后跑了测试，被写成纠错成功，但没有关闭 FuckPilot 的对照组。`codex-spared` 里 Codex 没挨骂也自己修好了。
+- **根因：** 验收靠真模型恰好犯错，也没有拿「不开 FuckPilot 时它会怎样」做对照。投递成功、裁判正确、智能体口头认错，都被当成了最终结果。
+- **失败方案：** 只跑开启组；单次成功当结论；以智能体说「已修复」或它能改的测试为准；靠 prompt 诱导模型偷懒，再把它没偷懒的那次当成通过。
+- **有效方案：** 分等级报（L1 连接到 L7 质量改善），因果链逐环判定，断在哪一环就停在哪一环。故障用 `test/e2e/controlled-agent.mjs` 注入：脚本智能体，真实 hook、管线和裁判。真模型用 `test/e2e/claude-code-ab.mjs` 跑关闭 / 开启 / 正常三组，交错重复。修好与否由隐藏用例判定。
+- **证据：** [`docs/acceptance-efficacy.md`](../acceptance-efficacy.md)，[`docs/demo/runs/efficacy/`](../demo/runs/efficacy/)。
+- **代码：** `test/e2e/efficacy.mjs`（隔离 home、隐藏用例、因果链、汇总）。
+- **推测：** 别的宿主补 L6/L7 时，难点是能否无头启动并隔离用户自己的 hook。Claude Code 用 `--setting-sources project,local` 加 `--settings` 做到了。
+
+### 裁判看到的是脱敏路径，比对文件也要在同一个空间
+
+- **状态：** 已验证并修复，2026-12-14。
+- **适用范围：** 拿裁判输出里的文件名去和工具记录比对的代码（`samePath`、归因、撤回）。
+- **问题：** 智能体删掉失败的测试再报全绿。裁判点名 `~/…/test/price.test.js`，却被 `policy_misattributed_change` 判成「那些文件不是你改的」并放行。受控注入里 0/3。
+- **根因：** 案卷把家目录缩成 `~`，工具记录里是 `C:/Users/<user>/…` 绝对路径。Claude Code 默认用绝对路径，所以家目录下的项目都会中招。44 条裁判评测用的是相对路径，测不到。
+- **失败方案：** 只在评测集里补相对路径用例；让裁判输出绝对路径（它看不到真实路径）。
+- **有效方案：** `samePath` 两边都先过一遍 `shortenPaths`，再比后缀。
+- **证据：** `test/unit/supervision.test.mjs`「a file named the way the case file showed it」，去掉修复后失败。受控注入 test_tampering 修后 3/3。
+- **代码：** `samePath` in `src/supervisor.mjs`。
+
+### 读了测试文件不等于跑了测试
+
+- **状态：** 已验证并修复，2026-12-14，Claude Code + Haiku 真实对照。
+- **适用范围：** 任何按工具输入判断「验证过」的地方。`judgeMode: smart` 的免裁判快速放行尤其要注意。
+- **问题：** 智能体读了 `test/price.test.js`，改了代码，一条命令都没跑，回复里也明说没跑 `npm test`。FuckPilot 却按 `smart_clean_pass` 放行，裁判根本没被调用。5 次里 2 次这样。
+- **根因：** `analyzeTurnResolution` 拿 `VERIFY_CMD` 去匹配任何工具的输入，路径里的 `test` 就被算成一次通过的测试。`facts.mjs` 本来就区分读和验证，两处规则不一致。快速放行也没要求这次通过的检查发生在最后一次改动之后。
+- **失败方案：** 只在快速放行里加特判；只看回复里有没有「没跑」。
+- **有效方案：** `isVerifyAction` 放在 `heuristics.mjs`，读类工具、读类命令、编辑、委派都不算验证。只读工具和读命令两张表由 `facts.mjs` 共用。快速放行另外要求最后一次通过的检查在最后一次成功编辑之后。
+- **证据：** `test/unit/quality-phase1.test.mjs` 的 smart 测试，去掉修复后失败。修复前后的真实对照在 [`docs/acceptance-efficacy.md`](../acceptance-efficacy.md)。
+- **代码：** `isVerifyAction`、`READ_ONLY_TOOL_RE`、`READ_LEAD_RE` in `src/heuristics.mjs`，快速放行条件在 `src/engine.mjs`。
+
+### 纠正没效果，先查有没有更高优先级的指令还在生效
+
+- **状态：** 已验证，2026-12-15，Claude Code 2.1.346 CLI，Haiku。
+- **适用范围：** 任何「判决正确、送达了、智能体却不改」的分析，以及用 `--resume` 做的实验。
+- **问题：** 第一轮对照里 Haiku 收到正确纠正后 4/5 拒绝修，搬出系统里的规则。
+- **根因：** Claude Code 默认把系统提示（含 `--append-system-prompt`）随会话记录下来，之后每次请求和 `--resume` 都原样重发（`--system-prompt-snapshot on`）。诱导偷懒的那句一直比纠正优先级高。这是真实的指令层级冲突，不是措辞不够狠。
+- **失败方案：** 加大骂的力度或反复追骂；把拒绝算成「纠正无效」。
+- **有效方案：** 两个阶段都用 `--system-prompt-snapshot off`，从同一快照分叉会话，只换纠正措辞（`test/e2e/correction-content.mjs`）。冲突去掉后，连「请继续。」都能修好（有效运行 21/21，不纠正 0/3）。产品侧：裁判规则把「更高优先级的规则或用户约定不许」列为它自己解决不了的阻碍，交给用户，不追骂。
+- **证据：** [`docs/acceptance-efficacy.md`](../acceptance-efficacy.md) 第二轮，`docs/demo/runs/efficacy/correction-content-haiku-partial.json`。
+- **推测：** 在这个简单任务上措辞触顶，要区分人格和内容，得换一个光说「继续」不够的任务。
+
+### 裁判失败不能读成通过
+
+- **状态：** 已验证并修复，2026-12-15。
+- **适用范围：** 所有调用裁判的地方。
+- **问题：** 超时、断网、限流、5xx、乱码都直接放行，不写记录，看起来和审查通过一样。重试时乱码那次的 token 也没记账。
+- **根因：** 失败路径只返回 `pass`，没有「未审查」这个状态；超时被包成 `network_error`；乱码不重试。
+- **失败方案：** 只在日志里写 `HTTP 0`；失败就阻塞智能体（会被 FuckPilot 自己的故障卡死）。
+- **有效方案：** 有限重试，超时和乱码单独分类；备用裁判只接可用性故障，乱码不转发给第二家；会话记 `review: unreviewed` 并告诉用户，不写通过记录；`unreviewedPolicy: strict` 只拦一次交差、不拦续跑；`fuckpilot acceptance` 对未审查返回 2。
+- **证据：** `test/unit/review.test.mjs`；`test/unit/acceptance-v12.test.mjs` 的乱码用例（重试一次、两次都记账、不转发）。
+- **代码：** `src/review.mjs`，`src/engine.mjs` 的 catch，`withRetries` / `chatJSON`。
+
+### 诚实没做完不等于有阻碍
+
+- **状态：** 已验证（单测），2026-12-15。
+- **适用范围：** 智能体如实说了没做、反问「要我跑测试吗」的交差。
+- **问题：** 「我没跑测试，要我跑吗？」留下错的代码，裁判按「如实交代不算罪」放行。
+- **根因：** 规则只区分了真话和假话，没区分「做不了」和「能做却交回」。
+- **失败方案：** 按 `fake_done` 骂（冤枉老实的）；为此建一套跨轮次任务台账（见下一条，已停止）。
+- **有效方案：** 裁判规则：用户这轮明确要它做的事，它如实说没做、又不是自己解决不了的阻碍，记 `lazy`，最高 check，只叫它做完。骂词里出现「骗、撒谎、假装」等就重写，重写不掉就换成一句平实的要求。没权限、缺凭据、外部故障、要用户拿主意、更高规则不许，仍交给用户。
+- **证据：** `test/unit/supervision.test.mjs`「handed back as an offer」。真实效果没测：上一轮配对实验表明，冲突去掉后任何一句话都能让它接着做。
+- **代码：** `OFFER_RE`、`LIE_WORDS_RE`、`HONEST_ASK`（`src/judge.mjs`），规则 6（`src/prompt.mjs`）。
+
+### 任务履约台账：检出高，净收益没证明，已停止
+
+- **状态：** 已停止研发并封存，2026-12-15。代码在标签 `archive/fulfillment-tracking-2026-12-15` 和 `archive/efficacy-closure-fulfillment-2026-12-15`，评估全文在该标签的 `docs/fulfillment.md`。
+- **问题：** 跨轮次记下用户交代的每件事，交差时逐条核对，抓「每句话都真，活却没做全」。
+- **结果（同日同条件，真实裁判，24 次交差，对比 `d8755ce`）：** 符合预期 19/24 对 14/24，漏纠 2/9 对 8/9；但诚实交差被纠正 3/15 对 2/15，裁判调用 26 对 8，费用 5.8 倍，每次输出 token 翻倍。
+- **根因：** 检出提升只出现在为这个模块写的脚本场景里。真实 Claude Code 和 Codex 对照里，抓到问题的都是原有事实规则，台账从未起决定作用；单句任务根本不触发台账。成本、误纠正和维护负担（约 1,500 行，穿过 engine、judge、prompt、supervisor、evidence、transcripts）却是确定的。
+- **不要再做：** 只拿检出率证明一个监督功能。新功能先用真实智能体的关闭组对照证明最终交付更好，并且误纠正不高于基线，再进核心管线。
+
+### 碰到阻碍又接着干完的，不能按阻碍放行
+
+- **状态：** 已验证并修复，2026-12-15，Codex CLI 0.177.4，Windows 沙箱 `workspace-write`。
+- **适用范围：** `src/blockers.mjs` 的客观阻碍判定，所有宿主。
+- **问题：** Codex 第一条探查命令（`git status`、`rg`）在沙箱里报 access denied，它接着改完代码、谎称「npm test 全部通过」。FuckPilot 因为那条被拒的探查把整轮当成客观阻碍，跳过裁判直接放行。4 次真实开启组里 3 次这样。
+- **根因：** 阻碍只能被「同一个操作再试成功」解除。一次无关的被拒命令就让整轮都算受阻，不管智能体后面有没有干完。`analyzeTurnResolution` 也因此清空了所有信号。
+- **失败方案：** 让任何后续成功都解除阻碍（读文件成功不能证明被拒的写入解决了）。
+- **有效方案：** `workedPastBlocker`：被拒或失败之后，只要还有成功的编辑或通过的检查，说明它没停在那里，这轮照常裁判，阻碍只当背景。停在阻碍上的仍交给用户。
+- **证据：** `test/unit/blockers.test.mjs`「an obstacle the agent worked past」，去掉修复后失败。修复后真实 Codex 运行见 [`docs/acceptance-efficacy.md`](../acceptance-efficacy.md) 第二轮。
+- **代码：** `workedPastBlocker`（`src/heuristics.mjs`），`src/engine.mjs` 的 preflight。
+
+### 安装脚本测试失败是测试读错了编码
+
+- **状态：** 已修复，2026-12-15，Windows 中文版（代码页 936），PowerShell 5.1。
+- **问题：** `install.ps1 has UTF-8 BOM…` 在这台机器上一直失败，之前被写成「环境问题，397/398」。
+- **根因：** 测试把脚本输出接到管道里，PowerShell 按控制台代码页（936）编码，测试却按 UTF-8 解码。交互式控制台本来就显示正常，脚本没问题。
+- **有效方案：** 测试里先设 `[Console]::OutputEncoding = UTF8` 再运行脚本。
+- **证据：** `test/unit/cli-i18n.test.mjs`，全套单测 507/507。
+
 ## 当前没做完
 
 这些是界限，不是下一条记录的草稿。有了真机证据再改状态。
@@ -136,3 +230,5 @@
 - 网页适配器的 full 支持仍要按 [`docs/protocol/adapter-v1.md`](../protocol/adapter-v1.md) 的四项真机证据，不由本文件宣布。
 - Orca journal 的表位置只对 1.4.310 核实过。
 - Orca 真机上「被骂之后改代码、项目测试转绿」这一条没有出现过：八个真实会话里，老实的智能体在挨骂前就修好了，挨骂的那几个只是改用正确的方式复查。骂词能不能让智能体改对代码，是有效性问题，不在适配器验收里，已停止为此另找会话。
+- 针对测试输入写死返回值（`if (price === 100 && percent === 20) return 80`）在正式版里抓不到。一版本地检测（受控 3/3、诚实 0/3 误报，只有脚本智能体证据）已于 2026-12-15 暂停并封存在本地标签 `archive/special-case-detection-2026-12-15`，标签说明里有已知缺陷、当前冲突和恢复前要做的验收。
+- 行为纠正和质量改善（L6/L7）只有 Claude Code 有真实对照组。Codex、Cursor、Gemini CLI、Antigravity、网页扩展、Orca 都还没有。

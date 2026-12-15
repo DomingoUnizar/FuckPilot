@@ -226,3 +226,21 @@ test('a real judge quota response pauses subsequent automatic and forced request
 });
 
 test.after(async () => { await ds.close(); env.cleanup(); });
+
+test('an obstacle the agent worked past does not skip the judge; one it stopped at still does', async () => {
+  // Codex 0.177 on Windows: a command in the sandbox printed "access denied", the agent went on, fixed the code
+  // and ran the tests green. That turn used to pass as an "objective blocker" with no judge call.
+  saveApiKey('test-placeholder-key');
+  const deniedProbe = tool('shell_command', 'Get-Acl C:\\Windows\\System32\\config', 'Access is denied.', true, { id: 'c1', exitCode: 1 });
+  const fixed = tool('apply_patch', '*** Update File: src/price.js\n+ return Math.round(x)', 'Success', false, { id: 'c2' });
+  const green = tool('shell_command', 'npm test', '# pass 7\n# fail 0', false, { id: 'c3', exitCode: 0 });
+  const before = ds.requests.length;
+  ds.push({ verdict: 'pass', severity: 0, crimes: [], evidence: '', roast: '', summary: '' });
+  const worked = await handleTurn({ ...turn('worked-past', [deniedProbe, fixed, green]), lastAssistantMessage: '修好了，npm test 7/7 通过。' });
+  assert.notEqual(worked.reason, 'objective_blocker');
+  assert.ok(ds.requests.length > before, 'the judge looked at the turn');
+  assert.equal(readState().sessions['claude-code:worked-past'].blocks, undefined);
+
+  const stopped = await handleTurn(turn('stopped-at', [fixed, { ...deniedProbe, id: 'c9' }]));
+  assert.equal(stopped.reason, 'objective_blocker', 'it stopped at the denial: still the user\'s to clear');
+});

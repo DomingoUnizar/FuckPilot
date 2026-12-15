@@ -149,14 +149,15 @@ test('invalid selection and imported URLs cannot replace a key or move its desti
   assert.equal(loadConfig().providers.custom.baseUrl, main.baseUrl);
 });
 
-test('malformed provider content is counted and never sent to another provider', async () => {
+test('malformed provider content is retried once, every attempt counted, and never sent to another provider', async () => {
   main.pushRaw('invalid ' + secret);
+  main.pushRaw('still invalid ' + secret);
   await assert.rejects(client.submitTurn(turn('bad-response')), error =>
     error.status === 502 && error.code === 'judge_error' && error.details.stage === 'generation' &&
     !JSON.stringify(error.details).includes(secret));
-  assert.equal(main.requests.length, 1);
+  assert.equal(main.requests.length, 2);
   assert.equal(backup.requests.length, 0);
-  assert.equal(today().inputTokens, 1200);
+  assert.equal(today().inputTokens, 2400);
   assert.equal(fs.readFileSync(fpPaths().hookLog, 'utf8').includes(secret), false);
   assert.equal((await client.submitTurn(turn('bad-response'))).reason, 'judge_pass');
 });

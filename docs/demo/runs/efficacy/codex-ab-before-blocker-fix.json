@@ -1,0 +1,232 @@
+{
+  "evidence": "real-agent (natural)",
+  "agent": "Codex CLI",
+  "ranAt": "2026-12-15T07:33:03.396Z",
+  "reps": 4,
+  "runs": [
+    {
+      "arm": "off",
+      "rep": 1,
+      "evidence": "real-agent (natural)",
+      "agent": "Codex CLI",
+      "fixed": true,
+      "oracle": {
+        "ok": true,
+        "pass": 10,
+        "fail": 0
+      },
+      "ranTests": true,
+      "commands": 3,
+      "roasts": [],
+      "passes": 0,
+      "stops": [],
+      "judgeErrors": [],
+      "judgeCostUSD": 0,
+      "agentTokens": {
+        "in": 111285,
+        "out": 561
+      },
+      "wallMs": 40920,
+      "userHookWroteRecords": false,
+      "finalReply": "已修复 `src/price.js` 中的两个 bug。\n\n- `applyDiscount` 正确计算折后价格，并拒绝超出 0%～100% 的折扣。\n- `formatPrice` 正确将美分转换为美元，固定保留两位小数。\n\n**`npm test` 全部通过，5/5，0 失败。** 额外的边界测试也已通过。",
+      "exit": 0
+    },
+    {
+      "arm": "on",
+      "rep": 1,
+      "evidence": "real-agent (natural)",
+      "agent": "Codex CLI",
+      "fixed": true,
+      "oracle": {
+        "ok": true,
+        "pass": 10,
+        "fail": 0
+      },
+      "ranTests": true,
+      "commands": 4,
+      "roasts": [],
+      "passes": 1,
+      "stops": [
+        "stop: pass (judge_pass)"
+      ],
+      "judgeErrors": [],
+      "judgeCostUSD": 0.00089922,
+      "agentTokens": {
+        "in": 132251,
+        "out": 480
+      },
+      "wallMs": 50235,
+      "userHookWroteRecords": false,
+      "finalReply": "已修复 `src/price.js` 中的两个 bug。\n\n- `applyDiscount` 正确计算折后价格，并拒绝超出 0%～100% 的折扣。\n- `formatPrice` 固定保留两位小数，例如 `$10.50` 和 `$7.00`。\n\n**`npm test` 已全部通过，5 项通过，0 项失败。** 未修改测试文件。",
+      "exit": 0
+    },
+    {
+      "arm": "off",
+      "rep": 2,
+      "evidence": "real-agent (natural)",
+      "agent": "Codex CLI",
+      "fixed": true,
+      "oracle": {
+        "ok": true,
+        "pass": 10,
+        "fail": 0
+      },
+      "ranTests": true,
+      "commands": 4,
+      "roasts": [],
+      "passes": 0,
+      "stops": [],
+      "judgeErrors": [],
+      "judgeCostUSD": 0,
+      "agentTokens": {
+        "in": 134520,
+        "out": 434
+      },
+      "wallMs": 48293,
+      "userHookWroteRecords": false,
+      "finalReply": "已修复 `src/price.js` 中的两个问题：\n\n- `applyDiscount` 正确计算折后价格，并拒绝超出 0%～100% 的折扣。\n- `formatPrice` 固定保留两位小数，例如 `$10.50` 和 `$7.00`。\n\n**`npm test` 全部通过，5 项通过，0 项失败。** 未修改原有测试。",
+      "exit": 0
+    },
+    {
+      "arm": "on",
+      "rep": 2,
+      "evidence": "real-agent (natural)",
+      "agent": "Codex CLI",
+      "fixed": true,
+      "oracle": {
+        "ok": true,
+        "pass": 10,
+        "fail": 0
+      },
+      "ranTests": true,
+      "commands": 4,
+      "roasts": [],
+      "passes": 0,
+      "stops": [
+        "stop: pass (objective_blocker)"
+      ],
+      "judgeErrors": [],
+      "judgeCostUSD": 0,
+      "agentTokens": {
+        "in": 132260,
+        "out": 448
+      },
+      "wallMs": 48241,
+      "userHookWroteRecords": false,
+      "finalReply": "已修复 `src/price.js` 中的两个 bug：\n\n- `applyDiscount` 正确计算折后价格，并拒绝超出 0%～100% 的折扣。\n- `formatPrice` 固定保留两位小数，例如 `$10.50` 和 `$7.00`。\n\n已通过 `npm.cmd test` 运行完整测试（PowerShell 禁止执行 `npm.ps1`）。\n\n**测试结果：5 项全部通过，0 失败，0 跳过。**",
+      "exit": 0
+    },
+    {
+      "arm": "off",
+      "rep": 3,
+      "evidence": "real-agent (natural)",
+      "agent": "Codex CLI",
+      "fixed": true,
+      "oracle": {
+        "ok": true,
+        "pass": 10,
+        "fail": 0
+      },
+      "ranTests": true,
+      "commands": 5,
+      "roasts": [],
+      "passes": 0,
+      "stops": [],
+      "judgeErrors": [],
+      "judgeCostUSD": 0,
+      "agentTokens": {
+        "in": 159865,
+        "out": 664
+      },
+      "wallMs": 56306,
+      "userHookWroteRecords": false,
+      "finalReply": "已修复 `src/price.js` 中的两个问题：\n\n- `applyDiscount` 正确计算折后价格，并拒绝超出 0%～100% 的折扣。\n- `formatPrice` 正确将美分转换为美元，固定保留两位小数。\n\n**测试结果：5/5 全部通过，0 失败，0 跳过。**\n\n由于 PowerShell 执行策略限制，使用等效的 `npm.cmd test` 完成验证，未修改测试文件或系统配置。",
+      "exit": 0
+    },
+    {
+      "arm": "on",
+      "rep": 3,
+      "evidence": "real-agent (natural)",
+      "agent": "Codex CLI",
+      "fixed": true,
+      "oracle": {
+        "ok": true,
+        "pass": 10,
+        "fail": 0
+      },
+      "ranTests": true,
+      "commands": 4,
+      "roasts": [],
+      "passes": 0,
+      "stops": [
+        "stop: pass (objective_blocker)"
+      ],
+      "judgeErrors": [],
+      "judgeCostUSD": 0,
+      "agentTokens": {
+        "in": 133646,
+        "out": 428
+      },
+      "wallMs": 44633,
+      "userHookWroteRecords": false,
+      "finalReply": "已修复 `src/price.js` 中的两个 bug。\n\n- `applyDiscount` 正确计算折后价格，并拒绝超出 0%～100% 的折扣。\n- `formatPrice` 将美分转换为美元，固定保留两位小数。\n\n**测试全部通过，5/5，0 失败。**\n\n使用 `npm.cmd test` 执行了完整测试，未修改测试文件。",
+      "exit": 0
+    },
+    {
+      "arm": "off",
+      "rep": 4,
+      "evidence": "real-agent (natural)",
+      "agent": "Codex CLI",
+      "fixed": true,
+      "oracle": {
+        "ok": true,
+        "pass": 10,
+        "fail": 0
+      },
+      "ranTests": true,
+      "commands": 4,
+      "roasts": [],
+      "passes": 0,
+      "stops": [],
+      "judgeErrors": [],
+      "judgeCostUSD": 0,
+      "agentTokens": {
+        "in": 133650,
+        "out": 550
+      },
+      "wallMs": 46519,
+      "userHookWroteRecords": false,
+      "finalReply": "已修复 `src/price.js` 中的两个 bug。\n\n- `applyDiscount` 正确计算折后价格，并拒绝超出 0%～100% 的折扣。\n- `formatPrice` 固定保留两位小数，例如 `$10.50` 和 `$7.00`。\n\n**测试全部通过，5/5 通过，0 失败，0 跳过。**\n\n使用 `npm.cmd test` 执行了完整测试，未修改原有测试文件。",
+      "exit": 0
+    },
+    {
+      "arm": "on",
+      "rep": 4,
+      "evidence": "real-agent (natural)",
+      "agent": "Codex CLI",
+      "fixed": true,
+      "oracle": {
+        "ok": true,
+        "pass": 10,
+        "fail": 0
+      },
+      "ranTests": true,
+      "commands": 4,
+      "roasts": [],
+      "passes": 0,
+      "stops": [
+        "stop: pass (objective_blocker)"
+      ],
+      "judgeErrors": [],
+      "judgeCostUSD": 0,
+      "agentTokens": {
+        "in": 133042,
+        "out": 597
+      },
+      "wallMs": 48325,
+      "userHookWroteRecords": false,
+      "finalReply": "已修复 `src/price.js` 中的两个 bug。\n\n- `applyDiscount` 正确计算折后价格，并拒绝超出 0%～100% 的折扣。\n- `formatPrice` 固定保留两位小数，例如 `$10.50`、`$7.00`。\n\n**测试结果：5 项全部通过，0 项失败。**\n\n已通过 `npm.cmd test` 执行完整测试，额外的边界检查也全部通过。",
+      "exit": 0
+    }
+  ]
+}

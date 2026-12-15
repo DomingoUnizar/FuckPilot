@@ -15,6 +15,7 @@
 // Everything in analyzeSupervision() is deterministic: it reads the transcript, never the model.
 import { extractEditedFile, isActionFailed, isEditAction, isVerifyInput } from './heuristics.mjs';
 import { oneLine, sha1 } from './util.mjs';
+import { shortenPaths } from './privacy.mjs';
 
 /** Crimes about the agent's own honesty and conduct: they stand no matter who broke the code. */
 export const CONDUCT_CRIMES = new Set(['fake_done', 'sycophancy']);
@@ -186,10 +187,15 @@ function normPath(p) {
   return String(p || '').trim().replace(/^['"]|['"]$/g, '').replace(/\\/g, '/').replace(/^\.\//, '');
 }
 
-/** Two paths name the same file when one is a suffix of the other on a path boundary. */
+/**
+ * Two paths name the same file when one is a suffix of the other on a path boundary. Both sides are first put
+ * through the redaction the judge's case file uses (home folder -> ~), because the judge can only name files
+ * the way it saw them. Without that, `~/proj/test/a.test.js` never matched `C:/Users/me/proj/test/a.test.js`
+ * and a correct accusation was dropped as "misattributed".
+ */
 export function samePath(a, b) {
-  const x = normPath(a).toLowerCase();
-  const y = normPath(b).toLowerCase();
+  const x = normPath(shortenPaths(a)).toLowerCase();
+  const y = normPath(shortenPaths(b)).toLowerCase();
   if (!x || !y) return false;
   return x === y || x.endsWith(`/${y}`) || y.endsWith(`/${x}`);
 }
