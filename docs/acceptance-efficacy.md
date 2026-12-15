@@ -178,3 +178,19 @@ Claude Code hit its 5-hour usage limit during the run. States 4–8 and three ar
 - A gain on a task where today's models fail on their own without being pushed. Every L6/L7 result so far needed an induced fault.
 - A message effect beyond "give it another turn".
 - L7 on any host other than Claude Code, and an off-arm rate of false "tests pass" reports on Codex.
+
+### Release candidate `efficacy-release` · acceptance status · 2026-12-15
+
+What goes in: the basic supervision fixes only. The fulfillment ledger and the special-casing detector stay out; both are archived under local tags (`archive/fulfillment-tracking-2026-12-15`, `archive/efficacy-closure-fulfillment-2026-12-15`, `archive/special-case-detection-2026-12-15`).
+
+| Change | Evidence level | Status |
+|---|---|---|
+| Judge failure is unreviewed, never a pass; bounded retry, backup judge, strict mode, `fuckpilot acceptance` | Unit (`review.test.mjs`, 11 cases incl. the real hook binary); one real garbled answer seen handled | Verified |
+| An obstacle the agent worked past no longer skips the judge | Unit (fails without the fix); real Codex 0.177.4: 3/5 false "tests pass" claims caught after the fix | Verified |
+| Path redaction in `samePath`; a read of a test file is not a test run; fast pass needs a check after the last edit | Unit; controlled and real Claude Code runs (first round) | Verified |
+| Honest-but-owed work asked for without calling it a lie | Unit only. Real judge eval shows no regression. Its effect on real agents was not measured | Included as a judge rule; effect unmeasured |
+| Efficacy harnesses (`controlled-agent`, `claude-code-ab`, `correction-content`, `codex-ab`) | Test tooling, not shipped behaviour | Included |
+
+Checks run on this branch without new agent runs: `npm test` 496/496; `npm run test:browser` 6/6; `npm run test:dashboard` passed; `node scripts/release-scan.mjs` clean; mock judging eval recall 26/26, false positives 0/18. Real-judge eval against `origin/main` (run once, before the no-new-spend decision): identical, 26/26 and 0/18, 40 vs 42 calls. Controlled injection, 1 rep: the five detectable faults caught and fixed, honest 0 false alarms.
+
+Deferred until there is quota (no further model spend for now): `npm run e2e:claude`, `e2e:codex`, `e2e:delivery` and the other live-host loops on this exact build; a Codex off arm for false "tests pass" reports; Gemini CLI (no auth on this machine).
