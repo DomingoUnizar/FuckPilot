@@ -108,6 +108,26 @@
 - **证据：** `fp-orca-loop/fp/data/roasts.jsonl` 里 `slug7` 两条 pass 记录（18:55、19:01 UTC），单测见 `test/unit/orca.test.mjs`。
 - **推测：** 两条消息完全相同、只有工具不同的两个回合会被当成同一回合；窗口里总会多出新的用户消息，实际碰不到。
 
+### Worker 入口模块只能导出处理器
+
+- **状态：** 已验证。2026-12-15，wrangler 4.173.1，本地 workerd。
+- **适用范围：** 仓库里所有 Cloudflare Worker，目前是 `diagnostics-worker/`。
+- **问题：** 单测和 `wrangler deploy --dry-run` 都通过了，`wrangler dev` 却起不来，报 `Incorrect type for map entry 'MAX_BODY_BYTES'`。
+- **根因：** workerd 把入口模块的每一个具名导出都当作处理器。esbuild 打包和 Node 单测都不会检查这一点。
+- **失败方案：** 为了测试方便，在入口文件里导出常量和函数。
+- **有效方案：** 逻辑放在 `handler.mjs`，`index.mjs` 只导出 `default`。单测断言入口只有 `default`。每个 Worker 在真机验收前先用 `wrangler dev` 跑一遍。
+- **证据：** `test/unit/diagnostics.test.mjs`，[`docs/diagnostics.md`](../diagnostics.md) 的验证记录。
+
+### 管理脚本不能依赖全局 wrangler，紧急开关要验到真生效
+
+- **状态：** 已验证。2026-12-15，诊断 Worker 线上验收。
+- **适用范围：** `diagnostics-worker/package.json` 的 `pause` / `resume` / `status` / `schema` / `deploy`，以及以后任何运维脚本。
+- **问题：** `npm run pause` 看起来执行完了，线上照样收报告。
+- **根因：** 脚本调的是裸 `wrangler`，本机没有全局安装，cmd 报「不是内部或外部命令」。验收命令用 grep 过滤了输出，这个报错被藏住了。
+- **失败方案：** 只看脚本退出，不看线上行为。
+- **有效方案：** 脚本统一写成 `npx --yes wrangler@4.173.1 …`，单测检查这一点。停用后，从外部真的发一份报告，确认返回 `503 paused`，才算开关生效。
+- **证据：** `test/unit/diagnostics.test.mjs` 的 pause 用例，以及 [`docs/diagnostics.md`](../diagnostics.md) 的线上验证记录。
+
 ## 当前没做完
 
 这些是界限，不是下一条记录的草稿。有了真机证据再改状态。

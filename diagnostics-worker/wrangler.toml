@@ -1,0 +1,26 @@
+# Receiver for voluntary FuckPilot diagnostic reports. See docs/diagnostics.md.
+# Runs on Workers Free + D1 Free only: both refuse requests past their limits instead of billing.
+# Do not add R2, KV, Queues, Durable Objects, Workers AI, rate-limit bindings, observability or [limits].
+name = "fuckpilot-diagnostics"
+main = "src/index.mjs"
+compatibility_date = "2026-12-11"
+# Served on one exact path of the product site's hostname; no workers.dev URL (it would expose the account name).
+workers_dev = false
+preview_urls = false
+routes = [
+  { pattern = "fuckpilot.todomingo.company/api/diagnostics/v1/reports", zone_name = "todomingo.company" },
+]
+
+# Standalone database: nothing else on the account reads or writes it. Schema: schema.sql.
+[[d1_databases]]
+binding = "DB"
+database_name = "fuckpilot-diagnostics"
+database_id = "64faaaad-a33f-4990-b64b-d29213cd4a63"
+
+# Daily cleanup of rows past the 30-day retention.
+[triggers]
+crons = ["17 3 * * *"]
+
+# Workers Logs is billed from 2026-12-01; keep it off.
+[observability]
+enabled = false

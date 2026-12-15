@@ -275,6 +275,31 @@ async function main(cmd, args) {
       }
       break;
     }
+    case 'diagnose': {
+      // Voluntary diagnostics: preview always, save with --out, upload only with --send plus a typed yes.
+      const diag = await import('../src/diagnostics.mjs');
+      const report = await diag.buildDiagnosticReport({ note: opt(args, 'note') || '', locale });
+      const text = JSON.stringify(report, null, 2);
+      console.log(t('diagCliIntro'));
+      console.log(text);
+      const out = opt(args, 'out');
+      if (out) {
+        const fs = await import('node:fs');
+        fs.writeFileSync(out, text + '\n');
+        console.log(t('diagCliSaved', { file: out }));
+      }
+      if (!flag(args, 'send')) break;
+      if (!process.stdin.isTTY) { console.log(t('diagCliNeedsTty')); process.exitCode = 1; break; }
+      let host = '';
+      try { host = new URL(diag.diagnosticsEndpoint()).host; } catch {}
+      const kb = (Buffer.byteLength(JSON.stringify(report)) / 1024).toFixed(1);
+      if (!yes(await ask(t('diagCliConfirm', { kb, host })), false)) { console.log(t('diagCliNotSent')); break; }
+      const { VERSION } = await import('../src/daemon/snapshot.mjs');
+      const r = await diag.sendDiagnosticReport(report, { version: VERSION });
+      if (r.ok) console.log(t(r.duplicate ? 'diagCliSentDuplicate' : 'diagCliSent', { id: r.id }));
+      else { console.log(t('diagCliFailed', { code: r.code })); process.exitCode = 1; }
+      break;
+    }
     case 'doctor': {
       const { runDoctor } = await import('../src/doctor.mjs');
       const jsonOut = flag(args, 'json');

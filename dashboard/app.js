@@ -42,6 +42,7 @@ import {
 import { renderProviderSetup } from './js/providers.js';
 import { renderCommunity, bindCommunity } from './js/community.js';
 import { renderPauses, bindPauses, partialPauses } from './js/pauses.js';
+import { renderDiagnostics, bindDiagnostics } from './js/diagnostics.js';
 
 const tokenMeta = document.querySelector('meta[name="fp-token"]');
 const TOKEN = tokenMeta && !tokenMeta.content.startsWith('__') ? tokenMeta.content : '';
@@ -424,6 +425,7 @@ function render(opts = {}) {
   renderDesktopApp(ctx);
   renderCommunity(ctx);
   renderPauses(ctx);
+  renderDiagnostics(ctx);
   applyTabVisibility();
   $('#version').textContent = `v${store.state.version || ''}`;
   requestAnimationFrame(() => document.body.classList.add('ready'));
@@ -733,6 +735,7 @@ function bindControls() {
   $('#master').addEventListener('click', () => store.state && save({ enabled: !store.state.config.enabled }));
   $('#top-status').addEventListener('click', () => store.state && save({ enabled: !store.state.config.enabled }));
   bindPauses(ctx);
+  bindDiagnostics(ctx);
   $('#fire').addEventListener('input', (e) => paintFire(ctx, Number(e.target.value)));
   $('#fire').addEventListener('change', (e) => { store.preview = null; save({ fireLevel: Number(e.target.value) }); });
   $('#setup').addEventListener('submit', submitKey);

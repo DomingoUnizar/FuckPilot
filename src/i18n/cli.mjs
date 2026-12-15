@@ -193,6 +193,7 @@ const zh = {
   fuckpilot install            列出本机 AI 智能体，选好再接管并启动（--yes 全部接管）
   fuckpilot key [sk-…]         设置 DeepSeek API Key
   fuckpilot status | doctor    看状态 / 体检
+  fuckpilot diagnose           预览诊断报告（--out 保存，--send 确认后发送）
   fuckpilot open               打开驾驶舱
   fuckpilot fire <1-5>         火力等级
   fuckpilot persona [id]       人格
@@ -247,7 +248,14 @@ const zh = {
 
   hookStatusRoasted: '🔥 FuckPilot 正在向 {agent} 提交反馈（{crimes}）',
   hookStatusDelivered: '🔥 FuckPilot 正在提交反馈',
-  hookHotkeyIntro: '用户的嘴替 FuckPilot 抢先发言（用户按了代骂快捷键）：',
+  hookHotkeyIntro: '用户的嘴替 FuckPilot 抢先发言（用户按了代骂快捷键）：',  diagCliIntro: "下面是将要发送的全部内容（只在本机生成，没有联网）：",
+  diagCliSaved: "诊断报告已保存到 {file}",
+  diagCliConfirm: "把这份 {kb} KB 的报告发送到 {host}？服务器保存 30 天。[y/N] ",
+  diagCliSent: "发送成功，报告编号 {id}",
+  diagCliSentDuplicate: "这份报告之前已经发过，报告编号 {id}",
+  diagCliNotSent: "已取消，没有发送任何内容。",
+  diagCliFailed: "发送失败（{code}），什么也没上传。可以用 --out 先保存到本地。",
+  diagCliNeedsTty: "--send 需要在终端里手动确认，不能无人值守发送。",
 };
 
 const en = {
@@ -442,6 +450,7 @@ You make the requests. The agent does the work. FuckPilot does the yelling.
   fuckpilot install            list the AI agents on this machine, wire the ones you pick, start (--yes: all)
   fuckpilot key [sk-…]         set the DeepSeek API key
   fuckpilot status | doctor    state / health check
+  fuckpilot diagnose           preview a diagnostic report (--out to save, --send to upload after confirming)
   fuckpilot open               open the dashboard
   fuckpilot fire <1-5>         fire level
   fuckpilot persona [id]       persona
@@ -496,7 +505,14 @@ You make the requests. The agent does the work. FuckPilot does the yelling.
 
   hookStatusRoasted: '🔥 FuckPilot submitting feedback to {agent} ({crimes})',
   hookStatusDelivered: '🔥 FuckPilot submitting feedback',
-  hookHotkeyIntro: 'FuckPilot jumps in for the user (they hit the roast hotkey):',
+  hookHotkeyIntro: 'FuckPilot jumps in for the user (they hit the roast hotkey):',  diagCliIntro: "This is everything that would be sent (built locally, nothing uploaded yet):",
+  diagCliSaved: "Diagnostic report saved to {file}",
+  diagCliConfirm: "Send this {kb} KB report to {host}? It is kept for 30 days. [y/N] ",
+  diagCliSent: "Sent. Report ID {id}",
+  diagCliSentDuplicate: "This report was already sent. Report ID {id}",
+  diagCliNotSent: "Cancelled. Nothing was sent.",
+  diagCliFailed: "Sending failed ({code}); nothing was uploaded. Use --out to save it locally.",
+  diagCliNeedsTty: "--send needs a person to confirm in a terminal; it never uploads unattended.",
 };
 
 const es = {
@@ -691,6 +707,7 @@ Tú pides. El agente trabaja. FuckPilot se encarga de echar la bronca.
   fuckpilot install            lista los agentes de IA de este equipo, conecta los que elijas y arranca (--yes: todos)
   fuckpilot key [sk-…]         configura la clave de API (API key) de DeepSeek
   fuckpilot status | doctor    estado / diagnóstico del sistema
+  fuckpilot diagnose           ver un informe de diagnóstico (--out para guardar, --send para enviarlo tras confirmar)
   fuckpilot open               abre el panel
   fuckpilot fire <1-5>         nivel de fuego
   fuckpilot persona [id]       personalidad
@@ -745,7 +762,14 @@ Tú pides. El agente trabaja. FuckPilot se encarga de echar la bronca.
 
   hookStatusRoasted: '🔥 FuckPilot envía comentarios a {agent} ({crimes})',
   hookStatusDelivered: '🔥 FuckPilot está enviando comentarios',
-  hookHotkeyIntro: 'FuckPilot interviene por el usuario (activó el atajo de bronca):',
+  hookHotkeyIntro: 'FuckPilot interviene por el usuario (activó el atajo de bronca):',  diagCliIntro: "Esto es todo lo que se enviaría (generado en local, todavía no se subió nada):",
+  diagCliSaved: "Informe de diagnóstico guardado en {file}",
+  diagCliConfirm: "¿Enviar este informe de {kb} KB a {host}? Se guarda 30 días. [s/N] ",
+  diagCliSent: "Enviado. ID del informe: {id}",
+  diagCliSentDuplicate: "Este informe ya se había enviado. ID del informe: {id}",
+  diagCliNotSent: "Cancelado. No se envió nada.",
+  diagCliFailed: "El envío falló ({code}); no se subió nada. Usa --out para guardarlo en local.",
+  diagCliNeedsTty: "--send necesita que alguien lo confirme en una terminal; nunca envía sin supervisión.",
 };
 
 const esES = {
@@ -818,6 +842,7 @@ Tú pides. El agente trabaja. FuckPilot los putea por ti.
   fuckpilot install            lista los agentes de IA de este equipo, conecta los que elijas y arranca (--yes: todos)
   fuckpilot key [sk-…]         configura la clave de API (API key) de DeepSeek
   fuckpilot status | doctor    estado / diagnóstico del sistema
+  fuckpilot diagnose           ver un informe de diagnóstico (--out para guardar, --send para enviarlo tras confirmar)
   fuckpilot open               abre el panel
   fuckpilot fire <1-5>         nivel de fuego
   fuckpilot persona [id]       personalidad
