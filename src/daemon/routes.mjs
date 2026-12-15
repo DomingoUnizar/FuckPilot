@@ -20,6 +20,7 @@ import { WORKSHOP_CATALOG, listInstalledPersonas, installPersonaPack, uninstallP
 import { sanitizeWebhooks, sendWebhook } from '../webhook.mjs';
 import { exportPortableBundle, importPortableBundle } from '../backup.mjs';
 import { runDoctor } from '../doctor.mjs';
+import { buildDiagnosticReport, rememberPreview, takePreview, forgetPreview, sendDiagnosticReport, diagnosticsEndpoint, reportFileName } from '../diagnostics.mjs';
 import { verifyKey } from '../deepseek.mjs';
 import { probeProvider, normalizeProviderBaseUrl } from '../model-client.mjs';
 import { isProviderId, providerInfo } from '../providers.mjs';
@@ -698,6 +699,30 @@ export async function handleApiRequest({
   if (route === 'GET /api/doctor') {
     const report = await runDoctor({ verifyRemote: url.searchParams.get('remote') === '1' });
     return json(res, 200, report);
+  }
+  // Voluntary diagnostics: preview builds locally; send uploads only the previewed bytes, and only
+  // when the dashboard says the user confirmed. Never reachable from the browser extension.
+  if (route === 'POST /api/diagnostics/preview') {
+    try {
+      const cfg = loadConfig();
+      const report = await buildDiagnosticReport({ note: typeof body.note === 'string' ? body.note : '', locale: normalizeUiLocale(localeFor(cfg)) || 'other' });
+      const digest = rememberPreview(report);
+      let host = '';
+      try { host = new URL(diagnosticsEndpoint()).host; } catch {}
+      return json(res, 200, { ok: true, report, digest, fileName: reportFileName(report), endpointHost: host });
+    } catch (err) {
+      log('diagnostics_preview_failed');
+      return json(res, 500, { ok: false, code: err?.code === 'leak_check_failed' ? 'leak_check_failed' : 'preview_failed' });
+    }
+  }
+  if (route === 'POST /api/diagnostics/send') {
+    if (body.confirm !== true) return json(res, 400, { ok: false, code: 'confirmation_required' });
+    const report = takePreview(body.digest);
+    if (!report) return json(res, 409, { ok: false, code: 'preview_expired' });
+    const result = await sendDiagnosticReport(report, { version: VERSION });
+    log(result.ok ? 'diagnostics_sent' : `diagnostics_send_failed (${result.code})`);
+    if (result.ok) forgetPreview(body.digest);
+    return json(res, 200, result);
   }
   if (route === 'POST /api/tts/test') {
     const cfg = loadConfig();

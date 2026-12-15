@@ -1,0 +1,14 @@
+{
+  "name": "fuckpilot-diagnostics-worker",
+  "private": true,
+  "type": "module",
+  "description": "Cloudflare Worker that receives voluntary FuckPilot diagnostic reports into a standalone D1 database.",
+  "scripts": {
+    "dev": "npx --yes wrangler@4.173.1 dev",
+    "deploy": "npx --yes wrangler@4.173.1 deploy",
+    "schema": "npx --yes wrangler@4.173.1 d1 execute fuckpilot-diagnostics --remote --file schema.sql",
+    "pause": "npx --yes wrangler@4.173.1 d1 execute fuckpilot-diagnostics --remote --command \"UPDATE control SET value = '0' WHERE key = 'accepting'\"",
+    "resume": "npx --yes wrangler@4.173.1 d1 execute fuckpilot-diagnostics --remote --command \"UPDATE control SET value = '1' WHERE key = 'accepting'\"",
+    "status": "npx --yes wrangler@4.173.1 d1 execute fuckpilot-diagnostics --remote --command \"SELECT (SELECT value FROM control WHERE key = 'accepting') AS accepting, (SELECT used FROM daily_quota WHERE day = date('now')) AS today, (SELECT COUNT(*) FROM reports) AS stored\""
+  }
+}

@@ -166,6 +166,39 @@
       <ol id="board" class="board"></ol>
     </section>
 
+    <section id="diag-card" class="card diag-card" data-tab="overview" aria-labelledby="diag-title">
+      <div class="card-head">
+        <h2 id="diag-title" class="diag-title"><svg class="diag-ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="13" r="7"/><path d="M8.5 6.6 6.8 4.6M15.5 6.6l1.7-2M9.5 11.5h.01M14.5 11.5h.01M9.8 15.2c1.3 1 3.1 1 4.4 0"/></svg><span data-i18n="diagTitle">帮助 FuckPilot 变得更好</span></h2>
+      </div>
+      <div class="diag-copy">
+        <p data-i18n="diagIntro1">如果你遇到了报错、功能异常或意料之外的行为，请考虑保存并发送诊断日志。</p>
+        <p data-i18n="diagIntro2">作为独立开发者，真实的运行反馈对我非常重要。每一份报告都有可能帮助我发现并解决一个此前未被发现的问题。</p>
+        <p data-i18n="diagIntro3">感谢你的帮助！💗</p>
+      </div>
+      <div class="diag-actions">
+        <button id="diag-preview" class="diag-tile" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 3.5H7.5a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2h9a2 2 0 0 0 2-2V8L14 3.5Z"/><path d="M14 3.5V8h4.5"/><circle cx="11.5" cy="13.5" r="2.5"/><path d="m13.4 15.4 1.8 1.8"/></svg><span data-i18n="diagPreview">预览日志</span></button>
+        <button id="diag-save" class="diag-tile" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11M7.5 10.5 12 15l4.5-4.5"/><path d="M5 19.5h14"/></svg><span data-i18n="diagSave">保存到本地</span></button>
+        <button id="diag-send" class="diag-tile" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.5 3.5 10 14"/><path d="m20.5 3.5-6.5 17-4-6.5-6.5-4 17-6.5Z"/></svg><span data-i18n="diagSend">发送诊断报告</span></button>
+      </div>
+      <div id="diag-panel" class="diag-panel" hidden>
+        <p class="fine" data-i18n="diagContains">包含：版本、系统、设置项、体检结果代码、模型调用状态码和日志事件名。不含：对话、代码、路径、会话 ID、密钥。</p>
+        <label class="diag-note-label"><span data-i18n="diagNoteLabel">补充说明（可选，会一起发送）</span>
+          <textarea id="diag-note" rows="2" maxlength="800" spellcheck="false" data-i18n-placeholder="diagNotePlaceholder" placeholder="例如：点了立即代骂没反应"></textarea>
+        </label>
+        <pre id="diag-json" class="eco-code diag-json" tabindex="0" aria-label="Diagnostic report"></pre>
+        <p id="diag-size" class="fine"></p>
+        <div id="diag-confirm" class="diag-confirm" hidden>
+          <p id="diag-confirm-text" class="diag-confirm-text"></p>
+          <div class="eco-actions">
+            <button id="diag-confirm-send" class="btn small danger" type="button" data-i18n="diagConfirmSend">确认发送</button>
+            <button id="diag-cancel" class="btn small ghost" type="button" data-i18n="diagCancel">取消</button>
+          </div>
+        </div>
+      </div>
+      <p id="diag-status" class="diag-status" role="status" aria-live="polite"></p>
+      <p class="fine diag-foot" data-i18n="diagFoot">仅在你主动确认后上传，敏感信息将在本地进行脱敏处理。</p>
+    </section>
+
     <section id="voice-card" class="card is-tab-hidden" data-tab="voice" aria-labelledby="voice-title">
       <div class="card-head">
         <h2 id="voice-title" data-i18n="voiceTitle">个人嘴替人格</h2>

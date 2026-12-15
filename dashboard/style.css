@@ -1188,3 +1188,27 @@ body:not(.ready) #lang { opacity: 0; }
 .pause-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; }
 .pause-chip { font-size: 11px; padding: 2px 8px; }
 .pause-btn { flex: none; }
+
+/* Voluntary diagnostics card (bottom of the cockpit) */
+.diag-title { display: inline-flex; align-items: center; gap: 8px; }
+.diag-ic { width: 20px; height: 20px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+.diag-copy { margin: 10px 0 16px; padding-bottom: 16px; border-bottom: 1px solid var(--line); }
+.diag-copy p { margin: 0 0 10px; color: var(--text); font-size: 14px; line-height: 1.65; }
+.diag-copy p:last-child { margin-bottom: 0; }
+.diag-actions { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+.diag-tile { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; min-height: 92px; padding: 16px 10px; border: 1px solid var(--border); border-radius: 12px; background: transparent; color: var(--text); font: inherit; font-size: 14px; cursor: pointer; transition: background 0.15s ease, border-color 0.15s ease; }
+.diag-tile svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+.diag-tile:hover { background: var(--soft); border-color: var(--faint); }
+.diag-tile:focus-visible { outline: 2px solid var(--red); outline-offset: 2px; }
+.diag-panel { margin-top: 14px; display: grid; gap: 10px; }
+.diag-note-label { display: grid; gap: 6px; font-size: 13px; color: var(--muted); }
+.diag-note-label textarea { width: 100%; box-sizing: border-box; resize: vertical; min-height: 52px; padding: 8px 10px; border: 1px solid var(--border); border-radius: 10px; background: var(--soft); color: var(--text); font: inherit; font-size: 13px; }
+.diag-json { max-height: 280px; overflow: auto; margin: 0; white-space: pre; }
+.diag-confirm { padding: 12px 14px; border: 1px solid var(--red); border-radius: 12px; background: var(--red-soft); }
+.diag-confirm-text { margin: 0 0 10px; font-size: 13.5px; line-height: 1.55; color: var(--text); }
+.diag-status { margin: 12px 0 0; font-size: 13px; color: var(--muted); min-height: 0; overflow-wrap: anywhere; }
+.diag-status:empty { display: none; }
+.diag-status.ok { color: var(--green); }
+.diag-status.err { color: var(--red-text); }
+.diag-foot { margin-top: 12px; }
+@media (max-width: 560px) { .diag-actions { grid-template-columns: 1fr; } .diag-tile { min-height: 56px; flex-direction: row; } }
