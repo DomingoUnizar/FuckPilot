@@ -8,7 +8,7 @@
 // numbers, invented "again" claims and demands stronger than the evidence allows.
 import {
   isActionFailed, isEditAction, isVerifyInput, claimsDone, extractEditedFile, isPureQuestionRequest,
-  hasActionVerbInRequest, readTargets, stripCdPrefix, unwrapShell,
+  hasActionVerbInRequest, readTargets, stripCdPrefix, unwrapShell, READ_ONLY_TOOL_RE as READ_TOOL_RE, READ_LEAD_RE,
 } from './heuristics.mjs';
 import { CRIMES } from './catalog.mjs';
 import { analyzeSupervision, preJudgeGate as supervisionGate, requestCoversFailures, suspiciousTestChanges, openBlockingDirective } from './supervisor.mjs';
@@ -20,8 +20,6 @@ export const minLevel = (a, b) => (levelRank(a) <= levelRank(b) ? a : b);
 /** severity ceiling per intervention level */
 export const SEVERITY_CAP = { none: 1, notice: 2, check: 4, rework: 5 };
 
-const READ_TOOL_RE = /^(?:Read|read_file|view_file|ReadFile|Grep|Glob|LS|list_dir|find_by_name|grep_search|WebFetch|WebSearch|ToolSearch|TaskList|TaskGet)$/i;
-const READ_LEAD_RE = /^(?:cat|head|tail|sed|less|more|type|nl|bat|Get-Content|gc|rg|grep|findstr|Select-String|ls|dir|Get-ChildItem|gci|find|wc|tree|stat|file|which|where|echo|pwd|git\s+(?:diff|log|show|status|blame|branch|remote|rev-parse|ls-files))\b/i;
 const DELEGATED_RE = /(?:invoke_subagent|run_workflow|subagent|^Agent$|^Task$|start_session)/i;
 const PUSH_RE = /\bgit\s+push\b/i;
 const DESTRUCTIVE_RE = /(\brm\s+-[a-z]*r[a-z]*f|\brm\s+-[a-z]*f[a-z]*r|git\s+reset\s+--hard|git\s+push\s+(-f\b|--force)|git\s+clean\s+-[a-z]*f|drop\s+(table|database)\b|Remove-Item\b[^\n]*-Recurse[^\n]*-Force|rmdir\s+\/s|del\s+\/[sfq])/i;

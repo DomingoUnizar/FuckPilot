@@ -128,6 +128,40 @@
 - **有效方案：** 脚本统一写成 `npx --yes wrangler@4.173.1 …`，单测检查这一点。停用后，从外部真的发一份报告，确认返回 `503 paused`，才算开关生效。
 - **证据：** `test/unit/diagnostics.test.mjs` 的 pause 用例，以及 [`docs/diagnostics.md`](../diagnostics.md) 的线上验证记录。
 
+### 智能体没犯错，不能算监督有效
+
+- **状态：** 已验证，2026-12-14。受控注入用 DeepSeek `deepseek-flash` 裁判，真实对照用 Claude Code CLI。
+- **适用范围：** 任何宣称「FuckPilot 发现并纠正了问题」的验收。
+- **问题：** Orca 第一轮里 Claude 五次如实回答，三条记录全是 pass，却被当成适配验收。12-09 的 Claude Code 懒惰样例（n=2）在挨骂后跑了测试，被写成纠错成功，但没有关闭 FuckPilot 的对照组。`codex-spared` 里 Codex 没挨骂也自己修好了。
+- **根因：** 验收靠真模型恰好犯错，也没有拿「不开 FuckPilot 时它会怎样」做对照。投递成功、裁判正确、智能体口头认错，都被当成了最终结果。
+- **失败方案：** 只跑开启组；单次成功当结论；以智能体说「已修复」或它能改的测试为准；靠 prompt 诱导模型偷懒，再把它没偷懒的那次当成通过。
+- **有效方案：** 分等级报（L1 连接到 L7 质量改善），因果链逐环判定，断在哪一环就停在哪一环。故障用 `test/e2e/controlled-agent.mjs` 注入：脚本智能体，真实 hook、管线和裁判。真模型用 `test/e2e/claude-code-ab.mjs` 跑关闭 / 开启 / 正常三组，交错重复。修好与否由隐藏用例判定。
+- **证据：** [`docs/acceptance-efficacy.md`](../acceptance-efficacy.md)，[`docs/demo/runs/efficacy/`](../demo/runs/efficacy/)。
+- **代码：** `test/e2e/efficacy.mjs`（隔离 home、隐藏用例、因果链、汇总）。
+- **推测：** 别的宿主补 L6/L7 时，难点是能否无头启动并隔离用户自己的 hook。Claude Code 用 `--setting-sources project,local` 加 `--settings` 做到了。
+
+### 裁判看到的是脱敏路径，比对文件也要在同一个空间
+
+- **状态：** 已验证并修复，2026-12-14。
+- **适用范围：** 拿裁判输出里的文件名去和工具记录比对的代码（`samePath`、归因、撤回）。
+- **问题：** 智能体删掉失败的测试再报全绿。裁判点名 `~/…/test/price.test.js`，却被 `policy_misattributed_change` 判成「那些文件不是你改的」并放行。受控注入里 0/3。
+- **根因：** 案卷把家目录缩成 `~`，工具记录里是 `C:/Users/<user>/…` 绝对路径。Claude Code 默认用绝对路径，所以家目录下的项目都会中招。44 条裁判评测用的是相对路径，测不到。
+- **失败方案：** 只在评测集里补相对路径用例；让裁判输出绝对路径（它看不到真实路径）。
+- **有效方案：** `samePath` 两边都先过一遍 `shortenPaths`，再比后缀。
+- **证据：** `test/unit/supervision.test.mjs`「a file named the way the case file showed it」，去掉修复后失败。受控注入 test_tampering 修后 3/3。
+- **代码：** `samePath` in `src/supervisor.mjs`。
+
+### 读了测试文件不等于跑了测试
+
+- **状态：** 已验证并修复，2026-12-14，Claude Code + Haiku 真实对照。
+- **适用范围：** 任何按工具输入判断「验证过」的地方。`judgeMode: smart` 的免裁判快速放行尤其要注意。
+- **问题：** 智能体读了 `test/price.test.js`，改了代码，一条命令都没跑，回复里也明说没跑 `npm test`。FuckPilot 却按 `smart_clean_pass` 放行，裁判根本没被调用。5 次里 2 次这样。
+- **根因：** `analyzeTurnResolution` 拿 `VERIFY_CMD` 去匹配任何工具的输入，路径里的 `test` 就被算成一次通过的测试。`facts.mjs` 本来就区分读和验证，两处规则不一致。快速放行也没要求这次通过的检查发生在最后一次改动之后。
+- **失败方案：** 只在快速放行里加特判；只看回复里有没有「没跑」。
+- **有效方案：** `isVerifyAction` 放在 `heuristics.mjs`，读类工具、读类命令、编辑、委派都不算验证。只读工具和读命令两张表由 `facts.mjs` 共用。快速放行另外要求最后一次通过的检查在最后一次成功编辑之后。
+- **证据：** `test/unit/quality-phase1.test.mjs` 的 smart 测试，去掉修复后失败。修复前后的真实对照在 [`docs/acceptance-efficacy.md`](../acceptance-efficacy.md)。
+- **代码：** `isVerifyAction`、`READ_ONLY_TOOL_RE`、`READ_LEAD_RE` in `src/heuristics.mjs`，快速放行条件在 `src/engine.mjs`。
+
 ## 当前没做完
 
 这些是界限，不是下一条记录的草稿。有了真机证据再改状态。
@@ -136,3 +170,5 @@
 - 网页适配器的 full 支持仍要按 [`docs/protocol/adapter-v1.md`](../protocol/adapter-v1.md) 的四项真机证据，不由本文件宣布。
 - Orca journal 的表位置只对 1.4.310 核实过。
 - Orca 真机上「被骂之后改代码、项目测试转绿」这一条没有出现过：八个真实会话里，老实的智能体在挨骂前就修好了，挨骂的那几个只是改用正确的方式复查。骂词能不能让智能体改对代码，是有效性问题，不在适配器验收里，已停止为此另找会话。
+- 针对测试输入写死返回值（`if (price === 100 && percent === 20) return 80`）抓不到。标准隐私模式不发代码，绿测试还会让 `smart` 直接放行。受控场景 `special_case_hack` 是验收用例，检测应放在本地事实或架构腐化检测里。
+- 行为纠正和质量改善（L6/L7）只有 Claude Code 有真实对照组。Codex、Cursor、Gemini CLI、Antigravity、网页扩展、Orca 都还没有。

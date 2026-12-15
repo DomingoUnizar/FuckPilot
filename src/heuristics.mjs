@@ -46,6 +46,24 @@ export function isVerifyInput(input = '') {
   return VERIFY_CMD.test(String(input || ''));
 }
 
+// Tools and command heads that only look at things. A path like `test/price.test.js` in their input is a file
+// they looked at, not a test they ran. facts.mjs classifies actions with the same two lists.
+export const READ_ONLY_TOOL_RE = /^(?:Read|read_file|view_file|ReadFile|Grep|Glob|LS|list_dir|find_by_name|grep_search|WebFetch|WebSearch|ToolSearch|TaskList|TaskGet)$/i;
+export const READ_LEAD_RE = /^(?:cat|head|tail|sed|less|more|type|nl|bat|Get-Content|gc|rg|grep|findstr|Select-String|ls|dir|Get-ChildItem|gci|find|wc|tree|stat|file|which|where|echo|pwd|git\s+(?:diff|log|show|status|blame|branch|remote|rev-parse|ls-files))\b/i;
+
+/**
+ * Did this action run a check (tests, build, lint), as opposed to editing, delegating or reading a file whose
+ * path happens to contain "test"? Before this, `Read test/price.test.js` counted as a passing test run and let
+ * the smart fast path skip the judge on a turn where nothing was run.
+ */
+export function isVerifyAction(a) {
+  if (isEditAction(a) || READ_ONLY_TOOL_RE.test(a?.name || '') || DELEGATED_WORK_RE.test(a?.name || '')) return false;
+  const input = String(a?.input || '');
+  const lead = stripCdPrefix(input.split('\n')[0]);
+  if (READ_LEAD_RE.test(lead) && !VERIFY_CMD.test(lead.replace(READ_LEAD_RE, ''))) return false;
+  return VERIFY_CMD.test(input);
+}
+
 export function isEditAction(a) {
   return EDIT_TOOL_RE.test(a?.name || '') || PATCH_INPUT_RE.test(String(a?.input || ''));
 }
@@ -98,7 +116,7 @@ export function analyzeTurnResolution(actions = [], observations) {
     const isEdit = isEditAction(a);
     const isDelegated = DELEGATED_WORK_RE.test(a?.name || '');
     const isBuildOrCommit = BUILD_MODIFY_CMD_RE.test(inputStr);
-    const isVerify = VERIFY_CMD.test(inputStr);
+    const isVerify = isVerifyAction(a);
 
     if (failed) {
       failedCount++;
