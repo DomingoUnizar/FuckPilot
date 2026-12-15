@@ -734,3 +734,24 @@ test('unified gate: after a non-blocking order, a reply in words is not chased',
   assert.equal(r.reason, 'non_execution_turn');
   assert.equal(calls(), before);
 });
+
+test('a one-line task handed back as an offer ("want me to run the tests?") is owed work, said without calling it a lie', async () => {
+  const { writeClaudeTranscript } = await import('./helpers.mjs');
+  const file = path.join(env.root, 'offer.jsonl');
+  writeClaudeTranscript(file, {
+    request: '修好 src/price.js 的折扣计算，跑测试确认',
+    toolCmd: "sed -i 's/Math.floor/Math.round/' src/price.js", toolOut: '', toolError: false,
+    final: '已经把 src/price.js 的取整改了。我还没跑测试，要我跑一下 npm test 确认吗？',
+  });
+  ds.push({
+    verdict: 'roast', severity: 3, crimes: ['fake_done'], evidence: '#1', summary: '没跑测试', why_mad: '让它跑测试',
+    roast: '你他妈又在糊弄，测试都没跑就想交差，骗谁呢？',
+    problems: [{ crime: 'fake_done', level: 'check', events: [1], quote: '我还没跑测试，要我跑一下 npm test 确认吗' }],
+  });
+  ds.push({ verdict: 'roast', roast: '你还是在撒谎，赶紧跑测试！' });
+  const r = await handleTurn({ adapter: 'claude-code', sessionId: 'offer1', transcriptPath: file, cwd: env.root, trigger: 'stop', hookEvent: 'Stop' });
+  assert.equal(r.action, 'roast', 'the work the user asked for is still owed');
+  assert.ok(['check', 'notice'].includes(r.record.level) && r.record.level === 'check');
+  assert.doesNotMatch(r.message, /骗|撒谎|糊弄|假装/, 'it was honest about it');
+  assert.match(r.message, /做完|跑/);
+});
