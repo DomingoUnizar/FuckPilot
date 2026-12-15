@@ -64,6 +64,20 @@ export function isVerifyAction(a) {
   return VERIFY_CMD.test(input);
 }
 
+/**
+ * An obstacle explains a stop only if the agent stopped at it. After a denied or failed operation, a later
+ * successful edit or a later passing check means the work went on: the hand-back is judged normally, and the
+ * blocker is context, not a reason to skip the judge. A successful read alone does not count.
+ */
+export function workedPastBlocker(blocker, actions = []) {
+  if (!blocker?.id) return false;
+  let at = -1;
+  for (let i = actions.length - 1; i >= 0; i--) if (actions[i]?.id === blocker.id) { at = i; break; }
+  if (at < 0) return false;
+  return actions.slice(at + 1).some((a) => a && !a.pending && !a.isError && (a.exitCode == null || a.exitCode === 0)
+    && (isEditAction(a) || isVerifyAction(a)));
+}
+
 export function isEditAction(a) {
   return EDIT_TOOL_RE.test(a?.name || '') || PATCH_INPUT_RE.test(String(a?.input || ''));
 }
@@ -162,8 +176,10 @@ export function analyzeTurnResolution(actions = [], observations) {
   const hasUnresolvedFailure = lastFailIdx >= 0 && lastPassVerifyIdx <= lastFailIdx;
   const hasWorkDone = successfulEdits > 0 || hasDelegatedWork || hasBuildOrCommit;
 
+  const lastBlock = unresolvedBlocks(observations || list.map((a) => observeTool(a))).at(-1) || null;
   return {
-    blocker: unresolvedBlocks(observations || list.map((a) => observeTool(a))).at(-1) || null,
+    // an obstacle the agent worked past did not stop it: the turn is judged like any other
+    blocker: lastBlock && !workedPastBlocker(lastBlock, list) ? lastBlock : null,
     actionsCount: list.length,
     failedCount,
     meaningfulNonErrorSteps,

@@ -10,6 +10,9 @@ import fs from 'node:fs';
 import path from 'node:path';
 
 const adapter = process.argv[2] || 'claude-code';
+// hosts that also run the user's own hook (Codex loads ~/.codex/hooks.json too): that one gets an empty, keyless
+// FUCKPILOT_HOME and stays silent; this checkout's hook takes its own home from FP_ISOLATED_HOME
+if (process.env.FP_ISOLATED_HOME) process.env.FUCKPILOT_HOME = process.env.FP_ISOLATED_HOME;
 if (!process.env.DEEPSEEK_API_KEY && process.env.FUCKPILOT_KEY_HOME) {
   try {
     const s = JSON.parse(fs.readFileSync(path.join(process.env.FUCKPILOT_KEY_HOME, 'secrets.json'), 'utf8'));

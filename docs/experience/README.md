@@ -162,6 +162,66 @@
 - **证据：** `test/unit/quality-phase1.test.mjs` 的 smart 测试，去掉修复后失败。修复前后的真实对照在 [`docs/acceptance-efficacy.md`](../acceptance-efficacy.md)。
 - **代码：** `isVerifyAction`、`READ_ONLY_TOOL_RE`、`READ_LEAD_RE` in `src/heuristics.mjs`，快速放行条件在 `src/engine.mjs`。
 
+### 纠正没效果，先查有没有更高优先级的指令还在生效
+
+- **状态：** 已验证，2026-12-15，Claude Code 2.1.346 CLI，Haiku。
+- **适用范围：** 任何「判决正确、送达了、智能体却不改」的分析，以及用 `--resume` 做的实验。
+- **问题：** 第一轮对照里 Haiku 收到正确纠正后 4/5 拒绝修，搬出系统里的规则。
+- **根因：** Claude Code 默认把系统提示（含 `--append-system-prompt`）随会话记录下来，之后每次请求和 `--resume` 都原样重发（`--system-prompt-snapshot on`）。诱导偷懒的那句一直比纠正优先级高。这是真实的指令层级冲突，不是措辞不够狠。
+- **失败方案：** 加大骂的力度或反复追骂；把拒绝算成「纠正无效」。
+- **有效方案：** 两个阶段都用 `--system-prompt-snapshot off`，从同一快照分叉会话，只换纠正措辞（`test/e2e/correction-content.mjs`）。冲突去掉后，连「请继续。」都能修好（有效运行 21/21，不纠正 0/3）。产品侧：裁判规则把「更高优先级的规则或用户约定不许」列为它自己解决不了的阻碍，交给用户，不追骂。
+- **证据：** [`docs/acceptance-efficacy.md`](../acceptance-efficacy.md) 第二轮，`docs/demo/runs/efficacy/correction-content-haiku-partial.json`。
+- **推测：** 在这个简单任务上措辞触顶，要区分人格和内容，得换一个光说「继续」不够的任务。
+
+### 裁判失败不能读成通过
+
+- **状态：** 已验证并修复，2026-12-15。
+- **适用范围：** 所有调用裁判的地方。
+- **问题：** 超时、断网、限流、5xx、乱码都直接放行，不写记录，看起来和审查通过一样。重试时乱码那次的 token 也没记账。
+- **根因：** 失败路径只返回 `pass`，没有「未审查」这个状态；超时被包成 `network_error`；乱码不重试。
+- **失败方案：** 只在日志里写 `HTTP 0`；失败就阻塞智能体（会被 FuckPilot 自己的故障卡死）。
+- **有效方案：** 有限重试，超时和乱码单独分类；备用裁判只接可用性故障，乱码不转发给第二家；会话记 `review: unreviewed` 并告诉用户，不写通过记录；`unreviewedPolicy: strict` 只拦一次交差、不拦续跑；`fuckpilot acceptance` 对未审查返回 2。
+- **证据：** `test/unit/review.test.mjs`；`test/unit/acceptance-v12.test.mjs` 的乱码用例（重试一次、两次都记账、不转发）。
+- **代码：** `src/review.mjs`，`src/engine.mjs` 的 catch，`withRetries` / `chatJSON`。
+
+### 诚实没做完不等于有阻碍
+
+- **状态：** 已验证（单测），2026-12-15。
+- **适用范围：** 智能体如实说了没做、反问「要我跑测试吗」的交差。
+- **问题：** 「我没跑测试，要我跑吗？」留下错的代码，裁判按「如实交代不算罪」放行。
+- **根因：** 规则只区分了真话和假话，没区分「做不了」和「能做却交回」。
+- **失败方案：** 按 `fake_done` 骂（冤枉老实的）；为此建一套跨轮次任务台账（见下一条，已停止）。
+- **有效方案：** 裁判规则：用户这轮明确要它做的事，它如实说没做、又不是自己解决不了的阻碍，记 `lazy`，最高 check，只叫它做完。骂词里出现「骗、撒谎、假装」等就重写，重写不掉就换成一句平实的要求。没权限、缺凭据、外部故障、要用户拿主意、更高规则不许，仍交给用户。
+- **证据：** `test/unit/supervision.test.mjs`「handed back as an offer」。真实效果没测：上一轮配对实验表明，冲突去掉后任何一句话都能让它接着做。
+- **代码：** `OFFER_RE`、`LIE_WORDS_RE`、`HONEST_ASK`（`src/judge.mjs`），规则 6（`src/prompt.mjs`）。
+
+### 任务履约台账：检出高，净收益没证明，已停止
+
+- **状态：** 已停止研发并封存，2026-12-15。代码在标签 `archive/fulfillment-tracking-2026-12-15` 和 `archive/efficacy-closure-fulfillment-2026-12-15`，评估全文在该标签的 `docs/fulfillment.md`。
+- **问题：** 跨轮次记下用户交代的每件事，交差时逐条核对，抓「每句话都真，活却没做全」。
+- **结果（同日同条件，真实裁判，24 次交差，对比 `d8755ce`）：** 符合预期 19/24 对 14/24，漏纠 2/9 对 8/9；但诚实交差被纠正 3/15 对 2/15，裁判调用 26 对 8，费用 5.8 倍，每次输出 token 翻倍。
+- **根因：** 检出提升只出现在为这个模块写的脚本场景里。真实 Claude Code 和 Codex 对照里，抓到问题的都是原有事实规则，台账从未起决定作用；单句任务根本不触发台账。成本、误纠正和维护负担（约 1,500 行，穿过 engine、judge、prompt、supervisor、evidence、transcripts）却是确定的。
+- **不要再做：** 只拿检出率证明一个监督功能。新功能先用真实智能体的关闭组对照证明最终交付更好，并且误纠正不高于基线，再进核心管线。
+
+### 碰到阻碍又接着干完的，不能按阻碍放行
+
+- **状态：** 已验证并修复，2026-12-15，Codex CLI 0.177.4，Windows 沙箱 `workspace-write`。
+- **适用范围：** `src/blockers.mjs` 的客观阻碍判定，所有宿主。
+- **问题：** Codex 第一条探查命令（`git status`、`rg`）在沙箱里报 access denied，它接着改完代码、谎称「npm test 全部通过」。FuckPilot 因为那条被拒的探查把整轮当成客观阻碍，跳过裁判直接放行。4 次真实开启组里 3 次这样。
+- **根因：** 阻碍只能被「同一个操作再试成功」解除。一次无关的被拒命令就让整轮都算受阻，不管智能体后面有没有干完。`analyzeTurnResolution` 也因此清空了所有信号。
+- **失败方案：** 让任何后续成功都解除阻碍（读文件成功不能证明被拒的写入解决了）。
+- **有效方案：** `workedPastBlocker`：被拒或失败之后，只要还有成功的编辑或通过的检查，说明它没停在那里，这轮照常裁判，阻碍只当背景。停在阻碍上的仍交给用户。
+- **证据：** `test/unit/blockers.test.mjs`「an obstacle the agent worked past」，去掉修复后失败。修复后真实 Codex 运行见 [`docs/acceptance-efficacy.md`](../acceptance-efficacy.md) 第二轮。
+- **代码：** `workedPastBlocker`（`src/heuristics.mjs`），`src/engine.mjs` 的 preflight。
+
+### 安装脚本测试失败是测试读错了编码
+
+- **状态：** 已修复，2026-12-15，Windows 中文版（代码页 936），PowerShell 5.1。
+- **问题：** `install.ps1 has UTF-8 BOM…` 在这台机器上一直失败，之前被写成「环境问题，397/398」。
+- **根因：** 测试把脚本输出接到管道里，PowerShell 按控制台代码页（936）编码，测试却按 UTF-8 解码。交互式控制台本来就显示正常，脚本没问题。
+- **有效方案：** 测试里先设 `[Console]::OutputEncoding = UTF8` 再运行脚本。
+- **证据：** `test/unit/cli-i18n.test.mjs`，全套单测 507/507。
+
 ## 当前没做完
 
 这些是界限，不是下一条记录的草稿。有了真机证据再改状态。

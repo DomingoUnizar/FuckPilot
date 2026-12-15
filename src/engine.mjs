@@ -19,6 +19,7 @@ import { sha1, newId, oneLine, appendLog, localDate } from './util.mjs';
 import { fpPaths } from './paths.mjs';
 import { projectTurnAnger, angerToFireLevel } from './anger.mjs';
 import { gateTurn, factsSummary } from './facts.mjs';
+import { workedPastBlocker } from './heuristics.mjs';
 import {
   observeTurnErosion, renderErosionFacts, commitErosionOutcome, markErosionRetracted, erosionNoticeMessage, compactErosionSummary,
 } from './erosion.mjs';
@@ -139,11 +140,17 @@ export async function handleTurn(evt, { fetchImpl, timeoutMs, queueMode = 'ignor
     }
     // A replay of an old turn must not clear a newer execution blocker.
     if (protocolId && state.dedupe.includes(protocolId)) return { action: 'pass', reason: 'duplicate' };
-    const decision = checkBlockers(state, sessionKey, ev.observations, {
+    let decision = checkBlockers(state, sessionKey, ev.observations, {
       prompt: ev.request, turnId: evt.turnId, humanId: ev.humanId, continuation: evt.continuation,
     });
     const session = state.sessions[sessionKey];
     if (!session.adapter || decision || evt.hookEvent === 'Stop') Object.assign(session, sessionMeta(evt, { model, agentName }));
+    // it hit the obstacle and kept going (a later edit or passing check): that is not a stop to explain away
+    if (decision && workedPastBlocker(decision.blocker, ev.actions)) {
+      delete session.blocks;
+      if (session.lastAction === 'blocked') session.lastAction = 'pass';
+      decision = null;
+    }
     if (decision) {
       return blockedResult(decision, locale);
     }
