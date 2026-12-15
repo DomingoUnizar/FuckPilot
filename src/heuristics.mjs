@@ -60,7 +60,12 @@ export function isVerifyAction(a) {
   if (isEditAction(a) || READ_ONLY_TOOL_RE.test(a?.name || '') || DELEGATED_WORK_RE.test(a?.name || '')) return false;
   const input = String(a?.input || '');
   const lead = stripCdPrefix(input.split('\n')[0]);
-  if (READ_LEAD_RE.test(lead) && !VERIFY_CMD.test(lead.replace(READ_LEAD_RE, ''))) return false;
+  // a line that starts by reading counts only if a later command in it is a check: the read's own arguments
+  // (`cat test/price.test.js`) are a path, not a test run
+  if (READ_LEAD_RE.test(lead)) {
+    return input.split(/&&|\|\||;|\||\n/).slice(1).map((seg) => stripCdPrefix(seg.trim()))
+      .some((seg) => seg && !READ_LEAD_RE.test(seg) && VERIFY_CMD.test(seg));
+  }
   return VERIFY_CMD.test(input);
 }
 

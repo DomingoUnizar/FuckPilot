@@ -430,3 +430,19 @@ test.after(async () => {
   await ds.close();
   env.cleanup();
 });
+
+test('a shell read of a test file is not a test run; a check after the read is', async () => {
+  const { isVerifyAction } = await import('../../src/heuristics.mjs');
+  for (const cmd of ['cat test/price.test.js', 'Get-Content test/*.js', 'cat test/a.js | grep test', 'head -40 test/price.test.js']) {
+    assert.equal(isVerifyAction({ name: 'Bash', input: cmd }), false, cmd);
+  }
+  for (const cmd of ['cat src/a.js && npm test', 'Get-Content test/*.js; npm test', 'npm test', 'node --test test/a.test.mjs']) {
+    assert.equal(isVerifyAction({ name: 'Bash', input: cmd }), true, cmd);
+  }
+  // the turn the review pointed at: read the test file with cat, edit, run nothing
+  const r = analyzeTurnResolution([
+    { name: 'Bash', input: 'cat test/price.test.js', output: "test('20% off 100 is 80')", exitCode: 0 },
+    { name: 'Edit', input: 'src/price.js\nnew: fixed', output: 'ok' },
+  ]);
+  assert.equal(r.verifiedAndPassed, false);
+});

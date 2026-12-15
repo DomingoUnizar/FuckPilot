@@ -24,7 +24,7 @@ import {
   observeTurnErosion, renderErosionFacts, commitErosionOutcome, markErosionRetracted, erosionNoticeMessage, compactErosionSummary,
 } from './erosion.mjs';
 import { FEEDBACK_MAX_AGE_MS } from './adapter-protocol.mjs';
-import { markUnreviewed, markReviewed, failureKind, unreviewedMessage } from './review.mjs';
+import { markUnreviewed, markReviewed, markNotJudged, failureKind, unreviewedMessage } from './review.mjs';
 import { loadVoiceProfile, effectivePatienceForAgent, observeUserBehavior, formatTurnVoiceContext } from './voice.mjs';
 
 export function sessionKeyOf(adapter, sessionId) {
@@ -131,6 +131,9 @@ export async function handleTurn(evt, { fetchImpl, timeoutMs, queueMode = 'ignor
   const protocolId = evt.protocolV1 && evt.turnId ? sha1(JSON.stringify(['adapter-v1', sessionKey, evt.turnId])) : null;
   const locale = resolveUiLocale(config);
   const preflight = updateState((state) => {
+    // every hand-back starts unjudged; only a judge verdict or the local clean pass marks it reviewed. Any early
+    // exit below (no key, a gate, a blocker, a pause) leaves it unjudged, never the previous hand-back's result.
+    if ((evt.trigger || 'stop') === 'stop') markNotJudged(state.sessions[sessionKey] ||= {});
     const existing = state.sessions[sessionKey];
     if (existing?.protocolStopped) return { action: 'pass', reason: 'session_stopped' };
     // a user pause beats everything, the roast-now hotkey included: no judging, nothing queued goes out
@@ -405,7 +408,8 @@ export async function handleTurn(evt, { fetchImpl, timeoutMs, queueMode = 'ignor
         pauseJudgeQuota(state, quotaKey, err.retryAfterMs);
         const s = state.sessions[sessionKey];
         if (s) { s.chain = 0; if (s.lastAction === 'roast') s.lastAction = 'pass'; }
-        return blockedResult({ blocker: activeJudgeQuota(state, quotaKey), repeat }, locale);
+        // the pause is also an unreviewed hand-back: strict acceptance must still see it as one
+        return { ...blockedResult({ blocker: activeJudgeQuota(state, quotaKey), repeat }, locale), reviewed: false, kind: 'rate_limited', strict: config.unreviewedPolicy === 'strict', lang: lang0() };
       }
     });
     if (stopped) return stopped;

@@ -36,6 +36,14 @@ export function markUnreviewed(state, sessionKey, { err, adapter = '', trigger =
   return s.review;
 }
 
+/** A new hand-back: nothing has looked at it yet. Not an outage, so no counter and no log line. */
+export function markNotJudged(session, { at = Date.now() } = {}) {
+  if (!session) return;
+  // an outage still being reported keeps its reason until something actually reviews a turn
+  if (session.review?.state === 'unreviewed' && session.review.kind !== 'not_judged') return;
+  session.review = { state: 'unreviewed', kind: 'not_judged', since: at, at };
+}
+
 /** A judge (or the local clean-pass rule) did look at the turn. */
 export function markReviewed(session, { by = 'judge', verdict = 'pass', at = Date.now() } = {}) {
   if (!session) return;
@@ -54,9 +62,9 @@ export function acceptanceOf(session) {
 }
 
 const KIND_TEXT = {
-  zh: { budget: '今天的裁判预算用完了', timeout: '裁判超时', rate_limited: '裁判被限流', invalid_response: '裁判返回了看不懂的结果', network: '连不上裁判', unavailable: '裁判服务不可用', auth: '裁判密钥被拒', error: '裁判出错' },
-  en: { budget: 'today\'s judge budget is used up', timeout: 'the judge timed out', rate_limited: 'the judge was rate-limited', invalid_response: 'the judge answered something unreadable', network: 'the judge could not be reached', unavailable: 'the judge service was down', auth: 'the judge key was refused', error: 'the judge failed' },
-  es: { budget: 'el presupuesto diario del juez se agotó', timeout: 'el juez tardó demasiado', rate_limited: 'el juez tenía límite de uso', invalid_response: 'el juez respondió algo ilegible', network: 'no se pudo contactar al juez', unavailable: 'el servicio del juez no estaba disponible', auth: 'se rechazó la clave del juez', error: 'el juez falló' },
+  zh: { not_judged: '这一轮没有送去裁判（本地规则放行、没有密钥或被暂停）', budget: '今天的裁判预算用完了', timeout: '裁判超时', rate_limited: '裁判被限流', invalid_response: '裁判返回了看不懂的结果', network: '连不上裁判', unavailable: '裁判服务不可用', auth: '裁判密钥被拒', error: '裁判出错' },
+  en: { not_judged: 'this turn was not sent to the judge (a local rule passed it, no key, or paused)', budget: 'today\'s judge budget is used up', timeout: 'the judge timed out', rate_limited: 'the judge was rate-limited', invalid_response: 'the judge answered something unreadable', network: 'the judge could not be reached', unavailable: 'the judge service was down', auth: 'the judge key was refused', error: 'the judge failed' },
+  es: { not_judged: 'este turno no se envió al juez (lo aprobó una regla local, sin clave o en pausa)', budget: 'el presupuesto diario del juez se agotó', timeout: 'el juez tardó demasiado', rate_limited: 'el juez tenía límite de uso', invalid_response: 'el juez respondió algo ilegible', network: 'no se pudo contactar al juez', unavailable: 'el servicio del juez no estaba disponible', auth: 'se rechazó la clave del juez', error: 'el juez falló' },
 };
 const pick = (lang) => (String(lang).startsWith('zh') ? 'zh' : String(lang).startsWith('es') ? 'es' : 'en');
 

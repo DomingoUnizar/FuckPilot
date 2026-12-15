@@ -106,6 +106,8 @@ async function withRetries(operation, { provider, retries = 1, canContinue, budg
     const reason = canContinue && !canContinue() ? 'turn_changed' : budget?.reserve();
     if (reason) {
       lastErr = new DeepSeekError(reason, { code: reason, provider });
+      // an earlier attempt that was answered (garbled) was still paid for
+      if (spent) lastErr.usage = spent;
       break;
     }
     onRequest?.();

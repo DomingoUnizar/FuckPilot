@@ -269,7 +269,8 @@ async function main(cmd, args) {
       }
       console.log(c.enabled ? t('statusHowToPause') : t('statusHowToResume'));
       // turns the judge never looked at are not passes; say how many and the latest reason
-      const unrev = Object.values(st.sessions || {}).filter((s) => s.review?.state === 'unreviewed');
+      // outages only: a turn a local rule passed is not news here (`fuckpilot acceptance` still reports it)
+      const unrev = Object.values(st.sessions || {}).filter((s) => s.review?.state === 'unreviewed' && s.review.kind !== 'not_judged');
       if (unrev.length) {
         const { unreviewedMessage } = await import('../src/review.mjs');
         const last = unrev.sort((a, b) => (b.review.at || 0) - (a.review.at || 0))[0];

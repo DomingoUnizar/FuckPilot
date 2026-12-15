@@ -166,3 +166,54 @@ test('strict acceptance holds a hand-back once through the real hook, and not on
     saveConfig({ unreviewedPolicy: 'continue', baseUrl: 'http://judge.invalid' });
   }
 });
+
+test('a later hand-back that never reaches the judge does not inherit the earlier accepted result', async () => {
+  resetProviderHealth();
+  const id = 'rv-stale';
+  await handleTurn(evt({ sessionId: id }), { fetchImpl: scripted([ok(PASS)]).fetchImpl, timeoutMs: 5000 });
+  assert.equal(acceptanceOf(sessionOf(id)).state, 'accepted');
+  // the next hand-back is a plain answer: the local gate passes it and no judge is asked
+  const qa = path.join(env.root, 'qa.jsonl');
+  writeClaudeTranscript(qa, { request: '这个函数是做什么的？', toolCmd: 'cat src/price.js', toolOut: 'export function applyDiscount() {}', toolError: false, final: '它按百分比计算折扣后的价格。' });
+  const { fetchImpl, calls } = scripted([ok(PASS)]);
+  const r = await handleTurn(evt({ sessionId: id, transcriptPath: qa, lastAssistantMessage: '它按百分比计算折扣后的价格。' }), { fetchImpl, timeoutMs: 5000 });
+  if (calls.length === 0) {
+    assert.notEqual(r.reviewed, false, 'a gate pass is not an outage');
+    assert.equal(acceptanceOf(sessionOf(id)).state, 'unreviewed', 'not the earlier "accepted"');
+    assert.equal(sessionOf(id).review.kind, 'not_judged');
+  } else {
+    assert.equal(acceptanceOf(sessionOf(id)).state, 'accepted', 'judged again: accepted on its own merits');
+  }
+});
+
+test('rate limiting under strict acceptance is still an unreviewed hand-back', async () => {
+  resetProviderHealth();
+  saveConfig({ unreviewedPolicy: 'strict' });
+  try {
+    const r = await handleTurn(evt(), { fetchImpl: scripted([fail(429)]).fetchImpl, timeoutMs: 5000 });
+    assert.ok(r.blocker, 'the user still hears about the pause');
+    assert.equal(r.reviewed, false);
+    assert.equal(r.strict, true);
+    assert.equal(r.kind, 'rate_limited');
+  } finally {
+    saveConfig({ unreviewedPolicy: 'continue' });
+    const { updateState } = await import('../../src/store.mjs');
+    updateState((st) => { for (const k of Object.keys(st)) if (/quota/i.test(k) && st[k] && typeof st[k] === 'object') st[k] = {}; });
+  }
+});
+
+test('a paid garbled answer is still charged when the retry is stopped by the daily cap', async () => {
+  resetProviderHealth();
+  const { localDate } = await import('../../src/util.mjs');
+  const before = readState().daily?.[localDate()] || {};
+  const used = Number(before.calls) || 0;
+  saveConfig({ dailyCallLimit: used + 1 });
+  try {
+    const garbled = new Response(JSON.stringify({ id: 'x', model: 'deepseek-flash', choices: [{ index: 0, message: { role: 'assistant', content: 'not json' } }], usage: { prompt_tokens: 777, completion_tokens: 3 } }), { status: 200, headers: { 'content-type': 'application/json' } });
+    await handleTurn(evt(), { fetchImpl: scripted([garbled, ok(PASS)]).fetchImpl, timeoutMs: 5000 });
+    const after = readState().daily?.[localDate()] || {};
+    assert.equal((Number(after.inputTokens) || 0) - (Number(before.inputTokens) || 0), 777, 'the answered attempt was paid for');
+  } finally {
+    saveConfig({ dailyCallLimit: 300 });
+  }
+});
