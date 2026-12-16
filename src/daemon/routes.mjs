@@ -1,13 +1,13 @@
 import fs from 'node:fs';
 import { fpPaths } from '../paths.mjs';
 import { loadConfig, saveConfig, getApiKey, getProviderApiKey, providerStatuses, saveApiKey, saveProviderApiKey, getTtsApiKey, saveTtsApiKey, maskKey, detectedKey, availableProviders } from '../config.mjs';
-import { readState, readRecords, computeDailyReport, updateState, setMomentPinned, isConfirmed } from '../store.mjs';
+import { readState, readRecords, computeDailyReport, updateState, setMomentPinned, isConfirmed, isCountedRoast, confirmationTime } from '../store.mjs';
 import { randomUUID } from 'node:crypto';
 import { transition, changeDelivery, circuitOpen, recordKey } from '../delivery.mjs';
-import { adapterStatus, invalidateAdapterCache, HOOK_ADAPTERS, WEB_ADAPTERS } from '../adapters/index.mjs';
-import { isValidNodeCommand, defaultScriptPath } from '../adapters/common.mjs';
+import { adapterStatus, invalidateAdapterCache, HOOK_ADAPTERS, WEB_ADAPTERS, adapterInstallOptions } from '../adapters/index.mjs';
 import { handleTurn, hasQueued, takeQueued, sessionKeyOf, enqueue } from '../engine.mjs';
 import { setMute, publicMuteSummary, sessionKeyForRef } from '../mute.mjs';
+import { vetoVerdict, vetoMessage } from '../override.mjs';
 import {
   ADAPTER_PROTOCOL, ProtocolError, protocolDescriptor, protocolTurn, protocolSession, protocolAck,
   pendingFeedback, setProtocolStopped, FEEDBACK_MAX_AGE_MS,
@@ -15,14 +15,20 @@ import {
 import { LANGUAGES, DEFAULT_PERSONA, allPersonas } from '../catalog.mjs';
 import { angerToFireLevel } from '../anger.mjs';
 import { loadVoiceProfile, saveVoiceProfile, deleteVoiceProfile, parseImportedRants, scanLocalRantCandidates, learnVoiceProfile, resetVoiceEvolution, observeUserBehavior } from '../voice.mjs';
-import { buildShareCards, buildShareCardForRecord, renderMomentsMarkdown } from '../share.mjs';
+import { buildShareCards, buildShareCardForRecord, renderMomentsMarkdown, buildMetaShareCard } from '../share.mjs';
+import { MOMENT_FILTERS, momentCounts, momentMatchesFilter } from '../moments.mjs';
 import { WORKSHOP_CATALOG, listInstalledPersonas, installPersonaPack, uninstallPersonaPack, exportPersonaPack, encodeShareCode } from '../workshop.mjs';
 import { sanitizeWebhooks, sendWebhook } from '../webhook.mjs';
 import { exportPortableBundle, importPortableBundle } from '../backup.mjs';
 import { runDoctor } from '../doctor.mjs';
+import { planRepairs, applyRepairs, rollbackRepair, publicRepairItem } from '../repair.mjs';
+import { applyQuickSetup } from '../setup.mjs';
+import { recommendModels, publicRecommendation } from '../model-recommend.mjs';
 import { buildDiagnosticReport, rememberPreview, takePreview, forgetPreview, sendDiagnosticReport, diagnosticsEndpoint, reportFileName } from '../diagnostics.mjs';
 import { verifyKey } from '../deepseek.mjs';
-import { probeProvider, normalizeProviderBaseUrl } from '../model-client.mjs';
+import { probeProvider, normalizeProviderBaseUrl, listModels } from '../model-client.mjs';
+import { runMetaReview, deleteMetaReview } from '../meta.mjs';
+import { buildReport, REPORT_PERIODS, parseYmd } from '../report.mjs';
 import { isProviderId, providerInfo } from '../providers.mjs';
 import { composeMessage } from '../prompt.mjs';
 import { judge } from '../judge.mjs';
@@ -37,6 +43,7 @@ import { detectSystemTts, listVoices, hasVoiceForVariant } from '../tts.mjs';
 import { intlTag, normalizeUiLocale, requestLocale, resolveSpanish } from '../i18n/index.mjs';
 import { serverT } from '../i18n/server.mjs';
 import { VERSION, angerSnapshot, publicState } from './snapshot.mjs';
+import { dossierSummary, findDossierSubject } from '../dossier.mjs';
 
 const CONFIG_KEYS = [
   'enabled', 'fireLevel', 'angerMode', 'persona', 'language', 'minSeverity', 'maxChase', 'maxReworkPerTurn',
@@ -331,18 +338,7 @@ async function preview(body, locale) {
   return { ok: true, sample: true, message: composeMessage({ roast: v.roast, lang }), verdict, costUSD: v.costUSD };
 }
 
-function adapterInstallOpts(adapterId, cfg, { preserveCodex = false } = {}) {
-  const opts = cfg.installedScript ? { script: cfg.installedScript } : {};
-  if (cfg.installMode === 'desktop' && cfg.installedRuntime && fs.existsSync(cfg.installedRuntime)) {
-    opts.nodeOnPath = null;
-    opts.nodePath = cfg.installedRuntime;
-    if (preserveCodex && adapterId === 'codex') {
-      const script = cfg.installedScript || defaultScriptPath();
-      opts.preserveValid = (h) => isValidNodeCommand(h?.command, script);
-    }
-  }
-  return opts;
-}
+const adapterInstallOpts = adapterInstallOptions;
 
 export async function handleApiRequest({
   req,
@@ -377,8 +373,24 @@ export async function handleApiRequest({
   // routes the browser extension may call
   if (route === 'GET /api/web/status' || route === 'POST /api/web/status') {
     const cfg = loadConfig();
-    const roasts = readRecords().filter(r => isConfirmed(r) && Object.hasOwn(WEB_ADAPTERS, r.adapter)).length;
-    return json(res, 200, { enabled: cfg.enabled, hasKey: availableProviders(cfg).length > 0, roasts }, extHeaders);
+    const webRoasts = readRecords().filter(r => r.source !== 'preview' && r.verdict === 'roast' && Object.hasOwn(WEB_ADAPTERS, r.adapter));
+    const roasts = webRoasts.filter(isCountedRoast).length;
+    const last = webRoasts.filter(isConfirmed).sort((a, b) => confirmationTime(b) - confirmationTime(a))[0];
+    const lastRecord = last ? { id: last.id, text: last.roast || last.message || '', vetoed: !!last.vetoedAt, at: confirmationTime(last), outcome: last.vetoedAt ? (last.vetoOutcome || '') : '' } : null;
+    return json(res, 200, { enabled: cfg.enabled, hasKey: availableProviders(cfg).length > 0, roasts, lastRecord }, extHeaders);
+  }
+  if (route === 'POST /api/web/override') {
+    const recordId = typeof body?.recordId === 'string' ? body.recordId.trim() : '';
+    const r = recordId ? readRecords().find(x => x && x.id === recordId) : null;
+    if (!r || r.source === 'preview') return json(res, 404, { ok: false, code: 'record_not_found', message: vetoMessage({ ok: false, code: 'record_not_found' }, localeFor()) }, extHeaders);
+    if (!Object.hasOwn(WEB_ADAPTERS, r.adapter) ||
+        (body?.platform && WEB_PLATFORM_MAP[body.platform]?.adapter !== r.adapter)) {
+      return json(res, 400, { ok: false, code: 'not_vetoable', message: vetoMessage({ ok: false, code: 'not_vetoable' }, localeFor()) }, extHeaders);
+    }
+    const result = vetoVerdict({ recordId, source: 'extension' });
+    if (!result.ok) return json(res, result.code === 'record_not_found' ? 404 : 400, { ...result, message: vetoMessage(result, localeFor()) }, extHeaders);
+    if (!result.alreadyVetoed) { broadcast('config', {}); onStateChange?.(); }
+    return json(res, 200, { ...result, message: vetoMessage(result, localeFor()) }, extHeaders);
   }
   if (route === 'POST /api/web/hello') {
     updateState((state) => { (state.counters.webSeen ||= {})[webAdapterId(body.platform)] = Date.now(); });
@@ -426,10 +438,25 @@ export async function handleApiRequest({
   if (who === 'extension') return json(res, 403, { error: tFor()('errDashboardOnly'), code: 'dashboard_only' }, extHeaders);
 
   // dashboard-only routes
+  if (route === 'POST /api/override') {
+    const recordId = typeof body?.recordId === 'string' ? body.recordId.trim() : '';
+    const result = vetoVerdict({ recordId, source: 'dashboard', note: typeof body?.note === 'string' ? body.note : '' });
+    if (!result.ok) return json(res, result.code === 'record_not_found' ? 404 : 400, { ...result, message: vetoMessage(result, localeFor()) });
+    if (!result.alreadyVetoed) { broadcast('config', {}); onStateChange?.(); }
+    return json(res, 200, { ...result, message: vetoMessage(result, localeFor()) });
+  }
   if (route === 'POST /api/delivery/retry') return json(res, 200, await retryDelivery(body.recordId));
   if (route === 'GET /api/state') {
     const cfg = loadConfig();
     return json(res, 200, publicState({ ttsStatus: ttsCtrl.getStatus(), locale: localeFor(cfg) }));
+  }
+  if (route === 'GET /api/dossier') {
+    const dossier = dossierSummary();
+    const query = url.searchParams.get('subject');
+    if (!query) return json(res, 200, dossier);
+    const subject = findDossierSubject(dossier, query);
+    if (!subject) return json(res, 404, { ok: false, error: 'dossier_subject_not_found', code: 'not_found' });
+    return json(res, 200, { generatedAt: dossier.generatedAt, totalOffenses: dossier.totalOffenses, categories: dossier.categories, subjects: [subject] });
   }
   if (route === 'POST /api/pause') {
     // pause or resume one scope from the dashboard; pausing cancels the roasts still waiting in it
@@ -700,6 +727,64 @@ export async function handleApiRequest({
     const report = await runDoctor({ verifyRemote: url.searchParams.get('remote') === '1' });
     return json(res, 200, report);
   }
+  if (route === 'GET /api/repair/plan') {
+    const remote = ['1', 'true'].includes(String(url.searchParams.get('remote') || ''));
+    const plan = await planRepairs({ verifyRemote: remote, locale: localeFor() });
+    return json(res, 200, { ...plan, ok: true, items: plan.items.map(publicRepairItem) });
+  }
+  if (route === 'POST /api/repair/apply') {
+    const ids = Array.isArray(body?.ids) ? body.ids.filter((id) => typeof id === 'string').slice(0, 30) : null;
+    const result = await applyRepairs({
+      ids,
+      confirm: body?.confirm === true,
+      verifyRemote: body?.verifyRemote !== false,
+      locale: localeFor(),
+    });
+    if (result.ok && result.results?.some((r) => r.ok)) {
+      broadcast('config', {});
+      onStateChange?.();
+    }
+    return json(res, 200, result);
+  }
+  if (route === 'POST /api/repair/rollback') {
+    const journalId = typeof body?.journalId === 'string' ? body.journalId.slice(0, 80) : null;
+    const result = await rollbackRepair({
+      journalId,
+      verifyRemote: body?.verifyRemote !== false,
+      locale: localeFor(),
+    });
+    if (result.ok) {
+      broadcast('config', {});
+      onStateChange?.();
+    }
+    return json(res, 200, result);
+  }
+  if (route === 'POST /api/quick-setup') {
+    const apiKey = typeof body?.apiKey === 'string' ? body.apiKey.trim() : '';
+    let keyResult = null;
+    if (apiKey) {
+      if (!/^sk-[A-Za-z0-9_-]{16,}$/.test(apiKey)) return json(res, 200, { ok: false, code: 'key_format', key: { ok: false, reason: 'format' } });
+      const cfg = loadConfig();
+      if (!cfg.providers.deepseek.baseUrl) return json(res, 200, { ok: false, code: 'key_format', key: { ok: false, reason: 'invalid_base_url' } });
+      const v = await verifyKey({ apiKey, ...cfg.providers.deepseek });
+      if (!v.ok) return json(res, 200, { ok: false, code: 'key_invalid', key: { ok: false, reason: v.reason, status: v.status } });
+      saveApiKey(apiKey, 'deepseek');
+      broadcast('config', {});
+      keyResult = { ok: true, masked: maskKey(apiKey) };
+    }
+    const result = await applyQuickSetup({ locale: localeFor(), verifyRemote: body?.verifyRemote !== false });
+    broadcast('config', {});
+    onStateChange?.();
+    return json(res, 200, { ...result, key: keyResult });
+  }
+  if (route === 'POST /api/recommend/models') {
+    try {
+      const result = await recommendModels({ config: loadConfig(), records: readRecords() });
+      return json(res, 200, publicRecommendation(result));
+    } catch (err) {
+      return json(res, 200, { ok: false, code: 'recommend_failed', error: err?.message || 'recommend_failed' });
+    }
+  }
   // Voluntary diagnostics: preview builds locally; send uploads only the previewed bytes, and only
   // when the dashboard says the user confirmed. Never reachable from the browser extension.
   if (route === 'POST /api/diagnostics/preview') {
@@ -727,7 +812,7 @@ export async function handleApiRequest({
   if (route === 'POST /api/tts/test') {
     const cfg = loadConfig();
     const records = readRecords();
-    const latestRoast = records.filter(isConfirmed).slice(-1)[0];
+    const latestRoast = records.filter(isCountedRoast).slice(-1)[0];
     const testLocale = normalizeUiLocale(body?.lang) || localeFor(cfg);
     const sampleText = serverT(testLocale)('ttsTestSample');
     const text = typeof body?.text === 'string' && body.text.trim()
@@ -885,17 +970,20 @@ export async function handleApiRequest({
   }
   if (route === 'GET /api/share-cards') {
     const id = url.searchParams.get('id');
-    const records = readRecords().filter(isConfirmed);
+    const allRecords = readRecords();
+    const records = allRecords.filter(isCountedRoast);
     const pinnedIds = readState().pinnedMoments;
     if (id) {
-      const card = buildShareCardForRecord(records, id, { pinnedIds });
+      const card = buildShareCardForRecord(records, id, { pinnedIds, contextRecords: allRecords });
       return json(res, card ? 200 : 404, card ? { ok: true, card } : { ok: false, error: tFor()('errNotFound'), code: 'not_found' });
     }
     const rawLimit = Number(url.searchParams.get('limit'));
     const limit = Number.isFinite(rawLimit) && rawLimit > 0 ? Math.min(100, Math.round(rawLimit)) : 20;
     const rawFilter = url.searchParams.get('filter') || 'all';
-    const filter = ['all', 'pinned', 'stubborn'].includes(rawFilter) ? rawFilter : 'all';
-    return json(res, 200, { ok: true, cards: buildShareCards(records, { limit, pinnedIds, filter }) });
+    const filter = MOMENT_FILTERS.includes(rawFilter) ? rawFilter : 'all';
+    const allCards = buildShareCards(records, { limit: 0, pinnedIds, contextRecords: allRecords });
+    const cards = (filter === 'all' ? allCards : allCards.filter((c) => momentMatchesFilter(c, filter))).slice(0, limit);
+    return json(res, 200, { ok: true, cards, counts: momentCounts(allCards) });
   }
   if (route === 'POST /api/share-cards/pin') {
     const recordId = String(body?.recordId || '').trim();
@@ -909,12 +997,13 @@ export async function handleApiRequest({
   if (route === 'GET /api/share-cards/export') {
     const format = url.searchParams.get('format') === 'json' ? 'json' : 'md';
     const rawFilter = url.searchParams.get('filter') || 'all';
-    const filter = ['all', 'pinned', 'stubborn'].includes(rawFilter) ? rawFilter : 'all';
+    const filter = MOMENT_FILTERS.includes(rawFilter) ? rawFilter : 'all';
     const rawLimit = Number(url.searchParams.get('limit'));
     const limit = Number.isFinite(rawLimit) && rawLimit > 0 ? Math.min(100, Math.round(rawLimit)) : 20;
     const cfg = loadConfig();
     const exportLang = url.searchParams.get('lang') || localeFor(cfg);
-    const cards = buildShareCards(readRecords().filter(isConfirmed), { limit, pinnedIds: readState().pinnedMoments, filter });
+    const allRecords = readRecords();
+    const cards = buildShareCards(allRecords.filter(isCountedRoast), { limit, pinnedIds: readState().pinnedMoments, filter, contextRecords: allRecords });
     if (format === 'json') {
       return json(res, 200, { ok: true, format: 'json', filter, count: cards.length, cards }, {
         'Content-Disposition': 'attachment; filename="fuckpilot-moments.json"',
@@ -971,15 +1060,60 @@ export async function handleApiRequest({
   }
   if (route === 'GET /api/report') {
     const dateParam = url.searchParams.get('date');
-    if (dateParam != null) {
-      if (!/^\d{4}-\d{2}-\d{2}$/.test(dateParam)) return json(res, 400, { ok: false, error: tFor()('errInvalidDate'), code: 'invalid_date' });
-      const [y, m, d] = dateParam.split('-').map(Number);
-      const dt = new Date(Date.UTC(y, m - 1, d));
-      if (dt.getUTCFullYear() !== y || dt.getUTCMonth() !== m - 1 || dt.getUTCDate() !== d) {
-        return json(res, 400, { ok: false, error: tFor()('errInvalidDate'), code: 'invalid_date' });
-      }
+    const periodParam = url.searchParams.get('period') || 'day';
+    if (!REPORT_PERIODS.includes(periodParam)) return json(res, 400, { ok: false, error: tFor()('errInvalidDate'), code: 'invalid_period' });
+    if (dateParam != null && !parseYmd(dateParam)) {
+      return json(res, 400, { ok: false, error: tFor()('errInvalidDate'), code: 'invalid_date' });
     }
-    return json(res, 200, computeDailyReport(readRecords(), { date: dateParam || localDate() }));
+    const anchor = dateParam || localDate();
+    return json(res, 200, buildReport(readRecords(), { period: periodParam, anchor }));
+  }
+  if (route === 'GET /api/meta/models') {
+    const provider = String(url.searchParams.get('provider') || '');
+    if (!isProviderId(provider)) return json(res, 400, { ok: false, code: 'unknown_provider' });
+    const cfg = loadConfig();
+    const profile = cfg.providers?.[provider] || {};
+    const info = providerInfo(provider);
+    const configuredModel = profile.model || info.defaultModel || '';
+    const key = getProviderApiKey(provider).key || '';
+    if (info.keyRequired && !key) return json(res, 200, { ok: false, code: 'missing_api_key', configuredModel });
+    try {
+      const listed = await listModels({
+        provider,
+        apiKey: key,
+        baseUrl: profile.baseUrl || info.baseUrl,
+        timeoutMs: 12000,
+      });
+      const models = [...new Set([configuredModel, ...(listed.models || [])].filter(Boolean))].slice(0, 300);
+      return json(res, 200, { ok: true, provider, models, configuredModel });
+    } catch (err) {
+      return json(res, 200, { ok: false, code: 'models_unavailable', detail: String(err?.code || 'network_error'), configuredModel });
+    }
+  }
+  if (route === 'POST /api/meta/review') {
+    const recordId = typeof body?.recordId === 'string' ? body.recordId.trim() : '';
+    if (!recordId) return json(res, 400, { ok: false, code: 'record_id_required' });
+    const provider = typeof body?.provider === 'string' ? body.provider.trim() : '';
+    const model = typeof body?.model === 'string' ? body.model.trim().slice(0, 200) : '';
+    if (provider && !isProviderId(provider)) return json(res, 400, { ok: false, code: 'unknown_provider' });
+    const result = await runMetaReview({ recordId, provider, model });
+    if (result.ok) {
+      saveConfig({ metaAuditor: { provider, model: provider ? model : '' } });
+      broadcast('config', {});
+      onStateChange?.();
+      return json(res, 200, { ...result, shareCard: buildMetaShareCard(result.review) });
+    }
+    return json(res, 200, result);
+  }
+  if (route === 'POST /api/meta/delete') {
+    const id = typeof body?.id === 'string' ? body.id.trim() : '';
+    if (!id) return json(res, 400, { ok: false, code: 'id_required' });
+    const result = deleteMetaReview(id);
+    if (result.deleted) {
+      broadcast('config', {});
+      onStateChange?.();
+    }
+    return json(res, 200, result);
   }
   if (route === 'GET /api/last-sent') {
     try {

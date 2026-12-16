@@ -37,7 +37,7 @@ AI 智能体一个测试都没跑，张嘴就是"测试全部通过 ✅"。你�
 | Linux（AppImage） | `FuckPilot-<version>-x86_64.AppImage` | x64 |
 | Linux（Debian / Ubuntu） | `FuckPilot-<version>-amd64.deb` | amd64 |
 
-双击安装后，打开「生态与设置」即可选择推荐的 DeepSeek Flash、其他云供应商或本机 Ollama / LM Studio 模型，并在图形界面内完成模型发现、连接测试、凭据保存、故障链和预算配置。检测到的已支持智能体会自动接入，也可点击对应「接入」按钮。只有 Codex 钩子信任、浏览器扩展加载等平台强制授权需要你明确操作。FuckPilot 会常驻系统托盘并开机自启，支持带 SHA-256 校验的内置更新检查，升级保留配置与授权，并提供完整卸载入口。
+双击安装后，打开「生态与设置」即可选择推荐的 DeepSeek Flash、其他云供应商或本机 Ollama / LM Studio 模型，并在图形界面内完成模型发现、连接测试、凭据保存、故障链和预算配置。检测到的已支持智能体会自动接入，也可点击对应「接入」按钮。只有 Codex 钩子信任、浏览器扩展加载等平台强制授权需要你明确操作。首次启动时保存 Key 会自动应用推荐起步设置（均衡火力、渐进愤怒、智能裁判并接入已检测到的智能体），并附一键撤销。「健康体检与一键修复」会检查接入、配置、API 连接和后台服务，安全项可一键修复、自动复检并随时撤销；「智能模型推荐」按真实监督评测数据、官方价格和实测响应速度排序模型，无法核实的信息会明确标注而不编造。FuckPilot 会常驻系统托盘并开机自启，支持带 SHA-256 校验的内置更新检查，升级保留配置与授权，并提供完整卸载入口。
 
 **首次启动提示（未签名构建）：** 当前安装包暂未做代码签名。Windows 若弹出 SmartScreen 拦截，点「更多信息」→「仍要运行」；macOS 若弹出无法验证开发者，右键 `FuckPilot.app` 点「打开」（或执行 `xattr -cr /Applications/FuckPilot.app`）。
 
@@ -197,6 +197,8 @@ FuckPilot 先在本地核对本轮工具结果和宿主事件。Auto Mode 明确
 ```text
 fuckpilot status | doctor     看每个智能体的接管状态、检查 Key
 fuckpilot open                打开驾驶舱
+fuckpilot quickstart          应用推荐起步设置并接入已检测到的智能体
+fuckpilot repair [--yes|--undo|--json]  诊断并一键修复安全项，可撤销
 fuckpilot key [sk-…]          设置 DeepSeek Key
 fuckpilot fire <1-5>          火力等级
 fuckpilot anger [on|off|reset|status]  渐进愤怒模式开关 / 消气清零

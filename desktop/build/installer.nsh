@@ -3,7 +3,7 @@
   ${GetParameters} $R0
   ${GetOptions} $R0 "/RELAUNCH" $R1
   ${IfNot} ${Errors}
-    ${StdUtils.ExecShellAsUser} $0 "$INSTDIR\${APP_EXECUTABLE_FILENAME}" "open" "--updated"
+    Exec '"$INSTDIR\${APP_EXECUTABLE_FILENAME}" --updated'
   ${EndIf}
 !macroend
 

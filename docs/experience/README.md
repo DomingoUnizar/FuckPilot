@@ -222,6 +222,28 @@
 - **有效方案：** 测试里先设 `[Console]::OutputEncoding = UTF8` 再运行脚本。
 - **证据：** `test/unit/cli-i18n.test.mjs`，全套单测 507/507。
 
+### 否决不是撤回：能拦的只有还没出队的
+
+- **状态：** 已验证（单测 + 浏览器），2026-12-16。
+- **适用范围：** 用户否决监督裁决（`src/override.mjs`、面板/扩展/CLI/对话命令、`POST /api/override`、`POST /api/web/override`）。
+- **问题：** 监督裁决有错或不必要时，用户需要一键毙掉，并留下记录供后续质量改进；但已送进对话的吐槽在各渠道都收不回来。
+- **根因：** 投递发生在宿主 Hook 输出、扩展提交或适配器 ACK 之后，FuckPilot 不改宿主会话记录，也不动用户代码；只有还留在 `state.queue` 的记录能在被取走前取消。
+- **失败方案：** 把否决一律说成「已撤销」或去回滚智能体改过的文件；对已送达/状态不明的记录这两种做法都会骗人或覆盖用户修改。
+- **有效方案：** 同一 state 锁内判断：仍在 `state.queue` 的转 `failed/queue_cancelled` 并移出队列；`sending`/`sent`/`unconfirmed`/已确认的只记 `vetoedAt`、`vetoOutcome`、`vetoSource`，文案如实写明已送达或可能已送达、无法撤回且不会回滚代码/文件（`vetoMessage` 按结果给 zh/en/es 三种说法）；`pass`/`note`/未送达单独归类。首次否决追加 `data/overrides.jsonl`，并从 `recordFor`、`isDossierOffense`、`canRetry` 和会话台账指令中剔除（`user_veto`）。
+- **证据：** `test/unit/override.test.mjs`（排队取消、已送达不回滚且文件内容不变、sending/unknown、failed、pass、preview 拒绝、CLI、对话命令、HTTP 与扩展权限）；`test/unit/override-acceptance.test.mjs`（并发否决/投递/重试竞态、token 与扩展作用域边界、对话续跑与智能体输出不能触发否决、重复否决只冷却一次且保留首个来源/结果、重启后持久化与重试阻止、被否决记录不再算前科）；`test/browser/override-ui.test.mjs`（面板与扩展弹窗一键否决、结果文案和重新打开后的状态）；`docs/protocol/delivery.md`「用户否决」表。扩展弹窗按钮的 `hidden` 曾被 `.veto { display: block }` 盖掉，现已用 `[hidden] { display: none !important; }` 修正。
+- **代码：** `src/override.mjs`，`src/delivery.mjs` 的 `canRetry`，`src/engine.mjs` 的 `recordFor`/`retractOrders`，`src/dossier.mjs` 的 `isDossierOffense`，`src/daemon/routes.mjs`，`src/hooks.mjs`，`bin/fuckpilot.mjs`，`dashboard/js/cards.js`，`extension/popup.js` / `background.js`。
+
+### 浏览器验收一键修复时，假守护进程的 ping 要在独立进程
+
+- **状态：** 已验证（浏览器端到端），2026-12-16，Windows，Node v22.23.2。
+- **适用范围：** `test/browser/` 里调用 Doctor、一键修复、撤销或快捷设置的用例。
+- **问题：** 同一个用例连跑三次，一键修复后 `#repair-box` 有时一直显示「后台服务未运行」，应用结果与随后刷新的修复计划对不上；有时快捷设置还会在宿主 2333 端口拉起一个真实后台守护进程。
+- **根因：** 事实一：`startServer()` 启动时会用当前进程 pid/端口覆写 `daemon.json`，所以先写的假 `daemon.json` 会被冲掉。事实二：Doctor 用 1.5 秒超时 `fetch` 探测 `daemon.json` 里的端口；测试把假 `daemon.json` 指向测试进程自己时，事件循环被同步操作卡住就会把自己的 ping 判成超时，计划里冒出 `start_daemon`，执行它会真的 spawn 一个 detached 守护进程。
+- **失败方案：** 在 `startServer()` 之前写同进程 pid 的假 `daemon.json`；或靠撤销去停掉被意外拉起的守护进程（日志里只有真正执行过 `start_daemon` 才记 `daemon_started`，计划里没有时不会停）。
+- **有效方案：** 在 `startServer()` 之后再写 `daemon.json`，pid 和端口填一个单独的迷你 Node HTTP 进程（只回 200）。Doctor 的 ping 不依赖测试进程事件循环，计划里不会再出现 `start_daemon`；同时用接口返回的 `verification.ok`/`remaining` 与界面文案双重断言。
+- **证据：** `src/daemon/server.mjs` 的 `writeDaemonInfo`，`src/doctor.mjs` 的 `daemonInfo()`/`ping()`，`test/browser/dashboard-usability.test.mjs` 连续两次 7/7 通过。
+- **推测：** 真实使用时看门狗与面板是两个进程，这个超时不会出现在普通用户环境；只要在测试里把两者放进同一进程才会暴露。
+
 ## 当前没做完
 
 这些是界限，不是下一条记录的草稿。有了真机证据再改状态。

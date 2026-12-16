@@ -1,5 +1,7 @@
 import { localize } from '../i18n/core.js';
 import { SWEAR } from './i18n.js';
+import { reportPeriod, reportKicker, reportHeadline, reportTopAgentLabelKey, reportQuip, reportPassRateText, reportRankText, reportSummaryLines, reportRangeLabel } from './report-view.js';
+import { renderRageMomentCanvas } from './moment-poster.js';
 
 export const SHARE_THEMES = {
   dark: { zh: '暗黑', en: 'Dark', es: 'Oscuro', 'es-ES': 'Oscuro', 'es-419': 'Oscuro' },
@@ -179,230 +181,201 @@ function parseYmdDate(ymd) {
   return m ? new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]), 12, 0, 0) : new Date(ymd);
 }
 
-export function renderDailyReportCanvas(report, { state, t, num, formatDate, localDateStr }) {
+function drawCrownShape(ctx, x, y, s, color) {
+  ctx.save();
+  ctx.fillStyle = color;
+  ctx.beginPath();
+  ctx.moveTo(x, y + s);
+  ctx.lineTo(x, y + s * 0.35);
+  ctx.lineTo(x + s * 0.3, y + s * 0.62);
+  ctx.lineTo(x + s * 0.5, y);
+  ctx.lineTo(x + s * 0.7, y + s * 0.62);
+  ctx.lineTo(x + s, y + s * 0.35);
+  ctx.lineTo(x + s, y + s);
+  ctx.closePath();
+  ctx.fill();
+  ctx.restore();
+}
+
+export function renderDailyReportCanvas(report, { state, t, num, formatDate, localDateStr, censor }) {
   const W = 1040;
-  const agents = (Array.isArray(report.agents) ? report.agents : []).slice(0, 10);
-  const rowH = 54;
-  const barsTop = 426;
-  const barsBottom = agents.length ? barsTop + agents.length * rowH : barsTop + 64;
-  const H = Math.max(620, barsBottom + 176);
-
+  const M = 96;
   const c = document.createElement('canvas');
-  c.width = W * 2;
-  c.height = H * 2;
   const ctx = c.getContext('2d');
-  ctx.scale(2, 2);
-
-  const font = (w, px) => `${w} ${px}px -apple-system, "Segoe UI", "PingFang SC", "Microsoft YaHei UI", "Noto Sans SC", sans-serif`;
-  const roundRect = makeRoundRect(ctx);
-  const fitText = (text, maxW) => {
-    const s = String(text || '');
+  const family = '-apple-system, "Segoe UI", "PingFang SC", "Microsoft YaHei UI", "Noto Sans SC", sans-serif';
+  const font = (w, px, italic = false) => `${italic ? 'italic ' : ''}${w} ${px}px ${family}`;
+  const wrap = (text, maxW, px, weight = 500, maxLines = 3, italic = false) => {
+    ctx.font = font(weight, px, italic);
+    return wrapCanvasText(ctx, text, maxW, maxLines);
+  };
+  const mask = (s) => maskCanvasText(String(s || ''), censor);
+  const fit = (text, maxW) => {
+    let s = String(text || '');
     if (ctx.measureText(s).width <= maxW) return s;
-    let out = s;
-    while (out.length > 1 && ctx.measureText(out + '…').width > maxW) out = out.slice(0, -1);
-    return out + '…';
+    while (s.length > 1 && ctx.measureText(`${s}…`).width > maxW) s = s.slice(0, -1);
+    return `${s}…`;
   };
 
-  ctx.fillStyle = '#111113';
+  const period = reportPeriod(report);
+  const kicker = reportKicker(t, report);
+  const headline = reportHeadline(t, report);
+  const sub = `${reportRangeLabel(report, { formatDate })} · ${t('reportAutoStats')}`;
+  const headlineLines = wrap(headline, W - M * 2, 58, 900, 2);
+  const topAgent = report.topAgent || null;
+  const topName = topAgent ? mask(topAgent.name) : '';
+  const quip = topAgent ? reportQuip(t, report) : '';
+  const quipLines = topAgent ? wrap(quip, W - M * 2, 36, 600, 2) : wrap(t('reportTopAgentEmpty'), W - M * 2, 28, 500, 2);
+  const topSub = topAgent ? t('reportTopAgentSub', { r: num(topAgent.roasts), p: num(topAgent.pressure) }) : '';
+  const best = report.bestRework || null;
+  const bestQuoteLines = best ? wrap(mask(`${best.agentName}：「${best.roast}」`), W - M * 2, 24, 500, 2) : wrap(t('reportBestReworkEmpty'), W - M * 2, 24, 500, 2);
+  const bestOutcome = best
+    ? (best.recovered ? t('reportBestReworkRecovered', { n: num(Math.max(1, best.turnsToPass || 1)) }) : t('reportBestReworkUnresolved'))
+    : '';
+  const summaryLines = reportSummaryLines(t, report, { num, formatDate }).map((line) => wrap(mask(line), W - M * 2 - 28, 21, 500, 2));
+  const summaryCount = summaryLines.reduce((n, lines) => n + lines.length, 0);
+
+  const headStart = 178;
+  let y = headStart;
+  y += headlineLines.length * 70 + 22;
+  const statsY = y;
+  y += 300;
+  const topY = y;
+  y += 74 + 66 + quipLines.length * 46 + 46;
+  const reworkY = y;
+  y += 74 + bestQuoteLines.length * 34 + (best ? 48 : 0);
+  const summaryY = y + 8;
+  y = summaryY + 50 + summaryCount * 32;
+  const footerY = y + 40;
+  const H = footerY + 96;
+
+  c.width = W * 2;
+  c.height = H * 2;
+  ctx.scale(2, 2);
+  const roundRect = makeRoundRect(ctx);
+
+  ctx.fillStyle = '#0d0d10';
   ctx.fillRect(0, 0, W, H);
-  roundRect(40, 40, W - 80, H - 80, 32, '#18181c', '#2b2b31');
+  const grad = ctx.createLinearGradient(40, 40, W - 40, H - 40);
+  grad.addColorStop(0, '#17171b');
+  grad.addColorStop(1, '#101013');
+  roundRect(36, 36, W - 72, H - 72, 36, grad, '#2b2b33', 2);
 
-  const todayStr = state?.dailyReport?.date || localDateStr(state?.now);
-  const isToday = report.date === todayStr;
-  const displayDate = formatDate ? formatDate(parseYmdDate(report.date), { dateStyle: 'medium' }) : report.date;
-  const heading = isToday ? t('reportHeadingToday') : t('reportHeadingDate', { d: displayDate });
-  const sub = report.roasts > 0 ? `${displayDate} · ${t('reportRealStats')}` : `${displayDate} · ${t('reportEmptySub')}`;
+  ctx.textAlign = 'left';
+  ctx.fillStyle = '#ff4d57';
+  ctx.font = font(800, 23);
+  ctx.fillText(mask(kicker), M, 108);
 
-  ctx.fillStyle = '#f2f2f3';
-  ctx.font = font(800, 38);
-  ctx.fillText(heading, 96, 118);
+  ctx.fillStyle = '#ffffff';
+  ctx.font = font(900, 58);
+  headlineLines.forEach((line, i) => ctx.fillText(line, M, headStart + 42 + i * 70));
 
-  ctx.fillStyle = '#8d8d94';
-  ctx.font = font(500, 22);
-  ctx.fillText(sub, 96, 156);
+  ctx.fillStyle = '#9a9aa3';
+  ctx.font = font(500, 23);
+  ctx.fillText(mask(sub), M, headStart + headlineLines.length * 70 + 2);
 
-  ctx.fillStyle = '#8d8d94';
-  ctx.font = font(500, 22);
-  ctx.fillText(t('reportRoastsLabel'), 96, 226);
-  ctx.fillText(t('reportCharsLabel'), 520, 226);
+  // 2 x 2 big stat grid, matching the Wrapped look
+  const statCells = [
+    [t('reportStatRoasts'), num(Number(report.roasts) || 0), '#ff5a60'],
+    [t('reportStatFakeDone'), num(Number(report.fakeDoneCaught) || 0), '#f5b942'],
+    [t('reportStatPassRate'), reportPassRateText(t, report), '#f5f5f7'],
+    [t('reportStatRank'), reportRankText(report), '#ff5a60'],
+  ];
+  const colX = [M, 590];
+  statCells.forEach(([label, value, color], i) => {
+    const col = i % 2;
+    const row = Math.floor(i / 2);
+    const sx = colX[col];
+    const sy = statsY + row * 150;
+    ctx.fillStyle = color;
+    ctx.font = font(900, 68);
+    ctx.fillText(fit(mask(value), 380), sx, sy + 66);
+    ctx.fillStyle = '#a5a5ad';
+    ctx.font = font(500, 25);
+    ctx.fillText(fit(mask(label), 380), sx, sy + 108);
+  });
 
-  ctx.fillStyle = '#e5484d';
-  ctx.font = font(800, 58);
-  ctx.fillText(t('reportRoastsVal', { n: num(report.roasts) }), 96, 294);
-
-  ctx.fillStyle = '#f2f2f3';
-  ctx.fillText(t('reportCharsVal', { c: num(report.charsSaved) }), 520, 294);
-
-  ctx.strokeStyle = '#26262c';
+  ctx.strokeStyle = '#2a2a32';
   ctx.lineWidth = 2;
   ctx.beginPath();
-  ctx.moveTo(96, 336);
-  ctx.lineTo(W - 96, 336);
+  ctx.moveTo(M, topY - 26);
+  ctx.lineTo(W - M, topY - 26);
   ctx.stroke();
 
-  ctx.fillStyle = '#f2f2f3';
-  ctx.font = font(700, 26);
-  ctx.fillText(isToday ? t('reportBoardToday') : t('reportBoardDate'), 96, 388);
-
-  if (agents.length) {
-    const maxRoasts = Math.max(1, ...agents.map((a) => Number(a.roasts) || 0));
-    const trackX = 356;
-    const trackW = 492;
-    const trackH = 22;
-    agents.forEach((a, i) => {
-      const ry = barsTop + i * rowH;
-      const count = Number(a.roasts) || 0;
-      ctx.fillStyle = '#f2f2f3';
-      ctx.font = font(600, 22);
-      ctx.textAlign = 'left';
-      ctx.fillText(fitText(a.name, 240), 96, ry + 24);
-
-      roundRect(trackX, ry + 6, trackW, trackH, 11, '#24242a');
-      if (count > 0) {
-        const fillW = Math.max(22, Math.round((count / maxRoasts) * trackW));
-        roundRect(trackX, ry + 6, fillW, trackH, 11, '#e5484d');
-      }
-
-      ctx.fillStyle = '#f2f2f3';
-      ctx.font = font(700, 24);
-      ctx.textAlign = 'right';
-      ctx.fillText(num(count), W - 96, ry + 24);
-    });
-    ctx.textAlign = 'left';
-  } else {
-    ctx.fillStyle = '#8d8d94';
-    ctx.font = font(500, 22);
-    ctx.fillText(t('reportEmptyAgents'), 96, barsTop + 34);
+  // Most blood-pressure-raising AI
+  ctx.fillStyle = '#9a9aa3';
+  ctx.font = font(600, 21);
+  ctx.fillText(t(reportTopAgentLabelKey(report)), M, topY + 22);
+  if (topAgent) {
+    ctx.fillStyle = '#f5b942';
+    ctx.font = font(900, 52);
+    ctx.fillText(fit(topName, W - M * 2 - 74), M, topY + 86);
+    ctx.font = font(900, 52);
+    const nameW = Math.min(ctx.measureText(topName).width, W - M * 2 - 74);
+    drawCrownShape(ctx, M + nameW + 16, topY + 44, 34, '#f5b942');
+  }
+  ctx.fillStyle = '#ffffff';
+  ctx.font = font(600, 36, true);
+  quipLines.forEach((line, i) => ctx.fillText(line, M, topY + 74 + 56 + i * 46));
+  if (topAgent) {
+    ctx.fillStyle = '#8d8d95';
+    ctx.font = font(500, 21);
+    ctx.fillText(mask(topSub), M, topY + 74 + 66 + quipLines.length * 46 - 10);
   }
 
-  ctx.strokeStyle = '#26262c';
-  ctx.lineWidth = 2;
   ctx.beginPath();
-  ctx.moveTo(96, barsBottom + 24);
-  ctx.lineTo(W - 96, barsBottom + 24);
+  ctx.moveTo(M, reworkY - 24);
+  ctx.lineTo(W - M, reworkY - 24);
   ctx.stroke();
 
-  ctx.textAlign = 'center';
-  ctx.fillStyle = '#c4c4cc';
-  ctx.font = font(600, 24);
-  ctx.fillText(t('reportFooter'), W / 2, barsBottom + 76);
+  // Best rework
+  ctx.fillStyle = '#9a9aa3';
+  ctx.font = font(600, 21);
+  ctx.fillText(t('reportBestReworkLabel'), M, reworkY + 22);
+  ctx.fillStyle = '#f2f2f4';
+  ctx.font = font(500, 24);
+  bestQuoteLines.forEach((line, i) => ctx.fillText(line, M, reworkY + 66 + i * 34));
+  if (best) {
+    const ok = Boolean(best.recovered);
+    ctx.fillStyle = ok ? '#5fd38a' : '#f5b942';
+    ctx.font = font(700, 21);
+    ctx.fillText(`● ${bestOutcome}`, M, reworkY + 66 + bestQuoteLines.length * 34 + 12);
+  }
 
-  ctx.fillStyle = '#6c6c73';
-  ctx.font = font(500, 18);
-  ctx.fillText('github.com/DomingoUnizar/FuckPilot', W / 2, barsBottom + 114);
+  // Auto-generated summary
+  ctx.fillStyle = '#9a9aa3';
+  ctx.font = font(600, 21);
+  ctx.fillText(t('reportSummaryTitle'), M, summaryY + 22);
+  let sy = summaryY + 58;
+  ctx.font = font(500, 21);
+  ctx.fillStyle = '#c9c9d1';
+  for (const lines of summaryLines) {
+    for (const line of lines) {
+      ctx.fillStyle = '#ff5a60';
+      ctx.fillText('·', M, sy);
+      ctx.fillStyle = '#c9c9d1';
+      ctx.fillText(line, M + 24, sy);
+      sy += 32;
+    }
+  }
+
+  ctx.strokeStyle = '#2a2a32';
+  ctx.beginPath();
+  ctx.moveTo(M, footerY);
+  ctx.lineTo(W - M, footerY);
+  ctx.stroke();
+  ctx.fillStyle = '#9a9aa3';
+  ctx.font = font(600, 23);
+  ctx.fillText(t(reportPeriod(report) === 'day' ? 'reportFooter' : 'reportFooterLong'), M, footerY + 46);
+  ctx.fillStyle = '#6d6d75';
+  ctx.font = font(500, 19);
+  ctx.textAlign = 'right';
+  ctx.fillText('fuckpilot.todomingo.company', W - M, footerY + 46);
   ctx.textAlign = 'left';
   return c;
 }
 
-export function renderShareCardCanvas(card, themeName, { censor, t, pick, num }) {
-  const th = SHARE_CANVAS_THEMES[themeName] || SHARE_CANVAS_THEMES.dark;
-  const W = 1040;
-  const c = document.createElement('canvas');
-  const ctx = c.getContext('2d');
-  const family = th.mono
-    ? 'ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace'
-    : '-apple-system, "Segoe UI", "PingFang SC", "Microsoft YaHei UI", "Noto Sans SC", sans-serif';
-  const font = (w, px) => `${w} ${px}px ${family}`;
-  const wrap = (text, maxW, px, weight = 500, maxLines = 5) => {
-    ctx.font = font(weight, px);
-    return wrapCanvasText(ctx, text, maxW, maxLines);
-  };
-
-  const agentLines = wrap(maskCanvasText(card.agentQuote || t('shareNoQuote'), censor), W - 240, 26, 500, 4);
-  const roastLines = wrap(maskCanvasText(card.roast || '', censor), W - 240, 28, 700, 5);
-  const agentBoxH = 68 + agentLines.length * 38;
-  const roastBoxH = 68 + roastLines.length * 40;
-  const metricsY = 200 + agentBoxH + 20 + roastBoxH + 24;
-  const H = metricsY + 118 + 112;
-
-  c.width = W * 2;
-  c.height = H * 2;
-  ctx.scale(2, 2);
-
-  const roundRect = makeRoundRect(ctx);
-
-  ctx.fillStyle = th.outerBg;
-  ctx.fillRect(0, 0, W, H);
-  let cardFill = th.cardBg;
-  if (th.cardGradient) {
-    const grad = ctx.createLinearGradient(40, 40, W - 40, H - 40);
-    grad.addColorStop(0, th.cardGradient[0]);
-    grad.addColorStop(0.54, th.cardGradient[1]);
-    grad.addColorStop(1, th.cardGradient[2]);
-    cardFill = grad;
-  }
-  roundRect(40, 40, W - 80, H - 80, 32, cardFill, th.cardBorder, th.cardBorderWidth);
-
-  drawFlameMark(ctx, 92, 84, 1.15, th.mono ? '#3fb950' : '#e5484d');
-
-  ctx.fillStyle = th.brandColor;
-  ctx.font = font(800, 34);
-  ctx.fillText(th.mono ? '> FuckPilot' : 'FuckPilot', 162, 118);
-
-  ctx.fillStyle = th.subColor;
-  ctx.font = font(500, 20);
-  ctx.fillText(t('shareMoment', { tag: card.tag || '#0001' }), 162, 148);
-
-  const badgeText = t('shareRedactedPill');
-  ctx.font = font(700, 18);
-  const badgeW = ctx.measureText(badgeText).width + 32;
-  roundRect(W - 92 - badgeW, 92, badgeW, 38, 19, th.badgeBg, th.badgeBorder, 1.5);
-  ctx.fillStyle = th.badgeText;
-  ctx.fillText(badgeText, W - 92 - badgeW + 16, 117);
-
-  const agentY = 196;
-  roundRect(92, agentY, W - 184, agentBoxH, 20, th.agentBg, th.agentBorder, 1.5);
-  ctx.fillStyle = th.agentWho;
-  ctx.font = font(700, 19);
-  ctx.fillText(card.agentName || 'AI', 120, agentY + 34);
-  ctx.fillStyle = th.agentText;
-  ctx.font = font(500, 26);
-  agentLines.forEach((line, i) => ctx.fillText(line, 120, agentY + 72 + i * 38));
-
-  const roastY = agentY + agentBoxH + 20;
-  roundRect(92, roastY, W - 184, roastBoxH, 20, th.roastBg, th.roastBorder, 2.5);
-  ctx.fillStyle = th.roastWho;
-  ctx.font = font(700, 19);
-  ctx.fillText(th.mono ? '$ fuckpilot --roast' : 'FuckPilot', 120, roastY + 34);
-  ctx.fillStyle = th.roastText;
-  ctx.font = font(700, 28);
-  roastLines.forEach((line, i) => ctx.fillText(line, 120, roastY + 74 + i * 40));
-
-  const boxW = (W - 204) / 2;
-  const wasted = card.wastedLabel ? pick(card.wastedLabel) : t('shareWastedMinutes', { n: num(card.wastedMinutes || 1) });
-  roundRect(92, metricsY, boxW, 102, 18, th.metricBg, th.metricBorder, 1.5);
-  ctx.fillStyle = th.metricLabel;
-  ctx.font = font(500, 18);
-  ctx.fillText(t('shareWastedLabel'), 118, metricsY + 36);
-  ctx.fillStyle = th.metricHot;
-  ctx.font = font(800, 34);
-  ctx.fillText(wasted, 118, metricsY + 80);
-
-  roundRect(92 + boxW + 20, metricsY, boxW, 102, 18, th.metricBg, th.metricBorder, 1.5);
-  ctx.fillStyle = th.metricLabel;
-  ctx.font = font(500, 18);
-  ctx.fillText(t('shareTypedLabel'), 118 + boxW + 20, metricsY + 36);
-  ctx.fillStyle = th.metricVal;
-  ctx.font = font(800, 34);
-  ctx.fillText(t('shareTypedVal'), 118 + boxW + 20, metricsY + 80);
-
-  ctx.strokeStyle = th.divider;
-  ctx.lineWidth = 1.5;
-  ctx.beginPath();
-  ctx.moveTo(92, H - 108);
-  ctx.lineTo(W - 92, H - 108);
-  ctx.stroke();
-
-  ctx.fillStyle = th.footLeft;
-  ctx.font = font(600, 19);
-  ctx.fillText(t('shareFooterSlogan'), 92, H - 68);
-  ctx.textAlign = 'right';
-  ctx.fillStyle = th.footRight;
-  ctx.font = font(500, 18);
-  ctx.fillText('github.com/DomingoUnizar/FuckPilot', W - 92, H - 68);
-  ctx.textAlign = 'left';
-
-  return c;
+export function renderShareCardCanvas(card, themeName, opts) {
+  return renderRageMomentCanvas(card, themeName, opts);
 }
 
 export function renderBoardShareCanvas(state, { t, num, crimeName, slogan }) {
@@ -458,6 +431,205 @@ export function renderBoardShareCanvas(state, { t, num, crimeName, slogan }) {
   ctx.fillStyle = '#8a8a90';
   ctx.font = font(500, 22);
   ctx.fillText(`${t('footer')} · github.com/DomingoUnizar/FuckPilot`, 100, H - 80);
+  return c;
+}
+
+export function renderMetaShareCardCanvas(card, themeName, { censor, t, pick, num }) {
+  const th = SHARE_CANVAS_THEMES[themeName] || SHARE_CANVAS_THEMES.dark;
+  const W = 1040;
+  const M = 92;
+  const c = document.createElement('canvas');
+  const ctx = c.getContext('2d');
+  const family = th.mono
+    ? 'ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace'
+    : '-apple-system, "Segoe UI", "PingFang SC", "Microsoft YaHei UI", "Noto Sans SC", sans-serif';
+  const font = (w, px, italic = false) => `${italic ? 'italic ' : ''}${w} ${px}px ${family}`;
+  const wrap = (text, maxW, px, weight = 500, maxLines = 5, italic = false) => {
+    ctx.font = font(weight, px, italic);
+    return wrapCanvasText(ctx, text, maxW, maxLines);
+  };
+  const mask = (s) => maskCanvasText(String(s || ''), censor);
+  const fit = (text, maxW) => {
+    let s = String(text || '');
+    if (ctx.measureText(s).width <= maxW) return s;
+    while (s.length > 1 && ctx.measureText(`${s}…`).width > maxW) s = s.slice(0, -1);
+    return `${s}…`;
+  };
+
+  const VERDICT_KEYS = { upheld: 'metaVerdictUpheld', partial: 'metaVerdictPartial', overturned: 'metaVerdictOverturned' };
+  const VERDICT_COLORS = { upheld: '#5fd38a', partial: '#f5b942', overturned: '#ff6b70' };
+  const TYPE_KEYS = {
+    misjudgment: 'metaTypeMisjudgment',
+    insufficient_evidence: 'metaTypeInsufficientEvidence',
+    over_intervention: 'metaTypeOverIntervention',
+    wasted_rework: 'metaTypeWastedRework',
+    rule_conflict: 'metaTypeRuleConflict',
+  };
+  const verdict = VERDICT_KEYS[card.verdict] ? card.verdict : 'upheld';
+  const vColor = VERDICT_COLORS[verdict];
+  const score = Math.max(0, Math.min(100, Math.round(Number(card.score) || 0)));
+  const bandKey = score <= 20 ? 'metaBandClean' : score <= 45 ? 'metaBandMild' : score <= 70 ? 'metaBandBad' : 'metaBandWild';
+  const metaAccent = th.mono ? th.badgeText : '#f5b942';
+  const metaBg = th.mono ? '#0f1812' : 'rgba(245, 185, 66, 0.10)';
+
+  const headlineLines = wrap(mask(card.headline || t(VERDICT_KEYS[verdict])), W - M * 2, 40, 900, 2);
+  const origWho = `${t('metaOriginalWho')}${card.target?.tag ? ` · ${card.target.tag}` : ''}${card.target?.agentName ? ` · ${card.target.agentName}` : ''}`;
+  const targetRoastLines = card.target?.roast ? wrap(mask(card.target.roast), W - M * 2 - 56, 24, 500, 4) : [];
+  const targetClaimLines = card.target?.claim ? wrap(mask(card.target.claim), W - M * 2 - 56, 19, 400, 2) : [];
+  const auditorLine = t('metaAuditorLine', { provider: card.auditorName || '—', model: card.auditorModel || '—' });
+  const roastLines = wrap(mask(card.roast || ''), W - M * 2 - 56, 30, 700, 6);
+  const problems = Array.isArray(card.problems) ? card.problems.slice(0, 3) : [];
+  ctx.font = font(700, 22);
+  const problemLines = problems.map((p) => fit(`[${t(TYPE_KEYS[p.type] || 'metaTypeMisjudgment')}] ${mask(p.title || '')}`, W - M * 2 - 74));
+  const noProblemLines = problems.length ? [] : wrap(t('metaNoProblems'), W - M * 2 - 56, 22, 500, 2);
+  const rewriteLines = card.rewrite ? wrap(mask(`${t('metaRewriteLabel')}: ${card.rewrite}`), W - M * 2 - 56, 21, 500, 3) : [];
+
+  const headStart = 182;
+  const stampY = headStart + headlineLines.length * 52 + 16;
+  const origH = 60 + targetRoastLines.length * 34 + (targetClaimLines.length ? 12 + targetClaimLines.length * 26 : 0) + 14;
+  const targetY = stampY + 116 + 18;
+  const metaY = targetY + origH + 16;
+  const metaH = 64 + roastLines.length * 42 + 22;
+  const probY = metaY + metaH + 16;
+  const probContentH = problems.length ? problems.length * 34 : noProblemLines.length * 30;
+  const probH = 56 + probContentH + 14 + (rewriteLines.length ? rewriteLines.length * 30 + 10 : 0);
+  const footerY = probY + probH + 26;
+  const H = footerY + 98;
+
+  c.width = W * 2;
+  c.height = H * 2;
+  ctx.scale(2, 2);
+  const roundRect = makeRoundRect(ctx);
+
+  ctx.fillStyle = th.outerBg;
+  ctx.fillRect(0, 0, W, H);
+  let cardFill = th.cardBg;
+  if (th.cardGradient) {
+    const grad = ctx.createLinearGradient(40, 40, W - 40, H - 40);
+    grad.addColorStop(0, th.cardGradient[0]);
+    grad.addColorStop(0.54, th.cardGradient[1]);
+    grad.addColorStop(1, th.cardGradient[2]);
+    cardFill = grad;
+  }
+  roundRect(36, 36, W - 72, H - 72, 32, cardFill, th.cardBorder, th.cardBorderWidth);
+
+  drawFlameMark(ctx, 86, 78, 1.05, th.mono ? '#3fb950' : '#e5484d');
+  ctx.textAlign = 'left';
+  ctx.fillStyle = th.brandColor;
+  ctx.font = font(800, 32);
+  ctx.fillText(th.mono ? '> FuckPilot' : 'FuckPilot', 152, 110);
+  ctx.fillStyle = th.subColor;
+  ctx.font = font(500, 19);
+  ctx.fillText(fit(mask(t('metaShareBrandSub', { tag: card.tag || 'M-0001' })), 560), 152, 139);
+
+  const badgeText = t('shareRedactedPill');
+  ctx.font = font(700, 17);
+  const badgeW = ctx.measureText(badgeText).width + 30;
+  roundRect(W - M - badgeW, 82, badgeW, 36, 18, th.badgeBg, th.badgeBorder, 1.5);
+  ctx.fillStyle = th.badgeText;
+  ctx.fillText(badgeText, W - M - badgeW + 15, 106);
+
+  ctx.fillStyle = th.brandColor === '#3fb950' ? '#e6ffed' : '#ffffff';
+  ctx.font = font(900, 40);
+  headlineLines.forEach((line, i) => ctx.fillText(line, M, headStart + 36 + i * 52));
+
+  // Verdict stamp + absurdity score
+  const stampW = 360;
+  roundRect(M, stampY, stampW, 100, 20, 'rgba(255,255,255,0.04)', vColor, 2.5);
+  ctx.fillStyle = vColor;
+  ctx.font = font(900, 42);
+  ctx.fillText(fit(t(VERDICT_KEYS[verdict]), stampW - 44), M + 24, stampY + 62);
+  ctx.fillStyle = th.subColor;
+  ctx.font = font(500, 18);
+  ctx.fillText(fit(mask(t(bandKey)), stampW - 44), M + 24, stampY + 88);
+
+  const scoreX = M + stampW + 18;
+  const scoreW = W - M - scoreX;
+  roundRect(scoreX, stampY, scoreW, 100, 20, th.metricBg, th.metricBorder, 1.5);
+  ctx.fillStyle = th.metricLabel;
+  ctx.font = font(500, 18);
+  ctx.fillText(t('metaScoreLabel'), scoreX + 24, stampY + 32);
+  ctx.fillStyle = vColor;
+  ctx.font = font(900, 40);
+  ctx.fillText(`${score}/100`, scoreX + 24, stampY + 82);
+  // meter
+  const meterX = scoreX + 204;
+  const meterW = Math.max(60, scoreW - 228);
+  roundRect(meterX, stampY + 58, meterW, 16, 8, 'rgba(255,255,255,0.10)');
+  roundRect(meterX, stampY + 58, Math.max(14, Math.round((score / 100) * meterW)), 16, 8, vColor);
+
+  // Original FuckPilot roast (what is on trial)
+  roundRect(M, targetY, W - M * 2, origH, 20, th.agentBg, th.agentBorder, 1.5);
+  ctx.fillStyle = th.agentWho;
+  ctx.font = font(600, 18);
+  ctx.fillText(fit(mask(origWho), W - M * 2 - 56), M + 28, targetY + 36);
+  ctx.fillStyle = th.agentText;
+  ctx.font = font(500, 24);
+  targetRoastLines.forEach((line, i) => ctx.fillText(line, M + 28, targetY + 72 + i * 34));
+  if (targetClaimLines.length) {
+    const cy0 = targetY + 60 + targetRoastLines.length * 34;
+    ctx.fillStyle = th.subColor;
+    ctx.font = font(400, 19);
+    ctx.fillText(`${t('metaTargetAiSaid')}: ${targetClaimLines[0]}`, M + 28, cy0 + 28);
+    targetClaimLines.slice(1).forEach((line, i) => ctx.fillText(line, M + 28, cy0 + 56 + i * 26));
+  }
+
+  // Auditor's roast
+  roundRect(M, metaY, W - M * 2, metaH, 20, metaBg, metaAccent, 2.5);
+  ctx.fillStyle = metaAccent;
+  ctx.font = font(700, 19);
+  ctx.fillText(t('metaRoastWho'), M + 28, metaY + 36);
+  ctx.fillStyle = th.subColor;
+  ctx.font = font(500, 17);
+  ctx.textAlign = 'right';
+  ctx.fillText(fit(mask(auditorLine), 460), W - M - 28, metaY + 36);
+  ctx.textAlign = 'left';
+  ctx.fillStyle = th.roastText;
+  ctx.font = font(700, 30);
+  roastLines.forEach((line, i) => ctx.fillText(line, M + 28, metaY + 78 + i * 42));
+
+  // Problems with receipts
+  roundRect(M, probY, W - M * 2, probH, 20, th.metricBg, th.metricBorder, 1.5);
+  ctx.fillStyle = th.metricLabel;
+  ctx.font = font(600, 18);
+  ctx.fillText(t('metaProblemsTitle'), M + 28, probY + 34);
+  if (problems.length) {
+    let py = probY + 66;
+    for (const line of problemLines) {
+      ctx.fillStyle = '#ff6b70';
+      ctx.beginPath();
+      ctx.arc(M + 36, py - 7, 5, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = th.metricVal;
+      ctx.font = font(700, 22);
+      ctx.fillText(line, M + 52, py);
+      py += 34;
+    }
+    if (rewriteLines.length) {
+      ctx.fillStyle = metaAccent;
+      ctx.font = font(500, 21);
+      rewriteLines.forEach((line, i) => ctx.fillText(line, M + 28, py + 22 + i * 30));
+    }
+  } else {
+    ctx.fillStyle = th.metricVal;
+    ctx.font = font(500, 22);
+    noProblemLines.forEach((line, i) => ctx.fillText(line, M + 28, probY + 66 + i * 30));
+  }
+
+  ctx.strokeStyle = th.divider;
+  ctx.lineWidth = 1.5;
+  ctx.beginPath();
+  ctx.moveTo(M, footerY);
+  ctx.lineTo(W - M, footerY);
+  ctx.stroke();
+  ctx.fillStyle = th.footLeft;
+  ctx.font = font(600, 19);
+  ctx.fillText(t('shareFooterSlogan'), M, footerY + 42);
+  ctx.textAlign = 'right';
+  ctx.fillStyle = th.footRight;
+  ctx.font = font(500, 18);
+  ctx.fillText('github.com/DomingoUnizar/FuckPilot', W - M, footerY + 42);
+  ctx.textAlign = 'left';
   return c;
 }
 

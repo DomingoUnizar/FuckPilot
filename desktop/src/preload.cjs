@@ -23,6 +23,18 @@ contextBridge.exposeInMainWorld('fuckpilotDesktop', {
     ipcRenderer.on('fp:update-progress', handler);
     return () => ipcRenderer.removeListener('fp:update-progress', handler);
   },
+  onUpdateState: (cb) => {
+    if (typeof cb !== 'function') return () => {};
+    const handler = (_event, payload) => cb(payload);
+    ipcRenderer.on('fp:update-state', handler);
+    return () => ipcRenderer.removeListener('fp:update-state', handler);
+  },
+  onAdaptersChanged: (cb) => {
+    if (typeof cb !== 'function') return () => {};
+    const handler = (_event, payload) => cb(payload);
+    ipcRenderer.on('fp:adapters-changed', handler);
+    return () => ipcRenderer.removeListener('fp:adapters-changed', handler);
+  },
   rescanAgents: () => ipcRenderer.invoke('fp:rescan-agents'),
   hideToTray: () => ipcRenderer.invoke('fp:hide-to-tray'),
   openPath: (kind) => ipcRenderer.invoke('fp:open-path', String(kind || '')),

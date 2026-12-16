@@ -309,6 +309,20 @@ export function isConfirmed(r) {
 
 export const confirmationTime = (r) => r.deliveredAt || r.ts;
 
+// A vetoed or retracted verdict is withdrawn by the user/system and must not be counted
+// by stats, reports, moments, dossiers or the meta auditor.
+export function isVetoOrRetracted(r) {
+  return Boolean(r && (r.vetoedAt || r.retractedAt));
+}
+
+export function isCountedRoast(r) {
+  return isConfirmed(r) && !isVetoOrRetracted(r);
+}
+
+export function isCountedPass(r) {
+  return Boolean(r && r.source !== 'preview' && r.verdict === 'pass' && !isVetoOrRetracted(r));
+}
+
 // --- statistics -------------------------------------------------------------
 
 // Typing speeds used to turn "characters the user did not have to type" into minutes.
@@ -328,7 +342,7 @@ export function agentKey(r) {
 
 export function computeStats(records, now = Date.now()) {
   const today = localDate(now);
-  const real = records.filter((r) => r.source !== 'preview');
+  const real = records.filter((r) => r.source !== 'preview' && !isVetoOrRetracted(r));
   const generated = real.filter((r) => r.verdict === 'roast');
   const roasts = generated.filter(isConfirmed);
   const delivered = roasts.filter((r) => localDate(confirmationTime(r)) === today);
@@ -394,7 +408,7 @@ export function computeStats(records, now = Date.now()) {
 }
 
 export function computeDailyReport(records, { date = localDate(), now = Date.now() } = {}) {
-  const real = (records || []).filter((r) => r && r.source !== 'preview');
+  const real = (records || []).filter((r) => r && r.source !== 'preview' && !isVetoOrRetracted(r));
   const dateSet = new Set([localDate(now)]);
   for (const r of real) {
     if (r.ts) dateSet.add(localDate(r.ts));

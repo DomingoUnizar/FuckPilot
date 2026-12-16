@@ -4,6 +4,7 @@ import { copyTextToClipboard, downloadBlob } from './js/canvas.js';
 import {
   localDateStr,
   renderDesktopOnboarding,
+  renderDesktopUpdateNotice,
   renderDesktopApp,
   paintFire,
   renderMain,
@@ -15,6 +16,7 @@ import {
   renderReport,
   saveReportImage,
   copyReportImage,
+  copyReportText,
   renderPetCard,
   savePetPatch,
   ttsConfig,
@@ -26,21 +28,35 @@ import {
   renderStubborn,
   shareCardsList,
   activeShareCard,
+  ensureMomentsLoaded,
   renderShare,
+  toggleMomentPin,
+  handleMomentWallClick,
+  handleMomentWallKeydown,
   saveShareImage,
   copyShareImage,
   copyShareText,
+  shareNative,
+  shareToRage,
   exportShareMarkdown,
   renderBoard,
+  renderDossier,
   shareBoardImage,
   renderLog,
   renderAgents,
   renderAmmo,
   ecoApiSnippet,
   renderEcosystem,
+  renderHealth,
+  runHealthCheck,
+  toggleRepairItem,
+  applySelectedRepairs,
+  rollbackRepairJournal,
+  runQuickSetup,
 } from './js/cards.js';
 import { renderProviderSetup } from './js/providers.js';
 import { renderCommunity, bindCommunity } from './js/community.js';
+import { renderMeta, bindMeta, auditShareCard } from './js/meta.js';
 import { renderPauses, bindPauses, partialPauses } from './js/pauses.js';
 import { renderDiagnostics, bindDiagnostics } from './js/diagnostics.js';
 
@@ -51,7 +67,7 @@ const DESKTOP = !!window.fuckpilotDesktop;
 const desktop = window.fuckpilotDesktop || null;
 const $ = (s) => document.querySelector(s);
 
-const TABS = ['overview', 'voice', 'moments', 'companion', 'ecosystem', 'community', 'all'];
+const TABS = ['overview', 'voice', 'moments', 'companion', 'ecosystem', 'community', 'meta', 'all'];
 const THEMES = ['system', 'dark', 'light'];
 const THEME_META = {
   system: { icon: '◐', labelKey: 'themeSystem' },
@@ -110,6 +126,8 @@ const store = {
   updateChecking: false,
   updateDownloading: false,
   updateProgress: null,
+  updateNotice: '',
+  updateDismissedVersion: (() => { try { return localStorage.getItem('fp-update-dismissed') || ''; } catch { return ''; } })(),
   uninstallConfirm: null,
   uninstalling: false,
   uninstallResult: null,
@@ -121,11 +139,30 @@ const store = {
   voiceBusy: false,
   reportDate: null,
   reportCache: null,
+  reportPeriod: 'day',
+  metaTargetId: '',
+  metaReviewId: null,
+  metaAuditorProvider: undefined,
+  metaAuditorModel: undefined,
+  metaModels: [],
+  metaModelsFor: '',
+  metaModelsLoading: false,
+  metaBusy: false,
+  metaBusyStep: 0,
+  metaError: null,
+  metaLastShareCard: null,
   selectedShareCardId: null,
   selectedShareCardCache: null,
   shareFilter: 'all',
   shareFilteredCache: null,
   shareThemeOverride: null,
+  momentsAll: null,
+  momentCounts: null,
+  momentsLoadRetryAt: 0,
+  momentPinBusy: false,
+  shareWallSig: '',
+  sharePreviewSig: '',
+  sharePreviewCanvas: null,
   workshopTab: 'curated',
   workshopSearch: '',
   workshopTag: 'all',
@@ -139,11 +176,24 @@ const store = {
   ecoDoctorReport: null,
   ecoDoctorBusy: false,
   ecoBackupStatus: '',
+  repairPlan: null,
+  repairResult: null,
+  repairBusy: false,
+  repairRollbackBusy: false,
+  repairUnchecked: [],
+  repairCheckedRisky: [],
   providerDraft: null,
   providerProbe: null,
   providerModels: [],
   providerBusy: null,
   providerError: '',
+  providerAdvancedOpen: false,
+  quickSetupBusy: false,
+  quickResult: null,
+  recommendResult: null,
+  recommendBusy: false,
+  recommendUsing: '',
+  recommendNotice: '',
 };
 
 const i18n = createI18n(() => store.lang, () => store.state);
@@ -247,6 +297,12 @@ function setActiveTab(tab, { syncHash = true, scrollTop = false } = {}) {
 function navigateTo(tab, selector, { focus = false, focusSelector = null } = {}) {
   setActiveTab(tab);
   const target = selector ? $(selector) : null;
+  // Manual provider fields live in a folded advanced block: open it before scrolling/focusing into it.
+  const advanced = target ? target.closest('details.provider-advanced') : null;
+  if (advanced) {
+    advanced.open = true;
+    store.providerAdvancedOpen = true;
+  }
   if (target) target.scrollIntoView({ behavior: 'smooth', block: 'center' });
   const focusEl = focusSelector ? $(focusSelector) : (focus ? target : null);
   if (focusEl && typeof focusEl.focus === 'function') focusEl.focus();
@@ -289,6 +345,8 @@ const ctx = {
   desktop,
   $,
   slogans,
+  activeShareCard: () => activeShareCard(store),
+  refreshReport: () => fetchReport(store.reportPeriod, store.reportDate || null),
 };
 
 function renderTopbar() {
@@ -366,6 +424,7 @@ function render(opts = {}) {
   document.documentElement.lang = i18n.intlTag();
   document.body.classList.toggle('censor', store.censor);
   for (const el of document.querySelectorAll('[data-i18n]')) el.textContent = t(el.dataset.i18n);
+  for (const el of document.querySelectorAll('[data-i18n-aria-label]')) el.setAttribute('aria-label', t(el.dataset.i18nAriaLabel));
   const langBtn = $('#lang');
   if (langBtn) {
     langBtn.textContent = t('lang');
@@ -407,6 +466,7 @@ function render(opts = {}) {
   }
 
   renderDesktopOnboarding(ctx);
+  renderDesktopUpdateNotice(ctx);
   renderMain(ctx, opts.flash);
   renderAnger(ctx);
   renderVoice(ctx);
@@ -416,12 +476,15 @@ function render(opts = {}) {
   renderTts(ctx);
   renderStubborn(ctx);
   renderShare(ctx);
+  renderMeta(ctx);
   renderBoard(ctx);
+  renderDossier(ctx);
   renderLog(ctx);
   renderAgents(ctx);
   if (!$('#provider-setup')?.contains(document.activeElement)) renderProviderSetup(ctx);
   if (!$('#adv')?.contains(document.activeElement)) renderAmmo(ctx);
   renderEcosystem(ctx);
+  renderHealth(ctx);
   renderDesktopApp(ctx);
   renderCommunity(ctx);
   renderPauses(ctx);
@@ -566,6 +629,8 @@ async function submitKey(e) {
       $('#key').value = '';
       toast(t('keyOk'), 'ok');
       await load();
+      // Out of the box: apply the recommended preset and wire detected agents right after the key works.
+      await runQuickSetup(ctx);
     } else {
       err.textContent = { format: t('errFormat'), invalid_key: t('errInvalid'), no_balance: t('errBalance'), rate_limited: t('errRate') }[r.reason] || t('errNetwork');
     }
@@ -668,10 +733,36 @@ function connectEvents() {
   }
 }
 
+async function fetchReport(period, date) {
+  if (!LIVE || !store.state) {
+    store.reportCache = null;
+    renderReport(ctx);
+    return;
+  }
+  const params = new URLSearchParams();
+  params.set('period', period);
+  if (date) params.set('date', date);
+  try {
+    const r = await api(`/api/report?${params.toString()}`);
+    store.reportCache = r;
+    if (r?.date) store.reportDate = r.date;
+  } catch {
+    store.reportCache = null;
+  }
+  renderReport(ctx);
+}
+
 function bindControls() {
   bindCommunity(ctx);
+  bindMeta(ctx);
   for (const btn of document.querySelectorAll('#workspace-tabs [data-tab-btn]')) {
-    btn.addEventListener('click', () => setActiveTab(btn.dataset.tabBtn, { scrollTop: true }));
+    btn.addEventListener('click', () => {
+      setActiveTab(btn.dataset.tabBtn, { scrollTop: true });
+      if (btn.dataset.tabBtn === 'moments' || btn.dataset.tabBtn === 'all') {
+        ensureMomentsLoaded(ctx);
+        renderShare(ctx);
+      }
+    });
   }
   for (const sel of [$('#ui-lang-select'), $('#cfg-ui-lang')]) {
     if (!sel) continue;
@@ -767,18 +858,31 @@ function bindControls() {
     const date = e.target.value;
     store.reportDate = date;
     const todayStr = store.state?.dailyReport?.date || localDateStr(store.state?.now);
-    if (!LIVE || date === todayStr) {
+    if (!LIVE || (store.reportPeriod === 'day' && date === todayStr)) {
       store.reportCache = null;
       renderReport(ctx);
       return;
     }
-    try {
-      store.reportCache = await api(`/api/report?date=${encodeURIComponent(date)}`);
-      renderReport(ctx);
-    } catch {}
+    await fetchReport(store.reportPeriod, date);
   });
+  for (const btn of document.querySelectorAll('[data-report-period]')) {
+    btn.addEventListener('click', async () => {
+      const period = btn.dataset.reportPeriod;
+      if (!['day', 'week', 'month', 'year'].includes(period) || store.reportPeriod === period) return;
+      store.reportPeriod = period;
+      store.reportDate = null;
+      store.reportCache = null;
+      if (period === 'day' || !LIVE) {
+        renderReport(ctx);
+        return;
+      }
+      renderReport(ctx);
+      await fetchReport(period, null);
+    });
+  }
   $('#report-save').addEventListener('click', () => store.state && saveReportImage(ctx));
   $('#report-copy').addEventListener('click', () => store.state && copyReportImage(ctx));
+  $('#report-copy-text').addEventListener('click', () => store.state && copyReportText(ctx));
 
   $('#pet-enabled').addEventListener('click', () => store.state && savePetPatch(ctx, { desktopPet: !(store.state.config?.desktopPet === true) }));
   $('#pet-click-through').addEventListener('click', () => store.state && savePetPatch(ctx, { desktopPetClickThrough: !(store.state.config?.desktopPetClickThrough !== false) }));
@@ -880,40 +984,26 @@ function bindControls() {
   $('#share-save').addEventListener('click', () => store.state && saveShareImage(ctx));
   $('#share-copy-img').addEventListener('click', () => store.state && copyShareImage(ctx));
   $('#share-copy-text').addEventListener('click', () => store.state && copyShareText(ctx));
-  $('#share-pin').addEventListener('click', async () => {
+  $('#share-native').addEventListener('click', () => store.state && shareNative(ctx));
+  $('#share-to-rage').addEventListener('click', () => store.state && shareToRage(ctx));
+  $('#share-pin').addEventListener('click', () => {
     if (!LIVE || !store.state) return;
     const { card } = activeShareCard(store);
     if (!card || card.isDemo || !card.id) return;
-    const nextPinned = !card.pinned;
-    const btn = $('#share-pin');
-    btn.disabled = true;
-    try {
-      await api('/api/share-cards/pin', { recordId: card.id, pinned: nextPinned });
-      card.pinned = nextPinned;
-      if (store.selectedShareCardCache && store.selectedShareCardCache.id === card.id) store.selectedShareCardCache.pinned = nextPinned;
-      if (store.shareFilter !== 'all') {
-        const r = await api(`/api/share-cards?filter=${encodeURIComponent(store.shareFilter)}&limit=50`);
-        store.shareFilteredCache = Array.isArray(r?.cards) ? r.cards : [];
-      }
-      toast(i18n.t(nextPinned ? 'sharePinOk' : 'shareUnpinOk'), nextPinned ? 'ok' : 'info');
-      await load();
-    } finally {
-      btn.disabled = false;
-    }
+    toggleMomentPin(ctx, card.id);
+  });
+  $('#moment-wall').addEventListener('click', (e) => {
+    if (store.state) handleMomentWallClick(ctx, e);
+  });
+  $('#moment-wall').addEventListener('keydown', (e) => {
+    if (store.state) handleMomentWallKeydown(ctx, e);
   });
   $('#share-export-md').addEventListener('click', () => store.state && exportShareMarkdown(ctx));
+  $('#share-audit').addEventListener('click', () => store.state && auditShareCard(ctx));
   for (const btn of document.querySelectorAll('[data-share-filter]')) {
-    btn.addEventListener('click', async () => {
+    btn.addEventListener('click', () => {
       store.shareFilter = btn.dataset.shareFilter;
       store.shareFilteredCache = null;
-      if (LIVE && store.shareFilter !== 'all') {
-        try {
-          const r = await api(`/api/share-cards?filter=${encodeURIComponent(store.shareFilter)}&limit=50`);
-          store.shareFilteredCache = Array.isArray(r?.cards) ? r.cards : [];
-        } catch {
-          store.shareFilteredCache = [];
-        }
-      }
       renderShare(ctx);
     });
   }
@@ -922,6 +1012,8 @@ function bindControls() {
       const theme = btn.dataset.shareTheme;
       store.shareThemeOverride = theme;
       renderShare(ctx);
+      renderMeta(ctx);
+      renderReport(ctx);
       if (LIVE && store.state) save({ shareTheme: theme });
     });
   }
@@ -1063,18 +1155,19 @@ function bindControls() {
     const ok = await copyTextToClipboard(ecoApiSnippet(LIVE));
     toast(i18n.t(ok ? 'ecoApiCopied' : 'ecoApiCopyFail'), ok ? 'ok' : 'err');
   });
-  $('#eco-doctor-btn').addEventListener('click', async () => {
-    if (!LIVE) return;
-    store.ecoDoctorBusy = true;
-    renderEcosystem(ctx);
-    try {
-      store.ecoDoctorReport = await api('/api/doctor');
-    } catch (err) {
-      toast(err.message, 'err');
-    } finally {
-      store.ecoDoctorBusy = false;
-      renderEcosystem(ctx);
-    }
+  $('#eco-doctor-btn').addEventListener('click', () => runHealthCheck(ctx));
+  $('#quick-setup-btn').addEventListener('click', () => runQuickSetup(ctx));
+  $('#repair-box').addEventListener('change', (event) => {
+    const cb = event.target.closest('input[data-repair-id]');
+    if (!cb) return;
+    toggleRepairItem(ctx, cb.dataset.repairId, cb.checked, cb.dataset.repairRisky === '1');
+  });
+  $('#repair-box').addEventListener('click', (event) => {
+    const btn = event.target.closest('button');
+    if (!btn) return;
+    if (btn.id === 'repair-apply') applySelectedRepairs(ctx);
+    else if (btn.id === 'repair-recheck') runHealthCheck(ctx);
+    else if (btn.id === 'repair-rollback') rollbackRepairJournal(ctx, btn.dataset.journalId || '');
   });
 
   $('#share').addEventListener('click', () => store.state && shareBoardImage(ctx));
@@ -1102,6 +1195,21 @@ function bindControls() {
     desktop.onUpdateProgress((p) => {
       store.updateProgress = p;
       if (store.updateDownloading) renderDesktopApp(ctx);
+    });
+  }
+  if (DESKTOP && desktop.onUpdateState) {
+    desktop.onUpdateState((state) => {
+      if (!state) return;
+      store.updateStatus = state;
+      if (state.status !== 'available') store.updateNotice = '';
+      if (store.state) render();
+    });
+  }
+  if (DESKTOP && desktop.onAdaptersChanged) {
+    desktop.onAdaptersChanged((payload) => {
+      const names = Array.isArray(payload?.wired) ? payload.wired : [];
+      if (names.length) toast(i18n.t('dtRescanWired', { names: names.join(' · ') }), 'ok');
+      load();
     });
   }
 }

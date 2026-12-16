@@ -35,7 +35,7 @@ Los instaladores incluyen Node.js y se publican en [GitHub Releases](https://git
 | Linux (AppImage) | `FuckPilot-<version>-x86_64.AppImage` | x64 |
 | Linux (Debian / Ubuntu) | `FuckPilot-<version>-amd64.deb` | amd64 |
 
-Haz doble clic para instalar. Abre **Ecosistema y ajustes** para elegir DeepSeek Flash (recomendado), otro proveedor en la nube o un modelo local de Ollama / LM Studio; descubre modelos, prueba la conexión, guarda credenciales y configura respaldo y presupuestos sin salir de la interfaz. Los agentes compatibles detectados se conectan automáticamente y también tienen un botón **Conectar**. Solo las autorizaciones exigidas por cada plataforma, como confiar en los hooks de Codex o cargar la extensión, requieren tu acción explícita. FuckPilot queda en la bandeja, arranca al iniciar sesión, verifica actualizaciones con SHA-256, conserva la configuración y los permisos, e incluye desinstalador.
+Haz doble clic para instalar. Abre **Ecosistema y ajustes** para elegir DeepSeek Flash (recomendado), otro proveedor en la nube o un modelo local de Ollama / LM Studio; descubre modelos, prueba la conexión, guarda credenciales y configura respaldo y presupuestos sin salir de la interfaz. Los agentes compatibles detectados se conectan automáticamente y también tienen un botón **Conectar**. Solo las autorizaciones exigidas por cada plataforma, como confiar en los hooks de Codex o cargar la extensión, requieren tu acción explícita. En el primer inicio, al guardar la clave se aplica sola una configuración recomendada (nivel de fuego equilibrado, ira progresiva, juicio inteligente y agentes detectados conectados) con un botón para deshacerla. **Comprobación de salud y reparación en un clic** revisa conexiones, configuración, API y servicio en segundo plano, repara lo seguro con un clic, vuelve a comprobarlo y permite deshacer cada cambio; **Recomendación inteligente de modelo** ordena los modelos según evaluación real de supervisión, precios oficiales y velocidad medida, y marca lo que no puede verificar en lugar de inventarlo. FuckPilot queda en la bandeja, arranca al iniciar sesión, verifica actualizaciones con SHA-256, conserva la configuración y los permisos, e incluye desinstalador.
 
 **Primer arranque en compilaciones sin firma:** estas compilaciones aún no tienen firma digital. En Windows, si aparece `"Windows protegió tu PC"`, haz clic en `"Más información"` y luego en `"Ejecutar de todas formas"`. En macOS Gatekeeper, haz clic derecho en `FuckPilot.app` y selecciona `"Abrir"`, o ve a `"Ajustes del Sistema"` -> `"Privacidad y seguridad"` y haz clic en `"Abrir igualmente"` (también puedes ejecutar `xattr -cr /Applications/FuckPilot.app`).
 
@@ -195,6 +195,8 @@ Los adaptadores externos pueden enviar códigos de salida, errores estructurados
 ```text
 fuckpilot status | doctor     estado de cada agente y comprobación de clave
 fuckpilot open                abre el panel web
+fuckpilot quickstart          aplica la configuración recomendada y conecta agentes detectados
+fuckpilot repair [--yes|--undo|--json]  diagnostica y repara lo seguro en un clic, con deshacer
 fuckpilot key [sk-…]          configura la clave de API de DeepSeek
 fuckpilot fire <1-5>          nivel de fuego
 fuckpilot anger [on|off|reset|status]  ira progresiva y reinicio

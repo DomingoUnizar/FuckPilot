@@ -13,5 +13,14 @@
   "latestRoast": { "message": "最新代骂" },
   "openDashboard": { "message": "打开 FuckPilot" },
   "joinCommunity": { "message": "参与社区：翻译、测试、分享人格" },
-  "shortcutHint": { "message": "Alt+Shift+F：立刻代骂当前标签页里的 AI。只骂 AI，不骂人。" }
+  "shortcutHint": { "message": "Alt+Shift+F：立刻代骂当前标签页里的 AI。只骂 AI，不骂人。" },
+  "vetoBtn": { "message": "否决最近一条裁决" },
+  "vetoTag": { "message": "已否决" },
+  "vetoOutcomeCancelled": { "message": "已否决，并已从待发队列取消：这条吐槽还没送到智能体，不会再发出去。" },
+  "vetoOutcomeDelivered": { "message": "已记下否决。这条吐槽已经送达对话，无法撤回；FuckPilot 不会回滚或改动你的代码和文件。" },
+  "vetoOutcomeUnknown": { "message": "已记下否决。这条吐槽已提交或可能已送达，无法撤回；FuckPilot 不会回滚或改动你的代码和文件。" },
+  "vetoOutcomeNotDelivered": { "message": "已记下否决。这条吐槽之前没有送达，没有需要撤回的消息。" },
+  "vetoOutcomeNoDelivery": { "message": "已记下否决。这条裁决没有发送任何消息。" },
+  "vetoAlready": { "message": "这条裁决之前已经否决过，记录已保留。" },
+  "vetoFailed": { "message": "没能记录否决，请在面板里重试。" }
 }

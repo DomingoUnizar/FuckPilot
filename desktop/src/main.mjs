@@ -29,6 +29,7 @@ const isUninstallCleanup = args.includes('--uninstall-cleanup');
 const isPurge = args.includes('--purge');
 const isBackground = args.includes('--background');
 const isSmokeTest = args.includes('--smoke-test');
+const isUpdatedLaunch = args.includes('--updated');
 
 const coreDir = resolveCoreDir(app);
 
@@ -348,6 +349,7 @@ async function main() {
       nodeOnPath: null,
       nodePath: cfg.installedRuntime || bundledNode,
     };
+    const wired = [];
     for (const a of Object.values(HOOK_ADAPTERS)) {
       try {
         if (a.detect().present && !a.isInstalled()) {
@@ -355,11 +357,35 @@ async function main() {
             ? { ...opts, preserveValid: (h) => isValidNodeCommand(h?.command, script) }
             : opts;
           a.install(perAdapter);
+          wired.push(a.name || a.id);
         }
       } catch {}
     }
     trayCtrl?.refresh();
-    return adapterStatus();
+    return { adapters: adapterStatus(), wired };
+  };
+
+  // Agents installed after FuckPilot (e.g. the user adds Cursor next week) get wired without
+  // hunting for a "re-scan" button. Throttled so focus/blur loops never hammer agent config files.
+  let lastAutoRescanAt = 0;
+  const autoRescanAdapters = async () => {
+    if (isSmokeTest) return;
+    const now = Date.now();
+    if (now - lastAutoRescanAt < 15000) return;
+    lastAutoRescanAt = now;
+    try {
+      const { wired } = await rescanAdapters();
+      if (!wired.length) return;
+      let visible = false;
+      try {
+        visible = Boolean(mainWindow && !mainWindow.isDestroyed() && mainWindow.isVisible?.() && mainWindow.isFocused?.());
+        if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send('fp:adapters-changed', { wired });
+      } catch {}
+      if (!visible) {
+        const t = desktopT(activeLocale);
+        notifyUser(t('notify.agentsWiredTitle'), t('notify.agentsWiredBody', { agents: wired.join(' · ') }));
+      }
+    } catch {}
   };
 
   const runUpdateCheck = async ({ notify = false } = {}) => {
@@ -371,6 +397,9 @@ async function main() {
       isAppImage: Boolean(process.env.APPIMAGE),
       locale: activeLocale,
     });
+    try {
+      if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send('fp:update-state', updateState);
+    } catch {}
     if (updateState?.status === 'available' && updateState.latestVersion) {
       if (notify || notifiedUpdateVersion !== updateState.latestVersion) {
         notifiedUpdateVersion = updateState.latestVersion;
@@ -604,10 +633,10 @@ async function main() {
     }
   });
 
-  ipcMain.handle('fp:rescan-agents', async () => ({
-    ok: true,
-    adapters: await rescanAdapters(),
-  }));
+  ipcMain.handle('fp:rescan-agents', async () => {
+    const { adapters, wired } = await rescanAdapters();
+    return { ok: true, adapters, wired };
+  });
 
   ipcMain.handle('fp:hide-to-tray', () => {
     mainWindow?.hide();
@@ -767,6 +796,18 @@ async function main() {
   }
 
   petCtrl?.sync();
+
+  if (isUpdatedLaunch) {
+    setTimeout(() => {
+      const t = desktopT(activeLocale);
+      notifyUser(t('notify.updatedTitle'), t('notify.updatedBody', { v: DESKTOP_VERSION }));
+    }, 1500).unref?.();
+  }
+
+  mainWindow.on('show', () => { autoRescanAdapters(); });
+  mainWindow.on('focus', () => { autoRescanAdapters(); });
+  const autoRescanTimer = setInterval(() => { autoRescanAdapters(); }, 60_000);
+  autoRescanTimer.unref?.();
 
   if (loadConfig().autoCheckUpdates !== false) {
     setTimeout(() => {

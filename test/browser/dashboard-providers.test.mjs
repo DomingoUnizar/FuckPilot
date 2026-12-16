@@ -44,6 +44,10 @@ page.on('pageerror', (error) => pageErrors.push(error.message));
 try {
   await page.goto(`http://127.0.0.1:${daemon.port}`, { waitUntil: 'networkidle' });
   await page.locator('[data-tab-btn="ecosystem"]').click();
+  // Manual provider fields are folded under advanced settings, and the recommendation panel is visible without unfolding.
+  assert.equal(await page.locator('#model-recommend').isVisible(), true);
+  assert.equal(await page.locator('#provider-id').isVisible(), false, 'manual provider fields start folded');
+  await page.locator('.provider-advanced > summary').click();
   await page.locator('#provider-id').waitFor();
   await page.locator('#provider-id').selectOption('openai');
   await page.locator('#provider-base-url').fill(baseUrl);
@@ -67,7 +71,7 @@ try {
   assert.equal(await page.locator('#provider-api-key').inputValue(), '');
   assert.equal((await page.content()).includes(apiKey), false);
 
-  await page.locator('details.adv summary').click();
+  await page.locator('#adv-details > summary').click();
   await page.locator('#adv input[name="dailyTokenLimit"]').fill('3456789');
   await page.locator('#adv-save').click();
   await page.waitForFunction(() => document.querySelector('#adv input[name="dailyTokenLimit"]')?.value === '3456789');
@@ -93,6 +97,8 @@ try {
 
   await page.reload({ waitUntil: 'networkidle' });
   await page.locator('[data-tab-btn="ecosystem"]').click();
+  assert.equal(await page.locator('#provider-id').isVisible(), false, 'advanced block folds again after reload');
+  await page.locator('.provider-advanced > summary').click();
   assert.equal(await page.locator('#provider-id').inputValue(), 'lmstudio');
   assert.equal(await page.locator('#provider-api-key').inputValue(), '');
   assert.equal((await page.content()).includes(apiKey), false);

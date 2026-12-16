@@ -74,6 +74,7 @@ export const DEFAULT_CONFIG = {
   desktopPetPosition: null,
   desktopWindowBounds: null,
   shareTheme: 'dark',
+  metaAuditor: { provider: '', model: '' },
   tts: {
     enabled: false,
     engine: 'system',
@@ -293,6 +294,10 @@ export function sanitizeConfig(c) {
   out.desktopPetPosition = sanitizePosition(c.desktopPetPosition);
   out.desktopWindowBounds = sanitizeWindowBounds(c.desktopWindowBounds);
   out.shareTheme = SHARE_THEMES[c.shareTheme] ? c.shareTheme : d.shareTheme;
+  out.metaAuditor = {
+    provider: isProviderId(c.metaAuditor?.provider) ? c.metaAuditor.provider : '',
+    model: typeof c.metaAuditor?.model === 'string' ? c.metaAuditor.model.trim().slice(0, 200) : '',
+  };
   out.webhooks = sanitizeWebhooks(c.webhooks);
   out.tts = sanitizeTts(c.tts, d.tts);
   if (!FIRE_LEVELS[out.fireLevel]) out.fireLevel = d.fireLevel;

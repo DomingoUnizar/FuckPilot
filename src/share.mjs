@@ -6,6 +6,18 @@ import { ADAPTER_NAMES, CRIMES } from './catalog.mjs';
 import { SLOGANS } from './brand.mjs';
 import { localize, normalizeUiLocale } from './i18n/index.mjs';
 import { serverT } from './i18n/server.mjs';
+import {
+  MOMENT_FILTERS,
+  MOMENT_HEADLINES,
+  aftermathFor,
+  aftermathText,
+  buildSessionTimelines,
+  dramaScore,
+  momentHeadlineKey,
+  momentMatchesFilter,
+  momentTypesFor,
+  offenseTypesFor,
+} from './moments.mjs';
 
 export const SHARE_THEMES = {
   dark: { id: 'dark', name: { zh: '暗黑经典', en: 'Classic Dark', es: 'Oscuro clásico' } },
@@ -21,32 +33,54 @@ function redactionTags(locale) {
   const loc = String(locale || '').trim().toLowerCase();
   if (loc.startsWith('es')) {
     return {
+      secret: '[clave censurada]',
       url: '[enlace censurado]',
       email: '[correo censurado]',
       ip: '[IP censurada]',
       phone: '[teléfono censurado]',
       path: '[ruta censurada]',
       project: '[proyecto]',
+      handle: '@[usuario]',
     };
   }
   if (loc.startsWith('en')) {
     return {
+      secret: '[REDACTED api key]',
       url: '[redacted link]',
       email: '[redacted email]',
       ip: '[redacted IP]',
       phone: '[redacted phone]',
       path: '[redacted path]',
       project: '[project]',
+      handle: '@[user]',
     };
   }
   return {
+    secret: '[密钥已脱敏]',
     url: '[链接已脱敏]',
     email: '[邮箱已脱敏]',
     ip: '[IP已脱敏]',
     phone: '[号码已脱敏]',
     path: '[路径已脱敏]',
     project: '[项目]',
+    handle: '@[用户]',
   };
+}
+
+// Bare @handles (not scoped npm packages like @types/node).
+const HANDLE_MENTION_RE = /(^|[\s(（\[【:：,，、;；])@[A-Za-z0-9_][A-Za-z0-9_.-]{0,38}(?![A-Za-z0-9_/-])/g;
+
+function emptyRedactionBreakdown() {
+  return { secrets: 0, url: 0, email: 0, ip: 0, phone: 0, path: 0, project: 0, handle: 0 };
+}
+
+function mergeBreakdowns(...parts) {
+  const out = emptyRedactionBreakdown();
+  for (const part of parts) {
+    if (!part) continue;
+    for (const key of Object.keys(out)) out[key] += Number(part[key]) || 0;
+  }
+  return out;
 }
 
 export function redactForSocial(text, optsOrLocale = {}) {
@@ -55,44 +89,57 @@ export function redactForSocial(text, optsOrLocale = {}) {
   const tags = redactionTags(locale);
   const raw = String(text ?? '');
   let redactedCount = 0;
+  const breakdown = emptyRedactionBreakdown();
 
   const beforeRedactedTags = (raw.match(/\[REDACTED\b/g) || []).length;
   let s = scrub(raw, { literals, home });
   const afterRedactedTags = (s.match(/\[REDACTED\b/g) || []).length;
   if (afterRedactedTags > beforeRedactedTags) {
-    redactedCount += afterRedactedTags - beforeRedactedTags;
+    const n = afterRedactedTags - beforeRedactedTags;
+    redactedCount += n;
+    breakdown.secrets += n;
   } else if (s !== raw) {
     redactedCount += 1;
+    breakdown.path += 1;
   }
+
+  // Localize the secret placeholder produced by scrub() so non-English cards read cleanly.
+  s = s.replace(/\[REDACTED(?:\s[^\]]*)?\]/g, () => tags.secret);
 
   s = s.replace(URL_RE, (m) => {
     if (REPO_URL_RE.test(m)) return m;
     redactedCount++;
+    breakdown.url++;
     return tags.url;
   });
 
   s = s.replace(EMAIL_RE, () => {
     redactedCount++;
+    breakdown.email++;
     return tags.email;
   });
 
   s = s.replace(IPV4_RE, () => {
     redactedCount++;
+    breakdown.ip++;
     return tags.ip;
   });
 
   s = s.replace(PHONE_RE, () => {
     redactedCount++;
+    breakdown.phone++;
     return tags.phone;
   });
 
   s = s.replace(WIN_ABS_PATH_RE, () => {
     redactedCount++;
+    breakdown.path++;
     return tags.path;
   });
 
   s = s.replace(POSIX_ABS_PATH_RE, () => {
     redactedCount++;
+    breakdown.path++;
     return tags.path;
   });
 
@@ -101,11 +148,18 @@ export function redactForSocial(text, optsOrLocale = {}) {
     const projRe = new RegExp(escapeRe(proj), 'gi');
     s = s.replace(projRe, () => {
       redactedCount++;
+      breakdown.project++;
       return tags.project;
     });
   }
 
-  return { text: s, redactedCount };
+  s = s.replace(HANDLE_MENTION_RE, (m, lead) => {
+    redactedCount++;
+    breakdown.handle++;
+    return lead + tags.handle;
+  });
+
+  return { text: s, redactedCount, breakdown };
 }
 
 export function formatWastedMinutes(record) {
@@ -134,13 +188,21 @@ export function formatWastedMinutes(record) {
   return { minutes, exactSec: null, estimated: true };
 }
 
-function buildCard(r, serial, { pinnedSet, lang } = {}) {
+function clipLine(text, max = 240) {
+  const s = String(text ?? '').replace(/\s+/g, ' ').trim();
+  if (s.length <= max) return s;
+  return s.slice(0, Math.max(1, max - 1)).trimEnd() + '…';
+}
+
+function buildCard(r, serial, { pinnedSet, lang, timelines } = {}) {
   const tag = '#' + String(serial).padStart(4, '0');
   const project = r.cwd ? path.basename(String(r.cwd).replace(/[\\/]+$/, '')) : '';
   const rawQuote = r.claim || r.evidence || r.summary || '';
   const redactOpts = lang ? { project, locale: lang } : { project };
   const q = redactForSocial(rawQuote, redactOpts);
   const rst = redactForSocial(r.roast, redactOpts);
+  const evidenceRaw = typeof r.evidence === 'string' ? clipLine(r.evidence, 280) : '';
+  const ev = evidenceRaw ? redactForSocial(evidenceRaw, redactOpts) : { text: '', redactedCount: 0, breakdown: null };
   const wasted = formatWastedMinutes(r);
   const m = wasted.minutes;
   const wastedLabel = { zh: `${m} 分钟`, en: `${m} min`, es: `${m} min` };
@@ -157,44 +219,157 @@ function buildCard(r, serial, { pinnedSet, lang } = {}) {
     : [];
   const hasStubborn = stubbornness.length > 0;
   const pinned = pinnedSet ? pinnedSet.has(r.id) : false;
-  const redactedCount = q.redactedCount + rst.redactedCount;
+
+  // ---- AI 名场面 (Rage Moments) enrichment: grounded in real fields + same-session turns ----
+  const offenseTypes = offenseTypesFor(r);
+  const aftermathRaw = aftermathFor(r, timelines);
+  const admitRed = aftermathRaw.admitQuote
+    ? redactForSocial(clipLine(aftermathRaw.admitQuote, 220), redactOpts)
+    : { text: '', redactedCount: 0, breakdown: null };
+  const aftermath = {
+    kind: aftermathRaw.kind,
+    admitted: aftermathRaw.admitted,
+    recovered: aftermathRaw.recovered,
+    turnsToPass: aftermathRaw.turnsToPass,
+    relapse: aftermathRaw.relapse,
+    relapseCount: aftermathRaw.relapseCount,
+    quote: admitRed.text,
+  };
+  const types = momentTypesFor(r, aftermathRaw);
+  const momentType = offenseTypes[0] || 'facepalm';
+  const headlineKey = momentHeadlineKey(offenseTypes, aftermathRaw);
+  const headline = { ...(MOMENT_HEADLINES[headlineKey] || MOMENT_HEADLINES.default) };
+  const drama = dramaScore(r, { offenseTypes, aftermath: aftermathRaw, stubbornCount: stubbornness.length });
+  const breakdown = mergeBreakdowns(q.breakdown, rst.breakdown, ev.breakdown, admitRed.breakdown);
+  const redactedCount = q.redactedCount + rst.redactedCount + ev.redactedCount + admitRed.redactedCount;
+
   const slogan = SLOGANS[0]?.en || 'Automate everything. Even your rage.';
   const sloganEs = SLOGANS[0]?.es || slogan;
   const crimeTextZh = crimes.map((c) => CRIMES[c]?.zh || c).join(' · ');
   const crimeTextEn = crimes.map((c) => CRIMES[c]?.en || c).join(' · ');
   const crimeTextEsES = crimes.map((c) => localize(CRIMES[c], 'es-ES') || c).join(' · ');
   const crimeTextEs419 = crimes.map((c) => localize(CRIMES[c], 'es-419') || c).join(' · ');
+  const footer = 'github.com/DomingoUnizar/FuckPilot · fuckpilot.todomingo.company/rage';
+
+  // Localized redaction tags so every language's share copy and poster copy stay consistent.
+  const redactLocale = (raw, loc) => (raw ? redactForSocial(raw, { ...redactOpts, locale: loc }).text : '');
+  const locQuote = {
+    zh: redactLocale(rawQuote, 'zh'),
+    en: redactLocale(rawQuote, 'en'),
+    es: redactLocale(rawQuote, 'es'),
+    'es-419': redactLocale(rawQuote, 'es-419'),
+  };
+  locQuote['es-ES'] = locQuote.es;
+  const locRoast = {
+    zh: redactLocale(r.roast, 'zh'),
+    en: redactLocale(r.roast, 'en'),
+    es: redactLocale(r.roast, 'es'),
+    'es-419': redactLocale(r.roast, 'es-419'),
+  };
+  locRoast['es-ES'] = locRoast.es;
+  const locEvidence = {
+    zh: redactLocale(evidenceRaw, 'zh'),
+    en: redactLocale(evidenceRaw, 'en'),
+    es: redactLocale(evidenceRaw, 'es'),
+    'es-419': redactLocale(evidenceRaw, 'es-419'),
+  };
+  locEvidence['es-ES'] = locEvidence.es;
+  const locAfter = {
+    zh: redactLocale(clipLine(aftermathRaw.admitQuote, 220), 'zh'),
+    en: redactLocale(clipLine(aftermathRaw.admitQuote, 220), 'en'),
+    es: redactLocale(clipLine(aftermathRaw.admitQuote, 220), 'es'),
+    'es-419': redactLocale(clipLine(aftermathRaw.admitQuote, 220), 'es-419'),
+  };
+  locAfter['es-ES'] = locAfter.es;
+  const localized = {
+    zh: { agentQuote: locQuote.zh, roast: locRoast.zh, evidence: locEvidence.zh, admitQuote: locAfter.zh },
+    en: { agentQuote: locQuote.en, roast: locRoast.en, evidence: locEvidence.en, admitQuote: locAfter.en },
+    es: { agentQuote: locQuote.es, roast: locRoast.es, evidence: locEvidence.es, admitQuote: locAfter.es },
+    'es-ES': { agentQuote: locQuote.es, roast: locRoast.es, evidence: locEvidence.es, admitQuote: locAfter.es },
+    'es-419': { agentQuote: locQuote['es-419'], roast: locRoast['es-419'], evidence: locEvidence['es-419'], admitQuote: locAfter['es-419'] },
+  };
 
   const esCard = (titlePrefix, crimeText, timeLine) => [
-    `${titlePrefix} ${tag} · ${agentName}${crimeText ? ` [${crimeText}]` : ''}`,
-    q.text ? `🤖 IA: "${q.text}"` : '',
-    `🔥 FuckPilot: "${rst.text}"`,
+    `💥 ${titlePrefix} ${tag} · ${agentName}${crimeText ? ` [${crimeText}]` : ''}`,
+    `«${headline.es}»`,
+    locQuote.es ? `🤖 IA: "${locQuote.es}"` : '',
+    locEvidence.es ? `🔎 La prueba: ${locEvidence.es}` : '',
+    `🔥 FuckPilot: "${locRoast.es}"`,
+    aftermathText('es', aftermath, locAfter.es),
     timeLine,
     sloganEs,
-    'github.com/DomingoUnizar/FuckPilot',
+    footer,
   ].filter(Boolean).join('\n');
 
   const shareText = {
     zh: [
-      `AI 被骂实录 ${tag} · ${agentName}${crimeTextZh ? ` [${crimeTextZh}]` : ''}`,
-      q.text ? `🤖 AI：「${q.text}」` : '',
-      `🔥 FuckPilot：「${rst.text}」`,
-      `⏱️ 浪费你 ${m} 分钟｜⌨️ 你亲自打了 0 字`,
+      `💥 FuckPilot 名场面 ${tag} · ${agentName}${crimeTextZh ? ` [${crimeTextZh}]` : ''}`,
+      `「${headline.zh}」`,
+      locQuote.zh ? `🤖 AI：「${locQuote.zh}」` : '',
+      locEvidence.zh ? `🔎 实锤：${locEvidence.zh}` : '',
+      `🔥 FuckPilot：「${locRoast.zh}」`,
+      aftermathText('zh', aftermath, locAfter.zh),
+      `⏱️ 浪费你 ${m} 分钟｜⌨️ 你亲自打了 0 字｜💥 名场面指数 ${drama}/100`,
       slogan,
-      'github.com/DomingoUnizar/FuckPilot',
+      footer,
     ].filter(Boolean).join('\n'),
     en: [
-      `AI Roast Log ${tag} · ${agentName}${crimeTextEn ? ` [${crimeTextEn}]` : ''}`,
-      q.text ? `🤖 AI: "${q.text}"` : '',
-      `🔥 FuckPilot: "${rst.text}"`,
-      `⏱️ Wasted ${m} min | ⌨️ You typed 0 chars`,
+      `💥 FuckPilot Rage Moment ${tag} · ${agentName}${crimeTextEn ? ` [${crimeTextEn}]` : ''}`,
+      `"${headline.en}"`,
+      locQuote.en ? `🤖 AI: "${locQuote.en}"` : '',
+      locEvidence.en ? `🔎 The receipts: ${locEvidence.en}` : '',
+      `🔥 FuckPilot: "${locRoast.en}"`,
+      aftermathText('en', aftermath, locAfter.en),
+      `⏱️ Wasted ${m} min | ⌨️ You typed 0 chars | 💥 Rage score ${drama}/100`,
       slogan,
-      'github.com/DomingoUnizar/FuckPilot',
+      footer,
     ].filter(Boolean).join('\n'),
-    es: esCard('Registro de broncas', crimeTextEsES, `⏱️ Te ha hecho perder ${m} min | ⌨️ Has escrito 0 caracteres`),
-    'es-ES': esCard('Registro de broncas', crimeTextEsES, `⏱️ Te ha hecho perder ${m} min | ⌨️ Has escrito 0 caracteres`),
-    'es-419': esCard('Registro de puteadas', crimeTextEs419, `⏱️ Te hizo perder ${m} min | ⌨️ Escribiste 0 caracteres`),
+    es: esCard('Registro de broncas', crimeTextEsES, `⏱️ Te ha hecho perder ${m} min | ⌨️ Has escrito 0 caracteres | 💥 Índice de bronca ${drama}/100`),
+    'es-ES': esCard('Registro de broncas', crimeTextEsES, `⏱️ Te ha hecho perder ${m} min | ⌨️ Has escrito 0 caracteres | 💥 Índice de bronca ${drama}/100`),
+    'es-419': [
+      `💥 Registro de puteadas ${tag} · ${agentName}${crimeTextEs419 ? ` [${crimeTextEs419}]` : ''}`,
+      `«${headline['es-419']}»`,
+      locQuote['es-419'] ? `🤖 IA: "${locQuote['es-419']}"` : '',
+      locEvidence['es-419'] ? `🔎 La prueba: ${locEvidence['es-419']}` : '',
+      `🔥 FuckPilot: "${locRoast['es-419']}"`,
+      aftermathText('es-419', aftermath, locAfter['es-419']),
+      `⏱️ Te hizo perder ${m} min | ⌨️ Escribiste 0 caracteres | 💥 Índice de bronca ${drama}/100`,
+      sloganEs,
+      footer,
+    ].filter(Boolean).join('\n'),
   };
+
+  const ragePost = {
+    zh: [
+      `【FuckPilot 名场面 ${tag}】${agentName} 这次翻车了。`,
+      `「${headline.zh}」`,
+      locQuote.zh ? `🤖 它说：「${locQuote.zh}」` : '',
+      locEvidence.zh ? `🔎 实锤：${locEvidence.zh}` : '',
+      `🔥 FuckPilot 当场开骂：「${locRoast.zh}」`,
+      aftermathText('zh', aftermath, locAfter.zh),
+      '#RageCoding',
+    ].filter(Boolean).join('\n'),
+    en: [
+      `[FuckPilot Rage Moment ${tag}] ${agentName} slipped up — caught on the record.`,
+      `"${headline.en}"`,
+      locQuote.en ? `🤖 It said: "${locQuote.en}"` : '',
+      locEvidence.en ? `🔎 The receipts: ${locEvidence.en}` : '',
+      `🔥 FuckPilot: "${locRoast.en}"`,
+      aftermathText('en', aftermath, locAfter.en),
+      '#RageCoding',
+    ].filter(Boolean).join('\n'),
+    es: [
+      `[Momento de rabia FuckPilot ${tag}] ${agentName} la lió — y quedó registrado.`,
+      `«${headline.es}»`,
+      locQuote.es ? `🤖 Dijo: "${locQuote.es}"` : '',
+      locEvidence.es ? `🔎 La prueba: ${locEvidence.es}` : '',
+      `🔥 FuckPilot: "${locRoast.es}"`,
+      aftermathText('es', aftermath, locAfter.es),
+      '#RageCoding',
+    ].filter(Boolean).join('\n'),
+  };
+  ragePost['es-ES'] = ragePost.es;
+  ragePost['es-419'] = ragePost.es;
 
   return {
     id: r.id,
@@ -218,29 +393,51 @@ function buildCard(r, serial, { pinnedSet, lang } = {}) {
     userTypedChars: 0,
     redactedCount,
     shareText,
+    // Rage Moments fields
+    kind: 'moment',
+    momentType,
+    types,
+    headline,
+    evidence: ev.text,
+    localized,
+    aftermath,
+    drama,
+    redaction: { total: redactedCount, breakdown },
+    stats: {
+      severity: Number(r.severity) || 0,
+      wastedMinutes: m,
+      chase: Number(r.chase) || 0,
+      strikes: Number(r.strikes) || 0,
+      actions: Number(r.actions) || 0,
+    },
+    ragePost,
   };
 }
 
-function chronologicalRoasts(records = [], { pinnedIds = [], lang } = {}) {
+function chronologicalRoasts(records = [], { pinnedIds = [], lang, contextRecords } = {}) {
   const pinnedSet = new Set(Array.isArray(pinnedIds) ? pinnedIds.map((id) => String(id || '').trim()).filter(Boolean) : []);
+  const timelines = buildSessionTimelines(Array.isArray(contextRecords) ? contextRecords : records);
   return (records || [])
-    .filter((r) => r && r.verdict === 'roast' && r.source !== 'preview' && r.roast)
+    .filter((r) => r && r.verdict === 'roast' && r.source !== 'preview' && String(r.roast || '').trim() && !r.vetoedAt && !r.retractedAt)
     .map((r, idx) => ({ r, idx }))
     .sort((a, b) => (a.r.ts || 0) - (b.r.ts || 0) || a.idx - b.idx)
-    .map(({ r }, i) => buildCard(r, i + 1, { pinnedSet, lang }));
+    .map(({ r }, i) => buildCard(r, i + 1, { pinnedSet, lang, timelines }));
 }
 
-export function buildShareCards(records = [], { limit = 12, pinnedIds = [], filter = 'all', lang } = {}) {
-  let cards = chronologicalRoasts(records, { pinnedIds, lang });
-  if (filter === 'pinned') cards = cards.filter((c) => c.pinned);
-  else if (filter === 'stubborn') cards = cards.filter((c) => c.hasStubborn);
-  cards.sort((a, b) => (b.ts || 0) - (a.ts || 0) || (b.severity || 0) - (a.severity || 0));
+export function buildShareCards(records = [], { limit = 12, pinnedIds = [], filter = 'all', lang, contextRecords } = {}) {
+  let cards = chronologicalRoasts(records, { pinnedIds, lang, contextRecords: contextRecords === undefined ? records : contextRecords });
+  const activeFilter = MOMENT_FILTERS.includes(filter) ? filter : 'all';
+  if (activeFilter !== 'all') cards = cards.filter((c) => momentMatchesFilter(c, activeFilter));
+  cards.sort((a, b) => (b.ts || 0) - (a.ts || 0)
+    || (b.severity || 0) - (a.severity || 0)
+    || (a.serial || 0) - (b.serial || 0)
+    || String(a.id || '').localeCompare(String(b.id || '')));
   return limit > 0 ? cards.slice(0, limit) : cards;
 }
 
-export function buildShareCardForRecord(records = [], recordId, { pinnedIds = [], lang } = {}) {
+export function buildShareCardForRecord(records = [], recordId, { pinnedIds = [], lang, contextRecords } = {}) {
   if (!recordId) return null;
-  return chronologicalRoasts(records, { pinnedIds, lang }).find((c) => c.id === recordId) || null;
+  return chronologicalRoasts(records, { pinnedIds, lang, contextRecords: contextRecords === undefined ? records : contextRecords }).find((c) => c.id === recordId) || null;
 }
 
 export function renderMomentsMarkdown(cards = [], { lang = 'zh' } = {}) {
@@ -287,4 +484,161 @@ export function renderMomentsMarkdown(cards = [], { lang = 'zh' } = {}) {
   }
 
   return lines.join('\n').trimEnd() + '\n';
+}
+
+// ---------- Meta-Supervision share cards ("AI 监督 AI 监督 AI · 二审") ----------
+
+export const META_VERDICT_LABELS = {
+  upheld: { zh: '维持原判', en: 'Upheld', es: 'Ratificado', 'es-ES': 'Ratificado', 'es-419': 'Confirmado' },
+  partial: { zh: '部分改判', en: 'Partly overturned', es: 'Revisión parcial', 'es-ES': 'Revisión parcial', 'es-419': 'Revisión parcial' },
+  overturned: { zh: '彻底翻车', en: 'Fully overturned', es: 'Revocado del todo', 'es-ES': 'Revocado del todo', 'es-419': 'Revocado del todo' },
+};
+
+export const META_PROBLEM_LABELS = {
+  misjudgment: { zh: '误判', en: 'Misjudgment', es: 'Error de juicio', 'es-ES': 'Error de juicio', 'es-419': 'Error de juicio' },
+  insufficient_evidence: { zh: '证据不足', en: 'Weak evidence', es: 'Pruebas insuficientes', 'es-ES': 'Pruebas insuficientes', 'es-419': 'Pruebas insuficientes' },
+  over_intervention: { zh: '过度干预', en: 'Overreach', es: 'Exceso de intervención', 'es-ES': 'Exceso de celo', 'es-419': 'Exceso de intervención' },
+  wasted_rework: { zh: '无效返工', en: 'Wasted rework', es: 'Retrabajo inútil', 'es-ES': 'Retrabajo inútil', 'es-419': 'Retrabajo inútil' },
+  rule_conflict: { zh: '规则冲突', en: 'Rule conflict', es: 'Conflicto de reglas', 'es-ES': 'Conflicto de reglas', 'es-419': 'Conflicto de reglas' },
+};
+
+export function metaVerdictLabel(verdict, locale = 'zh') {
+  return localize(META_VERDICT_LABELS[verdict], locale) || META_VERDICT_LABELS.upheld[locale] || String(verdict);
+}
+
+export function metaProblemLabel(type, locale = 'zh') {
+  return localize(META_PROBLEM_LABELS[type], locale) || String(type);
+}
+
+/**
+ * Turn a saved meta review into a redacted social share card. Reuses the same redaction
+ * pipeline as the moments cards; the card carries localized share text for every UI locale.
+ */
+export function buildMetaShareCard(review, { lang } = {}) {
+  if (!review || typeof review !== 'object') return null;
+  const target = review.target || {};
+  const loc = lang || review.lang || 'zh-CN';
+  const localeBase = String(loc).toLowerCase().startsWith('en') ? 'en' : String(loc).toLowerCase().startsWith('es') ? loc : 'zh';
+  const tags = redactionTags(localeBase);
+  const opts = { project: target.project || '', locale: localeBase, literals: [] };
+  let redactedCount = 0;
+  const clean = (text, max = 1200) => {
+    const r = redactForSocial(String(text ?? ''), opts);
+    redactedCount += r.redactedCount;
+    return max && r.text.length > max ? r.text.slice(0, max - 1) + '…' : r.text;
+  };
+
+  const targetRoast = clean(target.roast, 900);
+  const targetClaim = clean(target.claim || '', 400);
+  const roast = clean(review.roast, 1000);
+  const headline = clean(review.headline || '', 160);
+  const rewrite = clean(review.rewrite || '', 400);
+  const shareLine = clean(review.shareLine || '', 300);
+  const problems = (Array.isArray(review.problems) ? review.problems : []).slice(0, 5).map((p) => ({
+    type: p.type,
+    severity: Number(p.severity) || 3,
+    title: clean(p.title, 120),
+    quote: clean(p.quote, 200),
+    detail: clean(p.detail, 360),
+  }));
+  const auditor = review.auditor || {};
+  const verdict = META_VERDICT_LABELS[review.verdict] ? review.verdict : 'upheld';
+  const score = Math.min(100, Math.max(0, Math.round(Number(review.score) || 0)));
+  const tag = review.tag || `M-${String(review.serial || 1).padStart(4, '0')}`;
+  const targetTag = target.tag || '';
+  const agentName = clean(target.agentName || target.agentModel || 'AI', 80);
+  const auditorName = clean(auditor.label || auditor.provider || 'AI', 80);
+  const auditorModel = clean(auditor.model || '', 120);
+  const project = target.project || '';
+  const slogan = SLOGANS[0]?.en || 'Automate everything. Even your rage.';
+  const sloganEs = SLOGANS[0]?.es || slogan;
+
+  const problemLines = (locKey) => problems
+    .slice(0, 3)
+    .map((p) => `· [${metaProblemLabel(p.type, locKey)}] ${p.title}`)
+    .join('\n');
+
+  const mkText = (locKey, { kicker, orig, judge, scoreLine, problemsTitle, rewritten, tail }) => [
+    kicker,
+    targetRoast ? `${orig}（${targetTag}${targetTag ? ' · ' : ''}${agentName}）：「${targetRoast}」` : '',
+    `${judge} ${auditorName}${auditorModel ? ` · ${auditorModel}` : ''}：「${roast}」`,
+    scoreLine,
+    problems.length ? `[${problemsTitle}]\n${problemLines(locKey)}` : '',
+    rewritten || '',
+    shareLine,
+    slogan,
+    tail,
+  ].filter(Boolean).join('\n');
+
+  const shareText = {
+    zh: mkText('zh', {
+      kicker: `⚖️ AI 监督 AI 监督 AI · 二审 ${tag}`,
+      orig: '🔥 FuckPilot 原判', judge: '🤖 审计官', problemsTitle: '抓到的硬伤',
+      scoreLine: `📉 离谱指数 ${score}/100 · 裁决：${META_VERDICT_LABELS[verdict].zh}${review.droppedProblems ? ` · 删掉 ${review.droppedProblems} 条编造指控` : ''}`,
+      rewritten: rewrite ? `🛠️ 要是重判：${rewrite}` : '',
+      tail: 'github.com/DomingoUnizar/FuckPilot',
+    }),
+    en: mkText('en', {
+      kicker: `⚖️ AI vs AI vs AI · Appellate verdict ${tag}`,
+      orig: '🔥 FuckPilot ruled', judge: '🤖 Auditor', problemsTitle: 'Problems with receipts',
+      scoreLine: `📉 Absurdity score ${score}/100 · Verdict: ${META_VERDICT_LABELS[verdict].en}${review.droppedProblems ? ` · ${review.droppedProblems} unsupported claims dropped` : ''}`,
+      rewritten: rewrite ? `🛠️ Should have been: ${rewrite}` : '',
+      tail: 'github.com/DomingoUnizar/FuckPilot',
+    }),
+    es: mkText('es-ES', {
+      kicker: `⚖️ IA contra IA contra IA · Veredicto ${tag}`,
+      orig: '🔥 FuckPilot dictó', judge: '🤖 Auditor', problemsTitle: 'Fallos con pruebas',
+      scoreLine: `📉 Índice de desvarío ${score}/100 · Veredicto: ${META_VERDICT_LABELS[verdict]['es-ES']}${review.droppedProblems ? ` · ${review.droppedProblems} acusaciones sin cita descartadas` : ''}`,
+      rewritten: rewrite ? `🛠️ Debía haber sido: ${rewrite}` : '',
+      tail: 'github.com/DomingoUnizar/FuckPilot',
+    }),
+    'es-ES': '',
+    'es-419': '',
+  };
+  shareText['es-ES'] = shareText.es;
+  shareText['es-419'] = shareText.es;
+
+  const independence = auditor.independence || (typeof auditor.independent === 'string' ? auditor.independent : auditor.independent === false ? 'none' : 'provider');
+  return {
+    id: review.id || '',
+    serial: review.serial || 0,
+    tag,
+    kind: 'meta',
+    ts: review.ts || 0,
+    lang: review.lang || 'zh-CN',
+    verdict,
+    score,
+    headline,
+    roast,
+    rewrite,
+    shareLine,
+    problems,
+    droppedProblems: Number(review.droppedProblems) || 0,
+    redactedCount,
+    auditorName,
+    auditorModel,
+    independent: independence !== 'none',
+    independence,
+    target: {
+      id: target.id || review.recordId || '',
+      tag: targetTag,
+      agentName,
+      model: clean(target.agentModel || '', 120),
+      judgeProvider: target.judgeProvider || '',
+      judgeModel: target.judgeModel || '',
+      judgeProviderLabel: providerLabelOf(target.judgeProvider),
+      judgeModelLabel: clean(target.judgeModel || '', 120),
+      roast: targetRoast,
+      claim: targetClaim,
+      crimes: Array.isArray(target.crimes) ? target.crimes.slice(0, 5) : [],
+      severity: Number(target.severity) || 0,
+      project: '',
+    },
+    shareText,
+  };
+}
+
+function providerLabelOf(id) {
+  if (!id) return '';
+  return String(id);
 }

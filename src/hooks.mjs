@@ -23,6 +23,7 @@ import { FP_MARK, summarizeInput, toolResult } from './transcripts.mjs';
 import { blockedResult, checkBlockers, observeTool, resetBlockers } from './blockers.mjs';
 import { strictHoldMessage } from './review.mjs';
 import { parseControlCommand, setMute, sessionMuted, muteMessage, claimFirstNotice, firstNoticeLine } from './mute.mjs';
+import { parseVetoCommand, vetoVerdict, findLatestRecord, vetoMessage } from './override.mjs';
 
 const WATCHDOG_MS = 110000;
 const FAILURE_RE = /(\bFAIL(ED)?\b|\d+ failed|Error:|Traceback \(most recent call last\)|SyntaxError|TypeError|ReferenceError|Cannot find module|ModuleNotFoundError|command not found|is not recognized as|[Ee]xit code:? [1-9]|npm ERR!|error TS\d+|panicked at|BUILD FAILED)/;
@@ -73,6 +74,18 @@ function controlReply(adapter, evt, sessionKey, control, log) {
   log(`user ${control.action} (${control.scope}) from chat`);
   const message = muteMessage({ ...control, adapterId: adapter.id, sessionKey, lang: control.lang });
   // Claude Code and Codex drop a blocked prompt before the model sees it and show the reason to the user
+  if (adapter.id === 'claude-code' || adapter.id === 'codex') return JSON.stringify({ decision: 'block', reason: message });
+  if (adapter.id === 'cursor') return JSON.stringify({ continue: false, user_message: message });
+  if (adapter.id === 'gemini-cli') return JSON.stringify({ systemMessage: message });
+  return neutral(adapter.id, evt.hookEvent);
+}
+
+/** The user typed "fuckpilot veto" / "/fp 否决": veto the latest (or named) verdict in this session. */
+function vetoReply(adapter, evt, sessionKey, cmd, log) {
+  const target = cmd.recordId ? { id: cmd.recordId } : findLatestRecord({ sessionKey });
+  const result = target ? vetoVerdict({ recordId: target.id, source: 'chat' }) : { ok: false, code: 'record_not_found' };
+  log(`user veto from chat: ${result.ok ? result.outcome : result.code}`);
+  const message = vetoMessage(result);
   if (adapter.id === 'claude-code' || adapter.id === 'codex') return JSON.stringify({ decision: 'block', reason: message });
   if (adapter.id === 'cursor') return JSON.stringify({ continue: false, user_message: message });
   if (adapter.id === 'gemini-cli') return JSON.stringify({ systemMessage: message });
@@ -200,6 +213,8 @@ async function dispatch(adapter, evt, log) {
   if (evt.hookEvent === 'Stop' || evt.hookEvent === 'UserPromptSubmit') keepDaemonAlive(log);
   // only the user's own prompt is read as a command, never the agent's output
   if (evt.hookEvent === 'UserPromptSubmit' && !evt.continuation) {
+    const veto = parseVetoCommand(evt.lastUserInput);
+    if (veto) return vetoReply(adapter, evt, sessionKey, veto, log);
     const control = parseControlCommand(evt.lastUserInput);
     if (control) return controlReply(adapter, evt, sessionKey, control, log);
   }

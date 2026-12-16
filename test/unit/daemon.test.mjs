@@ -178,6 +178,44 @@ test('adapter API returns user guidance outside the agent message and exposes th
   assert.equal(ds.requests.length, before);
 });
 
+test('dossier API exposes the local long-term record and filters by subject', async () => {
+  const { appendRecord } = await import('../../src/store.mjs');
+  appendRecord({
+    id: 'dossier-api-1',
+    ts: Date.now(),
+    verdict: 'roast',
+    source: 'auto',
+    delivered: true,
+    deliveredVia: 'hook',
+    deliveryStatus: 'confirmed',
+    agentName: 'Claude Code',
+    adapter: 'claude-code',
+    model: 'claude-opus-5-5',
+    sessionId: 'dossier-session',
+    severity: 4,
+    crimes: ['fake_done'],
+    signals: ['pushes_work_to_user'],
+    stubbornness: [],
+    request: 'private request text',
+  });
+  assert.equal((await fetch(base + '/api/dossier')).status, 403);
+  const all = await (await fetch(base + '/api/dossier', { headers: H })).json();
+  const subject = all.subjects.find((s) => s.key === 'Claude Code · claude-opus-5-5');
+  assert.ok(subject);
+  assert.equal(subject.offenses, 1);
+  assert.equal(subject.status, 'first');
+  assert.equal(all.categories.length, 5);
+  assert.equal(subject.categories.find((c) => c.id === 'manual_handoff').count, 1);
+  assert.ok(!JSON.stringify(all).includes('private request text'));
+  const scoped = await (await fetch(base + '/api/dossier?subject=opus-5-5', { headers: H })).json();
+  assert.equal(scoped.subjects.length, 1);
+  assert.equal(scoped.subjects[0].key, 'Claude Code · claude-opus-5-5');
+  assert.equal((await fetch(base + '/api/dossier?subject=missing-model', { headers: H })).status, 404);
+  const state = await (await fetch(base + '/api/state', { headers: H })).json();
+  assert.ok(state.dossier.subjects.some((s) => s.key === 'Claude Code · claude-opus-5-5'));
+  assert.equal(state.catalog.dossierCategories.length, 5);
+});
+
 test.after(async () => {
   await srv.close();
   await ds.close();

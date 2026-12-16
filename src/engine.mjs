@@ -47,9 +47,9 @@ const hhmm = (ts) => {
  */
 function recordFor({ agentName, model, adapter, sessionId, request, chase = 0 }, now = Date.now()) {
   const records = readRecords({
-    // an order FuckPilot took back is not a prior offence
+    // an order FuckPilot took back, or the user vetoed, is not a prior offence
     // only roasts that really reached the agent, and were not taken back, count as prior offences
-    filter: (r) => r.verdict === 'roast' && r.source !== 'preview' && isConfirmed(r) && !r.retractedAt && (r.adapter === adapter || r.agentName === agentName),
+    filter: (r) => r.verdict === 'roast' && r.source !== 'preview' && isConfirmed(r) && !r.retractedAt && !r.vetoedAt && (r.adapter === adapter || r.agentName === agentName),
   });
   const mine = (r) => sessionId && r.sessionId === sessionId;
   const thisTurn = oneLine(request, 300);
@@ -577,7 +577,7 @@ function retractOrders(session, sessionId, ids = [], texts = [], reason = 'retra
   const wanted = texts.filter(Boolean);
   // the exact delivered message, not a prefix: a short "跑！" must not match some other order
   const byText = wanted.length && sessionId
-    ? readRecords({ filter: (r) => r.sessionId === sessionId && r.verdict === 'roast' && !r.retractedAt && r.message
+    ? readRecords({ filter: (r) => r.sessionId === sessionId && r.verdict === 'roast' && !r.retractedAt && !r.vetoedAt && r.message
         && wanted.some((t) => sameMessage(t, r.message)) }).map((r) => r.id)
     : [];
   const all = [...new Set([...ids, ...byText])];

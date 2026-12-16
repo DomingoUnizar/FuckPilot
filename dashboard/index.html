@@ -25,7 +25,8 @@
         <span class="nav-label" aria-hidden="true" data-i18n="navSystem">系统</span>
         <button type="button" role="tab" data-tab-btn="ecosystem" aria-selected="false" title="生态与设置"><svg class="nav-ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 2.8v2.4M12 18.8v2.4M2.8 12h2.4M18.8 12h2.4M5.5 5.5l1.7 1.7M16.8 16.8l1.7 1.7M5.5 18.5l1.7-1.7M16.8 7.2l1.7-1.7"/></svg><span class="nav-text" data-i18n="tabEcosystem">生态与设置</span><kbd class="nav-key" aria-hidden="true" data-key="5"></kbd></button>
         <button type="button" role="tab" data-tab-btn="community" aria-selected="false" title="社区"><svg class="nav-ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8.5" r="3.2"/><path d="M3.5 19.5a5.5 5.5 0 0 1 11 0"/><circle cx="16.8" cy="9.5" r="2.5"/><path d="M15.5 14.4a4.6 4.6 0 0 1 5 5.1"/></svg><span class="nav-text" data-i18n="tabCommunity">社区</span><kbd class="nav-key" aria-hidden="true" data-key="6"></kbd></button>
-        <button type="button" role="tab" data-tab-btn="all" aria-selected="false" title="全部"><svg class="nav-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.5 21 8l-9 4.5L3 8l9-4.5Z"/><path d="m3 12 9 4.5 9-4.5M3 16l9 4.5 9-4.5"/></svg><span class="nav-text" data-i18n="tabAll">全部</span><kbd class="nav-key" aria-hidden="true" data-key="7"></kbd></button>
+        <button type="button" role="tab" data-tab-btn="meta" aria-selected="false" title="AI 监督 AI"><svg class="nav-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.5 4 7v5.5c0 4.2 3.2 7 8 8 4.8-1 8-3.8 8-8V7l-8-3.5Z"/><path d="M9 11.5h.01M15 11.5h.01M9.5 15c1.6 1.3 3.4 1.3 5 0"/></svg><span class="nav-text" data-i18n="tabMeta">AI 监督 AI</span><kbd class="nav-key" aria-hidden="true" data-key="7"></kbd></button>
+        <button type="button" role="tab" data-tab-btn="all" aria-selected="false" title="全部"><svg class="nav-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.5 21 8l-9 4.5L3 8l9-4.5Z"/><path d="m3 12 9 4.5 9-4.5M3 16l9 4.5 9-4.5"/></svg><span class="nav-text" data-i18n="tabAll">全部</span><kbd class="nav-key" aria-hidden="true" data-key="8"></kbd></button>
       </nav>
       <div class="side-foot">
         <div class="side-prefs">
@@ -70,6 +71,7 @@
       <main id="main" class="stack">
         <div id="blocker-notices" class="banner" role="status" hidden></div>
         <section id="desktop-onboarding" class="card desktop-card onboarding-card" data-tab="overview" aria-labelledby="onboarding-title" hidden></section>
+        <section id="update-notice" class="card update-notice" data-tab="overview" aria-labelledby="update-notice-title" hidden></section>
 
         <section id="stats-card" class="kpis" data-tab="overview" aria-label="Stats">
           <div class="stat"><span class="label" data-i18n="statToday">今日代骂</span><span id="s-today" class="value hot">0</span></div>
@@ -112,6 +114,7 @@
             <div id="detected" class="detected"></div>
             <p class="fine"><a href="https://platform.deepseek.com/api_keys" target="_blank" rel="noopener noreferrer" data-i18n="getKey">去拿 Key</a> · <span data-i18n="keyFine"></span></p>
           </form>
+          <div id="quick-result" class="quick-result" hidden></div>
         </section>
 
     <section id="anger-card" class="card" data-tab="overview" aria-labelledby="anger-title">
@@ -164,6 +167,16 @@
       </div>
       <p id="totals" class="sub"></p>
       <ol id="board" class="board"></ol>
+    </section>
+
+    <section id="dossier-card" class="card" data-tab="overview" aria-labelledby="dossier-title">
+      <div class="card-head">
+        <h2 id="dossier-title" data-i18n="dossierTitle">AI 犯罪档案</h2>
+        <span id="dossier-count" class="pill"></span>
+      </div>
+      <p class="sub" data-i18n="dossierSub">每个模型在本机的长期行为档案。只统计本机实锤代骂，不会发送给模型。</p>
+      <div id="dossier-list" class="dossier-list"></div>
+      <p class="fine dossier-disclaimer" data-i18n="dossierDisclaimer">历史行为仅用于辅助监督，不直接作为当前任务的定罪依据。</p>
     </section>
 
     <section id="diag-card" class="card diag-card" data-tab="overview" aria-labelledby="diag-title">
@@ -286,42 +299,75 @@
       <div class="card-head report-head">
         <h2 id="report-title" data-i18n="reportTitle">每日受气报告</h2>
         <div class="report-controls">
+          <div id="report-periods" class="report-periods" role="group" data-i18n-aria-label="reportPeriodAria" aria-label="报告周期">
+            <button type="button" class="report-period-btn" data-report-period="day" aria-pressed="true" data-i18n="reportPeriodDay">日报</button>
+            <button type="button" class="report-period-btn" data-report-period="week" aria-pressed="false" data-i18n="reportPeriodWeek">周报</button>
+            <button type="button" class="report-period-btn" data-report-period="month" aria-pressed="false" data-i18n="reportPeriodMonth">月报</button>
+            <button type="button" class="report-period-btn" data-report-period="year" aria-pressed="false" data-i18n="reportPeriodYear">年度 Wrapped</button>
+          </div>
           <select id="report-date" aria-label="报告日期"></select>
           <button id="report-save" class="btn small" type="button" data-i18n="reportSave">保存分享图片</button>
           <button id="report-copy" class="btn small ghost" type="button" data-i18n="reportCopy">复制图片</button>
+          <button id="report-copy-text" class="btn small ghost" type="button" data-i18n="reportCopyText">复制文案</button>
         </div>
       </div>
-      <div id="report-surface" class="report-surface"></div>
+      <div id="report-surface" class="report-surface wrapped-report"></div>
     </section>
 
     <section id="share-card" class="card is-tab-hidden" data-tab="moments" aria-labelledby="share-title">
       <div class="card-head share-head">
-        <h2 id="share-title" data-i18n="shareTitle">自动生成社交分享内容</h2>
+        <div class="moments-heading">
+          <h2 id="share-title" data-i18n="shareTitle">AI 名场面</h2>
+          <span id="share-count" class="pill"></span>
+        </div>
         <div class="share-nav">
           <button id="share-prev" class="btn small ghost" type="button" aria-label="上一条">‹</button>
           <span id="share-index" class="share-index">1 / 1</span>
           <button id="share-next" class="btn small ghost" type="button" aria-label="下一条">›</button>
         </div>
       </div>
-      <p class="sub" data-i18n="shareSub">自动脱敏路径、邮箱、IP 与密钥，把 AI 犯蠢名场面一键生成传播卡片。</p>
+      <p class="sub" data-i18n="shareSub">从本机真实记录里自动挑出最值得围观的名场面，默认脱敏，一键生成漫画海报和分享文案。</p>
       <div class="share-toolbar">
         <div id="share-filters" class="pills small" role="group" aria-label="名场面筛选">
           <button type="button" data-share-filter="all" aria-pressed="true" data-i18n="shareFilterAll">全部</button>
           <button type="button" data-share-filter="pinned" aria-pressed="false" data-i18n="shareFilterPinned">已收藏</button>
           <button type="button" data-share-filter="stubborn" aria-pressed="false" data-i18n="shareFilterStubborn">嘴硬名场面</button>
+          <button type="button" data-share-filter="fake_done" aria-pressed="false" data-i18n="shareTypeFakeDone">假装完成</button>
+          <button type="button" data-share-filter="facepalm" aria-pressed="false" data-i18n="shareTypeFacepalm">犯蠢现场</button>
+          <button type="button" data-share-filter="admit" aria-pressed="false" data-i18n="shareTypeAdmit">光速认错</button>
+          <button type="button" data-share-filter="rework" aria-pressed="false" data-i18n="shareTypeRework">成功返工</button>
         </div>
-        <div id="share-themes" class="pills small" role="radiogroup" aria-label="卡片主题">
-          <button type="button" role="radio" data-share-theme="dark" aria-checked="true" data-i18n="shareThemeDark">暗黑</button>
-          <button type="button" role="radio" data-share-theme="terminal" aria-checked="false" data-i18n="shareThemeTerminal">终端</button>
-          <button type="button" role="radio" data-share-theme="poster" aria-checked="false" data-i18n="shareThemePoster">海报</button>
+        <div class="moments-toolbar-side">
+          <div id="share-themes" class="pills small" role="radiogroup" aria-label="卡片主题">
+            <button type="button" role="radio" data-share-theme="dark" aria-checked="true" data-i18n="shareThemeDark">暗黑</button>
+            <button type="button" role="radio" data-share-theme="terminal" aria-checked="false" data-i18n="shareThemeTerminal">终端</button>
+            <button type="button" role="radio" data-share-theme="poster" aria-checked="false" data-i18n="shareThemePoster">海报</button>
+          </div>
+          <a id="share-rage-link" class="link-btn moments-rage-link" href="https://fuckpilot.todomingo.company/rage/" target="_blank" rel="noopener noreferrer" data-i18n="shareBrowseRage">逛 RageCoding 破防墙 ↗</a>
         </div>
       </div>
-      <div id="share-preview" class="share-surface theme-dark"></div>
+      <div class="moment-wall-wrap">
+        <div class="moment-wall-head">
+          <span class="moment-wall-title" data-i18n="shareWallTitle">名场面墙</span>
+          <span class="moment-wall-hint" data-i18n="shareWallHint">点一张卡片立即预览 · 点 ★ 收藏</span>
+        </div>
+        <div id="moment-wall" class="moment-wall" role="listbox" aria-label="名场面墙"></div>
+      </div>
+      <div class="moments-stage">
+        <div id="share-preview" class="share-surface theme-dark"></div>
+        <aside class="moment-side">
+          <div id="moment-privacy" class="moment-panel moment-privacy"></div>
+          <div id="moment-casefile" class="moment-panel moment-casefile"></div>
+        </aside>
+      </div>
       <div class="share-actions">
         <button id="share-save" class="btn small" type="button" data-i18n="shareSave">保存分享卡片</button>
         <button id="share-copy-img" class="btn small ghost" type="button" data-i18n="shareCopyImg">复制图片</button>
         <button id="share-copy-text" class="btn small ghost" type="button" data-i18n="shareCopyText">复制文案</button>
+        <button id="share-native" class="btn small ghost" type="button" data-i18n="shareNativeBtn">一键分享</button>
+        <button id="share-to-rage" class="btn small ghost" type="button" data-i18n="shareToRage">发到破防墙</button>
         <button id="share-pin" class="btn small ghost" type="button" aria-pressed="false" data-i18n="sharePin">收藏</button>
+        <button id="share-audit" class="btn small ghost" type="button" data-i18n="metaShareAuditBtn">送去 AI 二审</button>
         <button id="share-export-md" class="btn small ghost" type="button" data-i18n="shareExportMd">导出合集 (.md)</button>
       </div>
     </section>
@@ -378,54 +424,6 @@
           </select>
         </label>
       </div>
-      <div class="tts-sliders">
-        <div class="tts-slider-block">
-          <div class="row tts-compact-row">
-            <span class="tts-label" data-i18n="ttsRateLabel">语速</span>
-            <span id="tts-rate-val" class="tts-val">1.00x</span>
-          </div>
-          <input id="tts-rate" class="slider" type="range" min="0.5" max="2.0" step="0.05" value="1.0" aria-label="语速">
-        </div>
-        <div class="tts-slider-block">
-          <div class="row tts-compact-row">
-            <span class="tts-label" data-i18n="ttsVolumeLabel">音量</span>
-            <span id="tts-volume-val" class="tts-val">85%</span>
-          </div>
-          <input id="tts-volume" class="slider" type="range" min="0" max="100" step="1" value="85" aria-label="音量">
-        </div>
-      </div>
-      <div class="tts-grid">
-        <label class="tts-field">
-          <span class="tts-label" data-i18n="ttsMinSeverityLabel">最低开口严重度</span>
-          <select id="tts-min-severity" aria-label="最低开口严重度">
-            <option value="1">1</option>
-            <option value="2">2</option>
-            <option value="3">3</option>
-            <option value="4">4</option>
-            <option value="5">5</option>
-          </select>
-        </label>
-        <div class="row tts-inline-switch">
-          <span class="tts-label" data-i18n="ttsSfwBleepLabel">脏话语音消音 (哔)</span>
-          <button id="tts-sfw-bleep" class="check" type="button" role="switch" aria-checked="false" aria-label="脏话语音消音"></button>
-        </div>
-      </div>
-      <div class="tts-quiet">
-        <div class="row tts-compact-row">
-          <span class="row-title pet-switch-title" data-i18n="ttsQuietLabel">勿扰时段静音</span>
-          <button id="tts-quiet-enabled" class="check" type="button" role="switch" aria-checked="false" aria-label="勿扰时段静音"></button>
-        </div>
-        <div id="tts-quiet-times" class="tts-quiet-times">
-          <label class="tts-time-field">
-            <span class="tts-label" data-i18n="ttsQuietStart">开始</span>
-            <input id="tts-quiet-start" type="time" value="23:00" aria-label="勿扰开始时间">
-          </label>
-          <label class="tts-time-field">
-            <span class="tts-label" data-i18n="ttsQuietEnd">结束</span>
-            <input id="tts-quiet-end" type="time" value="08:00" aria-label="勿扰结束时间">
-          </label>
-        </div>
-      </div>
       <div id="tts-custom-fields" class="tts-custom" hidden>
         <label class="tts-field">
           <span class="tts-label" data-i18n="ttsEndpointLabel">TTS API 地址</span>
@@ -447,10 +445,77 @@
         </div>
       </div>
       <p id="tts-variant-hint" class="fine tts-variant-hint" hidden></p>
+      <details class="adv tts-adv">
+        <summary data-i18n="advTtsSummary">高级语音设置</summary>
+        <div class="tts-sliders">
+          <div class="tts-slider-block">
+            <div class="row tts-compact-row">
+              <span class="tts-label" data-i18n="ttsRateLabel">语速</span>
+              <span id="tts-rate-val" class="tts-val">1.00x</span>
+            </div>
+            <input id="tts-rate" class="slider" type="range" min="0.5" max="2.0" step="0.05" value="1.0" aria-label="语速">
+          </div>
+          <div class="tts-slider-block">
+            <div class="row tts-compact-row">
+              <span class="tts-label" data-i18n="ttsVolumeLabel">音量</span>
+              <span id="tts-volume-val" class="tts-val">85%</span>
+            </div>
+            <input id="tts-volume" class="slider" type="range" min="0" max="100" step="1" value="85" aria-label="音量">
+          </div>
+        </div>
+        <div class="tts-grid tts-adv-grid">
+          <label class="tts-field">
+            <span class="tts-label" data-i18n="ttsMinSeverityLabel">最低开口严重度</span>
+            <select id="tts-min-severity" aria-label="最低开口严重度">
+              <option value="1">1</option>
+              <option value="2">2</option>
+              <option value="3">3</option>
+              <option value="4">4</option>
+              <option value="5">5</option>
+            </select>
+          </label>
+          <div class="row tts-inline-switch">
+            <span class="tts-label" data-i18n="ttsSfwBleepLabel">脏话语音消音 (哔)</span>
+            <button id="tts-sfw-bleep" class="check" type="button" role="switch" aria-checked="false" aria-label="脏话语音消音"></button>
+          </div>
+        </div>
+        <div class="tts-quiet">
+          <div class="row tts-compact-row">
+            <span class="row-title pet-switch-title" data-i18n="ttsQuietLabel">勿扰时段静音</span>
+            <button id="tts-quiet-enabled" class="check" type="button" role="switch" aria-checked="false" aria-label="勿扰时段静音"></button>
+          </div>
+          <div id="tts-quiet-times" class="tts-quiet-times">
+            <label class="tts-time-field">
+              <span class="tts-label" data-i18n="ttsQuietStart">开始</span>
+              <input id="tts-quiet-start" type="time" value="23:00" aria-label="勿扰开始时间">
+            </label>
+            <label class="tts-time-field">
+              <span class="tts-label" data-i18n="ttsQuietEnd">结束</span>
+              <input id="tts-quiet-end" type="time" value="08:00" aria-label="勿扰结束时间">
+            </label>
+          </div>
+        </div>
+      </details>
       <div class="tts-actions">
         <button id="tts-test" class="btn small" type="button" data-i18n="ttsTest">试听一句</button>
         <button id="tts-stop" class="btn small ghost" type="button" data-i18n="ttsStop">停止</button>
       </div>
+    </section>
+
+    <section id="health-card" class="card health-card is-tab-hidden" data-tab="ecosystem" aria-labelledby="health-title">
+      <div class="card-head">
+        <h2 id="health-title" data-i18n="healthTitle">健康体检与一键修复</h2>
+        <span id="health-pill" class="pill">…</span>
+      </div>
+      <p class="sub" data-i18n="healthSub">自动检查接入、配置、API 连接和后台运行状态。能安全修复的问题可一键处理；修改前会自动备份，随时可以撤销。</p>
+      <div class="health-actions">
+        <button id="eco-doctor-btn" class="btn small" type="button" data-i18n="ecoDoctorBtn">系统体检 (Doctor)</button>
+        <button id="quick-setup-btn" class="btn small ghost" type="button" data-i18n="quickSetupRunBtn">一键应用推荐设置</button>
+      </div>
+      <p class="fine" data-i18n="quickSetupHint"></p>
+      <div id="health-quick-result" class="quick-result" hidden></div>
+      <div id="eco-doctor-result" class="eco-doctor-box" hidden></div>
+      <div id="repair-box" class="repair-box" hidden></div>
     </section>
 
     <section id="agents-card" class="card is-tab-hidden" data-tab="ecosystem" aria-labelledby="agents-title">
@@ -466,7 +531,7 @@
       <div id="provider-setup" class="provider-setup"></div>
       <hr>
       <div id="ammo"></div>
-      <details class="adv">
+      <details id="adv-details" class="adv">
         <summary data-i18n="advanced">防失控阀门</summary>
         <p class="sub" data-i18n="advHint"></p>
         <div id="adv" class="adv-grid"></div>
@@ -480,11 +545,10 @@
         <span id="eco-adapter-count" class="pill">10</span>
       </div>
       <p class="sub" data-i18n="ecoSub">支持 10 大智能体通道、脱敏 Webhook 推送、便携配置迁移与开放 Adapter API。</p>
+      <p class="fine eco-adv-hint" data-i18n="ecoAdvancedHint">以下是可选的高级与开发者设置，日常使用无需修改。</p>
 
-      <div class="eco-section">
-        <div class="eco-section-head">
-          <h3 data-i18n="ecoLangTitle">语言与区域设置</h3>
-        </div>
+      <details id="eco-adv-lang" class="adv eco-adv-group">
+        <summary><span data-i18n="ecoLangTitle">语言与区域设置</span></summary>
         <div class="eco-lang-grid">
           <label>
             <span data-i18n="ecoUiLangLabel">界面语言</span>
@@ -516,13 +580,10 @@
             </select>
           </label>
         </div>
-      </div>
+      </details>
 
-      <div class="eco-section">
-        <div class="eco-section-head">
-          <h3 data-i18n="ecoWebhookTitle">脱敏 Webhook 推送</h3>
-          <span class="tag grey" data-i18n="ecoWebhookBadge">仅支持 HTTPS / 本机回环</span>
-        </div>
+      <details id="eco-adv-webhook" class="adv eco-adv-group">
+        <summary><span data-i18n="ecoWebhookTitle">脱敏 Webhook 推送</span><span class="tag grey" data-i18n="ecoWebhookBadge">仅支持 HTTPS / 本机回环</span></summary>
         <div id="webhook-list" class="eco-wh-list"></div>
         <form id="webhook-form" class="eco-wh-form">
           <div class="eco-wh-grid">
@@ -552,13 +613,10 @@
           </div>
           <p id="wh-err" class="err" role="alert"></p>
         </form>
-      </div>
+      </details>
 
-      <div class="eco-section">
-        <div class="eco-section-head">
-          <h3 data-i18n="ecoBackupTitle">便携配置备份与恢复</h3>
-          <span class="tag pass" data-i18n="ecoBackupBadge">不含 API Key</span>
-        </div>
+      <details id="eco-adv-backup" class="adv eco-adv-group">
+        <summary><span data-i18n="ecoBackupTitle">便携配置备份与恢复</span><span class="tag pass" data-i18n="ecoBackupBadge">不含 API Key</span></summary>
         <p class="fine" data-i18n="ecoBackupHint">导出人格包、个人嘴替、火力与防失控配置，跨 Windows / macOS / Linux 一键迁移。</p>
         <div class="eco-actions">
           <button id="backup-export" class="btn small" type="button" data-i18n="ecoBackupExport">导出便携配置 (.json)</button>
@@ -568,24 +626,22 @@
           </label>
         </div>
         <p id="eco-backup-status" class="fine"></p>
-      </div>
+      </details>
 
-      <div class="eco-section">
-        <div class="eco-section-head">
-          <h3 data-i18n="ecoApiTitle">开放 Adapter API 与系统体检</h3>
-          <button id="eco-doctor-btn" class="btn small ghost" type="button" data-i18n="ecoDoctorBtn">系统体检 (Doctor)</button>
-        </div>
+      <details id="eco-adv-api" class="adv eco-adv-group">
+        <summary><span data-i18n="advEcoApiTitle">开放 Adapter API（开发者）</span></summary>
         <pre id="eco-api-snippet" class="eco-code"></pre>
         <div class="eco-actions">
           <button id="eco-copy-api" class="btn small ghost" type="button" data-i18n="ecoCopyApi">复制 API 调用示例</button>
         </div>
-        <div id="eco-doctor-result" class="eco-doctor-box" hidden></div>
-      </div>
+      </details>
     </section>
 
     <section id="community-card" class="card community-card is-tab-hidden" data-tab="community" aria-labelledby="community-title"></section>
     <section id="community-guides-card" class="card is-tab-hidden" data-tab="community" aria-labelledby="community-guides-title"></section>
     <section id="community-project-card" class="card is-tab-hidden" data-tab="community" aria-labelledby="community-roadmap-title"></section>
+
+    <section id="meta-card" class="card meta-card is-tab-hidden" data-tab="meta" aria-labelledby="meta-title"></section>
 
     <section id="desktop-app" class="card desktop-card is-tab-hidden" data-tab="ecosystem" aria-labelledby="desktop-app-title" hidden></section>
 
