@@ -15,7 +15,7 @@ import { request, stats as httpStats } from './http.mjs';
 import { prefilter } from './prefilter.mjs';
 import { fingerprintOf, postKey, simhash, anchors as anchorsOf } from './fingerprint.mjs';
 import { openHistory, dayOf, writeAtomic } from './history.mjs';
-import { createRouter, providersFor } from './model.mjs';
+import { createRouter, providersFor, actionsOidcToken } from './model.mjs';
 import { sizeFor, maxTokensFor, learnBatch } from './batching.mjs';
 import { analyzeBatch, editBatch, verifyResult } from './analyze.mjs';
 import { heat, scoreOf, gates, decide, hotness } from './score.mjs';
@@ -524,9 +524,13 @@ export async function run(args, { fetchImpl = globalThis.fetch, adapters = ADAPT
   runHistory.unshift({ at: runLog.startedAt, counts: runLog.counts, model: runLog.model, errors: runLog.errors.length, sources: Object.fromEntries(Object.entries(runLog.sources).map(([k, v]) => [k, v.ok === undefined ? 'skipped' : v.ok ? v.fetched : 'failed'])) });
   writeJson(path.join(dir, 'runs', 'history.json'), runHistory.slice(0, 200));
 
-  // 12. Let the website process pending user submissions (best effort).
-  if (args.site) {
-    try { runLog.maintain = await ctxRequest(`${siteBase}/api/rage/maintain`, { method: 'POST', retries: 1 }); } catch (error) { runLog.errors.push(`maintain: ${error.message}`); }
+  // 12. Let the website process pending user submissions (best effort). The endpoint is OIDC-only;
+  // local runs without GitHub Actions credentials skip it.
+  if (args.site && env.ACTIONS_ID_TOKEN_REQUEST_URL && env.ACTIONS_ID_TOKEN_REQUEST_TOKEN) {
+    try {
+      const token = await actionsOidcToken(env, fetchImpl);
+      runLog.maintain = await ctxRequest(`${siteBase}/api/rage/maintain`, { method: 'POST', headers: { authorization: `Bearer ${token}` }, retries: 1 });
+    } catch (error) { runLog.errors.push(`maintain: ${error.message}`); }
   }
   return runLog;
 }

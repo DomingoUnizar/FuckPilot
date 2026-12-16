@@ -19,9 +19,12 @@ Model order: the free OpenAI-compatible channel in repository secrets `RAGERADAR
 (70 calls a day). When both are used up, analysis pauses and posts wait in the backlog. A billing, quota or auth
 answer switches a channel off for the run; there is no paid fallback. To change supplier, replace the three secrets.
 
-The workflow pushes the data branch with `GITHUB_TOKEN` and calls `/api/rage/analyze` with its
-own GitHub Actions OIDC token (`permissions: id-token: write`); the endpoint checks the signature against GitHub's
-keys and accepts only `rageradar.yml` on `main` of this repository, with a daily call cap.
+The workflow pushes the data branch with `GITHUB_TOKEN` and calls `/api/rage/analyze` and `/api/rage/maintain` with
+its own GitHub Actions OIDC token (`permissions: id-token: write`); both endpoints check the signature against
+GitHub's keys and accept only `rageradar.yml` on `main` of this repository. Analyze has a daily call cap; maintain
+runs at most 30 times an hour and processes up to 5 pending submissions per call. Public submit/vote endpoints are
+rate limited in D1 (atomic fixed windows) with per-visitor, global and daily caps, and submission links are checked
+only after rejecting private-network targets.
 
 ## Pipeline
 

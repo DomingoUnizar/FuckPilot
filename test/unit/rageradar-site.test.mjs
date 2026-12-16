@@ -46,18 +46,39 @@ test('analyze endpoint accepts only the RageRadar workflow on main', { skip }, a
 });
 
 test('submissions: validation, honeypot, consent and redaction', { skip }, async () => {
-  const { validate } = await load('review.js');
+  const { validate, safeLink } = await load('review.js');
   const base = { agent: 'cursor', category: 'overdesign', title: 'Asked for one button, got a new framework', story: 'I asked Cursor to rename one button label and it rewrote the whole settings module with a new state library.', consent: true, lang: 'en' };
   assert.equal(validate(base).ok, true);
+  assert.equal(validate(null).reason, 'bad_request');
+  assert.equal(validate([]).reason, 'bad_request');
   assert.equal(validate({ ...base, website: 'http://spam' }).reason, 'spam');
   assert.equal(validate({ ...base, consent: false }).reason, 'consent');
   assert.equal(validate({ ...base, agent: 'not-an-agent' }).reason, 'off_topic');
   assert.equal(validate({ ...base, story: 'too short' }).reason, 'too_short');
   assert.equal(validate({ ...base, link: 'http://insecure.example' }).reason, 'link');
+  for (const link of ['https://127.0.0.1/a', 'https://10.0.0.8/a', 'https://localhost/a', 'https://x.nip.io/a', 'https://user:pass@example.com/a', 'https://example.com:8443/a', 'https://metadata.google.internal/a']) {
+    assert.equal(validate({ ...base, link }).reason, 'link', link);
+  }
+  assert.equal(safeLink('https://example.com/a')?.href, 'https://example.com/a');
   const email = ['me', 'example.org'].join('@');
   const out = validate({ ...base, story: `${base.story} Contact ${email} for the repo.` });
   assert.equal(out.ok, true);
   assert.ok(!out.clean.story.includes(email));
+});
+
+test('maintenance and analyze endpoints reject missing or forged tokens without leaking details', { skip }, async () => {
+  const handlers = [
+    await import(pathToFileURL(path.join(SITE, 'functions', 'api', 'rage', 'maintain.js')).href),
+    await import(pathToFileURL(path.join(SITE, 'functions', 'api', 'rage', 'analyze.js')).href),
+  ];
+  for (const { onRequestPost } of handlers) {
+    for (const headers of [{}, { authorization: 'Bearer a.b.c' }]) {
+      const res = await onRequestPost({ request: new Request('https://example.test/api/rage/x', { method: 'POST', headers: { 'content-type': 'application/json', ...headers }, body: '{}' }), env: {} });
+      assert.equal(res.status, 401);
+      assert.deepEqual(await res.json(), { error: 'unauthorized' });
+      assert.ok(res.headers.get('strict-transport-security'));
+    }
+  }
 });
 
 test('published user submissions become labelled feed entries', { skip }, async () => {

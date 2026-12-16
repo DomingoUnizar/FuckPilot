@@ -13,6 +13,15 @@ import { BRAND, WORKERS_AI, LIMITS } from './config.mjs';
 import { request, HttpError } from './http.mjs';
 
 export const OIDC_AUDIENCE = 'fuckpilot-rageradar';
+
+/** A fresh GitHub Actions OIDC token for this workflow (short-lived; fetch one per call). */
+export async function actionsOidcToken(env, fetchImpl = globalThis.fetch) {
+  if (!env.ACTIONS_ID_TOKEN_REQUEST_URL || !env.ACTIONS_ID_TOKEN_REQUEST_TOKEN) throw new Error('GitHub Actions OIDC is not available in this environment');
+  const sep = env.ACTIONS_ID_TOKEN_REQUEST_URL.includes('?') ? '&' : '?';
+  const data = await request(`${env.ACTIONS_ID_TOKEN_REQUEST_URL}${sep}audience=${OIDC_AUDIENCE}`, { headers: { authorization: `bearer ${env.ACTIONS_ID_TOKEN_REQUEST_TOKEN}` }, fetchImpl, gapMs: 0 });
+  if (!data?.value) throw new Error('GitHub Actions OIDC returned no token');
+  return data.value;
+}
 const BILLING_RE = /insufficient|balance|quota|billing|payment|credit|limit reached|neurons|余额|额度|欠费|充值/i;
 
 function freeProvider(env, fetchImpl) {
@@ -38,11 +47,7 @@ function workersProvider(env, fetchImpl) {
     gapMs: 800,
     url: `${site}/api/rage/analyze`,
     // OIDC tokens are short-lived: fetch a fresh one for every call.
-    key: async () => {
-      const sep = env.ACTIONS_ID_TOKEN_REQUEST_URL.includes('?') ? '&' : '?';
-      const data = await request(`${env.ACTIONS_ID_TOKEN_REQUEST_URL}${sep}audience=${OIDC_AUDIENCE}`, { headers: { authorization: `bearer ${env.ACTIONS_ID_TOKEN_REQUEST_TOKEN}` }, fetchImpl, gapMs: 0 });
-      return data.value;
-    },
+    key: async () => actionsOidcToken(env, fetchImpl),
     fetchImpl,
   };
 }
