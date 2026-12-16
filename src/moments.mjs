@@ -8,7 +8,7 @@ export const MOMENT_TYPES = {
   stubborn: { zh: '嘴硬现场', en: 'Stubborn excuses', es: 'Excusas baratas', 'es-ES': 'Excusas baratas', 'es-419': 'Excusas baratas' },
   facepalm: { zh: '犯蠢现场', en: 'Facepalm', es: 'Metida de pata', 'es-ES': 'Metida de pata', 'es-419': 'Metida de pata' },
   admit: { zh: '光速认错', en: 'Caught & confessed', es: 'Lo reconoce', 'es-ES': 'Lo reconoce', 'es-419': 'Lo reconoce' },
-  rework: { zh: '成功返工', en: 'Fixed for real', es: 'Lo arregla', 'es-ES': 'Lo arregla', 'es-419': 'Lo arregla' },
+  rework: { zh: '复核通过', en: 'Review passed', es: 'Revisión superada', 'es-ES': 'Revisión superada', 'es-419': 'Revisión superada' },
 };
 
 export const MOMENT_FILTERS = ['all', 'pinned', 'stubborn', 'fake_done', 'facepalm', 'admit', 'rework'];
@@ -44,11 +44,11 @@ export const MOMENT_HEADLINES = {
     'es-419': 'Tras la bronca, lo reconoce',
   },
   rework: {
-    zh: '骂完之后，还真改对了',
-    en: 'Roasted — and it actually fixed it',
-    es: 'Tras la bronca, lo arregló de verdad',
-    'es-ES': 'Tras la bronca, lo arregló de verdad',
-    'es-419': 'Tras la bronca, lo arregló de verdad',
+    zh: '同一会话后来通过了复核',
+    en: 'A later check passed in this session',
+    es: 'La conversación superó una revisión posterior',
+    'es-ES': 'La conversación superó una revisión posterior',
+    'es-419': 'La conversación superó una revisión posterior',
   },
   default: {
     zh: 'AI 翻车名场面',
@@ -248,6 +248,12 @@ export function aftermathText(locale, aftermath, quote = '') {
   const base = String(locale || 'en').split('-')[0];
   const lines = [];
   const q = String(quote || '').trim();
+  if (aftermath.relapse) {
+    if (base === 'zh') lines.push('🔁 后续：又被 FuckPilot 抓包一次');
+    else if (base === 'es') lines.push('🔁 Después: FuckPilot lo pilló otra vez');
+    else lines.push('🔁 Aftermath: FuckPilot caught it again');
+    if (aftermath.relapseCount > 1) lines[0] += ' ×' + aftermath.relapseCount;
+  }
   if (aftermath.admitted) {
     if (base === 'zh') lines.push(q ? `🫡 后续：被骂完，它认错了 —「${q}」` : '🫡 后续：被骂完，它认错了');
     else if (base === 'es') lines.push(q ? `🫡 Después: tras la bronca, lo reconoció — «${q}»` : '🫡 Después: tras la bronca, lo reconoció');
@@ -255,13 +261,9 @@ export function aftermathText(locale, aftermath, quote = '') {
   }
   if (aftermath.recovered) {
     const n = Math.max(1, Number(aftermath.turnsToPass) || 1);
-    if (base === 'zh') lines.push(`🛠️ 后续：第 ${n} 回合复核通过，这次是真改对了`);
-    else if (base === 'es') lines.push(n === 1 ? '🛠️ Después: superó la siguiente revisión, esta vez de verdad' : `🛠️ Después: superó la revisión ${n} turnos más tarde, esta vez de verdad`);
-    else lines.push(n === 1 ? '🛠️ Aftermath: passed the next check — fixed for real' : `🛠️ Aftermath: passed review ${n} checks later — fixed for real`);
-  } else if (aftermath.relapse) {
-    if (base === 'zh') lines.push('🔁 后续：又被 FuckPilot 抓包一次');
-    else if (base === 'es') lines.push('🔁 Después: FuckPilot lo pilló otra vez');
-    else lines.push('🔁 Aftermath: FuckPilot caught it again');
+    if (base === 'zh') lines.push(`🛠️ 后续：第 ${n} 回合复核通过`);
+    else if (base === 'es') lines.push(n === 1 ? '🛠️ Después: superó la siguiente revisión' : `🛠️ Después: superó la revisión ${n} turnos más tarde`);
+    else lines.push(n === 1 ? '🛠️ Aftermath: passed the next check' : `🛠️ Aftermath: passed review ${n} checks later`);
   }
   return lines.join('\n');
 }

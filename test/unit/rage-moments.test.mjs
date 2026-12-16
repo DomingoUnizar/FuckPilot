@@ -180,7 +180,7 @@ test('share cards carry grounded moment fields, redaction breakdown, multilingua
   assert.notEqual(fake.shareText.es, fake.shareText.en);
   // Existing share-text contract tests keep passing
   assert.match(fake.shareText.zh, /FuckPilot 名场面 #\d{4}/);
-  assert.match(fake.shareText.zh, /0 字/);
+  assert.doesNotMatch(fake.shareText.zh, /0 字|真改对了/);
   assert.match(fake.shareText.zh, /Automate everything\. Even your rage\./);
   assert.match(fake.shareText.en, /github\.com\/DomingoUnizar\/FuckPilot/);
   // Grounded: real claim / evidence / roast flow into the copy
@@ -302,4 +302,41 @@ test('daemon API exposes enriched moments, counts, filters and redacted snapshot
   } finally {
     await srv.close?.();
   }
+});
+test('share surfaces hide local links, workspace paths and email display names; hook notes are not agent quotes', () => {
+  const [card] = buildShareCards([{
+    id:'loop-note',ts:42,verdict:'roast',delivered:true,deliveryStatus:'confirmed',
+    agentName:'user@example.org',claim:'（还没干完，正在原地打转：读取 src/private/index.ts）',
+    evidence:'file:///C:/workspace/private.md (#local_ae9c2244-0952-47bf) /Workspaces/secret/foo',
+    roast:'Still reading dashboard/index.html?',
+  }]);
+  assert.equal(card.recordedNote,true);
+  assert.doesNotMatch(JSON.stringify(card),/local_ae9|workspace|private|file:\/\/|user@example|index\.html/i);
+  assert.doesNotMatch(card.ragePost.en,/It said:/);
+  assert.doesNotMatch(card.shareText.zh,/🤖 AI/);
+  assert.match(card.shareText.en,/Record ·/);
+  assert.equal(redactForSocial('300/301 tests passed and 3.14 is unchanged').redactedCount,0);
+});
+
+test('short captions preserve the response and context within 280 code points', async () => {
+  const { socialCaption } = await import('../../dashboard/js/moment-ink.js');
+  const text = socialCaption({ speaker: 'Agent'.repeat(10), quote:'😀'.repeat(500), roast:'word '.repeat(60) });
+  assert.ok(Array.from(text).length <= 280);
+  assert.match(text, /FuckPilot/);
+  assert.ok(text.isWellFormed());
+});
+
+test('social data is scrubbed before excerpting and distinguishes measurements from estimates', () => {
+  const record={id:'test',ts:15,delivered:true,deliveryStatus:'confirmed',verdict:'roast',claim:'ok',
+    evidence:'one\ntwo\n'+'X'.repeat(257)+' sk-abcdefghijklmnopqrstuvwx',roast:'Check again.'};
+  const [a]=buildShareCards([record]);
+  assert.match(a.evidence,/^one\ntwo\n/);
+  assert.doesNotMatch(JSON.stringify(a),/sk-abc/);
+  assert.match(a.shareText.en,/estimated/);
+  assert.doesNotMatch(a.shareText.en,/typed 0/i);
+  const [b]=buildShareCards([{...record,turnDurationSec:41,userTypedChars:12}]);
+  assert.match(b.shareText.en,/Turn duration 41 s/);
+  assert.match(b.shareText.en,/Typed 12 chars/);
+  assert.equal(b.userTypedChars,12);
+  assert.doesNotMatch(b.shareText.en,/estimated|fixed for real/);
 });

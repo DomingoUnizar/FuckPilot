@@ -191,9 +191,9 @@ test('share: redacts sensitive data, estimates wasted time, and builds chronolog
   assert.equal(cards[0].id, 'r2');
   assert.equal(cards[0].tag, '#0002');
   assert.equal(cards[1].tag, '#0001');
-  assert.equal(cards[0].userTypedChars, 0);
+  assert.equal(cards[0].userTypedChars, null);
   assert.match(cards[0].shareText.zh, /#0002/);
-  assert.match(cards[0].shareText.zh, /0 字/);
+  assert.doesNotMatch(cards[0].shareText.zh, /0 字/);
   assert.match(cards[0].shareText.zh, /Automate everything\. Even your rage\./);
   assert.match(cards[0].shareText.en, /github\.com\/DomingoUnizar\/FuckPilot/);
 

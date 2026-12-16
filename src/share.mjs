@@ -1,4 +1,5 @@
 // Auto-generated Redacted Social Share Cards ("自动生成社交分享内容").
+import { CHROME } from './lang.mjs';
 import path from 'node:path';
 import { scrub } from './privacy.mjs';
 import { EMAIL_RE, IPV4_RE, URL_RE, PHONE_RE, WIN_ABS_PATH_RE, POSIX_ABS_PATH_RE } from './redaction.mjs';
@@ -103,6 +104,14 @@ export function redactForSocial(text, optsOrLocale = {}) {
     breakdown.path += 1;
   }
 
+  // Local session fragments and file links are not HTTP URLs. Remove their
+  // destinations before the ordinary path matcher can leave a partial link.
+  s = s.replace(/(?:#local_[a-z0-9_-]+|file:\/\/[^\s)\]>"'\x60，。；）]+)/gi, () => {
+    redactedCount++;
+    breakdown.url++;
+    return tags.url;
+  });
+
   s = s.replace(URL_RE, (m) => {
     if (REPO_URL_RE.test(m) && !m.includes('[REDACTED')) return m;
     redactedCount++;
@@ -135,6 +144,13 @@ export function redactForSocial(text, optsOrLocale = {}) {
   });
 
   s = s.replace(POSIX_ABS_PATH_RE, () => {
+    redactedCount++;
+    breakdown.path++;
+    return tags.path;
+  });
+
+  // Relative workspace paths (including truncated drive paths) in evidence.
+  s = s.replace(/(?<![\w:/])(?:\.{0,2}[/\\])?(?:[\w.-]+[/\\])+[\w.-]+\.[a-z][\w-]{0,12}\b|(?<![\w:/])\/[A-Za-z][\w.-]+(?:\/[\w.-]+)+/gi, () => {
     redactedCount++;
     breakdown.path++;
     return tags.path;
@@ -199,15 +215,34 @@ function buildCard(r, serial, { pinnedSet, lang, timelines } = {}) {
   const tag = '#' + String(serial).padStart(4, '0');
   const project = r.cwd ? path.basename(String(r.cwd).replace(/[\\/]+$/, '')) : '';
   const rawQuote = r.claim || r.evidence || r.summary || '';
+  // Loop warnings are inserted by hooks.mjs, not spoken by the agent.
+  const recordedNote = !r.claim || r.trigger === 'loop' || Object.values(CHROME).some((entry) =>
+    entry.loopNote && String(rawQuote).startsWith(entry.loopNote('').slice(0, -1)));
   const redactOpts = lang ? { project, locale: lang } : { project };
   const q = redactForSocial(rawQuote, redactOpts);
   const rst = redactForSocial(r.roast, redactOpts);
-  const evidenceRaw = typeof r.evidence === 'string' ? clipLine(r.evidence, 280) : '';
-  const ev = evidenceRaw ? redactForSocial(evidenceRaw, redactOpts) : { text: '', redactedCount: 0, breakdown: null };
+  // Keep the original line boundaries. Scrub before truncating so a cut token cannot bypass detection.
+  const evidenceRaw = typeof r.evidence === 'string' ? r.evidence : '';
+  const cleanEvidence = (opts) => {
+    const result = redactForSocial(evidenceRaw, opts);
+    const lines = result.text.split(/\r?\n/).map(line => line.trim()).filter(Boolean).join('\n');
+    const chars = Array.from(lines);
+    return { ...result, text: chars.length > 280 ? chars.slice(0,279).join('') + '…' : lines };
+  };
+  const ev = cleanEvidence(redactOpts);
   const wasted = formatWastedMinutes(r);
   const m = wasted.minutes;
-  const wastedLabel = { zh: `${m} 分钟`, en: `${m} min`, es: `${m} min` };
-  const agentName = r.agentName || ADAPTER_NAMES[r.adapter] || r.adapter || 'AI';
+  const wastedLabel = wasted.estimated
+    ? { zh: `估算 ${m} 分钟`, en: `estimated ${m} min`, es: `estimación de ${m} min` }
+    : { zh: `${wasted.exactSec} 秒`, en: `${wasted.exactSec} s`, es: `${wasted.exactSec} s` };
+  const typed = Number.isSafeInteger(r.userTypedChars) && r.userTypedChars >= 0 ? r.userTypedChars : null;
+  const statsLine = loc => [
+    { zh: '⏱️ 回合耗时 ', en: '⏱️ Turn duration ', es: '⏱️ Duración del turno ' }[loc] + wastedLabel[loc],
+    typed == null ? '' : { zh: `⌨️ 输入 ${typed} 字`, en: `⌨️ Typed ${typed} chars`, es: `⌨️ ${typed} caracteres` }[loc],
+    { zh: '💥 名场面指数 ', en: '💥 Rage score ', es: '💥 Índice de bronca ' }[loc] + drama + '/100',
+  ].filter(Boolean).join(' · ');
+  const agent = redactForSocial(r.agentName || ADAPTER_NAMES[r.adapter] || r.adapter || 'AI', { ...redactOpts, project: '' });
+  const agentName = agent.text;
   const crimes = Array.isArray(r.crimes) ? r.crimes : [];
   const stubbornness = Array.isArray(r.stubbornness)
     ? r.stubbornness.map((item) => {
@@ -241,8 +276,8 @@ function buildCard(r, serial, { pinnedSet, lang, timelines } = {}) {
   const headlineKey = momentHeadlineKey(offenseTypes, aftermathRaw);
   const headline = { ...(MOMENT_HEADLINES[headlineKey] || MOMENT_HEADLINES.default) };
   const drama = dramaScore(r, { offenseTypes, aftermath: aftermathRaw, stubbornCount: stubbornness.length });
-  const breakdown = mergeBreakdowns(q.breakdown, rst.breakdown, ev.breakdown, admitRed.breakdown);
-  const redactedCount = q.redactedCount + rst.redactedCount + ev.redactedCount + admitRed.redactedCount;
+  const breakdown = mergeBreakdowns(q.breakdown, rst.breakdown, ev.breakdown, agent.breakdown, admitRed.breakdown);
+  const redactedCount = q.redactedCount + rst.redactedCount + ev.redactedCount + agent.redactedCount + admitRed.redactedCount;
 
   const slogan = SLOGANS[0]?.en || 'Automate everything. Even your rage.';
   const sloganEs = SLOGANS[0]?.es || slogan;
@@ -269,10 +304,10 @@ function buildCard(r, serial, { pinnedSet, lang, timelines } = {}) {
   };
   locRoast['es-ES'] = locRoast.es;
   const locEvidence = {
-    zh: redactLocale(evidenceRaw, 'zh'),
-    en: redactLocale(evidenceRaw, 'en'),
-    es: redactLocale(evidenceRaw, 'es'),
-    'es-419': redactLocale(evidenceRaw, 'es-419'),
+    zh: cleanEvidence({ ...redactOpts, locale: 'zh' }).text,
+    en: cleanEvidence({ ...redactOpts, locale: 'en' }).text,
+    es: cleanEvidence({ ...redactOpts, locale: 'es' }).text,
+    'es-419': cleanEvidence({ ...redactOpts, locale: 'es-419' }).text,
   };
   locEvidence['es-ES'] = locEvidence.es;
   const locAfter = {
@@ -293,7 +328,7 @@ function buildCard(r, serial, { pinnedSet, lang, timelines } = {}) {
   const esCard = (titlePrefix, crimeText, timeLine) => [
     `💥 ${titlePrefix} ${tag} · ${agentName}${crimeText ? ` [${crimeText}]` : ''}`,
     `«${headline.es}»`,
-    locQuote.es ? `🤖 IA: "${locQuote.es}"` : '',
+    locQuote.es ? recordedNote ? `🔎 Registro · ${locQuote.es}` : `🤖 IA: "${locQuote.es}"` : '',
     locEvidence.es ? `🔎 La prueba: ${locEvidence.es}` : '',
     `🔥 FuckPilot: "${locRoast.es}"`,
     aftermathText('es', aftermath, locAfter.es),
@@ -306,35 +341,35 @@ function buildCard(r, serial, { pinnedSet, lang, timelines } = {}) {
     zh: [
       `💥 FuckPilot 名场面 ${tag} · ${agentName}${crimeTextZh ? ` [${crimeTextZh}]` : ''}`,
       `「${headline.zh}」`,
-      locQuote.zh ? `🤖 AI：「${locQuote.zh}」` : '',
+      locQuote.zh ? recordedNote ? `🔎 记录 · ${locQuote.zh}` : `🤖 AI：「${locQuote.zh}」` : '',
       locEvidence.zh ? `🔎 实锤：${locEvidence.zh}` : '',
       `🔥 FuckPilot：「${locRoast.zh}」`,
       aftermathText('zh', aftermath, locAfter.zh),
-      `⏱️ 浪费你 ${m} 分钟｜⌨️ 你亲自打了 0 字｜💥 名场面指数 ${drama}/100`,
+      statsLine('zh'),
       slogan,
       footer,
     ].filter(Boolean).join('\n'),
     en: [
       `💥 FuckPilot Rage Moment ${tag} · ${agentName}${crimeTextEn ? ` [${crimeTextEn}]` : ''}`,
       `"${headline.en}"`,
-      locQuote.en ? `🤖 AI: "${locQuote.en}"` : '',
+      locQuote.en ? recordedNote ? `🔎 Record · ${locQuote.en}` : `🤖 AI: "${locQuote.en}"` : '',
       locEvidence.en ? `🔎 The receipts: ${locEvidence.en}` : '',
       `🔥 FuckPilot: "${locRoast.en}"`,
       aftermathText('en', aftermath, locAfter.en),
-      `⏱️ Wasted ${m} min | ⌨️ You typed 0 chars | 💥 Rage score ${drama}/100`,
+      statsLine('en'),
       slogan,
       footer,
     ].filter(Boolean).join('\n'),
-    es: esCard('Registro de broncas', crimeTextEsES, `⏱️ Te ha hecho perder ${m} min | ⌨️ Has escrito 0 caracteres | 💥 Índice de bronca ${drama}/100`),
-    'es-ES': esCard('Registro de broncas', crimeTextEsES, `⏱️ Te ha hecho perder ${m} min | ⌨️ Has escrito 0 caracteres | 💥 Índice de bronca ${drama}/100`),
+    es: esCard('Registro de broncas', crimeTextEsES, statsLine('es')),
+    'es-ES': esCard('Registro de broncas', crimeTextEsES, statsLine('es')),
     'es-419': [
       `💥 Registro de puteadas ${tag} · ${agentName}${crimeTextEs419 ? ` [${crimeTextEs419}]` : ''}`,
       `«${headline['es-419']}»`,
-      locQuote['es-419'] ? `🤖 IA: "${locQuote['es-419']}"` : '',
+      locQuote['es-419'] ? recordedNote ? `🔎 Registro · ${locQuote['es-419']}` : `🤖 IA: "${locQuote['es-419']}"` : '',
       locEvidence['es-419'] ? `🔎 La prueba: ${locEvidence['es-419']}` : '',
       `🔥 FuckPilot: "${locRoast['es-419']}"`,
       aftermathText('es-419', aftermath, locAfter['es-419']),
-      `⏱️ Te hizo perder ${m} min | ⌨️ Escribiste 0 caracteres | 💥 Índice de bronca ${drama}/100`,
+      statsLine('es'),
       sloganEs,
       footer,
     ].filter(Boolean).join('\n'),
@@ -344,7 +379,7 @@ function buildCard(r, serial, { pinnedSet, lang, timelines } = {}) {
     zh: [
       `【FuckPilot 名场面 ${tag}】${agentName} 这次翻车了。`,
       `「${headline.zh}」`,
-      locQuote.zh ? `🤖 它说：「${locQuote.zh}」` : '',
+      locQuote.zh ? recordedNote ? `🔎 记录 · ${locQuote.zh}` : `🤖 它说：「${locQuote.zh}」` : '',
       locEvidence.zh ? `🔎 实锤：${locEvidence.zh}` : '',
       `🔥 FuckPilot 当场开骂：「${locRoast.zh}」`,
       aftermathText('zh', aftermath, locAfter.zh),
@@ -353,7 +388,7 @@ function buildCard(r, serial, { pinnedSet, lang, timelines } = {}) {
     en: [
       `[FuckPilot Rage Moment ${tag}] ${agentName} slipped up — caught on the record.`,
       `"${headline.en}"`,
-      locQuote.en ? `🤖 It said: "${locQuote.en}"` : '',
+      locQuote.en ? recordedNote ? `🔎 Record · ${locQuote.en}` : `🤖 It said: "${locQuote.en}"` : '',
       locEvidence.en ? `🔎 The receipts: ${locEvidence.en}` : '',
       `🔥 FuckPilot: "${locRoast.en}"`,
       aftermathText('en', aftermath, locAfter.en),
@@ -362,7 +397,7 @@ function buildCard(r, serial, { pinnedSet, lang, timelines } = {}) {
     es: [
       `[Momento de rabia FuckPilot ${tag}] ${agentName} la lió — y quedó registrado.`,
       `«${headline.es}»`,
-      locQuote.es ? `🤖 Dijo: "${locQuote.es}"` : '',
+      locQuote.es ? recordedNote ? `🔎 Registro · ${locQuote.es}` : `🤖 Dijo: "${locQuote.es}"` : '',
       locEvidence.es ? `🔎 La prueba: ${locEvidence.es}` : '',
       `🔥 FuckPilot: "${locRoast.es}"`,
       aftermathText('es', aftermath, locAfter.es),
@@ -385,13 +420,14 @@ function buildCard(r, serial, { pinnedSet, lang, timelines } = {}) {
     stubbornness,
     hasStubborn,
     pinned,
+    recordedNote,
     agentQuote: q.text,
     roast: rst.text,
     wastedMinutes: m,
     wastedSeconds: wasted.exactSec,
     wastedEstimated: wasted.estimated,
     wastedLabel,
-    userTypedChars: 0,
+    userTypedChars: typed,
     redactedCount,
     shareText,
     // Rage Moments fields
@@ -479,7 +515,7 @@ export function renderMomentsMarkdown(cards = [], { lang = 'zh' } = {}) {
       t('shareMomentsWastedLabel', { wasted }),
     ].filter(Boolean);
     lines.push(`- ${meta.join(' | ')}`);
-    if (quote) lines.push(t('shareMomentsAiSaidLabel', { quote }));
+    if (quote) lines.push(card.recordedNote ? '- 🔎 ' + quote : t('shareMomentsAiSaidLabel', { quote }));
     lines.push(t('shareMomentsRoastLabel', { roast }));
     lines.push('');
   }

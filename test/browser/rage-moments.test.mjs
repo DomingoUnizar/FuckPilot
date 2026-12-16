@@ -181,9 +181,12 @@ const badResponses = [];
 try {
   const context = await browser.newContext({ viewport: { width: 1360, height: 920 }, acceptDownloads: true });
   await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+  const local = process.env.FUCKPILOT_QA_SITE
+    ? await (await import('./rage-local-site.mjs')).localSite(process.env.FUCKPILOT_QA_SITE) : null;
   const rageWallHits = [];
   await context.route('https://fuckpilot.todomingo.company/**', (route) => {
     rageWallHits.push(route.request().url());
+    if (local) return local.route(route);
     return route.fulfill({ status: 200, contentType: 'text/html', body: '<!doctype html><title>RageCoding stub</title><p>RageCoding wall stub</p>' });
   });
   const page = await context.newPage();
@@ -268,8 +271,14 @@ try {
       assert.equal(previewText.includes(secret), false, `DOM leaked ${secret}`);
     }
 
-    await page.locator('#share-copy-text').click();
+    await page.locator('#share-copy-short').click();
     await waitToast(/分享文案已复制到剪贴板/);
+    const short = await page.evaluate(() => navigator.clipboard.readText());
+    assert.match(short, /FuckPilot/);
+    assert.ok(Array.from(short).length <= 280);
+    for (const secret of Object.values(SENSITIVE)) assert.ok(!short.includes(secret));
+    await page.locator('#share-copy-text').click();
+    await page.waitForFunction(async () => (await navigator.clipboard.readText()).includes('#0016'));
     const copied = await page.evaluate(() => navigator.clipboard.readText());
     assert.match(copied, /#0016/);
     assert.match(copied, /嘴上说搞定了，记录当场打脸/);
@@ -283,9 +292,9 @@ try {
     assert.equal(await page.locator('#share-index').textContent(), '3 / 16');
     const admText = await page.locator('#moment-casefile').textContent();
     assert.match(admText, /光速认错/);
-    assert.match(admText, /成功返工/);
+    assert.match(admText, /复核通过/);
     assert.match(admText, /被骂完，它认错了/);
-    assert.match(admText, /第\s*1\s*回合复核通过，这次是真改对了/);
+    assert.match(admText, /第\s*1\s*回合复核通过/);
     assert.match(admText, /I didn't run the tests\. My mistake/);
     assert.equal(await page.locator('#moment-privacy .moment-privacy-state').textContent(), '✓');
     const admShot = qaScreenshotPath('moments-admit-rework.png');
@@ -293,7 +302,7 @@ try {
 
     await selectTile('rwk_0');
     const rwkText = await page.locator('#moment-casefile').textContent();
-    assert.match(rwkText, /第\s*1\s*回合复核通过，这次是真改对了/);
+    assert.match(rwkText, /第\s*1\s*回合复核通过/);
     assert.equal(rwkText.includes('被骂完，它认错了'), false);
 
     await selectTile('stb_0');
@@ -443,6 +452,7 @@ try {
     const popup = await popupPromise;
     await popup.waitForLoadState('domcontentloaded');
     assert.equal(popup.url(), 'https://fuckpilot.todomingo.company/zh/rage/#submit');
+    if (local) await local.submit(popup, await popup.evaluate(() => navigator.clipboard.readText()));
     await popup.close();
     await waitToast(/投稿文案已复制，破防墙已打开/);
     const rageCopied = await page.evaluate(() => navigator.clipboard.readText());
@@ -470,7 +480,7 @@ try {
     assert.match(enText, /FuckPilot Rage Moment #0016/);
     assert.match(enText, /"Done," it said\. The record disagrees\./);
     assert.match(enText, /The receipts:/);
-    assert.match(enText, /Wasted \d+ min/);
+    assert.match(enText, /Turn duration estimated \d+ min/);
     // Quoted source dialogue/roast keeps its original language (authentic evidence); all framing must be English.
     const enFraming = enText.split('\n').filter((line) => !/^[🤖🔥]/.test(line)).join('\n');
     assert.equal(/[\u4e00-\u9fff]/.test(enFraming), false, 'English share text framing must not contain CJK');
@@ -489,7 +499,7 @@ try {
     assert.match(esText, /Registro de broncas #0016/);
     assert.match(esText, /Índice de bronca/);
     assert.match(esText, /La prueba:/);
-    assert.match(esText, /Te ha hecho perder \d+ min/);
+    assert.match(esText, /Duración del turno estimación de \d+ min/);
     const esFraming = esText.split('\n').filter((line) => !/^[🤖🔥]/.test(line)).join('\n');
     assert.equal(/[\u4e00-\u9fff]/.test(esFraming), false, 'Spanish share text framing must not contain CJK');
     const esShot = qaScreenshotPath('moments-es.png');
@@ -571,7 +581,7 @@ try {
     // default duel keeps legacy theme buttons and hides the layout shuffle
     assert.equal(await page.locator('[data-share-template="duel"]').getAttribute('aria-checked'), 'true');
     assert.equal(await page.locator('#share-themes').isVisible(), true);
-    assert.equal(await page.locator('#share-next-variant').isVisible(), false);
+    assert.equal(await page.locator('#share-next-variant').isVisible(), true);
 
     // auto recommendation: fkd_0 (severity 5 + evidence) → Wanted Poster 4:5
     await setTpl('auto');
@@ -595,6 +605,7 @@ try {
       ['newspaper', '新闻头版', [2080, 2600]],
       ['wanted', 'AI 通缉令', [2080, 2600]],
       ['manga', '多格漫画', [2080, 2600]],
+      ['receipt','翻车小票',[2080,2600]],
       ['minimal', '极简暴言', [1800, 3200]],
     ];
     for (const [tpl, zhName, [w, h]] of manualCases) {
@@ -640,7 +651,7 @@ try {
     assert.equal(/极简暴言/.test(randomHint), false, 'random style should exclude the current template');
     const randomTpl = await page.locator('[data-share-template][aria-checked="true"]').getAttribute('data-share-template');
     const randomRatio = await page.locator('[data-share-ratio][aria-checked="true"]').getAttribute('data-share-ratio');
-    assert.ok(['duel', 'arcade', 'newspaper', 'wanted', 'manga', 'minimal'].includes(randomTpl));
+    assert.ok(['duel', 'arcade', 'newspaper', 'wanted', 'manga', 'receipt', 'minimal'].includes(randomTpl));
     assert.ok(['4:5', '1:1', '9:16', '16:9'].includes(randomRatio));
     assert.equal(randomHint.includes(randomRatio), true);
     if (randomTpl !== 'duel') {

@@ -371,10 +371,12 @@
             <button type="button" role="radio" data-share-template="newspaper" aria-checked="false" data-i18n="shareTemplateNewspaper">新闻头版</button>
             <button type="button" role="radio" data-share-template="wanted" aria-checked="false" data-i18n="shareTemplateWanted">AI 通缉令</button>
             <button type="button" role="radio" data-share-template="manga" aria-checked="false" data-i18n="shareTemplateManga">多格漫画</button>
+            <button type="button" role="radio" data-share-template="receipt" aria-checked="false" data-i18n="shareTemplateReceipt">翻车小票</button>
             <button type="button" role="radio" data-share-template="minimal" aria-checked="false" data-i18n="shareTemplateMinimal">极简暴言</button>
           </div>
           <div class="share-style-tools">
             <button id="share-random-style" class="btn small ghost" type="button" data-i18n="shareStyleRandom">随机风格</button>
+            <button id="share-next-style" class="btn small ghost" type="button" data-i18n="shareStyleNext">下一风格</button>
             <button id="share-next-variant" class="btn small ghost" type="button" data-i18n="shareStyleVariant">换个构图</button>
           </div>
         </div>
@@ -388,7 +390,7 @@
             <button type="button" role="radio" data-share-ratio="16:9" aria-checked="false" data-i18n="shareRatio169">16:9 横图</button>
           </div>
         </div>
-        <p id="share-style-hint" class="share-style-hint"></p>
+        <p aria-live="polite" id="share-style-hint" class="share-style-hint"></p>
       </div>
       <div class="moment-wall-wrap">
         <div class="moment-wall-head">
@@ -397,6 +399,16 @@
         </div>
         <div id="moment-wall" class="moment-wall" role="listbox" aria-label="名场面墙"></div>
       </div>
+      <dialog id="share-lightbox" aria-labelledby="share-lightbox-info">
+        <div class="share-lightbox-tools">
+          <strong id="share-lightbox-info" aria-live="polite"></strong>
+          <button type="button" class="btn small ghost" data-action="share-next-style" data-i18n="shareStyleNext">下一风格</button>
+          <button type="button" class="btn small ghost" data-action="share-next-variant" data-i18n="shareStyleVariant">换个构图</button>
+          <button type="button" class="btn small" data-action="share-save" data-i18n="shareSave">保存分享卡片</button>
+          <button type="button" class="btn small ghost" id="share-lightbox-close" data-i18n="shareZoomClose">关闭预览</button>
+        </div>
+        <div class="share-lightbox-scroll"><canvas width="0"></canvas></div>
+      </dialog>
       <div class="moments-stage">
         <div id="share-preview" class="share-surface theme-dark"></div>
         <aside class="moment-side">
@@ -405,8 +417,10 @@
         </aside>
       </div>
       <div class="share-actions">
+        <button id="share-zoom" class="btn small ghost" type="button" data-i18n="shareZoom">放大预览</button>
         <button id="share-save" class="btn small" type="button" data-i18n="shareSave">保存分享卡片</button>
         <button id="share-copy-img" class="btn small ghost" type="button" data-i18n="shareCopyImg">复制图片</button>
+        <button id="share-copy-short" class="btn small ghost" type="button" data-i18n="shareCopyShort">复制短文案</button>
         <button id="share-copy-text" class="btn small ghost" type="button" data-i18n="shareCopyText">复制文案</button>
         <button id="share-native" class="btn small ghost" type="button" data-i18n="shareNativeBtn">一键分享</button>
         <button id="share-to-rage" class="btn small ghost" type="button" data-i18n="shareToRage">发到破防墙</button>
