@@ -267,7 +267,7 @@ export async function run(args, { fetchImpl = globalThis.fetch, adapters = ADAPT
       const stats = runLog.sources[task.source] || (runLog.sources[task.source] = { ok: false, fetched: 0, ms: 0, tasks: 0, failedTasks: 0 });
       stats.tasks++;
       try {
-        const { items: got } = await adapter.collect({
+        const { items: got, stats: collectStats } = await adapter.collect({
           cursor: null,
           backfill: { since: bf.since, until: bf.until },
           queries: task.lang === 'zh' ? { en: [], zh: [task.query] } : { en: [task.query], zh: [] },
@@ -284,6 +284,10 @@ export async function run(args, { fetchImpl = globalThis.fetch, adapters = ADAPT
         bfLog.doneThisRun++;
         bfLog.fetched += inWindow.length;
         stats.fetched += inWindow.length;
+        if (collectStats) {
+          stats.scanned = (stats.scanned || 0) + (collectStats.scanned || 0);
+          stats.filtered = (stats.filtered || 0) + (collectStats.filtered || 0);
+        }
       } catch (error) {
         bf.failed[task.id] = (bf.failed[task.id] || 0) + 1;
         stats.failedTasks++;
@@ -316,13 +320,13 @@ export async function run(args, { fetchImpl = globalThis.fetch, adapters = ADAPT
       const soft = { ok: 0, failed: 0, last: null };
       const softRequest = (url, opts) => ctxRequest(url, opts).then((data) => { soft.ok++; return data; }, (error) => { soft.failed++; soft.last = error; return null; });
       try {
-        const { items: got, cursor } = await adapter.collect({ cursor: state.cursors[id], backfill: null, queries: q, maxAgeDays: maxAge, perSource: LIMITS.perSourcePerRun, request: softRequest, extraTags: hotTags(state.discovery) });
+        const { items: got, cursor, stats: collectStats } = await adapter.collect({ cursor: state.cursors[id], backfill: null, queries: q, maxAgeDays: maxAge, perSource: LIMITS.perSourcePerRun, request: softRequest, extraTags: hotTags(state.discovery) });
         if (soft.failed && !soft.ok) throw soft.last;
         state.cursors[id] = cursor;
         health.fails = 0;
         health.lastOk = started.toISOString();
         raws.push(...got);
-        runLog.sources[id] = { ok: true, fetched: got.length, ms: Date.now() - t0, ...(soft.failed ? { partialErrors: soft.failed, lastError: soft.last.message.slice(0, 160) } : {}) };
+        runLog.sources[id] = { ok: true, fetched: got.length, ms: Date.now() - t0, ...(collectStats ? { scanned: collectStats.scanned || 0, filtered: collectStats.filtered || 0 } : {}), ...(soft.failed ? { partialErrors: soft.failed, lastError: soft.last.message.slice(0, 160) } : {}) };
       } catch (error) {
         health.fails++;
         health.lastError = `${started.toISOString()} ${error.message}`.slice(0, 300);

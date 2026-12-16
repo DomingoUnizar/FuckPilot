@@ -27,6 +27,10 @@ const baseCtx = (request, over = {}) => ({
 test('bilibili: parses search cards, keeps the original publish date and enriches via the view API', async () => {
   bili.resetCache();
   assert.equal(bili.parseCount('1.2万'), 12000);
+  assert.equal(bili.isRelevantBilibili('我是如何使用 Cursor 的保姆级教程，点击领取优惠'), false);
+  assert.equal(bili.isRelevantBilibili('12月最新Cursor，Grok订阅使用，仅为官方1.5折！官方正版账号，不改前端，不封号'), false);
+  assert.equal(bili.isRelevantBilibili('一行代码不会，他靠怒吼式 AI 编程爆火'), false);
+  assert.equal(bili.isRelevantBilibili('Claude Code 删库翻车实录\n它把我的数据库删了还说已经修好了'), true);
   assert.equal(bili.parseCount('2.3亿'), 230000000);
   assert.equal(bili.parseCardDate('2025年5月27日', Date.parse('2026-12-14T00:00:00Z')), Date.UTC(2025, 4, 27, 12));
   assert.equal(bili.parseCardDate('昨天', Date.parse('2026-12-14T00:00:00Z')), Date.parse('2026-12-13T00:00:00Z'));
