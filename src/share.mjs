@@ -103,11 +103,8 @@ export function redactForSocial(text, optsOrLocale = {}) {
     breakdown.path += 1;
   }
 
-  // Localize the secret placeholder produced by scrub() so non-English cards read cleanly.
-  s = s.replace(/\[REDACTED(?:\s[^\]]*)?\]/g, () => tags.secret);
-
   s = s.replace(URL_RE, (m) => {
-    if (REPO_URL_RE.test(m)) return m;
+    if (REPO_URL_RE.test(m) && !m.includes('[REDACTED')) return m;
     redactedCount++;
     breakdown.url++;
     return tags.url;
@@ -158,6 +155,10 @@ export function redactForSocial(text, optsOrLocale = {}) {
     breakdown.handle++;
     return lead + tags.handle;
   });
+
+  // Localize the secret placeholder produced by scrub() after URLs/emails/handles are handled,
+  // so a URL containing a redacted token is still replaced as a whole.
+  s = s.replace(/\[REDACTED(?:\s[^\]]*)?\]/g, () => tags.secret);
 
   return { text: s, redactedCount, breakdown };
 }

@@ -116,6 +116,7 @@ export function install(opts = {}) {
     }
     doc[HOOK_NAME] = {
       enabled: true,
+      UserPromptSubmit: [{ type: 'command', command: cmd, timeout: 15 }],
       Stop: [{ type: 'command', command: cmd, timeout: 120 }],
     };
     writeConfigJSON(file, doc);
@@ -143,13 +144,13 @@ export function uninstall() {
 
 export function parseHookInput(j) {
   return {
-    hookEvent: j.hookEventName || 'Stop',
+    hookEvent: j.hookEventName || j.hook_event_name || 'Stop',
     adapter: id,
-    sessionId: j.conversationId || '',
+    sessionId: j.conversationId || j.session_id || '',
     transcriptPath: expandHome(j.transcriptPath || ''),
     cwd: j.cwd || (Array.isArray(j.workspacePaths) ? j.workspacePaths[0] : '') || '',
     model: j.modelName || '',
-    lastUserInput: typeof j.lastUserInput === 'string' ? j.lastUserInput : '',
+    lastUserInput: typeof j.prompt === 'string' ? j.prompt : typeof j.lastUserInput === 'string' ? j.lastUserInput : '',
     lastAssistantMessage: '',
     continuation: !!j.continuationActive || /^\s*\[FuckPilot\b/.test(j.lastUserInput || ''),
     fullyIdle: j.fullyIdle !== false,

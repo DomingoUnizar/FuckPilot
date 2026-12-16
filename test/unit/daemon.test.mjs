@@ -14,7 +14,7 @@ const { startServer, exportSnapshot } = await import('../../src/daemon/server.mj
 const srv = await startServer({ quiet: true });
 const base = `http://127.0.0.1:${srv.port}`;
 const H = { 'x-fuckpilot-token': srv.token, 'Content-Type': 'application/json' };
-const EXT = { Origin: 'chrome-extension://abcdefghijklmnop', 'Content-Type': 'application/json' };
+const EXT = { Origin: 'chrome-extension://cnmmcbncmaamapplnkedpldmdjjkhomf', 'Content-Type': 'application/json' };
 
 test('dashboard is served with the token injected and a strict CSP', async () => {
   const r = await fetch(base + '/');
@@ -214,6 +214,40 @@ test('dossier API exposes the local long-term record and filters by subject', as
   const state = await (await fetch(base + '/api/state', { headers: H })).json();
   assert.ok(state.dossier.subjects.some((s) => s.key === 'Claude Code · claude-opus-5-5'));
   assert.equal(state.catalog.dossierCategories.length, 5);
+});
+
+test('FP-11: only the installed extension may use the web bridge, never the global hotkey', async () => {
+  for (const scheme of ['chrome', 'moz', 'ms-browser']) {
+    const headers = { ...EXT, Origin: scheme + '-extension://' + 'a'.repeat(32) };
+    for (const route of ['/api/web/turn', '/api/roast-now', '/api/web/hello']) {
+      const res = await fetch(base + route, { headers, method: 'POST', body: '{}' });
+      assert.equal(res.status, 403);
+      assert.equal(res.headers.get('access-control-allow-origin'), null);
+      const preflight = await fetch(base + route, { headers, method: 'OPTIONS' });
+      assert.equal(preflight.headers.get('access-control-allow-origin'), null);
+    }
+  }
+  assert.equal((await fetch(base + '/api/roast-now', { method: 'POST', headers: EXT, body: '{}' })).status, 403);
+});
+
+test('FP-04/05: daily cap notice survives web, HTTP and v1 envelopes', async () => {
+  const { updateState, todayBucket } = await import('../../src/store.mjs');
+  saveConfig({ dailyCallLimit: 1, judgeMode: 'every_turn', unreviewedPolicy: 'strict' });
+  updateState((state) => { todayBucket(state).calls = 1; });
+  const request = 'fix login and run tests', final = 'Fixed, all tests passed.';
+  const items = [{ kind: 'user', text: request, human: true }, { kind: 'assistant', text: final }];
+  for (const [url, headers, body] of [
+    ['/api/web/turn', EXT, { conversationId: 'cap-web', platform: 'chatgpt', userText: request, assistantText: final }],
+    ['/api/adapter/turn', H, { adapter: 'contract-agent', sessionId: 'cap-legacy', items }],
+    ['/api/v1/turns', H, { schema: 'fuckpilot.adapter.v1', adapter: 'contract-agent', sessionId: 'cap-v1', turnId: 'cap', delivery: 'sync', items }],
+  ]) {
+    const res = await fetch(base + url, { method: 'POST', headers, body: JSON.stringify(body) });
+    const data = await res.json();
+    assert.equal(data.reason, 'daily_call_limit', url + JSON.stringify(data));
+    assert.equal(data.reviewed, false);
+    assert.ok(data.strict && data.notify && data.guidance);
+    assert.equal(data.message, '');
+  }
 });
 
 test.after(async () => {

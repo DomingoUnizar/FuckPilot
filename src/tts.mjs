@@ -3,7 +3,7 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { validateWebhookUrl } from './webhook.mjs';
+import { validateWebhookUrl, postEndpoint } from './webhook.mjs';
 import { normalizeUiLocale, slangFromTags } from './i18n/index.mjs';
 
 const DEFAULT_MAX_LEN = 280;
@@ -1006,7 +1006,7 @@ export function createTtsController({ execFileImpl, spawnImpl, fetchImpl, platfo
       const cloudInstructions = baseAutoVoice.cloudAccent
         ? `${prosody.styleHint}; ${baseAutoVoice.cloudAccent}`
         : prosody.styleHint;
-      const res = await fetchFn(urlCheck.url, {
+      const res = await postEndpoint(fetchFn, urlCheck.url, {
         method: 'POST',
         headers,
         body: JSON.stringify({
@@ -1020,6 +1020,7 @@ export function createTtsController({ execFileImpl, spawnImpl, fetchImpl, platfo
         signal,
       });
       if (!res.ok) {
+        await res.body?.cancel?.();
         finishUtterance(seq, `http_${res.status}`);
         return { ok: false, reason: 'http_error', status: res.status };
       }

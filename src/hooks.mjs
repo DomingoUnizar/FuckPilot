@@ -76,7 +76,11 @@ function controlReply(adapter, evt, sessionKey, control, log) {
   // Claude Code and Codex drop a blocked prompt before the model sees it and show the reason to the user
   if (adapter.id === 'claude-code' || adapter.id === 'codex') return JSON.stringify({ decision: 'block', reason: message });
   if (adapter.id === 'cursor') return JSON.stringify({ continue: false, user_message: message });
-  if (adapter.id === 'gemini-cli') return JSON.stringify({ systemMessage: message });
+  if (adapter.id === 'gemini-cli') return JSON.stringify({ decision: 'block', reason: message, systemMessage: message });
+  if (adapter.id === 'antigravity') {
+    if (evt.hookEvent === 'Stop') return neutral(adapter.id, evt.hookEvent);
+    return JSON.stringify({ decision: 'deny', reason: message, systemMessage: message });
+  }
   return neutral(adapter.id, evt.hookEvent);
 }
 
@@ -212,7 +216,8 @@ async function dispatch(adapter, evt, log) {
   const sessionKey = sessionKeyOf(adapter.id, evt.sessionId);
   if (evt.hookEvent === 'Stop' || evt.hookEvent === 'UserPromptSubmit') keepDaemonAlive(log);
   // only the user's own prompt is read as a command, never the agent's output
-  if (evt.hookEvent === 'UserPromptSubmit' && !evt.continuation) {
+const legacyStop = adapter.id === 'antigravity' && evt.hookEvent === 'Stop';
+  if ((evt.hookEvent === 'UserPromptSubmit' || legacyStop) && !evt.continuation) {
     const veto = parseVetoCommand(evt.lastUserInput);
     if (veto) return vetoReply(adapter, evt, sessionKey, veto, log);
     const control = parseControlCommand(evt.lastUserInput);
@@ -223,6 +228,7 @@ async function dispatch(adapter, evt, log) {
   reconcileDeliveries({ key: sessionKey });
   if (sessionMuted(readState(), sessionKey)) return neutral(adapter.id, evt.hookEvent);
   const notice = (result) => {
+    if (adapter.id === 'cursor' && evt.hookEvent === 'Stop') return adapter.stopOutput(result);
     if (result.notify && ['claude-code', 'codex', 'gemini-cli'].includes(adapter.id)) {
       return JSON.stringify({ systemMessage: 'FuckPilot · ' + result.guidance });
     }

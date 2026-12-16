@@ -160,9 +160,12 @@ export async function startServer({ port: wantedPort, quiet = false, enableHotke
 
   const allowedHosts = () => new Set([`127.0.0.1:${port}`, `localhost:${port}`]);
 
+  // Chrome derives this ID from the public key in extension/manifest.json.
+  const extensionOrigin = 'chrome-extension://cnmmcbncmaamapplnkedpldmdjjkhomf';
   function authorized(req, url) {
     const origin = req.headers.origin || '';
-    if (/^(chrome|moz|ms-browser)-extension:\/\//.test(origin)) return 'extension';
+    if (origin === extensionOrigin) return 'extension';
+    if (/^[\w-]+-extension:/i.test(origin)) return null;
     if (req.headers['x-fuckpilot-token'] === token) return 'token';
     // EventSource cannot send headers; the dashboard passes the token in the query for the event stream only
     if (url.pathname === '/api/events' && url.searchParams.get('token') === token) return 'token';
@@ -304,7 +307,7 @@ export async function startServer({ port: wantedPort, quiet = false, enableHotke
       }
       const url = new URL(req.url, `http://127.0.0.1:${port}`);
       const origin = req.headers.origin || '';
-      const extHeaders = /^(chrome|moz)-extension:\/\//.test(origin)
+      const extHeaders = origin === extensionOrigin
         ? { 'Access-Control-Allow-Origin': origin, 'Access-Control-Allow-Headers': 'content-type', 'Access-Control-Allow-Methods': 'GET,POST,OPTIONS', Vary: 'Origin' }
         : {};
       if (req.method === 'OPTIONS') {

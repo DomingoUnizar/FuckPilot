@@ -81,7 +81,7 @@ export function writeState(state) {
   const cutoff = Date.now() - 14 * 86400e3;
   for (const [k, s] of Object.entries(state.sessions)) {
     if (!s.lastSeen) s.lastSeen = Date.now();
-    else if (!s.protocolStopped && s.lastSeen < cutoff) delete state.sessions[k];
+    else if (!s.protocolStopped && !s.muted && s.lastSeen < cutoff) delete state.sessions[k];
   }
   for (const [key, queue] of Object.entries(state.queue)) {
     const fresh = queue.filter((item) => Date.now() - item.createdAt < FEEDBACK_MAX_AGE_MS);

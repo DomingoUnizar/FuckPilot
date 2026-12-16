@@ -14,6 +14,7 @@ const provider = http.createServer((req, res) => {
     try { parsed = JSON.parse(body); } catch {}
     requests.push({ url: req.url, headers: req.headers, body: parsed });
     res.writeHead(200, { 'Content-Type': 'application/json' });
+    if (req.url === '/v1/report') return res.end(JSON.stringify({ ok: true, id: 'FP-20261215-ABCDEFGH' }));
     if (req.url === '/v1/models') {
       return res.end(JSON.stringify({ data: [{ id: 'gpt-test', object: 'model' }, { id: 'local-test', object: 'model' }] }));
     }
@@ -30,6 +31,8 @@ const provider = http.createServer((req, res) => {
 });
 await new Promise((resolve) => provider.listen(0, '127.0.0.1', resolve));
 const baseUrl = `http://127.0.0.1:${provider.address().port}/v1`;
+process.env.FUCKPILOT_DIAGNOSTICS_URL = baseUrl + '/report';
+process.env.FUCKPILOT_DIAGNOSTICS_TOKEN = 'local-test-only-'.repeat(3);
 const apiKey = ['sk', 'dashboardbrowserfakekey'].join('-');
 const { saveConfig, saveProviderApiKey, loadConfig, getProviderApiKey } = await import('../../src/config.mjs');
 saveConfig({ provider: 'deepseek', uiLanguage: 'en', port: 23978, providers: { deepseek: { baseUrl, model: 'deepseek-flash' }, lmstudio: { baseUrl, model: 'local-test' } } });
@@ -112,6 +115,32 @@ try {
   assert.equal(previewBody.ok, true, JSON.stringify(previewBody));
   await page.waitForFunction(() => document.querySelector('#preview')?.textContent.includes('You said the tests passed'));
   assert.equal(requests.some((request) => request.url === '/v1/chat/completions' && request.body?.model === 'local-test'), true);
+  // FP-06: keep the old response in flight past the input debounce. Send through the
+  // real digest cache to the loopback receiver and inspect the actual uploaded bytes.
+  await page.click('#diag-preview');
+  await page.waitForFunction(() => document.querySelector('#diag-json').textContent.includes('createdAt'));
+  let release;
+  const gate = new Promise((resolve) => { release = resolve; });
+  await page.route('**/api/diagnostics/preview', async (route) => {
+    const response = await route.fetch();
+    if (route.request().postDataJSON().note === 'old note') await gate;
+    await route.fulfill({ response });
+  });
+  const old = page.waitForRequest((req) => req.url().endsWith('/diagnostics/preview') && req.postDataJSON().note === 'old note');
+  await page.fill('#diag-note', 'old note');
+  await old;
+  await page.fill('#diag-note', 'corrected note');
+  await page.waitForTimeout(700);
+  release();
+  await page.waitForFunction(() => document.querySelector('#diag-json').textContent.includes('corrected note'));
+  await page.click('#diag-send');
+  const sent = page.waitForResponse((response) => response.url().endsWith('/diagnostics/send'));
+  await page.click('#diag-confirm-send');
+  assert.equal((await (await sent).json()).ok, true);
+  const uploads = requests.filter((r) => r.url === '/v1/report');
+  assert.deepEqual(uploads.map((r) => r.body.note), ['corrected note']);
+  assert.equal(uploads[0].headers.authorization, 'Bearer ' + process.env.FUCKPILOT_DIAGNOSTICS_TOKEN);
+  console.log('FP-06 corrected preview uploaded once');
   assert.deepEqual(pageErrors, []);
   console.log('dashboard provider setup e2e: discovery, credentials, failover, budgets, i18n, keyless local preview passed');
 } finally {

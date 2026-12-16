@@ -1,4 +1,5 @@
 // Personas, fire levels, languages and crime types. Shared by the prompt builder and the dashboard.
+import { filterPersonaText } from './persona-text.mjs';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fpPaths } from './paths.mjs';
@@ -263,10 +264,19 @@ function readInstalledPersonaMap() {
     if (!/^[a-z0-9][a-z0-9_-]{1,31}$/.test(id)) continue;
     if (Object.prototype.hasOwnProperty.call(PERSONAS, id) || id === 'personal') continue;
     if (typeof raw.style !== 'string' || !raw.style.trim()) continue;
+    // Installed JSON may have changed since validation in the workshop.
+    const localized = (values) => Object.fromEntries(Object.entries(values || {}).filter(([, v]) => typeof v === 'string')
+      .map(([k, v]) => [k, filterPersonaText(v)]));
+    const list = (values) => Array.isArray(values) ? values.filter((v) => typeof v === 'string').map(filterPersonaText) : [];
     out[id] = {
       ...raw,
+      style: filterPersonaText(raw.style),
+      styleByLang: localized(raw.styleByLang),
+      catchphrases: list(raw.catchphrases),
+      examples: list(raw.examples),
+      avoid: list(raw.avoid),
       id,
-      name: raw.name && typeof raw.name === 'object' ? raw.name : { zh: id, en: id },
+      name: raw.name && typeof raw.name === 'object' ? localized(raw.name) : { zh: id, en: id },
       tagline: raw.tagline && typeof raw.tagline === 'object' ? raw.tagline : { zh: '', en: '' },
       rage: raw.rage === true,
       workshop: true,

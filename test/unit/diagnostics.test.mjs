@@ -26,7 +26,7 @@ fs.mkdirSync(path.join(env.fp, 'logs'), { recursive: true });
 fs.mkdirSync(path.join(env.fp, 'data'), { recursive: true });
 fs.writeFileSync(path.join(env.fp, 'secrets.json'), JSON.stringify({
   deepseekApiKey: SECRETS.deepseek,
-  providerApiKeys: { deepseek: SECRETS.deepseek },
+  providerApiKeys: { deepseek: SECRETS.deepseek, custom: SECRETS.custom },
   // an unknown/legacy layout: the literal check must still find it
   legacy: { nested: [{ token: SECRETS.custom }] },
 }));
@@ -297,12 +297,13 @@ function sqliteD1() {
   };
 }
 const SALT = 'test-salt-0123456789abcdef';
-const workerEnv = (over = {}) => ({ DB: sqliteD1(), IP_SALT: SALT, ...over });
+const REPORT_TOKEN = 'fixture-'.repeat(5);
+const workerEnv = (over = {}) => ({ REPORT_TOKEN, DB: sqliteD1(), IP_SALT: SALT, ...over });
 const W = 'https://fuckpilot.todomingo.company/api/diagnostics/v1/reports';
 let ipSeq = 1;
 const req = (body, { headers = {}, method = 'POST', url = W, ip = `198.51.100.${ipSeq++ % 250}` } = {}) => new Request(url, {
   method,
-  headers: { 'content-type': 'application/json', 'cf-connecting-ip': ip, ...headers },
+  headers: { authorization: 'Bearer ' + REPORT_TOKEN, 'content-type': 'application/json', 'cf-connecting-ip': ip, ...headers },
   body: method === 'GET' ? undefined : body,
 });
 const validReport = await diag.buildDiagnosticReport({ note: 'worker test' });
@@ -397,7 +398,7 @@ test('worker enforces method, path, media type, origin, salt, body size and UTF-
   assert.equal((await worker.handleReport(req(ok), { ...e, IP_SALT: '' })).status, 503);
   assert.equal((await worker.handleReport(req('x'.repeat(worker.MAX_BODY_BYTES + 1)), e)).status, 413);
   const stream = new ReadableStream({ start(c) { for (let i = 0; i < 100; i++) c.enqueue(new Uint8Array(1024).fill(32)); c.close(); } });
-  const streamed = new Request(W, { method: 'POST', headers: { 'content-type': 'application/json', 'content-length': '10' }, body: stream, duplex: 'half' });
+  const streamed = new Request(W, { method: 'POST', headers: { authorization: 'Bearer ' + REPORT_TOKEN, 'content-type': 'application/json', 'content-length': '10' }, body: stream, duplex: 'half' });
   assert.equal((await worker.handleReport(streamed, e)).status, 413);
   assert.equal((await worker.handleReport(req(new Uint8Array([0x7b, 0xff, 0xfe, 0x7d])), e)).status, 400);
   assert.equal((await worker.handleReport(req('{"a":'), e)).status, 400);
@@ -466,4 +467,54 @@ test('worker entry exports only handlers; hides internal errors; the sweep keeps
   assert.equal(await worker.sweep(e, now), 3);
   assert.deepEqual(rows(e, 'SELECT id FROM reports').map((r) => r.id), ['FP-20261214-BBBBBBBB']);
   assert.deepEqual(rows(e, 'SELECT day FROM daily_quota').map((r) => r.day), ['2026-12-14']);
+});
+
+test('FP-07/08: saved and shadowed environment secrets, including the truncation boundary', async () => {
+  const hidden = 'EnvironmentProbe123456789';
+  process.env.FUCKPILOT_CUSTOM_API_KEY = hidden;
+  try {
+    const report = await diag.buildDiagnosticReport({ note: [hidden, SECRETS.custom].join(' ') });
+    assert.ok(!JSON.stringify(report).includes(hidden));
+    assert.ok(!JSON.stringify(report).includes(SECRETS.custom));
+    const { cleanNote } = await import('../../src/diagnostics-schema.mjs');
+    for (const n of [1, 5, 10, 20]) {
+      const prefix = 'x'.repeat(800 - n);
+      const note = cleanNote(prefix + hidden, [hidden]);
+      assert.ok(!note.includes(hidden.slice(0, n)));
+      assert.ok(note.length <= 800);
+    }
+    assert.equal(diag.assertNoLeak({ note: hidden.slice(0, 10) }, [hidden]).note, '');
+  } finally { delete process.env.FUCKPILOT_CUSTOM_API_KEY; }
+});
+
+test('FP-09: fail closed before consuming anonymous bodies; throttle even invalid JSON', async () => {
+  const e = workerEnv();
+  for (const authorization of ['', 'Bearer invalid']) {
+    const request = req('{', { headers: { authorization } });
+    assert.equal((await worker.handleReport(request, e)).status, 401);
+    assert.equal(request.bodyUsed, false);
+  }
+  assert.equal((await worker.handleReport(req('{}'), { ...e, REPORT_TOKEN: undefined })).status, 401);
+  const now = Date.UTC(2026, 11, 16);
+  for (let i = 0; i < 13; i++) {
+    const request = req('{', { ip: '192.0.2.19' });
+    assert.equal((await worker.handleReport(request, e, now)).status, i < 12 ? 400 : 429);
+    if (i === 12) assert.equal(request.bodyUsed, false);
+  }
+  assert.equal(reportCount(e), 0);
+});
+
+test('FP-15/16: hook punctuation and current delivery errors survive the diagnostic report', async () => {
+  for (const tag of ['stop', 'loop']) {
+    const event = diag.parseLogLine('[2026-12-15T18:00:00.000Z] [codex] ' + tag + ': pass (judge_pass)', 'hook');
+    assert.equal(event.event, tag);
+    assert.equal(event.reason, 'judge_pass');
+  }
+  fs.appendFileSync(path.join(env.fp, 'data', 'roasts.jsonl'), JSON.stringify({
+    id: 'modern', ts: Date.now(), verdict: 'roast', deliveryStatus: 'failed',
+    diagnostic: { code: 'hook_timeout' }, deliveryError: { code: 'legacy' },
+  }) + '\n');
+  const { activity } = await diag.buildDiagnosticReport({});
+  assert.equal(activity.delivery.error_hook_timeout, 2);
+  assert.equal(activity.delivery.error_legacy, undefined);
 });

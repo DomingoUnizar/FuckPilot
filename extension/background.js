@@ -37,7 +37,10 @@ async function call(path, { method = 'GET', body, timeoutMs = 95000 } = {}) {
       body: body ? JSON.stringify(body) : undefined,
       signal: AbortSignal.timeout(timeoutMs),
     });
-    if (!r.ok) return { ok: false, status: r.status };
+    if (!r.ok) {
+      const data = r.status === 502 && path === '/api/web/turn' ? await r.json() : {};
+      return { ok: false, status: r.status, notify: data.notify, guidance: data.guidance };
+    }
     return { ok: true, data: await r.json() };
   } catch (err) {
     cachedBase = null;
@@ -53,7 +56,7 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
     }
     if (msg.type === 'turn') {
       const r = await call('/api/web/turn', { method: 'POST', body: msg.turn });
-      return r.ok ? { ok: true, ...r.data } : { ok: false, offline: !!r.offline, error: r.error };
+      return r.ok ? { ok: true, ...r.data } : { ok: false, offline: !!r.offline, error: r.error, notify: r.notify, guidance: r.guidance };
     }
     if (msg.type === 'delivered') {
       const r = await call('/api/web/delivered', { method: 'POST', body: msg.report, timeoutMs: 4000 });

@@ -665,6 +665,7 @@ export default {
   "diagSendFailed": "Sending failed and nothing was uploaded. You can save it locally and try later.",
   "diagErrRateLimited": "Too many reports in a short time. Try again later, or save it locally for now.",
   "diagErrUnreachable": "Couldn't reach the diagnostics server, so nothing was uploaded. The rest of FuckPilot keeps working; you can save the report locally.",
+  "diagErrUnauthorized": "Diagnostics upload requires authorization. Set FUCKPILOT_DIAGNOSTICS_TOKEN or save locally.",
   "diagErrRejected": "The server refused this report (format or size). You can save it locally.",
   "diagPreviewFailed": "Couldn't build the diagnostic report.",
   "diagLeakBlocked": "A local check found what may be sensitive data in the report, so it was not built. Nothing was sent.",

@@ -121,6 +121,14 @@ function webItems(body) {
   return items;
 }
 
+function noticeFields(result) {
+  return {
+    ...(result.blocker ? { blocker: result.blocker } : {}),
+    ...(result.guidance ? { guidance: result.guidance, notify: !!result.notify } : {}),
+    ...(result.reviewed === false ? { reviewed: false, strict: !!result.strict, kind: result.kind } : {}),
+  };
+}
+
 async function webTurn(body) {
   const info = webPlatformInfo(body.platform);
   const adapter = info.adapter;
@@ -151,8 +159,8 @@ async function webTurn(body) {
     forced: !!body.forced,
     trigger: body.forced ? 'hotkey' : 'web',
   });
-  if (result.ok === false) return { ok: false, action: 'pass', stage: 'generation', reason: result.reason };
-  const response = { action: result.action, message: result.message || '', reason: result.reason || '', recordId: result.record?.id || null };
+  if (result.ok === false) return { ok: false, action: 'pass', stage: 'generation', reason: result.reason, ...noticeFields(result) };
+  const response = { ...noticeFields(result), action: result.action, message: result.message || '', reason: result.reason || '', recordId: result.record?.id || null };
   if (result.action === 'roast') {
     response.attempt = randomUUID();
     if (!changeDelivery(response.recordId, 'sending', { key: sessionKey, via: 'extension', attempt: response.attempt })) {
@@ -233,7 +241,7 @@ async function adapterTurn(body, t, protocolV1 = false) {
     forced: !!body.forced,
     trigger: typeof body.trigger === 'string' && body.trigger.trim() ? body.trigger.trim() : 'api',
   });
-  if (result.ok === false) throw new ProtocolError('judge_error', 'Generation failed', 502);
+  if (result.ok === false) throw Object.assign(new ProtocolError('judge_error', 'Generation failed', 502), { notice: noticeFields(result) });
   // A submitted turn cannot acknowledge content which has not been generated yet.
   if (result.action === 'roast' && (!protocolV1 || body.delivery === 'sync')) {
     if (!changeDelivery(result.record.id, 'sending', { via: protocolV1 ? 'adapter-v1-sync' : 'api' })) {
@@ -247,7 +255,7 @@ async function adapterTurn(body, t, protocolV1 = false) {
     message: result.message || '',
     reason: result.reason || '',
     record: result.record || null,
-    ...(result.blocker ? { blocker: result.blocker, guidance: result.guidance } : {}),
+    ...noticeFields(result),
   };
 }
 
@@ -261,7 +269,7 @@ async function protocolTurnV1(body, t) {
     message: result.message || '',
     reason: result.reason || '',
     recordId: result.record?.id || null,
-    ...(result.blocker ? { blocker: result.blocker, guidance: result.guidance } : {}),
+    ...noticeFields(result),
   };
   if (result.action !== 'roast' || input.delivery === 'sync') return response;
 
@@ -366,7 +374,7 @@ export async function handleApiRequest({
     return json(res, known ? err.status : 500, {
       ...(protocol ? { schema: ADAPTER_PROTOCOL } : {}), ok: false, code,
       error: known ? err.message : 'Adapter request failed',
-      ...(code === 'judge_error' ? { stage: 'generation', reason: code } : {}),
+      ...(code === 'judge_error' ? { stage: 'generation', reason: code, ...err.notice } : {}),
     });
   };
 
@@ -430,12 +438,12 @@ export async function handleApiRequest({
     const items = cfg.enabled && cfg.adapters[adapter] !== false && conv && conv !== 'new' && hasQueued(readState(), key) ? takeQueued(key, 'extension') : null;
     return json(res, 200, { items: items || [] }, extHeaders);
   }
+  if (who === 'extension') return json(res, 403, { error: tFor()('errDashboardOnly'), code: 'dashboard_only' }, extHeaders);
   if (route === 'POST /api/roast-now') {
     const r = await roastNow(typeof body.targetRef === 'string' ? body.targetRef : undefined);
     log(`roast-now (${who}): ${r.ok ? `${r.delivery} -> ${r.target}` : `skipped: ${r.reason}`}`);
     return json(res, 200, r, extHeaders);
   }
-  if (who === 'extension') return json(res, 403, { error: tFor()('errDashboardOnly'), code: 'dashboard_only' }, extHeaders);
 
   // dashboard-only routes
   if (route === 'POST /api/override') {

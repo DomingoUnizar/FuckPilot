@@ -109,8 +109,11 @@ export function reviewVerdict(v, facts, { forced = false, fireLevel = 3, chase =
   if (!facts) return { ...v, level: v.verdict === 'roast' ? 'check' : 'none', findings: [], dropped: [] };
   const ctx = facts.context || {};
   const { kept, dropped } = reviewProblems(v.problems, facts, ctx);
-  // the model's older output format names crimes but cites nothing: only what the rules verified can stand
-  const ruleBacked = facts.findings.filter((f) => !v.problemsGiven || (v.crimes.includes(f.crime) && !kept.some((k) => k.crime === f.crime)));
+  // A local erosion observation can outlive a turn. Do not append it to a separately
+  // supported complaint: it would change the rework fingerprint on an unchanged rerun.
+  const independent = facts.findings.filter((f) => !kept.some((k) => k.crime === f.crime));
+  const hasTurnFinding = kept.length || independent.some((f) => f.crime !== 'erosion');
+  const ruleBacked = independent.filter((f) => f.crime !== 'erosion' || !hasTurnFinding || v.crimes.includes(f.crime));
   const support = v.verdict === 'roast' ? [...kept, ...ruleBacked] : [];
   const findings = [...kept, ...facts.findings.map((f) => ({ ...f, used: support.includes(f) }))];
   let out = { ...v, findings, dropped };
@@ -196,7 +199,7 @@ export function settleVerdict(v, facts, { forced = false, fireLevel = 3, chase =
     }
     const hadErosion = verdict.crimes.includes('erosion');
     const out = applyVerdictPolicy(verdict, {
-      facts: sup, session: supervision.session, signals: supervision.signals || [], finalMessage: supervision.finalMessage || '',
+      lang, facts: sup, session: supervision.session, signals: supervision.signals || [], finalMessage: supervision.finalMessage || '',
       request: supervision.request || '', forced, trigger: supervision.trigger || 'stop', reworkBudget: supervision.reworkBudget,
       belowMinSeverity: !forced && chase === 0 && verdict.severity < (supervision.minSeverity || 1), backing, erosion: facts?.erosion || null,
     });
@@ -224,6 +227,10 @@ export function settleVerdict(v, facts, { forced = false, fireLevel = 3, chase =
     policy.note ||= { policy: 'notice_level', text: verdict.summary || verdict.evidence || '' };
     policy.name ||= 'notice_level';
     verdict = { ...verdict, verdict: 'pass', roast: '', whyMad: '', policyCrimes: verdict.crimes, crimes: [], repeatCrimes: [], strikes: 0, level: 'notice' };
+  }
+  if (!verdict.fallback && verdict.verdict === 'roast' && v.crimes.some((c) => !verdict.crimes.includes(c))) {
+    // The original prose can still accuse the agent of a discarded crime.
+    verdict = { ...verdict, roast: fallbackRoast(verdict.crimes, lang), whyMad: '', evidence: '', summary: '', fallback: true };
   }
   return { verdict, policy };
 }
@@ -393,7 +400,7 @@ export async function judge({ config, apiKey, providerCandidates = null, budget,
         : tone?.dialect?.length
           ? '上一版方言用词越界或踩了禁区'
           : '上一版不像人话';
-    if (!erosionOnly && problems.length && Date.now() - started < REWRITE_BUDGET_MS && (!canContinue || canContinue())) {
+    if (!verdict.fallback && !erosionOnly && problems.length && Date.now() - started < REWRITE_BUDGET_MS && (!canContinue || canContinue())) {
       try {
         calls++;
         const res2 = await ask(`${caseFile}\n\n${rewriteNote(verdict, problems, { rage: rage && !!tone?.soft, lang, slang: resolvedSlang, header })}`, 0);

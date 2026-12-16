@@ -82,6 +82,10 @@ export interface TurnResult {
   recordId: string | null;
   blocker?: ExecutionBlocker;
   guidance?: string;
+  notify?: boolean;
+  reviewed?: boolean;
+  strict?: boolean;
+  kind?: string;
   feedback?: { mode: 'queue'; pending: number };
 }
 

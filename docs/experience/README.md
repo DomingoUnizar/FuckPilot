@@ -243,6 +243,19 @@
 - **有效方案：** 在 `startServer()` 之后再写 `daemon.json`，pid 和端口填一个单独的迷你 Node HTTP 进程（只回 200）。Doctor 的 ping 不依赖测试进程事件循环，计划里不会再出现 `start_daemon`；同时用接口返回的 `verification.ok`/`remaining` 与界面文案双重断言。
 - **证据：** `src/daemon/server.mjs` 的 `writeDaemonInfo`，`src/doctor.mjs` 的 `daemonInfo()`/`ping()`，`test/browser/dashboard-usability.test.mjs` 连续两次 7/7 通过。
 - **推测：** 真实使用时看门狗与面板是两个进程，这个超时不会出现在普通用户环境；只要在测试里把两者放进同一进程才会暴露。
+### 复查没有进入裁判的回合
+
+- **事实**　2026-12-16，Windows，Node.js 24.22.0，FuckPilot 1.2.1。单独检查工具事件时，读测试文件已经返回 false，但事实台账、监督记录和智能模式仍可能把文件探查算成验证。
+- **根因和失败方案**　多个调用点分别搜索 test 或文件后缀。只改工具名过滤会漏掉 shell 包装、内置 test 和之前回合的命令。
+- **有效方案和范围**　先拆分命令，再识别运行器与子命令。用同一组输入检查当前及历史事件、监督结果和智能模式的裁判调用次数。见 `test/unit/audit-regressions.test.mjs` 和 `test/unit/quality-phase1.test.mjs`。
+- **限制**　识别范围限于已知命令和脚本入口，无法据此推断任意自定义脚本的实际行为。
+
+### 端点地址要在连接时按网段核对
+
+- **事实**　2026-12-16，Windows，Node.js 24.22.0，FuckPilot 1.2.1。Webhook 和自定义 TTS 共用 HTTPS 连接逻辑。相同的 IPv6 回环地址在 DNS 回调中用压缩形式会被拒绝，展开后却能通过，映射的私网地址也有同样的问题。
+- **根因和失败方案**　URL 解析器会规范化字面地址，解析回调拿到的字符串未必同形。只枚举字符串或只测 URL、跨端口跳转，覆盖不到实际连接选择的地址。
+- **有效方案和范围**　用 Node 的 `net.isIP` 和 `net.BlockList` 对 URL 与解析结果应用相同的网段规则。只允许明确指定的本机端点使用回环。检查全部候选地址，混入受限地址时整组拒绝。
+- **证据**　`node --test --test-name-pattern=FP-13 test/unit/audit-regressions.test.mjs` 以注入的解析结果检查两个默认 HTTPS 入口，并用本机接收端核对跳转。未在公网执行 DNS 重绑定。
 
 ## 当前没做完
 

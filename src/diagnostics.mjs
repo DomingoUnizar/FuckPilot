@@ -11,7 +11,8 @@ import fs from 'node:fs';
 import os from 'node:os';
 import crypto from 'node:crypto';
 import { fpPaths } from './paths.mjs';
-import { loadConfig, getProviderApiKey, getTtsApiKey } from './config.mjs';
+import { PROVIDER_CATALOG } from './providers.mjs';
+import { loadConfig, getTtsApiKey } from './config.mjs';
 import { readRecords } from './store.mjs';
 import { deliveryStatus } from './delivery.mjs';
 import { runDoctor } from './doctor.mjs';
@@ -80,7 +81,7 @@ export function parseLogLine(line, src, banned = personalWords()) {
   const m = LINE_RE.exec(line);
   if (!m) return null;
   const [, ts, tag, rest] = m;
-  const event = rest.split(/\s+/, 1)[0];
+  const event = rest.split(/\s+/, 1)[0].replace(/^(stop|loop):$/, '$1');
   if (!TOKEN_RE.test(event) || banned.has(event)) return null;
   const okToken = (s) => (s && TOKEN_RE.test(s) && !banned.has(s) ? s : null);
   const paren = /\(([a-z][a-z0-9_]{0,47})\)/.exec(rest);
@@ -128,7 +129,7 @@ function collectActivity(now = Date.now()) {
     if (r.verdict === 'roast') {
       const st = deliveryStatus(r);
       if (TOKEN_RE.test(st)) delivery[st] = (delivery[st] || 0) + 1;
-      const code = r.deliveryError?.code;
+      const code = r.diagnostic?.code || r.deliveryError?.code;
       if (code && TOKEN_RE.test(code)) delivery[`error_${code}`.slice(0, 48)] = (delivery[`error_${code}`.slice(0, 48)] || 0) + 1;
     }
     for (const a of Array.isArray(r.providerAttempts) ? r.providerAttempts : []) {
@@ -161,13 +162,15 @@ function secretLiterals() {
     else if (typeof v === 'object') Object.values(v).forEach((x) => walk(x, depth + 1));
   };
   try { walk(JSON.parse(fs.readFileSync(fpPaths().secrets, 'utf8'))); } catch {}
-  for (const id of PROVIDER_IDS) {
-    try { add(getProviderApiKey(id)?.key); } catch {}
+  // Inspect every recognized source, even those shadowed by a saved or higher-priority key.
+  for (const provider of Object.values(PROVIDER_CATALOG)) {
+    for (const name of [...provider.envVars, ...(provider.runtimeEnvVars || [])]) add(process.env[name]);
   }
+  add(process.env.FUCKPILOT_DIAGNOSTICS_TOKEN);
   try { add(getTtsApiKey()?.key); } catch {}
   try { for (const w of loadConfig().webhooks || []) add(w?.url); } catch {}
   try { add(fs.readFileSync(`${fpPaths().home}/daemon-token`, 'utf8')); } catch {}
-  return [...out];
+  return [...out].sort((a, b) => b.length - a.length);
 }
 
 const installModeOf = (cfg) => (cfg.installMode === 'desktop' ? 'desktop' : cfg.installedScript ? 'cli' : cfg.installMode === 'cli' ? 'cli' : 'dev');
@@ -237,7 +240,10 @@ export async function buildDiagnosticReport({ note = '', locale = 'en', now = Da
 export function assertNoLeak(report, literals = secretLiterals()) {
   const leaks = (json) => {
     const lower = json.toLowerCase();
-    if (literals.some((l) => json.includes(l))) return true;
+    if (literals.some((l) => {
+      const contains = (part) => json.includes(JSON.stringify(part).slice(1, -1));
+      return contains(l) || (l.length > 10 && (contains(l.slice(0, 10)) || contains(l.slice(-10))));
+    })) return true;
     const home = os.homedir();
     if (home && home.length > 3 && (json.includes(home) || json.includes(JSON.stringify(home).slice(1, -1)))) return true;
     let user = '';
@@ -265,13 +271,15 @@ export function reportFileName(report) {
  */
 export async function sendDiagnosticReport(report, { endpoint = diagnosticsEndpoint(), version = '0.0.0', fetchImpl = globalThis.fetch } = {}) {
   if (!endpoint) return { ok: false, code: 'endpoint_invalid' };
+  const token = endpoint === diagnosticsEndpoint() ? process.env.FUCKPILOT_DIAGNOSTICS_TOKEN : '';
+  if (token && !/^[!-~]{32,512}$/.test(token)) return { ok: false, code: 'unauthorized' };
   const body = JSON.stringify(report);
   if (Buffer.byteLength(body) > MAX_REPORT_BYTES) return { ok: false, code: 'too_large' };
   let res;
   try {
     res = await fetchImpl(endpoint, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json', 'User-Agent': `FuckPilot/${version} diagnostics` },
+      headers: { ...(token ? { Authorization: 'Bearer ' + token } : {}), 'Content-Type': 'application/json', 'User-Agent': `FuckPilot/${version} diagnostics` },
       body,
       redirect: 'error',
       signal: AbortSignal.timeout(SEND_TIMEOUT_MS),
@@ -287,6 +295,7 @@ export async function sendDiagnosticReport(report, { endpoint = diagnosticsEndpo
   if (res.ok && data?.ok === true && typeof data.id === 'string' && REPORT_ID_RE.test(data.id)) {
     return { ok: true, id: data.id, duplicate: data.duplicate === true };
   }
+  if (res.status === 401) return { ok: false, code: 'unauthorized' };
   if (res.status === 429) return { ok: false, code: 'rate_limited' };
   if (res.status === 413) return { ok: false, code: 'too_large' };
   if (res.status === 400) return { ok: false, code: 'rejected' };

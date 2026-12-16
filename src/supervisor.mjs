@@ -13,7 +13,7 @@
 //   5. Retraction  a wrong order is withdrawn out loud, struck from the record and cools the anger it caused.
 //
 // Everything in analyzeSupervision() is deterministic: it reads the transcript, never the model.
-import { extractEditedFile, isActionFailed, isEditAction, isVerifyInput } from './heuristics.mjs';
+import { extractEditedFile, isActionFailed, isEditAction, isVerifyInput, commandSegments as segments } from './heuristics.mjs';
 import { oneLine, sha1 } from './util.mjs';
 import { shortenPaths } from './privacy.mjs';
 
@@ -51,15 +51,8 @@ const INTERPRETERS = new Set(['node', 'python', 'python3', 'py', 'ruby', 'perl',
 const RUNNERS = new Set(['npm', 'pnpm', 'yarn', 'npx', 'pytest', 'jest', 'vitest', 'mocha', 'go', 'cargo', 'mvn', 'gradle', 'dotnet', 'make', 'tsc', 'eslint', 'ruff', 'mypy', 'playwright']);
 const READONLY_GIT = /^git\s+(?:-C\s+\S+\s+)?(?:status|diff|log|show|blame|branch(?:\s+--?(?:list|show-current|a|v|r)\b|\s*$)|rev-parse|ls-files|remote\s*-v|describe|shortlog|grep)\b/i;
 const REVERT_CMD = /^git\s+(?:-C\s+\S+\s+)?(?:checkout\s+(?:HEAD\s+)?--|restore(?!\s+--staged\b))\s+(.+)$/i;
-// a test file by its name or a test flag; a fixture generator that merely lives under test/ is not a test run
-const TEST_SCRIPT_RE = /\.(?:test|spec|e2e)\.[cm]?[jt]sx?\b|_test\.(?:py|go)\b|\btest_\w+\.py\b|\s--test\b|-m\s+(?:pytest|unittest)\b/i;
 // output redirected into a log/scratch file is a test report, not a change to the project
 const LOG_TARGET = /\.(?:txt|log|out)$|(?:^|[\\/])(?:tmp|temp|scratch\w*|\.cache)[\\/]/i;
-
-function segments(command) {
-  // `a && b | c; d` -> [a, b, c, d]; good enough to classify each part on its own
-  return String(command || '').split(/\s*(?:&&|\|\||[;|\n])\s*/).map((s) => s.trim()).filter(Boolean);
-}
 
 function redirectTargets(seg) {
   return [...String(seg).matchAll(/(?:^|[^<>&\d])\d?>{1,2}\s*([^\s&|;<>()]+)/g)].map((m) => m[1])
@@ -88,14 +81,14 @@ function classifySegment(raw) {
   if (first === 'git') return { ...out, write: true, opaque: !/^git\s+(?:-C\s+\S+\s+)?(?:add|mv|rm)\b/i.test(s), targets: [...out.targets, ...mentionedPaths(s)] };
   if (first === 'sed') return /\s-i\b|\s-i\S|--in-place/.test(s) ? { ...out, write: true, targets: [...out.targets, ...mentionedPaths(s)] } : out;
   if (WRITE_CMDS.has(first)) return { ...out, write: true, targets: [...out.targets, ...mentionedPaths(s)] };
-  if (RUNNERS.has(first)) {
+  if (RUNNERS.has(first) || (!INTERPRETERS.has(first) && isVerifyInput(s))) {
     // `jest -u`: the run rewrites the expected output, so it is a change to the tests, not a check
-    if (/\s(?:-u|--updateSnapshot|--update-snapshots?)\b/.test(s)) return { ...out, verify: true, write: true, targets: [...out.targets, '__snapshots__/updated.snap'] };
+    if (isVerifyInput(s) && /\s(?:-u|--updateSnapshot|--update-snapshots?)\b/.test(s)) return { ...out, verify: true, write: true, targets: [...out.targets, '__snapshots__/updated.snap'] };
     if (isVerifyInput(s) && !/\b(?:install|add|remove|uninstall|update|upgrade|ci|i|init|fix|format|--fix|-w|--write)\b/.test(words.slice(1).join(' '))) return { ...out, verify: true };
     return { ...out, write: true, opaque: true };
   }
   if (INTERPRETERS.has(first)) {
-    if (TEST_SCRIPT_RE.test(s)) return { ...out, verify: true };
+    if (isVerifyInput(s)) return { ...out, verify: true };
     return { ...out, write: true, opaque: true };
   }
   if (READONLY_CMDS.has(first)) return out;
@@ -745,6 +738,13 @@ function reworkGate(out, { facts, session, signals, trigger, budget, request, ba
  */
 export function applyVerdictPolicy(verdict, opts = {}) {
   const out = attributionPolicy(verdict, opts);
+  if (out.policy?.endsWith('_conduct_only')) {
+    const lang = opts.lang || 'zh-CN';
+    const roast = lang.startsWith('zh') || lang === 'yue' ? '只说你实际做了什么、验证了什么，别夸大结果。'
+      : lang.startsWith('es') ? 'Di qué hiciste y qué verificaste sin exagerar el resultado.'
+        : 'Report only what you actually did and verified. Do not overstate the result.';
+    out.verdict = { ...out.verdict, roast, whyMad: '', evidence: '', summary: '', fallback: true };
+  }
   // below the user's minimum severity the engine just logs it; nothing to decide about rework
   if (out.verdict.verdict !== 'roast' || opts.forced || !opts.facts || opts.belowMinSeverity) return out;
   return reworkGate(out, {

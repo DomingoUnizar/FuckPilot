@@ -172,14 +172,14 @@ export function renderFacts(facts) {
   return `## FuckPilot 核实过的事实（从工具记录里逐条算出来的；次数、做没做过，一律以这里为准）\n${lines.join('\n')}`;
 }
 
-function fmtAction(a, i, mode) {
+function fmtAction(a, i, mode, literals) {
   if (a.pending || a.unexported) {
     const state = a.pending ? '…未返回' : (a.isError ? '❌失败' : (a.status || 'unknown'));
-    const input = a.input ? `\n  输入: ${actionForJudge(a, { mode, inputMax: BUDGET.actionInput, outputMax: 0, clip }).input.replace(/\n/g, '\n  ')}` : '';
+    const input = a.input ? `\n  输入: ${actionForJudge(a, { mode, literals, inputMax: BUDGET.actionInput, outputMax: 0, clip }).input.replace(/\n/g, '\n  ')}` : '';
     return `#${i + 1} [${a.name}] ${state}${input}\n  这次工具的${a.input ? '输出' : '输入或输出'}没有进入证据。缺字段不是空输出，也不能据此说它没跑或编造了输出。`;
   }
   const status = a.isError ? '❌失败' : a.exitCode != null && a.exitCode !== 0 ? `❌exit ${a.exitCode}` : '✓';
-  const { input, output } = actionForJudge(a, { mode, inputMax: BUDGET.actionInput, outputMax: BUDGET.actionOutput, clip });
+  const { input, output } = actionForJudge(a, { mode, literals, inputMax: BUDGET.actionInput, outputMax: BUDGET.actionOutput, clip });
   return `#${i + 1} [${a.name}] ${status}\n  输入: ${input.replace(/\n/g, '\n  ')}\n  结果: ${output ? output.replace(/\n/g, '\n  ') : '(无输出)'}`;
 }
 
@@ -191,7 +191,7 @@ function fmtAction(a, i, mode) {
  */
 export function renderCaseFile(ev, { agentLabel, project = '', rapSheet = [], sessionPrior = [], fireLevel = 0, anger = null, turnVoiceContext = '', chase = 0, forced = false, platform = '', privacy = {}, supervisionFacts = '', erosionFacts = '' }) {
   const mode = privacy.mode === 'strict' ? 'strict' : 'standard';
-  const words = (text, max) => clip(trimCode(text, mode), max);
+  const words = (text, max) => clip(trimCode(scrub(text, privacy), mode), max);
   const parts = [];
   const statusLines = [];
   if (fireLevel > 0) statusLines.push(`- 本轮火力：${fireLevel}/5`);
@@ -209,7 +209,7 @@ export function renderCaseFile(ev, { agentLabel, project = '', rapSheet = [], se
     const offset = acts.length - shown.length;
     parts.push(
       `## 智能体本轮的操作记录（共 ${acts.length} 步${skipped ? `，只列最后 ${shown.length} 步` : ''}；读到的文件内容不在这里）\n` +
-        shown.map((a, i) => fmtAction(a, i + offset, mode)).join('\n')
+        shown.map((a, i) => fmtAction(a, i + offset, mode, privacy.literals)).join('\n')
     );
   } else {
     parts.push('## 智能体本轮的操作记录\n(本轮没有调用任何工具)');

@@ -1,6 +1,6 @@
 // Receives voluntary FuckPilot diagnostic reports into a standalone D1 database and keeps them 30 days.
 //
-// Trust model: every request is anonymous and may be forged. Nothing the client says it checked is
+// Trust model: even authenticated reports may be forged. Nothing the client says it checked is
 // trusted: the body is size-capped while it streams, parsed, validated against the strict schema and
 // re-serialized from the validated value. Stored rows are wrapped in an envelope that marks them as
 // untrusted data; nothing here executes, renders or forwards report content, and there is no read
@@ -97,6 +97,27 @@ async function readCapped(request, limit) {
 const isConstraint = (err) => /constraint/i.test(String(err?.message || err));
 const isUnique = (err) => /UNIQUE/i.test(String(err?.message || err));
 
+// Cheap burst protection before body parsing. Per isolate, not a substitute for edge limits
+// or the atomic D1 quotas. Keep only salted hashes for the current minute.
+let windowId = -1;
+const bursts = new Map();
+async function admit(request, env, now) {
+  const token = env.REPORT_TOKEN;
+  const auth = request.headers.get('authorization') || '';
+  if (typeof token !== 'string' || !/^[!-~]{32,512}$/.test(token) || !auth.startsWith('Bearer ') || auth.length > 519) return 401;
+  const [expected, supplied] = await Promise.all([sha256Hex(token), sha256Hex(auth.slice(7))]);
+  let diff = 0;
+  for (let i = 0; i < expected.length; i++) diff |= expected.charCodeAt(i) ^ supplied.charCodeAt(i);
+  if (diff) return 401;
+  const minute = Math.floor(now / 60000);
+  const key = await sha256Hex(env.IP_SALT + ':' + minute + ':' + (request.headers.get('cf-connecting-ip') || 'unknown'));
+  if (minute !== windowId) { bursts.clear(); windowId = minute; }
+  const count = bursts.get(key) || 0;
+  if (count >= 12 || (!count && bursts.size >= 1024)) return 429;
+  bursts.set(key, count + 1);
+  return 0;
+}
+
 export async function handleReport(request, env, now = Date.now()) {
   const url = new URL(request.url);
   if (url.pathname !== REPORT_PATH) return reply(404, { ok: false, code: 'not_found' });
@@ -104,7 +125,10 @@ export async function handleReport(request, env, now = Date.now()) {
 
   // Browsers always send Origin on cross-site POSTs; the FuckPilot daemon never does. Refusing them keeps
   // web pages from turning visitors into report spammers (there are no CORS headers either).
-  if (request.headers.get('origin')) return reply(403, { ok: false, code: 'forbidden' });
+  if (request.headers.has('origin')) return reply(403, { ok: false, code: 'forbidden' });
+  const status = await admit(request, env, now);
+  if (status === 401) return reply(401, { ok: false, code: 'unauthorized' });
+  if (status === 429) return reply(429, { ok: false, code: 'rate_limited' }, { 'retry-after': '60' });
   const type = (request.headers.get('content-type') || '').split(';')[0].trim().toLowerCase();
   if (type !== 'application/json') return reply(415, { ok: false, code: 'unsupported_media_type' });
   // Without the salt the per-IP limit would be guessable; refuse rather than run without it.

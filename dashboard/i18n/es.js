@@ -665,6 +665,7 @@ export default {
   "diagSendFailed": "El envío falló y no se subió nada. Puedes guardarlo en local e intentarlo más tarde.",
   "diagErrRateLimited": "Demasiados informes en poco tiempo. Inténtalo más tarde o guárdalo en local.",
   "diagErrUnreachable": "No se pudo conectar con el servidor de diagnóstico, así que no se subió nada. El resto de FuckPilot sigue funcionando; puedes guardar el informe en local.",
+  "diagErrUnauthorized": "La carga requiere autorización. Configura FUCKPILOT_DIAGNOSTICS_TOKEN o guarda el informe localmente.",
   "diagErrRejected": "El servidor rechazó este informe (formato o tamaño). Puedes guardarlo en local.",
   "diagPreviewFailed": "No se pudo generar el informe de diagnóstico.",
   "diagLeakBlocked": "Una comprobación local encontró posibles datos sensibles en el informe, así que no se generó. No se envió nada.",

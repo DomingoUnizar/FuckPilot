@@ -43,7 +43,7 @@ The four item families are `user`, `assistant`/`system`, `tool`, and `runtime`. 
 - `sync`: the response contains `message` when the verdict is `roast`. The host delivers that exact message as a user-role instruction.
 - `queue`: a roast is placed in the session queue; the host polls and acknowledges it. Queue mode is recommended for unattended adapters.
 
-Responses use a small stable surface: `action`, `message`, `reason`, `recordId`, and, when applicable, `blocker` and `guidance`. Internal prompt and case-file fields are not exposed. The last 800 deduplication entries across sessions are retained locally. A supplied `turnId` identifies the turn within an adapter and session even for forced turns. Keep the same ID on retries. Within this window a processed turn cannot create another roast, and a client that lost the original response can recover a queued roast by polling.
+Responses use a small stable surface: `action`, `message`, `reason`, `recordId`, and, when applicable, `blocker`, `notify`, `guidance` and review status (`reviewed`, `strict`, `kind`). Show guidance when `notify` is true, including notices without a blocker. Keep notices out of the agent's prompt. A turn with `reviewed: false` did not pass review. Internal prompt and case-file fields are not exposed. The last 800 deduplication entries across sessions are retained locally. A supplied `turnId` identifies the turn within an adapter and session even for forced turns. Keep the same ID on retries. Within this window a processed turn cannot create another roast, and a client that lost the original response can recover a queued roast by polling.
 
 ## Reliable feedback
 
