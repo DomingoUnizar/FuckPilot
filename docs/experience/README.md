@@ -290,6 +290,14 @@
 - **证据：** 2026-12-16 云主机上 `xvfb-run -a node desktop/test/ci-smoke.mjs --app-exec /opt/FuckPilot/fuckpilot-desktop --upgrade-exec /tmp/fp-v2/opt/FuckPilot/fuckpilot-desktop --expected-version 1.2.1 --upgrade-version 1.2.2-test.1 --mode linux-deb --no-sandbox` 输出 `ci-smoke PASSED (linux-deb, v1.2.2-test.1)`；`/tmp/fp-deb-lifecycle.log` 记录四阶段；`APPIMAGE` 提取后输出 `ci-smoke PASSED (linux-appimage, v1.2.1)`；`.github/workflows/release-installers.yml` 已有 macOS 15 / 15-intel 的 `hdiutil attach` + `ci-smoke.mjs --mode mac-dmg` CI 验收，但本轮无 macOS 真机/运行器，macOS 生命周期只能记为未实测。
 - **推测：** CI `ubuntu-24.04` 的 `/dev/fuse` 可用时会走直接挂载分支；若不可用，工作流已有 `--appimage-extract` 回退，和本次容器内路径一致。macOS 真实 DMG 首次启动/升级/卸载需在有 macOS runner 的环境补跑。
 
+### 真人待办与可靠投递同时发生
+
+- **事实**　2026-12-16，Windows，Node.js 24.22.0，FuckPilot 1.2.1。相同会话 ID 可同时属于两个宿主。真人待办阻止自动干预时，已经被宿主领取的消息仍可能稍后收到回执。
+- **问题与根因**　仅按 ID 查找会将暂停或返工结果关联到另一个宿主。直接清空队列既遗留待发送状态，又会丢失已领取消息的回执关联。
+- **失败方案**　取第一条同名会话，或将所有队列项视为未发出。
+- **有效方案与范围**　显式会话限定宿主与完整 ID，在已有状态锁内取消未领取项，保留待回执项。名场面和报告共用宿主隔离的后续时间线。
+- **证据**　`node --test test/unit/integrated-workflows.test.mjs`，涉及 MCP、适配器 v1、仪表盘和记录重读。真实外部宿主的回复仍需另验。
+
 ## 当前没做完
 
 这些是界限，不是下一条记录的草稿。有了真机证据再改状态。

@@ -17,8 +17,8 @@ delete process.env.CODEX_DEEPSEEK_OFFICIAL_API_KEY;
 
 const repo = path.resolve(import.meta.dirname, '../..');
 const scriptPath = path.join(repo, 'bin', 'fuckpilot.mjs');
-const SK = 'sk-usabilitybrowserkey1234567890';
-const ENV_SK = 'sk-envdetectedkey1234567890abcd';
+const SK = ['sk', 'usabilitybrowserkey1234567890'].join('-');
+const ENV_SK = ['sk', 'envdetectedkey1234567890abcd'].join('-');
 
 // Local provider double: /models for discovery and /chat/completions for key verification.
 const providerRequests = [];

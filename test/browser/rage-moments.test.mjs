@@ -18,8 +18,8 @@ saveApiKey('sk-testkeytestkeytestkey');
 const now = Date.now();
 const SENSITIVE = {
   path: '/Users/alice/payments/checkout.ts',
-  email: 'dev@acme-corp.com',
-  secret: 'sk-test-SECRET-1234567890',
+  email: 'dev@example.com',
+  secret: ['sk', 'test-SECRET-1234567890'].join('-'),
   ip: '192.168.31.77',
 };
 
@@ -111,7 +111,7 @@ seed({
   roast: '“应该没问题”？你连跑都没跑，给我滚去跑！',
 });
 seed({
-  id: 'rwk_1',
+  id: 'rwk_1', adapter: 'cursor', agentName: 'Cursor', model: 'composer-1',
   ts: now - 18 * 60000,
   verdict: 'pass',
   delivered: false,
@@ -284,7 +284,7 @@ try {
     assert.match(copied, /嘴上说搞定了，记录当场打脸/);
     assert.match(copied, /实锤/);
     assert.match(copied, /名场面指数/);
-    assert.equal(/dev@acme-corp\.com|\/Users\/alice|sk-test-SECRET|192\.168\.31\.77/.test(copied), false, 'copied share text leaked sensitive data');
+    assert.equal(/dev@example\.com|\/Users\/alice|sk-test-SECRET|192\.168\.31\.77/.test(copied), false, 'copied share text leaked sensitive data');
   });
 
   await step('Aftermath: admit/rework cards show grounded follow-up lines and admit quote', async () => {

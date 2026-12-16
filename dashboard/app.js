@@ -356,7 +356,6 @@ const ctx = {
   $,
   slogans,
   activeShareCard: () => activeShareCard(store),
-  refreshReport: () => fetchReport(store.reportPeriod, store.reportDate || null),
   rerender: () => render(),
 };
 
@@ -519,6 +518,22 @@ function refreshTtsVoices() {
 }
 
 let stateRequest = 0;
+let reportRequest = 0;
+function applyDashboardState(state) {
+  const changed = store.state && store.state.recordsRevision !== state.recordsRevision;
+  store.state = state;
+  if (!changed) return;
+  // A later pass or an external veto changes the derived views even if the
+  // newest roast and the first twelve gallery IDs have not changed.
+  store.momentsAll = null;
+  store.momentCounts = null;
+  store.selectedShareCardCache = null;
+  store.sharePreviewSig = '';
+  store.reportCache = null;
+  if (store.reportPeriod !== 'day' || (store.reportDate && store.reportDate !== state.dailyReport?.date)) {
+    void fetchReport(store.reportPeriod, store.reportDate);
+  }
+}
 async function load() {
   const seq = ++stateRequest;
   try {
@@ -526,7 +541,7 @@ async function load() {
       ? await api('/api/state')
       : await (await fetch('state.json', { cache: 'no-store' })).json();
     if (seq !== stateRequest) return;
-    store.state = state;
+    applyDashboardState(state);
   } catch {
     if (seq !== stateRequest) return;
     store.state = null;
@@ -562,7 +577,7 @@ async function refresh(flash) {
   try {
     const state = await api('/api/state');
     if (seq !== stateRequest) return;
-    store.state = state;
+    applyDashboardState(state);
   } catch {
     return;
   }
@@ -746,6 +761,7 @@ function connectEvents() {
 }
 
 async function fetchReport(period, date) {
+  const request = ++reportRequest;
   if (!LIVE || !store.state) {
     store.reportCache = null;
     renderReport(ctx);
@@ -756,9 +772,11 @@ async function fetchReport(period, date) {
   if (date) params.set('date', date);
   try {
     const r = await api(`/api/report?${params.toString()}`);
+    if (request !== reportRequest) return;
     store.reportCache = r;
     if (r?.date) store.reportDate = r.date;
   } catch {
+    if (request !== reportRequest) return;
     store.reportCache = null;
   }
   renderReport(ctx);
@@ -869,6 +887,7 @@ function bindControls() {
 
   $('#report-date').addEventListener('change', async (e) => {
     const date = e.target.value;
+    reportRequest++;
     store.reportDate = date;
     const todayStr = store.state?.dailyReport?.date || localDateStr(store.state?.now);
     if (!LIVE || (store.reportPeriod === 'day' && date === todayStr)) {
@@ -882,6 +901,7 @@ function bindControls() {
     btn.addEventListener('click', async () => {
       const period = btn.dataset.reportPeriod;
       if (!['day', 'week', 'month', 'year'].includes(period) || store.reportPeriod === period) return;
+      reportRequest++;
       store.reportPeriod = period;
       store.reportDate = null;
       store.reportCache = null;

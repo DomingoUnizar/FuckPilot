@@ -14,6 +14,28 @@ const git = (...args) => execFileSync('git', ['-c', 'core.quotePath=false', ...a
 // obviously fake keys used by the unit tests
 const ALLOWED = new Set(['sk-testkeytestkeytestkey', 'sk-abcdefghijklmnopqrstuvwx', 'sk-detecteddetecteddetected']);
 
+// CI fetches all branches. This immutable pre-integration commit added fake
+// provider credentials and an example address in four tests. Scope the exception
+// to those exact values, files and commit; even the same value elsewhere must fail.
+const fixtureCommit = 'd2c0ec146283df804955caa2a2e33a3fdca5366b';
+const historicalFixtures = new Map([
+  ['test/browser/dashboard-usability.test.mjs', ['usabilitybrowserkey1234567890', 'envdetectedkey1234567890abcd']],
+  ['test/browser/rage-moments.test.mjs', ['test-SECRET-1234567890']],
+  ['test/unit/meta-report.test.mjs', ['supersecretkey1234567890', 'openaitestkey1234567890']],
+  ['test/unit/usability.test.mjs', ['preset-keep-000000000000', 'detected-key-1234567890abcdef',
+    'recommend-test-1234567890', 'quick-setup-test-1234567890', 'cli-quickstart-1234567890']],
+]);
+
+function historicalFixture(text, index, rule, hit) {
+  const start = text.lastIndexOf('\0COMMIT ', index);
+  if (start < 0 || !text.startsWith(fixtureCommit, start + 8)) return false;
+  const header = text.lastIndexOf('\ndiff --git ', index);
+  if (header <= start) return false;
+  const file = text.slice(header, text.indexOf('\n', header + 1)).split(' b/')[1];
+  if (rule === 'email address') return file === 'test/browser/rage-moments.test.mjs' && hit === ['dev', 'acme-corp.com'].join('@');
+  return rule.startsWith('API key') && historicalFixtures.get(file)?.includes(hit.slice(3));
+}
+
 const RULES = [
   ['API key (sk-…)', /\bsk-[A-Za-z0-9_-]{20,}\b/g],
   ['GitHub token', /\bgh[pousr]_[A-Za-z0-9]{20,}\b/g],
@@ -47,6 +69,7 @@ function scan(label, text, findings) {
     let m;
     while ((m = re.exec(text))) {
       const hit = m[0];
+      if (label === 'history' && historicalFixture(text, m.index, name, hit)) continue;
       if (name.startsWith('API key') && ALLOWED.has(hit)) continue;
       if (name === 'email address' && OK_EMAIL.test(hit)) continue;
       const line = text.slice(text.lastIndexOf('\n', m.index) + 1, text.indexOf('\n', m.index) > -1 ? text.indexOf('\n', m.index) : undefined);
@@ -64,7 +87,7 @@ for (const f of git('ls-files', '-co', '--exclude-standard').split('\n').filter(
   scan(`tree:${f}`, text, findings);
 }
 // 2. every patch and commit message in the history
-const history = git('log', '--all', '-p', '--no-color', '--format=COMMIT %H %an <%ae>%n%B');
+const history = git('log', '--all', '-p', '--no-color', '--format=%x00COMMIT %H %an <%ae>%n%B');
 scan('history', history, findings);
 // 3. commit identities
 for (const id of new Set(git('log', '--all', '--format=%an <%ae>|%cn <%ce>').split('\n').filter(Boolean).flatMap((l) => l.split('|')))) {

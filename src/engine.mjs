@@ -10,10 +10,11 @@ import { resolveSpanish, resolveUiLocale } from './i18n/index.mjs';
 import { blockedResult, checkBlockers, githubAuthHint } from './blockers.mjs';
 import { optedOut, scrub } from './privacy.mjs';
 import { activeJudgeQuota, checkGuards, judgeQuotaKey, pauseJudgeQuota, modelBudget, reserveCall, settleCall } from './guard.mjs';
-import { updateState, appendRecord, readRecords, readState, agentKey, isConfirmed, updateRecord } from './store.mjs';
+import { updateState, appendRecord, readRecords, readState, agentKey, isCountedRoast, updateRecord } from './store.mjs';
 import { ledgerView, noteDirective, notePass, noteMessage, openBreaker, reconcileSignals, renderSupervisionFacts, retractInSession, retractionMessage, sameMessage } from './supervisor.mjs';
 import { circuitOpen, transition, receiptBaseline } from './delivery.mjs';
 import { randomUUID } from 'node:crypto';
+import { cancelWaitingLocked } from './queue-cancel.mjs';
 import { ADAPTER_NAMES, CRIMES, codexAgentName } from './catalog.mjs';
 import { sha1, newId, oneLine, appendLog, localDate } from './util.mjs';
 import { fpPaths } from './paths.mjs';
@@ -50,9 +51,9 @@ function recordFor({ agentName, model, adapter, sessionId, request, chase = 0 },
   const records = readRecords({
     // an order FuckPilot took back, or the user vetoed, is not a prior offence
     // only roasts that really reached the agent, and were not taken back, count as prior offences
-    filter: (r) => r.verdict === 'roast' && r.source !== 'preview' && isConfirmed(r) && !r.retractedAt && !r.vetoedAt && (r.adapter === adapter || r.agentName === agentName),
+    filter: (r) => isCountedRoast(r) && (r.adapter === adapter || r.agentName === agentName),
   });
-  const mine = (r) => sessionId && r.sessionId === sessionId;
+  const mine = (r) => sessionId && r.adapter === adapter && r.sessionId === sessionId;
   const thisTurn = oneLine(request, 300);
   const entry = (where) => (r) => {
     const mins = Math.max(1, Math.round((now - r.ts) / 60000));
@@ -139,7 +140,7 @@ export async function handleTurn(evt, { fetchImpl, timeoutMs, queueMode = 'ignor
     if (existing?.protocolStopped) return { action: 'pass', reason: 'session_stopped' };
     // a user pause beats everything, the roast-now hotkey included: no judging, nothing queued goes out
     if (existing?.muted) {
-      delete state.queue[sessionKey];
+      cancelWaitingLocked(state, sessionKey);
       return { action: 'pass', reason: 'session_paused' };
     }
     // A replay of an old turn must not clear a newer execution blocker.
@@ -166,7 +167,10 @@ export async function handleTurn(evt, { fetchImpl, timeoutMs, queueMode = 'ignor
     // The retired breaker already answers "supervision_breaker" quietly on later stops; its note is
     // bookkeeping for the human, not a separate short-circuit. Agent asks and rework escalations do hold.
     if (hold && hold.rule !== 'awaiting_human' && !evt.forced) {
-      delete state.queue[sessionKey];
+      if (queueMode !== 'ignore' && state.queue[sessionKey]?.some((item) => item.manual)) {
+        const queued = drainQueue(state, sessionKey, 'hook');
+        if (queued) return { action: 'roast', queued, message: queued.map((q) => q.text).join('\n\n') };
+      }
       return { action: 'pass', reason: 'waiting_for_human', noteId: hold.id };
     }
     if (circuitOpen(session)) return { action: 'pass', reason: 'delivery_paused' };
@@ -412,7 +416,7 @@ export async function handleTurn(evt, { fetchImpl, timeoutMs, queueMode = 'ignor
   const canContinue = () => {
     const state = readState();
     const s = state.sessions[sessionKey];
-    return !s?.protocolStopped && !circuitOpen(s) && !s?.blocks?.length && (s?.blockRevision || 0) === gate.blockRevision && !activeJudgeQuota(state, quotaKey);
+    return (forced || !activeHumanHold(state, sessionKey)) && !s?.protocolStopped && !circuitOpen(s) && !s?.blocks?.length && (s?.blockRevision || 0) === gate.blockRevision && !activeJudgeQuota(state, quotaKey);
   };
   try {
     verdict = await judge({ config, apiKey, budget, providerCandidates, caseFile, facts: ev.facts, priorCount: history.sessionPrior.length, priorAgo: history.sessionPrior.map((r) => r.ago), fireLevel, effectiveFireLevel: fireLevel, lengthPreference, forced: demandRoast, chase: chain, priorCrimes: history.priorCrimes, lang, slang, anger: projectedAnger, label: agentName, agentName, fetchImpl, timeoutMs, canContinue,
@@ -534,7 +538,7 @@ export async function handleTurn(evt, { fetchImpl, timeoutMs, queueMode = 'ignor
   const settled = updateState((state) => {
     if (verdict.quotaPauseMs) pauseJudgeQuota(state, quotaKey, verdict.quotaPauseMs);
     const s = state.sessions[sessionKey] || {};
-    const superseded = gate.blockRevision !== (s.blockRevision || 0) || !!s.blocks?.length || !!s.protocolStopped || circuitOpen(s);
+    const superseded = (!forced && !!activeHumanHold(state, sessionKey)) || gate.blockRevision !== (s.blockRevision || 0) || !!s.blocks?.length || !!s.protocolStopped || circuitOpen(s);
     const anger = settleCall(state, {
       sessionKey,
       verdict: superseded ? 'blocked' : record.verdict,
@@ -618,7 +622,7 @@ function retractOrders(session, sessionId, ids = [], texts = [], reason = 'retra
   const wanted = texts.filter(Boolean);
   // the exact delivered message, not a prefix: a short "跑！" must not match some other order
   const byText = wanted.length && sessionId
-    ? readRecords({ filter: (r) => r.sessionId === sessionId && r.verdict === 'roast' && !r.retractedAt && !r.vetoedAt && r.message
+    ? readRecords({ filter: (r) => r.adapter === session.adapter && r.sessionId === sessionId && r.verdict === 'roast' && !r.retractedAt && !r.vetoedAt && r.message
         && wanted.some((t) => sameMessage(t, r.message)) }).map((r) => r.id)
     : [];
   const all = [...new Set([...ids, ...byText])];
@@ -670,11 +674,12 @@ export function enqueue(sessionKey, item) {
 export function enqueueLocked(state, sessionKey, item) {
   const session = state.sessions[sessionKey];
   if (session?.protocolStopped || session?.blocks?.length || circuitOpen(session) || isPaused(sessionKey, session)) return 0;
+  if (!item.manual && activeHumanHold(state, sessionKey)) return 0;
   const now = Date.now();
   const q = (state.queue[sessionKey] || []).filter((entry) => now - entry.createdAt < FEEDBACK_MAX_AGE_MS);
   if (item.recordId && !transition(state, item.recordId, 'queued', { key: sessionKey, via: item.requiresAck ? 'adapter-v1-queue' : 'queued' })) return 0;
   q.push({ id: item.id || newId('q'), text: item.text, recordId: item.recordId || null, lang: item.lang || 'zh-CN', createdAt: now,
-    ...(item.requiresAck ? { requiresAck: true } : {}) });
+    ...(item.manual ? { manual: true } : {}), ...(item.requiresAck ? { requiresAck: true } : {}) });
   // Hotkey bursts keep their old three-item cap. Protocol feedback must survive
   // both a fourth message and an unrelated hook draining hotkey messages.
   if (!item.requiresAck && q.filter((entry) => !entry.requiresAck).length > 3) {
@@ -700,11 +705,7 @@ function drainQueue(state, sessionKey, via) {
   const s = state.sessions[sessionKey];
   if (circuitOpen(s)) return null;
   if (isPaused(sessionKey, s)) {
-    // a pause cancels what was waiting: those roasts are never sent, even after a resume
-    for (const item of state.queue[sessionKey] || []) {
-      if (item.recordId) transition(state, item.recordId, 'failed', { key: sessionKey, via: 'cancelled', code: 'queue_cancelled' });
-    }
-    delete state.queue[sessionKey];
+    cancelWaitingLocked(state, sessionKey);
     return null;
   }
   if (state.sessions[sessionKey]?.protocolStopped) {

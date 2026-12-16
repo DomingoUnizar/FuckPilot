@@ -6,11 +6,14 @@ import path from 'node:path';
 import { fpPaths } from './paths.mjs';
 import { loadConfig, getProviderApiKey, availableProviders } from './config.mjs';
 import { chatJSON } from './model-client.mjs';
-import { providerInfo, isProviderId, PROVIDER_IDS } from './providers.mjs';
+import { providerInfo, isProviderId } from './providers.mjs';
 import { modelBudget } from './guard.mjs';
 import { scrub } from './privacy.mjs';
 import { LANG_INFO } from './lang.mjs';
 import { ADAPTER_NAMES, CRIMES, allPersonas } from './catalog.mjs';
+import { secretLiterals } from './private-values.mjs';
+import { orderedMoments } from './moments.mjs';
+import { redactPublic } from './redaction.mjs';
 import { readRecords, isConfirmed, isCountedRoast, isVetoOrRetracted } from './store.mjs';
 import { newId, oneLine, writeJSONAtomic, writeFileAtomic, readJSONRecoverable, localDate } from './util.mjs';
 import { localize } from './i18n/index.mjs';
@@ -30,16 +33,7 @@ export class MetaError extends Error {
 }
 
 const oneLineScrub = (text, max, { literals = [], home } = {}) =>
-  oneLine(scrub(String(text ?? ''), { literals, home }), max).trim();
-
-function secretLiterals() {
-  const out = [];
-  for (const id of PROVIDER_IDS) {
-    const key = getProviderApiKey(id).key;
-    if (key) out.push(key);
-  }
-  return out;
-}
+  oneLine(redactPublic(scrub(String(text ?? ''), { literals, home })).text, max).trim();
 
 function projectName(cwd) {
   if (!cwd) return '';
@@ -49,21 +43,15 @@ function projectName(cwd) {
 function isAuditableRecord(r) {
   if (!(r && typeof r === 'object' && r.verdict === 'roast' && r.source !== 'preview' && String(r.roast || '').trim())) return false;
   // Failed, never-delivered, vetoed or retracted verdicts must not surface in the picker or leave the machine.
-  if (r.vetoedAt || r.retractedAt) return false;
+  if (isVetoOrRetracted(r)) return false;
   if (r.delivered !== true) return false;
-  if (r.deliveryError || r.deliveryStatus === 'failed') return false;
+  if (r.deliveryError || (r.deliveryStatus && !isConfirmed(r))) return false;
   return true;
 }
 
 /** Same chronological numbering as the social share cards, so tags line up with the moments carousel. */
 function roastSerialMap(records) {
-  const out = new Map();
-  (records || [])
-    .filter((r) => isCountedRoast(r) && String(r.roast || '').trim())
-    .map((r, idx) => ({ r, idx }))
-    .sort((a, b) => (a.r.ts || 0) - (b.r.ts || 0) || a.idx - b.idx)
-    .forEach(({ r }, i) => out.set(r.id, i + 1));
-  return out;
+  return new Map(orderedMoments(records.filter(isCountedRoast)).map((r, i) => [r.id, i + 1]));
 }
 
 /**
@@ -358,7 +346,7 @@ export function pickMetaAuditor({ config, record, provider = '', model = '' }) {
 }
 
 /** Compact case list for the dashboard picker; tags match share-card tags (#0001 …). */
-export function buildMetaTargets(records = [], { limit = 30, confirmed = () => false } = {}) {
+export function buildMetaTargets(records = [], { limit = 30, confirmed = isConfirmed } = {}) {
   const serials = roastSerialMap(records);
   const list = (records || [])
     .filter(isAuditableRecord)
@@ -478,7 +466,6 @@ const AUDITOR_ERROR_CODES = new Set([
  * Never throws for expected failures: callers get { ok: false, code, detail } to render calmly.
  */
 export async function runMetaReview({ recordId, provider = '', model = '', config = null, fetchImpl, timeoutMs, now = Date.now() } = {}) {
-  const recordPath = fpPaths().records;
   const records = readRecords();
   const record = records.find((r) => r.id === recordId);
   if (!record) return { ok: false, code: 'record_not_found' };
@@ -497,7 +484,7 @@ export async function runMetaReview({ recordId, provider = '', model = '', confi
   }
   const serialMap = roastSerialMap(records);
   const serial = serialMap.get(record.id) || 0;
-  const caseFile = buildMetaCaseFile(fields, serial);
+  const caseFile = redactPublic(scrub(buildMetaCaseFile(fields, serial), { literals })).text;
   const system = metaSystemPrompt(lang);
   const budget = modelBudget(cfg);
   let res;

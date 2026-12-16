@@ -6,6 +6,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { readState, updateState } from './store.mjs';
 import { MAX_AGENT_NOTES_PER_HOUR, agentNoteInput, humanNoteKey, humanNotes, resolveAgentNote, upsertHumanNote } from './notes.mjs';
+import { cancelWaitingLocked } from './queue-cancel.mjs';
 import { ADAPTER_NAMES } from './catalog.mjs';
 
 const VERSION = JSON.parse(fs.readFileSync(path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', 'package.json'), 'utf8')).version;
@@ -52,8 +53,11 @@ export function resolveMcpSession(state, { adapter = '', sessionId = '', cwd = p
   const keys = Object.keys(sessions).filter((k) => sessions[k] && typeof sessions[k] === 'object');
   const matchAdapter = (k) => !adapter || sessions[k].adapter === adapter || k.split(':')[0] === adapter;
   if (sessionId) {
-    const key = keys.find((k) => k === `${adapter}:${sessionId}` || (matchAdapter(k) && k.endsWith(`:${sessionId}`)) || sessions[k].sessionId === sessionId);
-    if (key) return { key, session: sessions[key] };
+    const matches = keys.filter((k) => matchAdapter(k) && (sessions[k].sessionId || k.slice(k.indexOf(':') + 1)) === sessionId);
+    // An explicit session is authoritative. Never fall through to a different
+    // session in the same folder (or the latest session on another adapter).
+    const key = matches.length === 1 ? matches[0] : null;
+    return { key, session: key ? sessions[key] : null };
   }
   const usable = keys.filter(matchAdapter).sort((a, b) => (sessions[b].lastSeen || 0) - (sessions[a].lastSeen || 0));
   if (!usable.length) return { key: null, session: null };
@@ -72,10 +76,11 @@ export function resolveMcpSession(state, { adapter = '', sessionId = '', cwd = p
 export function requestHuman(args = {}, { adapter = '', sessionId = '', cwd = process.cwd() } = {}) {
   const title = String(args.title || '').trim();
   if (!title) return { ok: false, text: 'A non-empty title is required.' };
-  const wantedSession = String(args.session_id || sessionId || '').trim();
+  const wantedSession = String(sessionId || args.session_id || '').trim();
   const out = updateState((state) => {
     const now = Date.now();
     const found = resolveMcpSession(state, { adapter, sessionId: wantedSession, cwd });
+    if (wantedSession && !found.key) return { unmatched: true };
     const session = found.session;
     const input = agentNoteInput({
       adapter: adapter || session?.adapter || '',
@@ -97,7 +102,7 @@ export function requestHuman(args = {}, { adapter = '', sessionId = '', cwd = pr
       if (session) {
         session.humanHold = { noteId: existingOpen.id, anchor: '', reason: 'agent_request', at: now };
         session.chain = 0;
-        delete state.queue[found.key];
+        cancelWaitingLocked(state, found.key);
       }
       return { note: existingOpen, created: false, deduped: true, limited: true, reason: 'open_request_exists', sessionKey: found.key || '' };
     }
@@ -112,10 +117,11 @@ export function requestHuman(args = {}, { adapter = '', sessionId = '', cwd = pr
     if (found.key && session && note.status === 'open') {
       session.humanHold = { noteId: note.id, anchor: '', reason: 'agent_request', at: now };
       session.chain = 0;
-      delete state.queue[found.key];
+      cancelWaitingLocked(state, found.key);
     }
     return { note, created, deduped: false, limited: false, reason: '', sessionKey: found.key || '' };
   });
+  if (out.unmatched) return { ok: false, text: 'No unique session matched the supplied session ID.' };
   if (out.limited) {
     const n = out.note;
     const text = out.reason === 'open_request_exists'
@@ -132,10 +138,12 @@ export function requestHuman(args = {}, { adapter = '', sessionId = '', cwd = pr
 }
 
 export function resolveHuman(args = {}, { adapter = '', sessionId = '', cwd = process.cwd() } = {}) {
-  const wantedSession = String(args.session_id || sessionId || '').trim();
+  const wantedSession = String(sessionId || args.session_id || '').trim();
   const out = updateState((state) => {
     const found = resolveMcpSession(state, { adapter, sessionId: wantedSession, cwd });
+    if (wantedSession && !found.key) return null;
     const note = resolveAgentNote(state, {
+      adapter,
       sessionKey: found.key || '',
       noteId: String(args.note_id || '').trim(),
       key: String(args.key || '').trim(),

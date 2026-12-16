@@ -3,17 +3,15 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { fileURLToPath } from 'node:url';
 import assert from 'node:assert/strict';
 import { chromium } from 'playwright';
 import { isolate, fakeDeepSeek } from '../unit/helpers.mjs';
 
-const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
-const SHOTS = path.join(ROOT, 'docs', 'notes-for-my-human');
-fs.mkdirSync(SHOTS, { recursive: true });
 const PORT = 24000 + (process.pid % 1000);
 
 const env = isolate('human-notes-ui');
+const SHOTS = path.join(process.env.FUCKPILOT_QA_OUT || env.root, 'notes-for-my-human');
+fs.mkdirSync(SHOTS, { recursive: true });
 process.env.FUCKPILOT_NO_HOTKEY = '1';
 const ds = await fakeDeepSeek();
 const { saveConfig, saveApiKey } = await import('../../src/config.mjs');

@@ -198,7 +198,7 @@ test('meta: normalizeMetaReview rejects unquoted/fabricated problems and keeps v
 });
 
 test('meta: buildAuditFields scrubs secrets and home paths before a case file leaves the machine', () => {
-  const secret = 'sk-supersecretkey1234567890';
+  const secret = ['sk', 'supersecretkey1234567890'].join('-');
   const rec = seed({
     id: 'secret_rec',
     roast: `操，你他妈在 ${env.fp}\\project 里把 ${secret} 贴出来了？`,
@@ -231,7 +231,7 @@ test('meta: pickMetaAuditor honors explicit choice and prefers an independent mo
   assert.equal(auto.provider, 'deepseek');
   // only deepseek has a key here; same provider but a different model still counts as model-level independence
   assert.ok(auto.independent === 'model' || auto.independent === 'none');
-  saveProviderApiKey('openai', 'sk-openaitestkey1234567890');
+  saveProviderApiKey('openai', ['sk', 'openaitestkey1234567890'].join('-'));
   const cfg2 = { ...cfg, fallbackProviders: ['openai'] };
   const auto2 = pickMetaAuditor({ config: cfg2, record: rec });
   assert.notEqual(auto2.provider, 'deepseek');
@@ -319,7 +319,7 @@ test('meta: runMetaReview refuses missing records, non-roast records and API err
 });
 
 test('meta: share card redacts credentials and local paths, and masks quotes consistently', () => {
-  const secret = 'sk-supersecretkey1234567890';
+  const secret = ['sk', 'supersecretkey1234567890'].join('-');
   const rec = seed({
     id: 'meta_redact',
     roast: `操，你把 ${secret} 和 /home/alice/secret/project 都写进日志了？`,

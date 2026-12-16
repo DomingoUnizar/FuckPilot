@@ -29,7 +29,7 @@
 
 ## 用户否决（User Override）
 
-用户认为某条监督裁决错误或不必要时，可以一键否决。入口：面板日志里的「否决」按钮、浏览器扩展弹窗的「否决最近一条裁决」、`fuckpilot veto [id]`、`fuckpilot veto --list [--json]`，以及对话内 `fuckpilot veto` / `/fp 否决 [id]`（只认用户本人的 `UserPromptSubmit` 输入；Claude Code、Codex 拦下提示词，Cursor、Gemini CLI 以用户可见提示回显）。HTTP 接口为 `POST /api/override`（面板，需 token）和 `POST /api/web/override`（扩展，只能否决网页记录）。
+用户认为某条监督裁决错误或不必要时，可以一键否决。入口：面板日志里的「否决」按钮、浏览器扩展弹窗的「否决最近一条裁决」、`fuckpilot veto [id]`、`fuckpilot veto --list [--json]`，以及对话内 `fuckpilot veto` / `/fp 否决 [id]`（只认用户本人的 `UserPromptSubmit` 输入；Claude Code、Codex、Gemini CLI、Antigravity 与 Cursor 按各自提交前协议拦截并反馈，指定记录 ID 时也只允许当前会话）。HTTP 接口为 `POST /api/override`（面板，需 token）和 `POST /api/web/override`（扩展，只能否决网页记录）。
 
 否决不假装所有渠道都有相同的撤回能力，结果按否决时的真实投递状态记录：
 

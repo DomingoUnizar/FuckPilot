@@ -124,7 +124,7 @@ function appendOverrideEntry(entry) {
  * Veto one verdict. Safe to call repeatedly: the second call reports alreadyVetoed.
  * @param {{recordId: string, source?: string, note?: string, now?: number}} input
  */
-export function vetoVerdict({ recordId, source = 'api', note = '', now = Date.now() } = {}) {
+export function vetoVerdict({ recordId, sessionKey, source = 'api', note = '', now = Date.now() } = {}) {
   const id = typeof recordId === 'string' ? recordId.trim() : '';
   if (!id || id.length > 128) return { ok: false, code: 'record_not_found' };
   const src = SOURCE_RE.test(String(source || '')) ? String(source) : 'api';
@@ -132,7 +132,7 @@ export function vetoVerdict({ recordId, source = 'api', note = '', now = Date.no
 
   const result = updateState((state) => {
     const r = readRecords().find((item) => item && item.id === id);
-    if (!r) return { ok: false, code: 'record_not_found' };
+    if (!r || (sessionKey && recordKey(r) !== sessionKey)) return { ok: false, code: 'record_not_found' };
     if (r.source === 'preview' || !['roast', 'pass'].includes(r.verdict)) return { ok: false, code: 'not_vetoable' };
 
     if (r.vetoedAt) {

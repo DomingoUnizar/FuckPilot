@@ -4,6 +4,7 @@
 // Notes are grouped by agent, deduped per issue, and closed again when the issue clears or the human replies.
 import { newId, oneLine, sha1 } from './util.mjs';
 import { scrub } from './privacy.mjs';
+import { cancelWaitingLocked } from './queue-cancel.mjs';
 import { ADAPTER_NAMES } from './catalog.mjs';
 
 export const HUMAN_NOTE_POLICIES = new Set(['rework_budget', 'no_new_evidence']);
@@ -156,7 +157,7 @@ export function upsertEscalationNote(state, sessionKey, session, input, now = Da
     anchor,
   }, now);
   if (session) session.humanHold = { noteId: note.id, anchor, reason: rule, at: now };
-  delete state.queue?.[sessionKey];
+  cancelWaitingLocked(state, sessionKey);
   return { note, created };
 }
 
@@ -248,7 +249,7 @@ export function resolveAgentNote(state, input = {}, now = Date.now()) {
   const notes = humanNotes(state);
   const sessionKey = input.sessionKey || '';
   const eligible = (n) => n && n.mode === 'agent' && n.kind === 'request' &&
-    (!sessionKey || !n.sessionKey || n.sessionKey === sessionKey);
+    (n.sessionKey || '') === sessionKey && (!input.adapter || n.adapter === input.adapter);
   let note;
   if (input.noteId) {
     // An explicit id must match exactly: never fall back to some other open request on a mismatch.
@@ -259,7 +260,7 @@ export function resolveAgentNote(state, input = {}, now = Date.now()) {
       const key = humanNoteKey(input.key.startsWith('agent|') ? input.key : `agent|${sessionKey}|${input.key}`);
       note = notes.find((n) => n.key === key && eligible(n)) || null;
     }
-    if (!note && sessionKey) note = notes.filter((n) => n.status === 'open' && eligible(n) && n.sessionKey === sessionKey).at(-1) || null;
+    if (!input.key && sessionKey) note = notes.filter((n) => n.status === 'open' && eligible(n) && n.sessionKey === sessionKey).at(-1) || null;
   }
   if (!note || note.status !== 'open') return null;
   note.status = 'resolved';

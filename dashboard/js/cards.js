@@ -1870,6 +1870,7 @@ export function ensureMomentsLoaded(ctx) {
   if (!LIVE || !store.state || momentsLoadPromise) return momentsLoadPromise;
   const stateCards = Array.isArray(store.state.shareCards) ? store.state.shareCards : [];
   if (!stateCards.length) return null;
+  const revision = store.state.recordsRevision;
   const stateSig = stateCards.map((c) => c.id).join('|');
   const loaded = Array.isArray(store.momentsAll);
   const loadedSig = loaded ? store.momentsAll.slice(0, stateCards.length).map((c) => c.id).join('|') : '';
@@ -1878,6 +1879,7 @@ export function ensureMomentsLoaded(ctx) {
   momentsLoadPromise = api('/api/share-cards?limit=60')
     .then((r) => {
       if (r?.ok && Array.isArray(r.cards)) {
+        if (store.state?.recordsRevision !== revision) return;
         store.momentsAll = r.cards;
         store.momentCounts = r.counts || null;
         store.momentsLoadRetryAt = 0;
@@ -1885,7 +1887,10 @@ export function ensureMomentsLoaded(ctx) {
       }
     })
     .catch(() => { store.momentsLoadRetryAt = Date.now() + 15000; })
-    .finally(() => { momentsLoadPromise = null; });
+    .finally(() => {
+      momentsLoadPromise = null;
+      if (store.state && store.state.recordsRevision !== revision) ensureMomentsLoaded(ctx);
+    });
   return momentsLoadPromise;
 }
 
@@ -2643,7 +2648,7 @@ export function renderLog(ctx) {
         ? r.stubbornness.map((s) => `<span class="tag stubborn">${esc(stubbornPatternLabel(i18n, state, s))}</span>`).join('')
         : '';
       const vetoed = !!(r.vetoedAt || r.retractedAt);
-      const shareBtn = r.deliveryStatus === 'confirmed' && !vetoed ? `<button type="button" class="log-share-btn" data-share-record="${esc(r.id)}">${esc(t('logShareBtn'))}</button>` : '';
+      const shareBtn = r.deliveryStatus === 'confirmed' && !vetoed && !r.retractedAt ? `<button type="button" class="log-share-btn" data-share-record="${esc(r.id)}">${esc(t('logShareBtn'))}</button>` : '';
       const vetoOutcomeText = vetoed ? t(outcomeKey(r.vetoOutcome)) : '';
       const vetoTag = vetoed ? `<span class="tag vetoed" title="${esc(vetoOutcomeText)}">${esc(t('vetoedTag'))}</span>` : '';
       const vetoBtn = !vetoed && LIVE ? `<button type="button" class="log-veto-btn" data-veto-record="${esc(r.id)}" title="${esc(t('vetoBtnTitle'))}">${esc(t('vetoBtn'))}</button>` : '';
@@ -2683,15 +2688,9 @@ export function renderLog(ctx) {
         const outcomeText = t(outcomeKey(res.outcome));
         const kind = res.outcome === 'already_delivered' || res.outcome === 'delivery_unknown' ? 'info' : 'ok';
         toast(res.alreadyVetoed ? `${t('vetoAlready')} ${outcomeText}` : outcomeText, kind);
-        // A vetoed verdict disappears from moments, reports and the meta picker; drop every client cache.
-        store.momentsAll = null;
-        store.momentCounts = null;
-        store.selectedShareCardCache = null;
-        store.sharePreviewSig = '';
         if (store.selectedShareCardId === vetoId) store.selectedShareCardId = null;
         if (store.metaTargetId === vetoId) store.metaTargetId = '';
         await load();
-        await ctx.refreshReport?.();
       } catch {
         toast(t('vetoFailed'), 'err');
         b.disabled = false;

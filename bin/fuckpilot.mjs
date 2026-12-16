@@ -833,13 +833,14 @@ async function main(cmd, args) {
       break;
     }
     case 'moments': {
-      const { readRecords, readState, isConfirmed } = await import('../src/store.mjs');
+      const { readRecords, readState, isCountedRoast } = await import('../src/store.mjs');
       const { buildShareCards, renderMomentsMarkdown } = await import('../src/share.mjs');
       const rawLimit = Number(opt(args, 'limit'));
       const limit = Number.isFinite(rawLimit) && rawLimit > 0 ? Math.min(100, Math.round(rawLimit)) : 5;
       const rawFilter = opt(args, 'filter') || 'all';
       const filter = ['all', 'pinned', 'stubborn'].includes(rawFilter) ? rawFilter : 'all';
-      const cards = buildShareCards(readRecords().filter(isConfirmed), { limit, pinnedIds: readState().pinnedMoments, filter });
+      const records = readRecords();
+      const cards = buildShareCards(records.filter(isCountedRoast), { limit, pinnedIds: readState().pinnedMoments, filter, contextRecords: records });
       if (flag(args, 'md')) {
         console.log(renderMomentsMarkdown(cards, { lang: t('momentsMarkdownLang') }).trimEnd());
         break;

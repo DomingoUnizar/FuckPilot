@@ -320,7 +320,7 @@ export function isCountedRoast(r) {
 }
 
 export function isCountedPass(r) {
-  return Boolean(r && r.source !== 'preview' && r.verdict === 'pass' && !isVetoOrRetracted(r));
+  return Boolean(r && r.source !== 'preview' && r.verdict === 'pass' && r.reviewed !== false && !isVetoOrRetracted(r));
 }
 
 // --- statistics -------------------------------------------------------------

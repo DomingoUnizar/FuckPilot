@@ -5,6 +5,9 @@ import {
   computeDailyReport, isCountedRoast, isVetoOrRetracted, confirmationTime, typingMinutes,
 } from './store.mjs';
 import { ADAPTER_NAMES } from './catalog.mjs';
+import { buildSessionTimelines, aftermathFor } from './moments.mjs';
+import { redactForSocial } from './share.mjs';
+import { secretLiterals } from './private-values.mjs';
 import { localDate } from './util.mjs';
 
 export const REPORT_PERIODS = ['day', 'week', 'month', 'year'];
@@ -131,28 +134,14 @@ function pickTopCrime(crimes) {
  * - recovered: a pass in the same session after the roast; turnsToPass counts judged events.
  */
 function analyzeRework(records, range) {
-  const timelines = new Map();
-  for (const r of records || []) {
-    if (!r || r.source === 'preview' || isVetoOrRetracted(r) || !r.sessionId || !r.ts) continue;
-    if (r.verdict !== 'roast' && r.verdict !== 'pass') continue;
-    if (!timelines.has(r.sessionId)) timelines.set(r.sessionId, []);
-    timelines.get(r.sessionId).push(r);
-  }
-  for (const list of timelines.values()) list.sort((a, b) => (a.ts || 0) - (b.ts || 0));
-
+  const timelines = buildSessionTimelines(records);
   const episodes = [];
   for (const r of records || []) {
     if (!r || r.source === 'preview' || r.verdict !== 'roast' || !r.sessionId || !r.ts) continue;
-    if (!isCountedRoast(r)) continue;
-    if (!inRange(localDate(r.ts), range)) continue;
-    const timeline = timelines.get(r.sessionId) || [];
-    const idx = timeline.findIndex((x) => x.id === r.id || (x.ts === r.ts && x.verdict === 'roast'));
-    const later = idx >= 0 ? timeline.slice(idx + 1).filter((x) => (x.ts || 0) > (r.ts || 0)) : [];
-    const passIdx = later.findIndex((x) => x.verdict === 'pass');
-    const passEv = passIdx >= 0 ? later[passIdx] : null;
+    if (!isCountedRoast(r) || !inRange(localDate(confirmationTime(r)), range)) continue;
+    const { recovered: passEv, turnsToPass } = aftermathFor(r, timelines);
     const explicit = r.level === 'rework';
-    if (!explicit && !passEv) continue; // legacy roasts without a follow-up pass are not rework cycles
-    const turnsToPass = passEv ? passIdx + 1 : 0;
+    if (!explicit && (!passEv || r.level)) continue;
     episodes.push({
       id: r.id,
       agentName: agentNameOf(r),
@@ -280,6 +269,12 @@ export function buildReport(records, { period = 'day', anchor, now = Date.now() 
   const topAgent = pressureList[0] || null;
 
   const rework = analyzeRework(records, range);
+  // The dashboard copies and draws these same fields directly, including nested rework.best.
+  const literals = secretLiterals();
+  const clean = (text) => redactForSocial(text, { literals }).text;
+  if (topAgent) topAgent.quote = clean(topAgent.quote);
+  if (rework.best) rework.best.roast = clean(rework.best.roast);
+  if (base.bestRoast) base.bestRoast = { ...base.bestRoast, roast: clean(base.bestRoast.roast) };
   const severitySum = roastsInRange.reduce((n, r) => n + (Number(r.severity) || 0), 0);
   const rankLevel = Math.min(99, Math.max(0, Math.round(roastsInRange.length * 0.7 + severitySum * 0.5 + fakeDoneCaught * 2)));
 

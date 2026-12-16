@@ -5,7 +5,7 @@
 ## 分类与判定（`src/moments.mjs`）
 
 - 违规类型由记录本身推出：`fake_done`（假装完成）、`stubborn`（嘴硬 / 推责）、`facepalm`（犯蠢翻车）；`verdict: roast` 才算违规记录。
-- 后续由同一 `sessionId` 的按时间线推导（`buildSessionTimelines` / `aftermathFor`）：同一会话后续判定回合的文本承认错误（`admitsFault`）记为 `admitted`；违规之后再次 `pass` 记为 `recovered` 并给出 `turnsToPass`；首次 `pass` 前又出现 `roast` 记为 `relapse`。没有会话证据就不写后续。
+- 后续由同一适配器与 `sessionId`（`recordKey`）的按时间线推导（`buildSessionTimelines` / `aftermathFor`）：后续判定回合的文本承认错误（`admitsFault`）记为 `admitted`；违规之后再次 `pass` 记为 `recovered` 并给出 `turnsToPass`；首次 `pass` 前又出现 `roast` 记为 `relapse`（`relapseCount`）。没有会话证据就不写后续。
 - 筛选：`all` / `pinned` / `stubborn` / `fake_done` / `facepalm` / `admit` / `rework`，对应 `MOMENT_FILTERS` 与 `momentMatchesFilter`。
 - `dramaScore` 只根据真实字段（严重度、类型、后续、嘴硬次数）计算，结果写入 `card.drama`，供排序与海报展示。
 - 标题 `headline`、后续文案 `aftermathText` 提供 zh / en / es / es-ES / es-419；原始对话与点评保留原文（真实证据不做机器改写），只做脱敏。

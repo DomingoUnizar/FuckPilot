@@ -112,9 +112,12 @@ test('quick setup preset: valid defaults, wires detected agents, verifies, and r
   for (const k of Object.keys(QUICK_SETUP_PRESET)) {
     assert.ok(Object.hasOwn(DEFAULT_CONFIG, k), `preset key ${k} must exist in DEFAULT_CONFIG`);
   }
+  // Gemini detection uses settings.json or an installed executable. CI has no host CLI.
+  const geminiSettings = path.join(env.gemini, 'settings.json');
+  fs.writeFileSync(geminiSettings, JSON.stringify({ fixture: 'preserve' }));
   const beforeConfig = { enabled: true, fireLevel: 5, angerMode: 'fixed', judgeMode: 'every_turn', persona: 'default', dailyBudgetUSD: 0.9 };
   saveConfig(beforeConfig);
-  saveProviderApiKey('deepseek', 'sk-preset-keep-000000000000');
+  saveProviderApiKey('deepseek', ['sk', 'preset-keep-000000000000'].join('-'));
   const settingsFile = path.join(env.claude, 'settings.json');
   fs.writeFileSync(settingsFile, JSON.stringify({ theme: 'dark' }));
   assert.equal(fs.existsSync(path.join(env.codex, 'hooks.json')), false);
@@ -134,6 +137,9 @@ test('quick setup preset: valid defaults, wires detected agents, verifies, and r
   assert.equal(result.ready, true, `expected ready, issues: ${JSON.stringify(result.verification.issues)}`);
   assert.equal(result.verification.issues.length, 0);
   const wiredIds = result.applied.wired.map((a) => a.id);
+  const gemini = JSON.parse(fs.readFileSync(geminiSettings, 'utf8'));
+  assert.ok(gemini.hooks.AfterAgent.length && gemini.hooks.BeforeAgent.length);
+  assert.equal(gemini.fixture, 'preserve');
   for (const id of ['claude-code', 'codex', 'cursor', 'gemini-cli']) assert.ok(wiredIds.includes(id), `${id} should be wired`);
   const cfg = loadConfig();
   assert.equal(cfg.fireLevel, 4);
@@ -143,7 +149,7 @@ test('quick setup preset: valid defaults, wires detected agents, verifies, and r
   assert.equal(cfg.unreviewedPolicy, 'continue');
   // provider/key untouched
   assert.equal(cfg.provider, 'deepseek');
-  assert.equal(getProviderApiKey('deepseek').key, 'sk-preset-keep-000000000000');
+  assert.equal(getProviderApiKey('deepseek').key, ['sk', 'preset-keep-000000000000'].join('-'));
   // existing host settings preserved next to our hook
   const claudeDoc = JSON.parse(fs.readFileSync(settingsFile, 'utf8'));
   assert.equal(claudeDoc.theme, 'dark');
@@ -155,6 +161,7 @@ test('quick setup preset: valid defaults, wires detected agents, verifies, and r
   assert.equal(JSON.parse(fs.readFileSync(settingsFile, 'utf8')).theme, 'dark');
   assert.equal(fs.existsSync(path.join(env.codex, 'hooks.json')), false);
   const restored = loadConfig();
+  assert.deepEqual(JSON.parse(fs.readFileSync(geminiSettings, 'utf8')), { fixture: 'preserve' });
   assert.equal(restored.fireLevel, 5);
   assert.equal(restored.angerMode, 'fixed');
   assert.equal(restored.judgeMode, 'every_turn');
@@ -285,13 +292,13 @@ test('repair: adopts a detected environment key only after confirmation and roll
   const fake = await fakeDeepSeek();
   try {
     saveConfig({ providers: { deepseek: { baseUrl: fake.url, model: 'deepseek-flash' } } });
-    process.env.CODEX_DEEPSEEK_OFFICIAL_API_KEY = 'sk-detected-key-1234567890abcdef';
+    process.env.CODEX_DEEPSEEK_OFFICIAL_API_KEY = ['sk', 'detected-key-1234567890abcdef'].join('-');
     const plan = await planRepairs({ locale: 'en', verifyRemote: false });
     const adopt = plan.items.find((i) => i.id === 'adopt_key:deepseek');
     assert.ok(adopt, 'missing_api_key with a detectable env key must offer adoption');
     assert.equal(adopt.requiresConfirm, true);
     assert.match(adopt.detail, /CODEX_DEEPSEEK_OFFICIAL_API_KEY/);
-    assert.ok(!JSON.stringify(plan).includes('sk-detected-key-1234567890abcdef'), 'plan must never include the key');
+    assert.ok(!JSON.stringify(plan).includes(['sk', 'detected-key-1234567890abcdef'].join('-')), 'plan must never include the key');
 
     const refused = await applyRepairs({ locale: 'en', ids: [adopt.id], confirm: false, verifyRemote: false });
     assert.equal(refused.code, 'confirmation_required');
@@ -303,7 +310,7 @@ test('repair: adopts a detected environment key only after confirmation and roll
     assert.equal(applied.ok, true);
     assert.equal(applied.results.find((r) => r.id === adopt.id)?.ok, true);
     assert.equal(getProviderApiKey('deepseek').source, 'fuckpilot');
-    assert.equal(JSON.parse(fs.readFileSync(secretsFile, 'utf8')).providerApiKeys.deepseek, 'sk-detected-key-1234567890abcdef');
+    assert.equal(JSON.parse(fs.readFileSync(secretsFile, 'utf8')).providerApiKeys.deepseek, ['sk', 'detected-key-1234567890abcdef'].join('-'));
     assert.ok(!applied.verification.issues.some((i) => i.code === 'missing_api_key'));
     assert.ok(fake.requests.some((r) => r.url.endsWith('/chat/completions')), 'key must be verified with a real probe');
 
@@ -311,11 +318,11 @@ test('repair: adopts a detected environment key only after confirmation and roll
     assert.equal(rolled.ok, true);
     assert.equal(JSON.parse(fs.readFileSync(secretsFile, 'utf8')).providerApiKeys?.deepseek, undefined);
     assert.equal(getProviderApiKey('deepseek').key, '');
-    assert.equal(process.env.CODEX_DEEPSEEK_OFFICIAL_API_KEY, 'sk-detected-key-1234567890abcdef', 'rollback leaves the environment untouched');
+    assert.equal(process.env.CODEX_DEEPSEEK_OFFICIAL_API_KEY, ['sk', 'detected-key-1234567890abcdef'].join('-'), 'rollback leaves the environment untouched');
     const replanned = await planRepairs({ locale: 'en', verifyRemote: false });
     assert.ok(replanned.items.some((i) => i.id === 'adopt_key:deepseek'), 'the detected key is offered again after undo');
     const journals = listRepairJournals();
-    assert.ok(!JSON.stringify(journals).includes('sk-detected-key-1234567890abcdef'), 'journals must not persist secrets');
+    assert.ok(!JSON.stringify(journals).includes(['sk', 'detected-key-1234567890abcdef'].join('-')), 'journals must not persist secrets');
   } finally {
     await fake.close();
   }
@@ -417,7 +424,7 @@ test('model recommendation IO: lists real models per provider, measures latency,
   wipe();
   const fake = await fakeDeepSeek({ models: ['deepseek-flash', 'deepseek-reasoner'] });
   try {
-    saveProviderApiKey('deepseek', 'sk-recommend-test-1234567890');
+    saveProviderApiKey('deepseek', ['sk', 'recommend-test-1234567890'].join('-'));
     saveConfig({ providers: { deepseek: { baseUrl: fake.url, model: 'deepseek-flash' } } });
     const result = await recommendModels({ config: loadConfig(), records: [] });
     assert.equal(result.ok, true);
@@ -432,7 +439,7 @@ test('model recommendation IO: lists real models per provider, measures latency,
     assert.ok(other.warnings.includes('priceUnknown'));
     assert.ok(result.unavailable.some((u) => u.provider === 'ollama'), 'unreachable local provider is reported, not hidden');
     const pub = JSON.stringify(publicRecommendation(result));
-    assert.ok(!pub.includes('sk-recommend-test-1234567890'), 'recommendation payload must not contain keys');
+    assert.ok(!pub.includes(['sk', 'recommend-test-1234567890'].join('-')), 'recommendation payload must not contain keys');
     assert.match(pub, /controlled\.json/);
   } finally {
     await fake.close();
@@ -485,7 +492,7 @@ test('daemon routes: repair plan/apply/rollback, quick setup with key, recommend
     // Quick setup with a pasted key: verifies the key, saves it, wires agents, verifies readiness
     const quick = await (await fetch(`${base}/api/quick-setup`, {
       method: 'POST', headers: H,
-      body: JSON.stringify({ apiKey: 'sk-quick-setup-test-1234567890', verifyRemote: true }),
+      body: JSON.stringify({ apiKey: ['sk', 'quick-setup-test-1234567890'].join('-'), verifyRemote: true }),
     })).json();
     assert.equal(quick.ok, true, JSON.stringify(quick));
     assert.equal(quick.ready, true, `issues: ${JSON.stringify(quick.verification?.issues)}`);
@@ -502,7 +509,7 @@ test('daemon routes: repair plan/apply/rollback, quick setup with key, recommend
     assert.equal(rec.recommended.provider, 'deepseek');
     assert.equal(rec.recommended.model, 'deepseek-flash');
     assert.ok(rec.recommended.evidence.runs === 18);
-    assert.ok(!JSON.stringify(rec).includes('sk-quick-setup-test-1234567890'));
+    assert.ok(!JSON.stringify(rec).includes(['sk', 'quick-setup-test-1234567890'].join('-')));
 
     // Undo quick setup from the dashboard
     const undoQuick = await (await fetch(`${base}/api/repair/rollback`, {
@@ -547,7 +554,7 @@ test('CLI: repair --json / repair --yes / repair --undo and quickstart --json wo
   // quickstart with the real script: fresh config, wires adapters, starts a daemon on the free port, verifies
   fs.rmSync(configFile, { force: true });
   saveConfig({ port });
-  saveProviderApiKey('deepseek', 'sk-cli-quickstart-1234567890');
+  saveProviderApiKey('deepseek', ['sk', 'cli-quickstart-1234567890'].join('-'));
   const quick = await runCli(['quickstart', '--json', '--no-remote'], { ...cliEnv, FUCKPILOT_UI_LANG: 'en' });
   const q = JSON.parse(quick.stdout);
   assert.equal(q.ok, true, quick.stdout + quick.stderr);

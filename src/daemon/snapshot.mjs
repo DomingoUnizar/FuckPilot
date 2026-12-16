@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fpPaths, DASHBOARD_DIR, EXTENSION_DIR } from '../paths.mjs';
 import { loadConfig, getApiKey, getTtsApiKey, maskKey, detectKeys, providerStatuses, availableProviders } from '../config.mjs';
-import { readState, readRecords, getRecordsRevision, computeStats, computeDailyReport, isConfirmed, isCountedRoast, confirmationTime } from '../store.mjs';
+import { readState, readRecords, getRecordsRevision, computeStats, isConfirmed, isCountedRoast, confirmationTime } from '../store.mjs';
 import { deliveryStatus, diagnostic, canRetry, recordKey } from '../delivery.mjs';
 import { targetOptions } from './targets.mjs';
 import { adapterStatus, isAdapterOptedOut } from '../adapters/index.mjs';
@@ -14,6 +14,7 @@ import { SHARE_THEMES, buildShareCards, redactForSocial, buildMetaShareCard } fr
 import { buildMetaTargets, readMetaHistory, redactMetaReview, META_PUBLIC_HISTORY } from '../meta.mjs';
 import { buildReport } from '../report.mjs';
 import { WORKSHOP_CATALOG, listInstalledPersonas } from '../workshop.mjs';
+import { secretLiterals } from '../private-values.mjs';
 import { scrub } from '../privacy.mjs';
 import { localDate } from '../util.mjs';
 import { SLOGANS } from '../brand.mjs';
@@ -277,6 +278,7 @@ export function publicState({ ttsStatus = null, locale = null } = {}) {
       patterns: STUBBORN_PATTERNS,
       stats: statsMemo.stubbornStats,
     },
+    recordsRevision: rev,
     shareCards: shareCardsMemo.cards,
     pinnedMoments,
     workshop: {
@@ -331,12 +333,14 @@ export function exportSnapshot(outDir, { redact = false, dashboardDir = DASHBOAR
       whyMad: r.whyMad ? scrubSnapshotText(r.whyMad) : r.whyMad,
       summary: r.summary ? scrubSnapshotText(r.summary) : r.summary,
       message: r.message ? scrubSnapshotText(r.message) : r.message,
-      vetoNote: r.vetoNote ? scrubSnapshotText(r.vetoNote) : r.vetoNote,
+      vetoNote: undefined,
+      findings: Array.isArray(r.findings) ? r.findings.map(({ quote, detail, ...finding }) => finding) : undefined,
       stubbornness: scrubStubbornnessList(r.stubbornness),
     }));
     if (Array.isArray(st.humanNotes)) {
       st.humanNotes = st.humanNotes.map(({ sessionRef: ignoredRef, sessionProject: ignoredProject, ...n }) => ({
         ...n,
+        resolution: n.resolution ? scrubSnapshotText(n.resolution) : '',
         title: n.title ? scrubSnapshotText(n.title) : n.title,
         detail: n.detail ? scrubSnapshotText(n.detail) : n.detail,
         summary: n.summary ? scrubSnapshotText(n.summary) : n.summary,
@@ -394,6 +398,7 @@ export function exportSnapshot(outDir, { redact = false, dashboardDir = DASHBOAR
         ...(st.dailyReport.bestRework ? { bestRework: { ...st.dailyReport.bestRework, roast: st.dailyReport.bestRework.roast ? scrubSnapshotText(st.dailyReport.bestRework.roast) : '' } } : {}),
       };
     }
+    if (st.dailyReport?.rework?.best) st.dailyReport.rework = { ...st.dailyReport.rework, best: st.dailyReport.bestRework };
     if (st.meta) {
       st.meta = {
         ...st.meta,
@@ -450,6 +455,12 @@ export function exportSnapshot(outDir, { redact = false, dashboardDir = DASHBOAR
     st.voiceProfile = null;
     st.adapters = st.adapters.map(({ configPath, ...a }) => ({ ...a, configPath: '' }));
   }
-  fs.writeFileSync(path.join(outDir, 'state.json'), JSON.stringify(st, null, 2));
+  const literals = redact ? secretLiterals() : [];
+  const mask = (_, value) => {
+    if (typeof value !== 'string') return value;
+    for (const literal of literals) value = value.replaceAll(literal, '[REDACTED]');
+    return value;
+  };
+  fs.writeFileSync(path.join(outDir, 'state.json'), JSON.stringify(st, redact ? mask : null, 2));
   return { dir: outDir, records: st.recent.length };
 }

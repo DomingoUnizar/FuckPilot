@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import { fpPaths } from '../paths.mjs';
 import { loadConfig, saveConfig, getApiKey, getProviderApiKey, providerStatuses, saveApiKey, saveProviderApiKey, getTtsApiKey, saveTtsApiKey, maskKey, detectedKey, availableProviders } from '../config.mjs';
-import { readState, readRecords, computeDailyReport, updateState, setMomentPinned, isConfirmed, isCountedRoast, confirmationTime } from '../store.mjs';
+import { readState, readRecords, updateState, setMomentPinned, isConfirmed, isCountedRoast, confirmationTime } from '../store.mjs';
 import { randomUUID } from 'node:crypto';
 import { transition, changeDelivery, circuitOpen, recordKey } from '../delivery.mjs';
 import { adapterStatus, invalidateAdapterCache, HOOK_ADAPTERS, WEB_ADAPTERS, adapterInstallOptions, shouldAutoWireAdapter, recordAdapterUnwired, recordAdapterWired } from '../adapters/index.mjs';
@@ -15,7 +15,7 @@ import {
 import { LANGUAGES, DEFAULT_PERSONA, allPersonas } from '../catalog.mjs';
 import { angerToFireLevel } from '../anger.mjs';
 import { loadVoiceProfile, saveVoiceProfile, deleteVoiceProfile, parseImportedRants, scanLocalRantCandidates, learnVoiceProfile, resetVoiceEvolution, observeUserBehavior } from '../voice.mjs';
-import { buildShareCards, buildShareCardForRecord, renderMomentsMarkdown, buildMetaShareCard } from '../share.mjs';
+import { buildShareCards, buildShareCardForRecord, renderMomentsMarkdown, buildMetaShareCard, redactForSocial } from '../share.mjs';
 import { MOMENT_FILTERS, momentCounts, momentMatchesFilter } from '../moments.mjs';
 import { WORKSHOP_CATALOG, listInstalledPersonas, installPersonaPack, uninstallPersonaPack, exportPersonaPack, encodeShareCode } from '../workshop.mjs';
 import { sanitizeWebhooks, sendWebhook } from '../webhook.mjs';
@@ -44,7 +44,7 @@ import { intlTag, normalizeUiLocale, requestLocale, resolveSpanish } from '../i1
 import { serverT } from '../i18n/server.mjs';
 import { VERSION, angerSnapshot, publicState } from './snapshot.mjs';
 import { dossierSummary, findDossierSubject } from '../dossier.mjs';
-import { setHumanNoteDone } from '../notes.mjs';
+import { activeHumanHold, setHumanNoteDone } from '../notes.mjs';
 
 const CONFIG_KEYS = [
   'enabled', 'fireLevel', 'angerMode', 'persona', 'language', 'minSeverity', 'maxChase', 'maxReworkPerTurn',
@@ -275,7 +275,7 @@ async function protocolTurnV1(body, t) {
   if (result.action !== 'roast' || input.delivery === 'sync') return response;
 
   const key = sessionKeyOf(input.adapter, input.sessionId);
-  const pending = enqueue(key, { text: result.message, recordId: result.record?.id, lang: result.record?.lang, requiresAck: true });
+  const pending = enqueue(key, { manual: !!input.forced, text: result.message, recordId: result.record?.id, lang: result.record?.lang, requiresAck: true });
   if (!pending) {
     changeDelivery(result.record.id, 'failed', { code: 'queue_cancelled' });
     const stopped = readState().sessions[key]?.protocolStopped;
@@ -385,7 +385,7 @@ export async function handleApiRequest({
     const webRoasts = readRecords().filter(r => r.source !== 'preview' && r.verdict === 'roast' && Object.hasOwn(WEB_ADAPTERS, r.adapter));
     const roasts = webRoasts.filter(isCountedRoast).length;
     const last = webRoasts.filter(isConfirmed).sort((a, b) => confirmationTime(b) - confirmationTime(a))[0];
-    const lastRecord = last ? { id: last.id, text: last.roast || last.message || '', vetoed: !!last.vetoedAt, at: confirmationTime(last), outcome: last.vetoedAt ? (last.vetoOutcome || '') : '' } : null;
+    const lastRecord = last ? { id: last.id, text: redactForSocial(last.roast || last.message || '', localeFor()).text, vetoed: !!last.vetoedAt, at: confirmationTime(last), outcome: last.vetoedAt ? (last.vetoOutcome || '') : '' } : null;
     return json(res, 200, { enabled: cfg.enabled, hasKey: availableProviders(cfg).length > 0, roasts, lastRecord }, extHeaders);
   }
   if (route === 'POST /api/web/override') {
@@ -619,7 +619,9 @@ export async function handleApiRequest({
       const cfg = loadConfig();
       const items = !cfg.enabled || cfg.adapters[status.adapter] === false || !status.feedback.length ? [] : updateState(state => {
         if (circuitOpen(state.sessions[key])) return [];
+        const held = activeHumanHold(state, key);
         return pendingFeedback(state, key).filter(item => {
+          if (held && !item.manual) return false;
           const r = readRecords().find(x => x.id === item.recordId);
           if (!r || recordKey(r) !== key || r.deliveredVia !== 'adapter-v1-queue') return false;
           if (r.deliveryStatus === 'queued') return transition(state, r.id, 'sending', { key });

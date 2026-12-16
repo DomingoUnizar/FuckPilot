@@ -2,12 +2,14 @@
 import { CHROME } from './lang.mjs';
 import path from 'node:path';
 import { scrub } from './privacy.mjs';
-import { EMAIL_RE, IPV4_RE, URL_RE, PHONE_RE, WIN_ABS_PATH_RE, POSIX_ABS_PATH_RE } from './redaction.mjs';
+import { secretLiterals } from './private-values.mjs';
+import { redactPublic } from './redaction.mjs';
 import { ADAPTER_NAMES, CRIMES } from './catalog.mjs';
 import { SLOGANS } from './brand.mjs';
 import { localize, normalizeUiLocale } from './i18n/index.mjs';
 import { serverT } from './i18n/server.mjs';
 import {
+  orderedMoments,
   MOMENT_FILTERS,
   MOMENT_HEADLINES,
   aftermathFor,
@@ -30,46 +32,19 @@ const REPO_URL_RE = /^https?:\/\/(?:www\.)?github\.com\/DomingoUnizar\/FuckPilot
 
 const escapeRe = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
-function redactionTags(locale) {
-  const loc = String(locale || '').trim().toLowerCase();
-  if (loc.startsWith('es')) {
-    return {
-      secret: '[clave censurada]',
-      url: '[enlace censurado]',
-      email: '[correo censurado]',
-      ip: '[IP censurada]',
-      phone: '[teléfono censurado]',
-      path: '[ruta censurada]',
-      project: '[proyecto]',
-      handle: '@[usuario]',
-    };
-  }
-  if (loc.startsWith('en')) {
-    return {
-      secret: '[REDACTED api key]',
-      url: '[redacted link]',
-      email: '[redacted email]',
-      ip: '[redacted IP]',
-      phone: '[redacted phone]',
-      path: '[redacted path]',
-      project: '[project]',
-      handle: '@[user]',
-    };
-  }
-  return {
-    secret: '[密钥已脱敏]',
-    url: '[链接已脱敏]',
-    email: '[邮箱已脱敏]',
-    ip: '[IP已脱敏]',
-    phone: '[号码已脱敏]',
-    path: '[路径已脱敏]',
-    project: '[项目]',
-    handle: '@[用户]',
-  };
-}
+const SOCIAL_TAGS = {
+  zh: { secret: '[密钥已脱敏]', project: '[项目]' },
+  en: { secret: '[REDACTED api key]', project: '[project]' },
+  es: { secret: '[clave censurada]', project: '[proyecto]' },
+};
 
-// Bare @handles (not scoped npm packages like @types/node).
-const HANDLE_MENTION_RE = /(^|[\s(（\[【:：,，、;；])@[A-Za-z0-9_][A-Za-z0-9_.-]{0,38}(?![A-Za-z0-9_/-])/g;
+// Tags redactPublic() already localizes for HTTP links and absolute paths; these
+// two are the extra forms only share cards hide (file links and relative paths).
+const SOCIAL_EXTRA_TAGS = {
+  zh: { url: '[链接已脱敏]', path: '[路径已脱敏]' },
+  en: { url: '[redacted link]', path: '[redacted path]' },
+  es: { url: '[enlace censurado]', path: '[ruta censurada]' },
+};
 
 function emptyRedactionBreakdown() {
   return { secrets: 0, url: 0, email: 0, ip: 0, phone: 0, path: 0, project: 0, handle: 0 };
@@ -87,7 +62,9 @@ function mergeBreakdowns(...parts) {
 export function redactForSocial(text, optsOrLocale = {}) {
   const opts = typeof optsOrLocale === 'string' ? { locale: optsOrLocale } : (optsOrLocale || {});
   const { literals = [], project = '', home, locale } = opts;
-  const tags = redactionTags(locale);
+  const lang = /^es/i.test(locale) ? 'es' : /^en/i.test(locale) ? 'en' : 'zh';
+  const tags = SOCIAL_TAGS[lang];
+  const extra = SOCIAL_EXTRA_TAGS[lang];
   const raw = String(text ?? '');
   let redactedCount = 0;
   const breakdown = emptyRedactionBreakdown();
@@ -104,56 +81,25 @@ export function redactForSocial(text, optsOrLocale = {}) {
     breakdown.path += 1;
   }
 
+const cleaned = redactPublic(s, { lang, breakdown,
+    keepUrl: (url) => REPO_URL_RE.test(url) && !url.includes('[REDACTED'),
+  });
+  redactedCount += cleaned.redactedCount;
+  s = cleaned.text;
+
   // Local session fragments and file links are not HTTP URLs. Remove their
   // destinations before the ordinary path matcher can leave a partial link.
   s = s.replace(/(?:#local_[a-z0-9_-]+|file:\/\/[^\s)\]>"'\x60，。；）]+)/gi, () => {
     redactedCount++;
     breakdown.url++;
-    return tags.url;
-  });
-
-  s = s.replace(URL_RE, (m) => {
-    if (REPO_URL_RE.test(m) && !m.includes('[REDACTED')) return m;
-    redactedCount++;
-    breakdown.url++;
-    return tags.url;
-  });
-
-  s = s.replace(EMAIL_RE, () => {
-    redactedCount++;
-    breakdown.email++;
-    return tags.email;
-  });
-
-  s = s.replace(IPV4_RE, () => {
-    redactedCount++;
-    breakdown.ip++;
-    return tags.ip;
-  });
-
-  s = s.replace(PHONE_RE, () => {
-    redactedCount++;
-    breakdown.phone++;
-    return tags.phone;
-  });
-
-  s = s.replace(WIN_ABS_PATH_RE, () => {
-    redactedCount++;
-    breakdown.path++;
-    return tags.path;
-  });
-
-  s = s.replace(POSIX_ABS_PATH_RE, () => {
-    redactedCount++;
-    breakdown.path++;
-    return tags.path;
+    return extra.url;
   });
 
   // Relative workspace paths (including truncated drive paths) in evidence.
   s = s.replace(/(?<![\w:/])(?:\.{0,2}[/\\])?(?:[\w.-]+[/\\])+[\w.-]+\.[a-z][\w-]{0,12}\b|(?<![\w:/])\/[A-Za-z][\w.-]+(?:\/[\w.-]+)+/gi, () => {
     redactedCount++;
     breakdown.path++;
-    return tags.path;
+    return extra.path;
   });
 
   const proj = String(project || '').trim();
@@ -165,12 +111,6 @@ export function redactForSocial(text, optsOrLocale = {}) {
       return tags.project;
     });
   }
-
-  s = s.replace(HANDLE_MENTION_RE, (m, lead) => {
-    redactedCount++;
-    breakdown.handle++;
-    return lead + tags.handle;
-  });
 
   // Localize the secret placeholder produced by scrub() after URLs/emails/handles are handled,
   // so a URL containing a redacted token is still replaced as a whole.
@@ -211,14 +151,14 @@ function clipLine(text, max = 240) {
   return s.slice(0, Math.max(1, max - 1)).trimEnd() + '…';
 }
 
-function buildCard(r, serial, { pinnedSet, lang, timelines } = {}) {
+function buildCard(r, serial, { pinnedSet, lang, timelines, literals } = {}) {
   const tag = '#' + String(serial).padStart(4, '0');
   const project = r.cwd ? path.basename(String(r.cwd).replace(/[\\/]+$/, '')) : '';
   const rawQuote = r.claim || r.evidence || r.summary || '';
-  // Loop warnings are inserted by hooks.mjs, not spoken by the agent.
+// Loop warnings are inserted by hooks.mjs, not spoken by the agent.
   const recordedNote = !r.claim || r.trigger === 'loop' || Object.values(CHROME).some((entry) =>
     entry.loopNote && String(rawQuote).startsWith(entry.loopNote('').slice(0, -1)));
-  const redactOpts = lang ? { project, locale: lang } : { project };
+  const redactOpts = { project, locale: lang, literals };
   const q = redactForSocial(rawQuote, redactOpts);
   const rst = redactForSocial(r.roast, redactOpts);
   // Keep the original line boundaries. Scrub before truncating so a cut token cannot bypass detection.
@@ -259,8 +199,9 @@ function buildCard(r, serial, { pinnedSet, lang, timelines } = {}) {
   // ---- AI 名场面 (Rage Moments) enrichment: grounded in real fields + same-session turns ----
   const offenseTypes = offenseTypesFor(r);
   const aftermathRaw = aftermathFor(r, timelines);
+  const admission = clipLine(scrub(aftermathRaw.admitQuote, { literals }), 220);
   const admitRed = aftermathRaw.admitQuote
-    ? redactForSocial(clipLine(aftermathRaw.admitQuote, 220), redactOpts)
+    ? redactForSocial(admission, redactOpts)
     : { text: '', redactedCount: 0, breakdown: null };
   const aftermath = {
     kind: aftermathRaw.kind,
@@ -311,10 +252,10 @@ function buildCard(r, serial, { pinnedSet, lang, timelines } = {}) {
   };
   locEvidence['es-ES'] = locEvidence.es;
   const locAfter = {
-    zh: redactLocale(clipLine(aftermathRaw.admitQuote, 220), 'zh'),
-    en: redactLocale(clipLine(aftermathRaw.admitQuote, 220), 'en'),
-    es: redactLocale(clipLine(aftermathRaw.admitQuote, 220), 'es'),
-    'es-419': redactLocale(clipLine(aftermathRaw.admitQuote, 220), 'es-419'),
+    zh: redactLocale(admission, 'zh'),
+    en: redactLocale(admission, 'en'),
+    es: redactLocale(admission, 'es'),
+    'es-419': redactLocale(admission, 'es-419'),
   };
   locAfter['es-ES'] = locAfter.es;
   const localized = {
@@ -414,7 +355,7 @@ function buildCard(r, serial, { pinnedSet, lang, timelines } = {}) {
     ts: r.ts || 0,
     adapter: r.adapter || '',
     agentName,
-    model: r.model || '',
+    model: redactForSocial(r.model, redactOpts).text,
     severity: r.severity || 0,
     crimes,
     stubbornness,
@@ -454,11 +395,8 @@ function buildCard(r, serial, { pinnedSet, lang, timelines } = {}) {
 function chronologicalRoasts(records = [], { pinnedIds = [], lang, contextRecords } = {}) {
   const pinnedSet = new Set(Array.isArray(pinnedIds) ? pinnedIds.map((id) => String(id || '').trim()).filter(Boolean) : []);
   const timelines = buildSessionTimelines(Array.isArray(contextRecords) ? contextRecords : records);
-  return (records || [])
-    .filter((r) => r && r.verdict === 'roast' && r.source !== 'preview' && String(r.roast || '').trim() && !r.vetoedAt && !r.retractedAt)
-    .map((r, idx) => ({ r, idx }))
-    .sort((a, b) => (a.r.ts || 0) - (b.r.ts || 0) || a.idx - b.idx)
-    .map(({ r }, i) => buildCard(r, i + 1, { pinnedSet, lang, timelines }));
+  const literals = secretLiterals();
+  return orderedMoments(records).map((r, i) => buildCard(r, i + 1, { pinnedSet, lang, timelines, literals }));
 }
 
 export function buildShareCards(records = [], { limit = 12, pinnedIds = [], filter = 'all', lang, contextRecords } = {}) {
@@ -556,8 +494,7 @@ export function buildMetaShareCard(review, { lang } = {}) {
   const target = review.target || {};
   const loc = lang || review.lang || 'zh-CN';
   const localeBase = String(loc).toLowerCase().startsWith('en') ? 'en' : String(loc).toLowerCase().startsWith('es') ? loc : 'zh';
-  const tags = redactionTags(localeBase);
-  const opts = { project: target.project || '', locale: localeBase, literals: [] };
+  const opts = { project: target.project || '', locale: localeBase, literals: secretLiterals() };
   let redactedCount = 0;
   const clean = (text, max = 1200) => {
     const r = redactForSocial(String(text ?? ''), opts);
@@ -662,7 +599,7 @@ export function buildMetaShareCard(review, { lang } = {}) {
       agentName,
       model: clean(target.agentModel || '', 120),
       judgeProvider: target.judgeProvider || '',
-      judgeModel: target.judgeModel || '',
+      judgeModel: clean(target.judgeModel, 120),
       judgeProviderLabel: providerLabelOf(target.judgeProvider),
       judgeModelLabel: clean(target.judgeModel || '', 120),
       roast: targetRoast,

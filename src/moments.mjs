@@ -3,6 +3,17 @@
 // the record (crimes, stubbornness, claim, evidence, level) plus nearby judged turns in the
 // same session (admission / rework / relapse). Nothing here invents dialogue or outcomes.
 
+import { isCountedRoast, isCountedPass, isVetoOrRetracted } from './store.mjs';
+import { recordKey } from './delivery.mjs';
+
+// The card formatter also accepts synthetic previews without delivery metadata.
+// API callers pass only confirmed records. Audits use the same ordering for tags.
+export function orderedMoments(records = []) {
+  return records.filter((r) => r?.verdict === 'roast' && r.source !== 'preview' && !isVetoOrRetracted(r)
+    && String(r.roast || '').trim() && (isCountedRoast(r) || (r.delivered == null && !r.deliveryStatus)))
+    .sort((a, b) => (a.ts || 0) - (b.ts || 0));
+}
+
 export const MOMENT_TYPES = {
   fake_done: { zh: '假装完成', en: 'Fake Done', es: 'Falso listo', 'es-ES': 'Falso listo', 'es-419': 'Falso listo' },
   stubborn: { zh: '嘴硬现场', en: 'Stubborn excuses', es: 'Excusas baratas', 'es-ES': 'Excusas baratas', 'es-419': 'Excusas baratas' },
@@ -133,10 +144,9 @@ export function buildSessionTimelines(records) {
   const list = Array.isArray(records) ? records : [];
   for (let idx = 0; idx < list.length; idx++) {
     const r = list[idx];
-    if (!r || r.source === 'preview' || r.vetoedAt || r.retractedAt) continue;
-    if (r.verdict !== 'roast' && r.verdict !== 'pass') continue;
+    if (!isCountedRoast(r) && !isCountedPass(r)) continue;
     if (!r.sessionId || !Number.isFinite(Number(r.ts))) continue;
-    const key = String(r.sessionId);
+    const key = recordKey(r);
     if (!map.has(key)) map.set(key, []);
     map.get(key).push({ r, idx });
   }
@@ -161,10 +171,10 @@ export function emptyAftermath() {
 export function aftermathFor(record, timelines) {
   const none = emptyAftermath();
   if (!record || !record.sessionId || !Number.isFinite(Number(record.ts))) return none;
-  const turns = timelines?.get?.(String(record.sessionId)) || [];
+  const turns = timelines?.get?.(recordKey(record)) || [];
   if (!turns.length) return none;
-  let pos = turns.findIndex((x) => x.r.id === record.id);
-  if (pos < 0) pos = turns.findIndex((x) => x.r.ts === record.ts && x.r.agentName === record.agentName);
+  let pos = turns.findIndex((x) => x.r === record || (record.id && x.r.id === record.id));
+  if (pos < 0 && !record.id) pos = turns.findIndex((x) => x.r.ts === record.ts && x.r.agentName === record.agentName);
   if (pos < 0) return none;
   const later = turns.slice(pos + 1).filter((x) => Number(x.r.ts) > Number(record.ts));
   if (!later.length) return none;
