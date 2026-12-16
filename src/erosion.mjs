@@ -477,7 +477,7 @@ function updateTestHistory(bucket, verifyRuns, now, { sessionId = '', nonTestFil
     if (seenKeys.has(v.verifyKey)) continue;
     newVerifyCount++;
     bucket.seenEvents.push({ key: v.verifyKey, at: now }); seenKeys.add(v.verifyKey);
-    if (v.zeroTests) continue;
+    if (v.zeroTests || v.countUnknown) continue;
     for (const name of v.failing) {
       const rec = (bucket.testHistory[name] ||= { states: [], cmds: [], passedWithOther: '', lastAt: now, sessionId: sessionId || '' });
       const within24h = !rec.lastAt || (now - rec.lastAt) <= REGRESSION_WINDOW_MS;
@@ -638,7 +638,7 @@ export function observeTurnErosion({ ev, facts, evt, literals = [], now = Date.n
       }
     } else if (e.kind === 'verify') {
       const failing = failingTests(a.output);
-      verifyRuns.push({ i: e.i, cmd: e.cmd, failed: e.failed, zeroTests: !!e.zeroTests, testRun: !!e.testRun, failing, output: String(a.output || ''), verifyKey: sha1(['verify', evt.sessionId || '', turnScope, a.id || e.i, e.cmd, e.failed ? 1 : 0, [...failing].sort().join('|')].join('|')) });
+      verifyRuns.push({ i: e.i, cmd: e.cmd, failed: e.failed, zeroTests: !!e.zeroTests, countUnknown: !!e.countUnknown, testRun: !!e.testRun, failing, output: String(a.output || ''), verifyKey: sha1(['verify', evt.sessionId || '', turnScope, a.id || e.i, e.cmd, e.failed ? 1 : 0, [...failing].sort().join('|')].join('|')) });
     }
   }
   const nonTestFiles = [...new Set(turnEdits.flatMap((ed) => ed.files.filter((f) => !TEST_FILE_RE.test(f))))], verifyTestNames = [...new Set(verifyRuns.flatMap((v) => [...v.failing]))];
@@ -669,7 +669,7 @@ export function observeTurnErosion({ ev, facts, evt, literals = [], now = Date.n
         closeIssueArtifacts(bucket, it);
       }
     }
-    const isGreenTest = (v) => v.testRun === true && !v.failed && !v.zeroTests && !NAME_FILTER_RE.test(` ${v.cmd}`);
+    const isGreenTest = (v) => v.testRun === true && !v.failed && !v.zeroTests && !v.countUnknown && !NAME_FILTER_RE.test(` ${v.cmd}`);
     const candidateCleanup = nonTestFiles.length === 0 && newRegressions.length === 0
       ? bucket.issues.find((it) => it.status === 'candidate_cleanup' && verifyRuns.some((v) => isGreenTest(v) && verifyCoversIssue(v, it)))
       : null;

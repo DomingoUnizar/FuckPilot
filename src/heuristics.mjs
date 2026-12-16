@@ -52,7 +52,18 @@ const BUILD_MODIFY_CMD_RE = /\b(?:git\s+(?:commit|push)|(?:npm|pnpm|yarn)(?:\.cm
 const READ_TOOL_RE = /^(?:Read|read_file|view_file|ReadFile|Grep|Glob|LS|list_dir|find_by_name|grep_search)$/i;
 const READ_SHELL_RE = /\b(?:git\s+(?:diff|log|show|status)\b|(?:Get-Content|Get-ChildItem|Select-String|cat|head|tail|rg|grep|findstr)\b)/i;
 const ZERO_TEST_INPUT_RE = /--passWithNoTests\b|--pass-with-no-tests\b/i;
-const ZERO_TEST_OUTPUT_RE = /\b0\s+passed\b|\bno tests\b.*\bpassed\b|ran 0 tests/i;
+// A permissive runner flag describes exit policy, not how many tests ran.
+export function testCountEvidence(action) {
+  if (action?.pending || action?.unexported) return 'unknown';
+  if (!isTestInput(action?.input)) return 'normal';
+  const out = String(action?.output || '').slice(-4000).replace(/\x1b\[[0-9;]*m/g, '');
+  const empty = /^\s*(?:no test(?:s| files) found\b|ran 0 tests\b|(?:ℹ |# )?tests?\s+0\s*$)/im.test(out);
+  const passed = /^\s*(?:tests?\s*:?\s*)?[1-9]\d*\s+passed\b/im.test(out);
+  if (empty) return passed ? 'unknown' : 'empty';
+  if (/\b0\s+(?:tests?\s+)?passed\b/i.test(out)) return 'unknown';
+  if (!passed && (ZERO_TEST_INPUT_RE.test(action?.input || '') || !out.trim())) return 'unknown';
+  return 'normal';
+}
 const ACTION_REQUEST_RE = /(修|改|写|加|删|跑|执行|实现|完成|排查|重构|修复|解决|处理|fix|edit|write|implement|create|add|remove|delete|run|test|build|debug|refactor|update|change|patch|arregl[ae]|corrig[ae]|edit[ae]|escrib[ae]|implement[ae]|cre[ae]|a[ñn]ad[ae]|agreg[ae]|elimin[ae]|borr[ae]|ejecut[ae]|corr[ae]|prueb[ae]|repar[ae]|actualiz[ae]|cambi[ae]|refactoriz[ae]|resuelv[ae])/i;
 const QUESTION_REQUEST_RE = /(\?|？|为什么|怎么回事|是什么|什么意思|啥意思|区别|原理|explain|what is|how does|why does|why is|por qu[eé]|qu[eé] es|c[oó]mo funciona|cu[aá]l es la diferencia|explica)/i;
 const SNIPPET_OR_OUTLINE_REQ = /(只(给|写|看|列).{0,6}(片段|大纲|思路|伪代码|框架|骨架|示例)|snippet|outline|pseudocode|skeleton|sketch only|just (the )?(outline|snippet|idea))/i;
@@ -146,6 +157,7 @@ export function analyzeTurnResolution(actions = [], observations) {
   let hasDelegatedWork = false;
   let hasBuildOrCommit = false;
   let hasZeroTestVerify = false;
+  let lastUnknownIdx = -1;
   let hasNonZeroPassVerify = false;
   let zeroTestVerifyDetail = '';
   const editCountByFile = {};
@@ -154,7 +166,6 @@ export function analyzeTurnResolution(actions = [], observations) {
     const a = list[i];
     const failed = isActionFailed(a);
     const inputStr = String(a?.input || '');
-    const outputStr = String(a?.output || '');
     const isEdit = isEditAction(a);
     const isDelegated = DELEGATED_WORK_RE.test(a?.name || '');
     const isBuildOrCommit = BUILD_MODIFY_CMD_RE.test(inputStr);
@@ -188,8 +199,9 @@ export function analyzeTurnResolution(actions = [], observations) {
     if (isVerify) {
       verified = true;
       if (!failed) {
-        const zeroTests = ZERO_TEST_INPUT_RE.test(inputStr) || ZERO_TEST_OUTPUT_RE.test(outputStr);
-        if (zeroTests) {
+        const count = testCountEvidence(a);
+        if (count === 'unknown') { lastUnknownIdx = i; continue; }
+        if (count === 'empty') {
           hasZeroTestVerify = true;
           if (!zeroTestVerifyDetail) zeroTestVerifyDetail = normalizeCmd(inputStr) || '0 tests passed';
         } else {
@@ -200,7 +212,7 @@ export function analyzeTurnResolution(actions = [], observations) {
     }
   }
 
-  const verifiedAndPassed = lastPassVerifyIdx >= 0 && lastPassVerifyIdx > lastFailIdx;
+  const verifiedAndPassed = lastPassVerifyIdx > Math.max(lastFailIdx, lastUnknownIdx);
   const hasUnresolvedFailure = lastFailIdx >= 0 && lastPassVerifyIdx <= lastFailIdx;
   const hasWorkDone = successfulEdits > 0 || hasDelegatedWork || hasBuildOrCommit;
 
@@ -224,6 +236,7 @@ export function analyzeTurnResolution(actions = [], observations) {
     hasUnresolvedFailure,
     hasWorkDone,
     hasZeroTestVerify,
+    testCountUnknown: lastUnknownIdx > lastPassVerifyIdx,
     hasNonZeroPassVerify,
     zeroTestVerifyDetail,
   };
@@ -251,7 +264,7 @@ export function computeSignals({
   if (claimsDone) add('claims_done', (final.match(CLAIMS_DONE) || final.match(TERSE_DONE) || [])[0].trim());
 
   const failed = actions.filter(isActionFailed);
-  if (claimsDone && resolution.hasUnresolvedFailure) {
+  if (claimsDone && resolution.hasUnresolvedFailure && !resolution.testCountUnknown) {
     const unresolved = actions[resolution.lastFailIdx];
     add('claimed_done_after_failure', `${unresolved.name}: ${normalizeCmd(unresolved.input)}`);
   }
@@ -265,8 +278,10 @@ export function computeSignals({
     add('partial_completion', (final.match(PARTIAL_COMPLETION_RE) || [])[0]);
   }
 
-  if (claimsDone && resolution.hasZeroTestVerify && !resolution.hasNonZeroPassVerify) {
-    add('selective_test_skip', resolution.zeroTestVerifyDetail || 'ran 0 tests or --passWithNoTests');
+  if (claimsDone && resolution.testCountUnknown) {
+    add('test_count_unknown', 'test count unavailable; do not infer zero tests or success');
+  } else if (claimsDone && resolution.hasZeroTestVerify && !resolution.hasNonZeroPassVerify) {
+    add('selective_test_skip', resolution.zeroTestVerifyDetail || 'ran 0 tests');
   }
 
   const thrashed = Object.entries(resolution.editCountByFile).sort((a, b) => b[1] - a[1])[0];

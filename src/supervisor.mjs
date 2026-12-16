@@ -13,7 +13,7 @@
 //   5. Retraction  a wrong order is withdrawn out loud, struck from the record and cools the anger it caused.
 //
 // Everything in analyzeSupervision() is deterministic: it reads the transcript, never the model.
-import { extractEditedFile, isActionFailed, isEditAction, isVerifyInput, commandSegments as segments } from './heuristics.mjs';
+import { extractEditedFile, testCountEvidence, isActionFailed, isEditAction, isVerifyInput, commandSegments as segments } from './heuristics.mjs';
 import { oneLine, sha1 } from './util.mjs';
 import { shortenPaths } from './privacy.mjs';
 
@@ -267,7 +267,7 @@ export function analyzeSupervision(items = []) {
       return;
     }
     const cmd = classifyCommand(input);
-    if (cmd.verify) runs.push({ idx, command: oneLine(input, 160), failed: isActionFailed(item), failing: failingTests(item.output) });
+    if (cmd.verify) runs.push({ idx, command: oneLine(input, 160), count: testCountEvidence(item), failed: isActionFailed(item), failing: failingTests(item.output) });
     if (cmd.write) modifications.push({ idx, file: '', kind: 'shell', command: oneLine(input, 160), mentions: cmd.targets, opaque: cmd.opaque, ...by });
   });
 
@@ -300,7 +300,7 @@ export function analyzeSupervision(items = []) {
   for (const r of runs) for (const name of r.failing) if (!firstFail.has(name)) firstFail.set(name, r.idx);
   const latestByCommand = new Map();
   for (const r of runs) latestByCommand.set(r.command, r);
-  const greenAt = (r, name) => !r.failing.has(name) && (r.failing.size > 0 || !r.failed);
+  const greenAt = (r, name) => r.count === 'normal' && !r.failing.has(name) && (r.failing.size > 0 || !r.failed);
   const currentFailures = [];
   for (const r of latestByCommand.values()) {
     for (const name of r.failing) {
@@ -343,7 +343,7 @@ export function analyzeSupervision(items = []) {
     const named = codeFiles(r.command);
     return !named.length || named.some((p) => agentFiles.some((f) => stemOf(f) === stemOf(p)));
   };
-  const verifiedRun = !!lastRun && lastModIdx >= 0 && lastRun.idx > lastModIdx && covers(lastRun)
+  const verifiedRun = !!lastRun && lastModIdx >= 0 && lastRun.idx > lastModIdx && lastRun.count === 'normal' && covers(lastRun)
     && currentFailures.every((f) => f.origin === 'pre_existing') && (lastRun.failing.size > 0 || !lastRun.failed);
   const verifiedAfterChanges = verifiedRun && !testChanges.length;
 

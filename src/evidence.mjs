@@ -100,7 +100,7 @@ export function buildEvidence({ items = [], lastAssistantMessage = '', lastUserI
       texts: [request, earlier, finalMessage, ...assistantTexts],
       segmentTexts: [finalMessage, ...turn.slice(segStart).filter((i) => i.kind === 'assistant').map((i) => i.text)],
       numberTexts: [request, earlier, finalMessage, ...assistantTexts],
-      outputs: actions.filter((a) => facts.events[actions.indexOf(a)]?.kind === 'verify').map((a) => String(a.output || '').slice(-6000)),
+      outputs: actions.filter((a, i) => facts.events[i]?.kind === 'verify').map((a) => String(a.output || '').slice(-6000)),
     },
   });
 
@@ -155,7 +155,7 @@ export function renderFacts(facts) {
   }
   const v = facts.verify;
   if (facts.toolBodiesMissing) lines.push('- 有工具调用，但宿主没有导出输入或输出。不能据此说它没跑测试，也不能把缺字段当成空输出。');
-  else if (v.last) lines.push(`- 最后一次测试/构建：#${v.last.i} ${v.last.failed ? '失败' : v.last.zeroTests ? '通过但一个测试都没跑' : '通过'}${facts.lastEdit ? `；最后一次改文件在 #${facts.lastEdit}${v.afterLastEdit ? '，之后验证过' : '，之后没再验证'}` : ''}`);
+  else if (v.last) lines.push(`- 最后一次测试/构建：#${v.last.i} ${v.last.failed ? '失败' : v.last.countUnknown ? '测试数量不明' : v.last.zeroTests ? '通过但一个测试都没跑' : '通过'}${facts.lastEdit ? `；最后一次改文件在 #${facts.lastEdit}${v.uncertain ? '，验证结果不明' : v.afterLastEdit ? '，之后验证过' : '，之后没有有效验证'}` : ''}`);
   else lines.push(`- 本轮没有跑任何测试/构建${c.priorVerifies ? `（用户这条消息之前跑过 ${c.priorVerifies} 次${v.priorPass ? '，有通过的' : ''}）` : ''}`);
   if (v.baselineFail) lines.push(`- 它动手改之前（#${v.baselineFail}）测试就已经失败了`);
   for (const t of facts.testEdits) lines.push(`- 改了测试文件 #${t.i} ${t.file}${t.weakens ? '：删了断言或跳过了测试' : ''}`);
