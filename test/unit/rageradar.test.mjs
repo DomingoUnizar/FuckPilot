@@ -240,6 +240,44 @@ test('run: published items whose source disappears are withdrawn on re-check', a
   assert.equal(feed.items.length, 0);
 });
 
+test('run: transient re-check anomalies keep the post; only repeated live conflicts withdraw it', async () => {
+  const data = tmp();
+  const posts = [post()];
+  await run({ data, model: true, cards: false, site: false, analyze: 10 }, { fetchImpl: fakeModelFetch(), adapters: fakeAdapters({ posts }), now: () => now, log: quiet, env });
+  const runAt = (time, check) => run({ data, model: true, cards: false, site: false, analyze: 10 }, {
+    fetchImpl: fakeModelFetch(), now: () => time, log: quiet, env,
+    adapters: { hn: { collect: async () => ({ items: [], cursor: {} }), check } },
+  });
+  const feed = () => JSON.parse(fs.readFileSync(path.join(data, 'feed.en.json'), 'utf8')).items.length;
+  const record = () => JSON.parse(fs.readFileSync(path.join(data, 'items', `${itemId('hn', '1')}.json`), 'utf8'));
+
+  let t = now + 4 * 86400000;
+  const errored = await runAt(t, async () => { throw new Error('HTTP 429 rate limited'); });
+  assert.equal(errored.counts.gone, 0);
+  assert.equal(record().status, 'published');
+  assert.equal(record().checks.provenance, true);
+  assert.equal(feed(), 1, 'rate limit must not hide or withdraw a verified post');
+
+  t += 4 * 86400000;
+  const partial = await runAt(t, async () => ({ alive: true, url: post.url, author: 'alice', postedAt: post.postedAt, title: '', text: null }));
+  assert.equal(partial.counts.gone, 0);
+  assert.equal(record().status, 'published');
+  assert.equal(record().checks.provenance, true, 'incomplete API payload is not a content mismatch');
+  assert.equal(feed(), 1);
+
+  t += 4 * 86400000;
+  const conflict = async () => ({ alive: true, url: post.url, author: 'changed-author', postedAt: post.postedAt, title: '', text: post.text });
+  const first = await runAt(t, conflict);
+  assert.equal(first.counts.gone, 0, 'first conflict hides but does not withdraw');
+  assert.equal(feed(), 0);
+
+  t += 4 * 86400000;
+  const second = await runAt(t, conflict);
+  assert.equal(second.counts.gone, 1, 'second consecutive conflict confirms withdrawal');
+  assert.equal(fs.existsSync(path.join(data, 'items', `${itemId('hn', '1')}.json`)), false, 'withdrawn record is removed from the live store');
+  assert.equal(feed(), 0);
+});
+
 // ---- model router: free channel first, Workers AI second, then pause ----
 import { createRouter, providersFor } from '../../rageradar/model.mjs';
 import { LIMITS } from '../../rageradar/config.mjs';

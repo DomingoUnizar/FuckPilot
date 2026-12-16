@@ -9,6 +9,7 @@ import * as bili from '../../rageradar/sources/bilibili.mjs';
 import * as reddit from '../../rageradar/sources/reddit.mjs';
 import * as x from '../../rageradar/sources/x.mjs';
 import * as youtube from '../../rageradar/sources/youtube.mjs';
+import { forSite } from '../../rageradar/sources/discourse.mjs';
 
 politeness.enabled = false;
 
@@ -71,6 +72,15 @@ test('bilibili: parses search cards, keeps the original publish date and enriche
   // A risk-control page with no video cards must fail the task (retried/skipped), not look like an empty result.
   const riskRequest = async (url) => (url.includes('/finger/spi') ? { data: { b_3: 'b' } } : '<html>请完成安全验证</html>');
   await assert.rejects(() => bili.collect(baseCtx(riskRequest, { queries: { en: [], zh: ['Claude Code 删库'] } })), /risk control/);
+});
+
+test('discourse: HTTP 403 is a transient request failure, never a deleted topic', async () => {
+  const adapter = forSite('cursor-forum');
+  const request = async (url, opts = {}) => {
+    if (opts.okStatuses?.includes(403)) return null;
+    const error = new Error('HTTP 403'); error.status = 403; throw error;
+  };
+  await assert.rejects(() => adapter.check({ sourceId: '123', engagement: {} }, { request }), /403/);
 });
 
 test('reddit: OAuth client-credentials search, window filtering and liveness check', async () => {

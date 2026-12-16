@@ -166,10 +166,10 @@ export function verifySourceConsistency(record, live, { nowMs = Date.now(), allo
   if (!liveDate.ok) issues.push('live_posted_at');
   if (recDate.ok && liveDate.ok && Math.abs(Date.parse(recDate.iso) - Date.parse(liveDate.iso)) > 5 * 60 * 1000) issues.push('date_mismatch');
 
-  const hasLiveContent = typeof live?.text === 'string' || typeof live?.title === 'string';
+  const liveNorm = evidenceNorm(`${typeof live?.title === 'string' ? live.title : ''}\n${typeof live?.text === 'string' ? live.text : ''}`);
+  const hasLiveContent = liveNorm.length > 0;
   if (!hasLiveContent) issues.push('live_content_missing');
   if (hasLiveContent) {
-    const liveNorm = evidenceNorm(`${live?.title || ''}\n${live?.text || ''}`);
     const quote = String(record?.quote?.text ?? '').replace(/…$/, '').trim();
     if (!validEvidence(quote)) {
       issues.push('record_evidence');
@@ -189,6 +189,16 @@ export function verifySourceConsistency(record, live, { nowMs = Date.now(), allo
   };
 }
 
+/** Classify a provenance mismatch so transient/incomplete live payloads never cause a withdrawal. */
+export function provenanceIssueKind(issues = []) {
+  const list = Array.isArray(issues) ? issues : [];
+  if (list.includes('not_alive')) return 'dead';
+  if (list.some((issue) => String(issue).startsWith('record_'))) return 'record';
+  const conflict = list.some((issue) => ['url_mismatch', 'author_mismatch', 'date_mismatch', 'content_mismatch'].includes(issue));
+  if (conflict) return 'conflict';
+  return 'incomplete';
+}
+
 /** Copy live-verified metadata onto a record and mark its provenance check as passed. */
 export function applyProvenance(record, verified, checkedAt = new Date().toISOString()) {
   if (!verified?.ok) return false;
@@ -204,6 +214,8 @@ export function applyProvenance(record, verified, checkedAt = new Date().toISOSt
     provenance: true,
     provenanceAt: checkedAt,
   };
+  delete record.checks.provenanceIssues;
+  delete record.checks.provenanceFailures;
   return true;
 }
 

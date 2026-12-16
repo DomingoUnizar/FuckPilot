@@ -71,7 +71,9 @@ export function forSite(id) {
   }
 
   async function check(item, ctx) {
-    const data = await ctx.request(`${base}/t/${item.sourceId}.json`, { gapMs: GAP, okStatuses: [403, 404, 410] });
+    // Only 404/410 are definitive removal. 403 is commonly a temporary WAF/rate-limit response and must throw,
+    // never look like a deleted topic during provenance re-checks.
+    const data = await ctx.request(`${base}/t/${item.sourceId}.json`, { gapMs: GAP, okStatuses: [404, 410] });
     if (!data || data.deleted_at || data.archetype === 'banner') return { alive: false };
     const first = data?.post_stream?.posts?.[0];
     return {

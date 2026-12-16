@@ -25,7 +25,7 @@ import { redactPublic } from '../src/redaction.mjs';
 import { learn, queries as discoveryQueries, extraAgents, hotTags, emptyDiscovery } from './discover.mjs';
 import { dailyReport, weeklyReport, eventPost, weeklyPosts } from './report.mjs';
 import { sha, clip, isoDay, isoWeek, norm } from './util.mjs';
-import { rawProvenance, verifySourceConsistency, applyProvenance, isTraceableRecord } from './provenance.mjs';
+import { rawProvenance, verifySourceConsistency, applyProvenance, isTraceableRecord, provenanceIssueKind } from './provenance.mjs';
 
 const LANGS = ['zh', 'en', 'es'];
 
@@ -494,7 +494,7 @@ export async function run(args, { fetchImpl = globalThis.fetch, adapters = ADAPT
           else {
             record.checks.provenance = false;
             record.checks.provenanceIssues = verified.issues;
-            hardProvenanceFail = true;
+            hardProvenanceFail = ['conflict', 'record'].includes(provenanceIssueKind(verified.issues)) || verified.issues.some((issue) => String(issue).startsWith('live_url:'));
           }
           if (res.engagement) record.engagement = { ...record.engagement, ...res.engagement };
         } else {
@@ -589,15 +589,42 @@ export async function run(args, { fetchImpl = globalThis.fetch, adapters = ADAPT
       item.checks = item.checks || { link: false, author: false, postedAt: false, content: false, provenance: false };
       const res = await adapters[item.source].check(item, { request: ctxRequest });
       item.checks.checkedAt = started.toISOString();
-      if (!res.alive) { item.checks.alive = false; item.checks.provenance = false; item.status = 'gone'; item.goneAt = started.toISOString(); runLog.counts.gone++; continue; }
-      item.checks.alive = true;
-      const verified = verifySourceConsistency(item, res, { nowMs: now(), allowMissingAuthor: true });
-      if (!verified.ok) {
+      if (res && res.alive === false) {
+        item.checks.alive = false;
         item.checks.provenance = false;
-        item.checks.provenanceIssues = verified.issues;
         item.status = 'gone';
         item.goneAt = started.toISOString();
         runLog.counts.gone++;
+        continue;
+      }
+      if (!res || res.alive !== true) {
+        runLog.errors.push(`recheck incomplete ${item.source} ${item.id}: live check returned no liveness`);
+        continue;
+      }
+      item.checks.alive = true;
+      const verified = verifySourceConsistency(item, res, { nowMs: now(), allowMissingAuthor: true });
+      if (!verified.ok) {
+        const kind = provenanceIssueKind(verified.issues);
+        item.checks.provenanceIssues = verified.issues;
+        if (kind === 'incomplete' || kind === 'record') {
+          // Missing/partial API metadata is not proof the post changed; keep an already-verified record intact
+          // and retry next run. A record with invalid stored metadata simply stays hidden until repaired.
+          if (kind === 'record') item.checks.provenance = false;
+          runLog.errors.push(`recheck ${kind} ${item.source} ${item.id}: ${verified.issues.join(',')}`);
+          continue;
+        }
+        // Confirmed live conflict: hide immediately, but only withdraw after it repeats on the next run so a
+        // transient platform/CDN anomaly cannot remove a normal post.
+        const failures = (Number(item.checks.provenanceFailures) || 0) + 1;
+        item.checks.provenanceFailures = failures;
+        item.checks.provenance = false;
+        if (failures >= 2) {
+          item.status = 'gone';
+          item.goneAt = started.toISOString();
+          runLog.counts.gone++;
+        } else {
+          runLog.errors.push(`recheck conflict ${item.source} ${item.id}: ${verified.issues.join(',')}`);
+        }
         continue;
       }
       applyProvenance(item, verified, started.toISOString());
