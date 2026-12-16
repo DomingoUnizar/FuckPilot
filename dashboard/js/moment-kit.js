@@ -1,17 +1,15 @@
 // Shared drawing kit for Rage Moments templates (pure canvas 2D, system fonts, no network).
-import {
-  maskText, rr, shadowBox, drawHalftone, drawBurstLines, drawLightningBolt,
-  starburstPath, fitText, wrapFit, wrapLines, drawSpeechBubble, drawFlameGlyph,
-  drawRobot, drawFlameMascot, drawCheckBadge, drawWarningBadge,
-  headlineKeyFor, typeKeyFor,
-} from './moment-poster.js';
-
-export const DISPLAY_FONT = '"Arial Black", "Segoe UI Black", "Helvetica Neue", "PingFang SC", "Microsoft YaHei UI", "Noto Sans SC", "Noto Sans CJK SC", Impact, sans-serif';
-export const BODY_FONT = '"Segoe UI", "Helvetica Neue", "PingFang SC", "Microsoft YaHei UI", "Noto Sans SC", "Noto Sans CJK SC", Arial, sans-serif';
+import { SWEAR } from './i18n.js';
+export const DISPLAY_FONT =
+  '"Arial Black", "Segoe UI Black", "Helvetica Neue", "PingFang SC", "Microsoft YaHei UI", "Noto Sans SC", "Noto Sans CJK SC", Impact, sans-serif';
+export const BODY_FONT =
+  '"Segoe UI", "Helvetica Neue", "PingFang SC", "Microsoft YaHei UI", "Noto Sans SC", "Noto Sans CJK SC", Arial, sans-serif';
 export const MONO_FONT = 'ui-monospace, "Cascadia Mono", Consolas, "Liberation Mono", Menlo, monospace';
 export const SERIF_FONT = 'Georgia, "Times New Roman", "Noto Serif", "Songti SC", "SimSun", serif';
-export const SLAB_FONT = '"Rockwell Extra Bold", "Roboto Slab", "Bookman Old Style", Georgia, "Times New Roman", "Songti SC", "SimSun", serif';
-export const IMPACT_FONT = 'Impact, Haettenschweiler, "Arial Narrow Bold", "Arial Black", "PingFang SC", "Microsoft YaHei UI", sans-serif';
+export const SLAB_FONT =
+  '"Rockwell Extra Bold", "Roboto Slab", "Bookman Old Style", Georgia, "Times New Roman", "Songti SC", "SimSun", serif';
+export const IMPACT_FONT =
+  'Impact, Haettenschweiler, "Arial Narrow Bold", "Arial Black", "PingFang SC", "Microsoft YaHei UI", sans-serif';
 
 export const RATIO_SPECS = {
   '4:5': { w: 1040, h: 1300 },
@@ -20,12 +18,99 @@ export const RATIO_SPECS = {
   '16:9': { w: 1600, h: 900 },
 };
 
-export {
-  maskText, rr, shadowBox, drawHalftone, drawBurstLines, drawLightningBolt,
-  starburstPath, fitText, wrapFit, wrapLines, drawSpeechBubble, drawFlameGlyph,
-  drawRobot, drawFlameMascot, drawCheckBadge, drawWarningBadge,
-  headlineKeyFor, typeKeyFor,
-};
+function maskText(text, censor) {
+  const s = String(text ?? '');
+  if (!censor) return s;
+  return s.replace(SWEAR, (m) => '█'.repeat(Math.min(4, m.length)));
+}
+
+export function drawHalftone(ctx, x, y, w, h, color, gap = 18, radius = 3.4) {
+  ctx.save();
+  ctx.beginPath();
+  ctx.rect(x, y, w, h);
+  ctx.clip();
+  ctx.fillStyle = color;
+  let row = 0;
+  for (let py = y + gap / 2; py < y + h + gap; py += gap * 0.86) {
+    const offset = row % 2 ? gap / 2 : 0;
+    for (let px = x + gap / 2 + offset; px < x + w + gap; px += gap) {
+      ctx.beginPath();
+      ctx.arc(px, py, radius, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    row++;
+  }
+  ctx.restore();
+}
+
+function wrapLines(ctx, text, maxW) {
+  const out = [];
+  const NO_LINE_START = /^[，。！？；：、）】」』》…,.!?;:%)]$/;
+  const paragraphs = String(text || '').split(/\r?\n/);
+  for (const para of paragraphs) {
+    if (!para) {
+      out.push('');
+      continue;
+    }
+    let cur = '';
+    for (const part of para.split(/(\s+|[\p{Script=Latin}\p{M}0-9_’']+)/u)) {
+      if (!part) continue;
+      if (/^\s+$/.test(part)) {
+        if (cur) {
+          if (ctx.measureText(cur + ' ').width <= maxW) cur += ' ';
+          else {
+            out.push(cur.trimEnd());
+            cur = '';
+          }
+        }
+        continue;
+      }
+      if (ctx.measureText(cur + part).width <= maxW) {
+        cur += part;
+      } else if (
+        ctx.measureText(part).width <= maxW &&
+        !NO_LINE_START.test(part) &&
+        !/[\u3040-\u30ff\u3400-\u9fff\uac00-\ud7af]/.test(part)
+      ) {
+        if (cur.trimEnd()) out.push(cur.trimEnd());
+        cur = part;
+      } else {
+        for (const ch of part) {
+          if (cur && ctx.measureText(cur + ch).width > maxW) {
+            if (NO_LINE_START.test(ch)) {
+              // let closing punctuation hang instead of starting an orphan line
+              cur += ch;
+              out.push(cur.trimEnd());
+              cur = '';
+              continue;
+            }
+            out.push(cur.trimEnd());
+            cur = ch;
+          } else {
+            cur += ch;
+          }
+        }
+      }
+    }
+    if (cur.trimEnd()) out.push(cur.trimEnd());
+  }
+  return out;
+}
+
+function headlineKeyFor(card) {
+  const am = card.aftermath || {};
+  if (am.recovered) return 'Rework';
+  if (am.admitted) return 'Admit';
+  if (card.momentType === 'fake_done') return 'FakeDone';
+  if (card.momentType === 'stubborn') return 'Stubborn';
+  return 'Facepalm';
+}
+
+function typeKeyFor(card) {
+  if (card.momentType === 'fake_done') return 'FakeDone';
+  if (card.momentType === 'stubborn') return 'Stubborn';
+  return 'Facepalm';
+}
 
 export function clamp(v, lo, hi) {
   return Math.max(lo, Math.min(hi, v));
@@ -49,7 +134,7 @@ export function hashString(str) {
     h ^= s.charCodeAt(i);
     h = Math.imul(h, 16777619);
   }
-  return (h >>> 0);
+  return h >>> 0;
 }
 
 export function cardSeed(card) {
@@ -61,13 +146,13 @@ export function templateVariant(card, template, variantSeed, count) {
   const n = Math.max(1, count);
   const base = hashString(`${card?.id || ''}|${card?.ts || 0}|${template}`);
   const offset = Number.isFinite(Number(variantSeed)) ? Math.trunc(Number(variantSeed)) : 0;
-  return (((base % n) + (offset % n)) % n + n) % n;
+  return ((((base % n) + (offset % n)) % n) + n) % n;
 }
 
 export function makeRng(seed) {
   let a = (Number(seed) || 1) >>> 0;
   return () => {
-    a += 0x6D2B79F5;
+    a += 0x6d2b79f5;
     let t = a;
     t = Math.imul(t ^ (t >>> 15), t | 1);
     t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
@@ -90,7 +175,12 @@ export function extractMomentContent(card, { censor, t, pick, num }) {
   const cardObj = card || {};
   const quoteRaw = locFieldFromCard(cardObj, 'agentQuote', pick, cardObj.agentQuote ?? t('shareNoQuote'));
   const roastRaw = locFieldFromCard(cardObj, 'roast', pick, cardObj.roast ?? '');
-  const evidenceRaw = locFieldFromCard(cardObj, 'evidence', pick, typeof cardObj.evidence === 'string' ? cardObj.evidence : '');
+  const evidenceRaw = locFieldFromCard(
+    cardObj,
+    'evidence',
+    pick,
+    typeof cardObj.evidence === 'string' ? cardObj.evidence : '',
+  );
   const admitRaw = locFieldFromCard(cardObj, 'admitQuote', pick, cardObj.aftermath?.quote ?? '');
   const quote = maskText(quoteRaw || t('shareNoQuote'), censor);
   const roast = maskText(roastRaw || '', censor);
@@ -101,30 +191,58 @@ export function extractMomentContent(card, { censor, t, pick, num }) {
   const turns = Math.max(1, Number(am.turnsToPass) || 1);
   const aftermathLines = [];
   if (am.admitted) aftermathLines.push({ kind: 'admit', text: t('shareAftermathAdmit') });
-  if (am.recovered) aftermathLines.push({ kind: 'recovered', text: t(turns === 1 ? 'shareAftermathReworkOne' : 'shareAftermathRework', { n: num(turns) }) });
+  if (am.recovered)
+    aftermathLines.push({
+      kind: 'recovered',
+      text: t(turns === 1 ? 'sharePosterPassOne' : 'sharePosterPass', { n: num(turns) }),
+    });
   else if (am.relapse) {
     const count = Number(am.relapseCount) > 1 ? ` ×${num(am.relapseCount)}` : '';
     aftermathLines.push({ kind: 'relapse', text: `${t('shareAftermathRelapse')}${count}` });
   }
   const typeKey = typeKeyFor(cardObj);
-  const headline = (cardObj.headline ? pick(cardObj.headline) : '') || t(`shareHeadline${headlineKeyFor(cardObj)}`) || t('shareHeadlineDefault');
-  const drama = Number.isFinite(Number(cardObj.drama)) ? Number(cardObj.drama) : Math.min(100, (Number(cardObj.severity) || 1) * 18 + 25);
+  const headline =
+    (cardObj.headline ? pick(cardObj.headline) : '') ||
+    t(`shareHeadline${headlineKeyFor(cardObj)}`) ||
+    t('shareHeadlineDefault');
+  const drama = Number.isFinite(Number(cardObj.drama))
+    ? Number(cardObj.drama)
+    : Math.min(100, (Number(cardObj.severity) || 1) * 18 + 25);
   const severity = clamp(Number(cardObj.severity) || 1, 1, 5);
-  const wasted = cardObj.wastedLabel ? pick(cardObj.wastedLabel) : t('shareWastedMinutes', { n: num(cardObj.wastedMinutes || 1) });
+  const wasted = cardObj.wastedLabel
+    ? pick(cardObj.wastedLabel)
+    : t('shareWastedMinutes', { n: num(cardObj.wastedMinutes || 1) });
   const redactionTotal = cardObj.redaction?.total ?? cardObj.redactedCount ?? 0;
   const typeLabels = [];
   const seen = new Set();
   for (const key of Array.isArray(cardObj.types) ? cardObj.types : []) {
-    if (!['fake_done', 'stubborn', 'facepalm'].includes(key) || seen.has(key) || key === typeKey || key === cardObj.momentType) continue;
+    if (
+      !['fake_done', 'stubborn', 'facepalm'].includes(key) ||
+      seen.has(key) ||
+      key === typeKey ||
+      key === cardObj.momentType
+    )
+      continue;
     seen.add(key);
-    typeLabels.push(t(`shareType${key === 'fake_done' ? 'FakeDone' : key === 'stubborn' ? 'Stubborn' : 'Facepalm'}`));
+    typeLabels.push(
+      t(`shareType${key === 'fake_done' ? 'FakeDone' : key === 'stubborn' ? 'Stubborn' : 'Facepalm'}`),
+    );
   }
   return {
-    quote, roast, evidence, admitQuote,
-    am, amAny, amAdmitted: Boolean(am.admitted), amRecovered: Boolean(am.recovered), amRelapse: Boolean(am.relapse),
+    quote,
+    roast,
+    evidence,
+    admitQuote,
+    am,
+    amAny,
+    amAdmitted: Boolean(am.admitted),
+    amRecovered: Boolean(am.recovered),
+    amRelapse: Boolean(am.relapse),
     aftermathLines,
     headline,
-    typeKey, typeLabel: t(`shareType${typeKey}`), extraTypeLabels: typeLabels,
+    typeKey,
+    typeLabel: t(`shareType${typeKey}`),
+    extraTypeLabels: typeLabels,
     burstText: t(`shareBurst${typeKey}`),
     agentName: cardObj.agentName || 'AI',
     model: cardObj.model || '',
@@ -134,7 +252,10 @@ export function extractMomentContent(card, { censor, t, pick, num }) {
     severity,
     wasted,
     redactionTotal: Number(redactionTotal) || 0,
-    redactChip: Number(redactionTotal) > 0 ? `${t('shareCanvasRedacted')} ×${num(redactionTotal)}` : t('shareCanvasNoFabrication'),
+    redactChip:
+      Number(redactionTotal) > 0
+        ? `${t('shareCanvasRedacted')} ×${num(redactionTotal)}`
+        : t('shareCanvasNoFabrication'),
     realBadge: t('shareCanvasRealBadge'),
     noFollowUp: t('shareNoFollowUp'),
     ts: Number(cardObj.ts) || 0,
@@ -167,7 +288,20 @@ export function wrapFitBox(ctx, text, maxW, weight, sizes, maxH, family, lineFac
     ctx.font = `${weight} ${size}px ${family}`;
     const lh = Math.round(size * lineFactor);
     const lines = hangTrailingPunct(wrapLines(ctx, src, maxW));
-    if (lines.length * lh <= maxH) return { lines: lines.length ? lines : ['—'], px: size, lh };
+    if (lines.length * lh <= maxH) {
+      // Tighten short headlines to avoid leaving one word on the last line.
+      if (lines.length >= 2 && lines.length <= 4 && !src.includes('\n')) {
+        let best = lines;
+        const shortest = (a) => Math.min(...a.map((s) => ctx.measureText(s).width));
+        for (const scale of [0.9, 0.8, 0.7, 0.6]) {
+          const candidate = hangTrailingPunct(wrapLines(ctx, src, maxW * scale));
+          if (candidate.length > lines.length) break;
+          if (shortest(candidate) > shortest(best)) best = candidate;
+        }
+        return { lines: best, px: size, lh };
+      }
+      return { lines: lines.length ? lines : ['—'], px: size, lh };
+    }
     last = { lines, px: size, lh };
   }
   const px = last ? last.px : sizes[sizes.length - 1];
@@ -180,20 +314,10 @@ export function wrapFitBox(ctx, text, maxW, weight, sizes, maxH, family, lineFac
   }
   const clipped = all.slice(0, maxLines);
   let finalLine = clipped[clipped.length - 1] || '';
-  while (finalLine.length > 1 && ctx.measureText(`${finalLine}…`).width > maxW) finalLine = finalLine.slice(0, -1);
+  while (finalLine.length > 0 && ctx.measureText(`${finalLine}…`).width > maxW)
+    finalLine = Array.from(finalLine).slice(0, -1).join('');
   clipped[clipped.length - 1] = `${finalLine.trimEnd()}…`;
   return { lines: clipped.length ? clipped : ['—'], px, lh };
-}
-
-export function drawLines(ctx, lines, x, y, { font, lh, color, align = 'left', maxW } = {}) {
-  if (font) ctx.font = font;
-  if (color) ctx.fillStyle = color;
-  ctx.textAlign = align;
-  const width = maxW || 0;
-  const px = x + (align === 'center' ? width / 2 : align === 'right' ? width : 0);
-  lines.forEach((line, i) => ctx.fillText(line, px, y + i * lh));
-  ctx.textAlign = 'left';
-  return lines.length * lh;
 }
 
 export function drawPaperNoise(ctx, x, y, w, h, color, { count = 520, seed = 7, alpha = 0.16, fibers = 26 } = {}) {
@@ -244,14 +368,6 @@ export function drawPaperStains(ctx, x, y, w, h, color, { seed = 3, count = 10, 
   ctx.restore();
 }
 
-export function drawVignette(ctx, W, H, inner = 'rgba(0,0,0,0)', outer = 'rgba(0,0,0,0.45)') {
-  const g = ctx.createRadialGradient(W / 2, H / 2, Math.min(W, H) * 0.28, W / 2, H / 2, Math.max(W, H) * 0.72);
-  g.addColorStop(0, inner);
-  g.addColorStop(1, outer);
-  ctx.fillStyle = g;
-  ctx.fillRect(0, 0, W, H);
-}
-
 export function drawScanlines(ctx, x, y, w, h, alpha = 0.12, gap = 5) {
   ctx.save();
   ctx.beginPath();
@@ -260,54 +376,6 @@ export function drawScanlines(ctx, x, y, w, h, alpha = 0.12, gap = 5) {
   ctx.globalAlpha = alpha;
   ctx.fillStyle = '#000000';
   for (let sy = 0; sy < h; sy += gap) ctx.fillRect(x, y + sy, w, Math.max(1, gap * 0.38));
-  ctx.restore();
-}
-
-export function drawCrossPattern(ctx, x, y, w, h, color, { seed = 5, spacing = 44, size = 7, alpha = 0.85, skip = 0.24 } = {}) {
-  ctx.save();
-  ctx.beginPath();
-  ctx.rect(x, y, w, h);
-  ctx.clip();
-  const rng = makeRng(seed);
-  ctx.strokeStyle = color;
-  ctx.globalAlpha = alpha;
-  ctx.lineWidth = 1.5;
-  ctx.lineCap = 'butt';
-  for (let gy = y + spacing * 0.6; gy < y + h + spacing; gy += spacing) {
-    for (let gx = x + spacing * 0.5; gx < x + w + spacing; gx += spacing) {
-      const r = rng();
-      if (r < skip) continue;
-      const ox = gx + (rng() - 0.5) * 8;
-      const oy = gy + (rng() - 0.5) * 8;
-      const kind = rng();
-      const s = size * (0.65 + rng() * 0.7);
-      ctx.beginPath();
-      if (kind < 0.48) {
-        ctx.moveTo(ox - s, oy); ctx.lineTo(ox + s, oy);
-        ctx.moveTo(ox, oy - s); ctx.lineTo(ox, oy + s);
-      } else if (kind < 0.86) {
-        ctx.moveTo(ox - s, oy - s); ctx.lineTo(ox + s, oy + s);
-        ctx.moveTo(ox + s, oy - s); ctx.lineTo(ox - s, oy + s);
-      } else {
-        ctx.arc(ox, oy, s * 0.55, 0, Math.PI * 2);
-      }
-      ctx.stroke();
-    }
-  }
-  ctx.restore();
-}
-
-export function drawBarcode(ctx, x, y, w, h, color = '#17130d', seed = 11) {
-  const rng = makeRng(seed);
-  ctx.save();
-  ctx.fillStyle = color;
-  let cx = x;
-  while (cx < x + w - 2) {
-    const bw = 1 + Math.floor(rng() * 4);
-    const gap = 1 + Math.floor(rng() * 3);
-    if (rng() > 0.28) ctx.fillRect(cx, y, Math.min(bw, x + w - cx), h);
-    cx += bw + gap;
-  }
   ctx.restore();
 }
 
@@ -321,7 +389,10 @@ export function drawTornPaper(ctx, x, y, w, h, fill, seed = 9, jitter = 7) {
   for (let px = x + w; px >= x; px -= step) pts.push([px, y + h + j()]);
   for (let py = y + h; py >= y; py -= step) pts.push([x + j(), py]);
   ctx.beginPath();
-  pts.forEach(([px, py], i) => { if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py); });
+  pts.forEach(([px, py], i) => {
+    if (i === 0) ctx.moveTo(px, py);
+    else ctx.lineTo(px, py);
+  });
   ctx.closePath();
   ctx.fillStyle = fill;
   ctx.fill();
@@ -336,44 +407,11 @@ export function drawStar(ctx, cx, cy, outer, inner, points, color, rotation = -M
     const a = rotation + (i * Math.PI) / points;
     const px = cx + Math.cos(a) * r;
     const py = cy + Math.sin(a) * r;
-    if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+    if (i === 0) ctx.moveTo(px, py);
+    else ctx.lineTo(px, py);
   }
   ctx.closePath();
   ctx.fillStyle = color;
   ctx.fill();
   ctx.restore();
-}
-
-export function drawPill(ctx, text, x, y, {
-  font, fg = '#ffffff', bg = '#000000', stroke = null, lw = 2, padX = 14, padY = 9, radius = 999,
-} = {}) {
-  if (font) ctx.font = font;
-  const tw = ctx.measureText(text).width;
-  const w = tw + padX * 2;
-  const h = padY * 2 + parseFloat(String(font || '16px').replace(/^[^\d]*/, '')) * 0.96;
-  rr(ctx, x, y, w, h, Math.min(radius, h / 2));
-  if (bg) { ctx.fillStyle = bg; ctx.fill(); }
-  if (stroke) { ctx.strokeStyle = stroke; ctx.lineWidth = lw; ctx.stroke(); }
-  ctx.fillStyle = fg;
-  ctx.textAlign = 'left';
-  ctx.textBaseline = 'middle';
-  ctx.fillText(text, x + padX, y + h / 2 + 1);
-  ctx.textBaseline = 'alphabetic';
-  return { w, h };
-}
-
-export function drawKeyValue(ctx, label, value, x, y, w, {
-  labelFont = `700 13px ${BODY_FONT}`, valueFont = `900 26px ${DISPLAY_FONT}`,
-  labelColor = '#888888', valueColor = '#ffffff', align = 'left', lineHeight = 30,
-} = {}) {
-  ctx.textAlign = align;
-  const px = align === 'center' ? x + w / 2 : align === 'right' ? x + w : x;
-  ctx.font = labelFont;
-  ctx.fillStyle = labelColor;
-  ctx.fillText(label, px, y);
-  ctx.font = valueFont;
-  ctx.fillStyle = valueColor;
-  ctx.fillText(value, px, y + lineHeight, w);
-  ctx.textAlign = 'left';
-  return lineHeight + 12;
 }

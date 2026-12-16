@@ -456,6 +456,8 @@ export default {
   "shareStampCaught": "CAUGHT",
   "shareAftermathAdmit": "Roasted — it owned up",
   "shareAftermathRework": "Passed {n} checks later — fixed for real",
+  "sharePosterPassOne": "Passed the next check",
+  "sharePosterPass": "Passed after {n} turns",
   "shareAftermathReworkOne": "Passed the next check — fixed for real",
   "shareAftermathRelapse": "Caught again",
   "shareStatWasted": "Time wasted",

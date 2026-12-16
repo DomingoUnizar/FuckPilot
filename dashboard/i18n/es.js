@@ -456,6 +456,8 @@ export default {
   "shareStampCaught": "PILLADO",
   "shareAftermathAdmit": "Tras la bronca, lo reconoce",
   "shareAftermathRework": "Superó la revisión {n} turnos después: arreglo real",
+  "sharePosterPassOne": "Superó la siguiente revisión",
+  "sharePosterPass": "Superó la revisión tras {n} turnos",
   "shareAftermathReworkOne": "Superó la siguiente revisión: arreglo real",
   "shareAftermathRelapse": "Pillado otra vez",
   "shareStatWasted": "Tiempo perdido",

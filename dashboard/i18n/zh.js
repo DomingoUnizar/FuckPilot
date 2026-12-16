@@ -456,6 +456,8 @@ export default {
   "shareStampCaught": "当场抓包",
   "shareAftermathAdmit": "被骂完，它认错了",
   "shareAftermathRework": "第 {n} 回合复核通过，这次是真改对了",
+  "sharePosterPassOne": "下一回合复核通过",
+  "sharePosterPass": "第 {n} 回合复核通过",
   "shareAftermathReworkOne": "第 1 回合复核通过，这次是真改对了",
   "shareAftermathRelapse": "又被抓包一次",
   "shareStatWasted": "浪费用户时间",
