@@ -44,7 +44,7 @@
 |---|---|---|
 | 全量单元测试（首轮，本地相邻官网工作树旧版） | `node --test --test-concurrency=1 "test/unit/*.test.mjs"` | **670 项：667 通过、3 失败**；3 项均位于 `test/unit/rageradar-site.test.mjs`，原因仅为本地 `fuckpilot-site` 落后 `origin/main` 4 个提交（缺 `provenance.mjs` 与新分享页按钮） |
 | 官网测试（指向 `origin/main` 临时导出并同步共享模块） | `RAGERADAR_SITE_DIR=<tmp>/site node --test --test-concurrency=1 test/unit/rageradar-site.test.mjs` | **8/8 通过**（含共享模块 `--check`、分享页、feed provenance） |
-| 全量单元测试（固定快照，待补记） | `RAGERADAR_SITE_DIR=<官网 origin/main 导出>/site node --test --test-concurrency=1 "test/unit/*.test.mjs"` | 见文末「固定快照复跑」 |
+| 全量单元测试（固定快照复跑） | `RAGERADAR_SITE_DIR=<官网 origin/main 导出>/site node --test --test-concurrency=1 "test/unit/*.test.mjs"` | **670/670 通过**（0 失败 / 0 跳过，314.2 秒）。此前一次同命令复跑曾有一次 `desktop.test.mjs` updater 回环桩 `fetch failed`（服务端未收到请求，约 8ms 返回 error）；随后针对性复跑 15 次、整文件 `desktop.test.mjs` 10 次及独立回环压力共 700 次均通过，未复现为确定性产品缺陷；本次全量 670 项全部通过 |
 | 浏览器端到端（10 组，设置 `FUCKPILOT_QA_OUT` 到临时目录） | 逐一运行 `test/browser/*.test.mjs` | **10/10 通过**：dashboard-desktop-lifecycle 8/8、dashboard-features 15/15、dashboard-meta-report 7/7、dashboard-providers 通过、dashboard-usability 7/7、extension 7/7、human-notes 通过、human-notes-notify 通过、override-ui 通过、rage-moments 12/12；测试期间工作树无 tracked 改动 |
 | 源码语法检查 | 对 `src/`、`scripts/`、`desktop/{src,scripts}`、`dashboard/js/`、`extension/` 共 127 个 `.mjs/.js` 执行 `node --check` | **127/127 通过** |
 | 桌面依赖素材重建 | `node desktop/scripts/build-assets.mjs` | 退出 0；重建后 `git status` 无 tracked 变化（可复现） |
@@ -54,7 +54,7 @@
 | 桌面打包烟雾 | `node desktop/test/ci-smoke.mjs --app-exec desktop/dist/win-unpacked/FuckPilot.exe --expected-version 1.2.1` | **`ci-smoke PASSED (win32, v1.2.1)`**（在 NSIS 重建后复跑仍通过） |
 | CLI 烟雾 | `node bin/fuckpilot.mjs --version/--help/status`（隔离 `FUCKPILOT_HOME`） | 版本 `1.2.1`，帮助与状态正常 |
 | 发布扫描（本地全引用） | `node scripts/release-scan.mjs` | 4 条残留：3 条是未跟踪本地验收资料 `security-audit/after/` 中的 Cloudflare Access JWT 形态字符串；1 条是本地归档提交 `6939e52`（`feat/fulfillment-tracking`）中的 Windows 临时目录路径；候选自身提交与工作树干净 |
-| 发布扫描（候选单分支干净克隆） | 见文末「干净克隆发布扫描」 | 见文末记录 |
+| 发布扫描（候选单分支干净克隆） | 见文末「干净克隆发布扫描」 | **`release scan: clean`**（exit 0；移除未推送的本地 `archive/*` 标签后；保留这些本地标签时会额外命中归档提交 `6939e52`） |
 
 ## 4. 视觉与交互体验抽查
 
@@ -71,8 +71,9 @@
 5. 本地 `node scripts/release-scan.mjs` 的 3 条 JWT 命中来自未跟踪的 `security-audit/` 本地验收截取（不是发布内容，未删除）；1 条路径命中来自未推送的本地封存分支 `feat/fulfillment-tracking` 的历史提交 `6939e52`。单分支干净克隆扫描见下。
 6. 旧检查点 `188f8f2` 的 6 模板 Canvas 实现仍保留在 git 历史与未跟踪 `showcase/rage-moments-styles/`，当前界面只保留插画版一套实现。
 7. `codex/completion-verification` 实验分支按自身文档保持默认关闭、不合并；`archive/*` 封存内容保持原样。
+8. 环境观察项：一次全量复跑中 `desktop.test.mjs` 的本地回环 updater 桩出现 1 次 `fetch failed`（服务端未收到连接），后续 15 次针对性、10 次整文件、700 次独立压力以及完整全量 670/670 均未复现。未修改测试断言或跳过任何测试，保留为本地环境偶发观察项。
 
-## 6. 最终复跑记录（提交后补充）
+## 6. 最终复跑记录
 
-- 固定快照复跑：_待执行后补记_
-- 干净克隆发布扫描：_待执行后补记_
+- 固定快照复跑（`21d6d85`，设置 `RAGERADAR_SITE_DIR=<官网 origin/main 临时导出>/site`）：`node --test --test-concurrency=1 "test/unit/*.test.mjs"` → `# tests 670 / # pass 670 / # fail 0 / # cancelled 0 / # skipped 0 / # todo 0`，`duration_ms 314242.4765`。
+- 干净克隆发布扫描：`git clone --no-hardlinks --single-branch --branch feat/user-override` 后删除未推送的本地 `archive/*` 标签，执行 `node scripts/release-scan.mjs` → `release scan: clean`（exit 0）。保留本地封存标签时会额外命中 `6939e52` 的 Windows 临时目录路径；该提交与标签均不在 `origin`。

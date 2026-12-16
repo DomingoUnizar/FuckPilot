@@ -118,10 +118,10 @@
   - 未纳入：`codex/completion-verification`（实验分支，`docs/ACCEPTANCE.md` 明确默认关闭/保留）；`archive/*` 封存项；`codex/restore-claude-ui`、`codex/fuckpilot-design-lab` 等旧分支；既有开放 PR #13（`fix/issue-8`，2026-12-13，CONFLICTING，与本轮无关）；`origin/rageradar-data` 数据分支。
 - 修复的集成问题：`docs/rageradar.md` 缩进冲突；`src/share.mjs` 本地/文件链接与相对路径脱敏、证据先脱敏后截断、字面值传递与共享 `redactPublic` 合并；`docs/rage-moments.md` 后续时间线按 `recordKey` 描述；`scripts/release-scan.mjs` 对已知夹具删除行与 `example.org`（RFC 2606）的误报。
 - 验收摘要（完整证据见 [`docs/acceptance-rc-2026-12-16.md`](acceptance-rc-2026-12-16.md)）：
-  - 全量单测首轮：670 项，667 通过、3 项失败（仅因本地相邻 `D:\KiroProjects\fuckpilot-site` 落后 `origin/main` 4 个提交）；对官网 `origin/main` 临时导出目录同步共享模块后 `rageradar-site.test.mjs` 8/8 通过；固定快照设置 `RAGERADAR_SITE_DIR` 复跑结果见验收报告第 6 节。
+  - 全量单测：670 项，首轮 667 通过、3 项失败（仅因本地相邻 `D:\KiroProjects\fuckpilot-site` 落后 `origin/main` 4 个提交）；对官网 `origin/main` 临时导出目录同步共享模块后 `rageradar-site.test.mjs` 8/8 通过；固定快照设置 `RAGERADAR_SITE_DIR` 复跑 **670/670 通过**（0 失败 / 0 跳过，314.2 秒；期间一次偶发 `desktop.test.mjs` 回环桩 `fetch failed` 已做 700 次以上压力与复跑未复现，详见验收报告）。
   - 浏览器端：10 组 `test/browser/*.test.mjs` 全部通过（dashboard-desktop-lifecycle 8/8、dashboard-features 15/15、dashboard-meta-report 7/7、dashboard-providers、dashboard-usability 7/7、extension 7/7、human-notes、human-notes-notify、override-ui、rage-moments 12/12）；使用 `FUCKPILOT_QA_OUT` 输出截图，测试前后工作树无 tracked 变化。
   - 桌面：`build-assets.mjs` 重建与提交一致；`stage-core.mjs` 成功；`electron-builder --dir --win` 与 `--win nsis --x64` 生成 `desktop/dist/FuckPilot-Setup-1.2.1-x64.exe`（147,989,737 字节，未签名）；`ci-smoke` 输出 `ci-smoke PASSED (win32, v1.2.1)`。
   - 语法与 CLI：127 个源码模块 `node --check` 0 失败；隔离 `FUCKPILOT_HOME` 下 `fuckpilot --version/--help/status` 正常。
-  - 发布扫描：本地 `node scripts/release-scan.mjs` 余 4 条（3 条为未跟踪 `security-audit/after/` 本地验收证据中的 JWT 形态字符串；1 条为本地封存分支 `feat/fulfillment-tracking` 提交 `6939e52` 中的 Windows 临时目录路径）；候选单分支干净克隆结果见验收报告第 6 节。
+  - 发布扫描：本地 `node scripts/release-scan.mjs` 余 4 条（3 条为未跟踪 `security-audit/after/` 本地验收证据中的 JWT 形态字符串；1 条为本地封存分支 `feat/fulfillment-tracking` 提交 `6939e52` 中的 Windows 临时目录路径）；候选单分支干净克隆（移除未推送的本地 `archive/*` 标签）输出 `release scan: clean`。
   - 官网：未改动本地 `D:\KiroProjects\fuckpilot-site`；对 `origin/main` 导出副本同步后 `site-sync --check` 通过、`rageradar-site.test.mjs` 8/8 通过。
 - 未做/边界：未重跑需要真实付费额度的在线 E2E；未实测 macOS DMG / Linux 安装包；未重跑 7 阶段 NSIS 安装升级 E2E；所有者更新本地官网仓库后需重跑 `node scripts/site-sync.mjs D:\KiroProjects\fuckpilot-site\site`。
