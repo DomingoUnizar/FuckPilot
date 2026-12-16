@@ -24,6 +24,7 @@ import { blockedResult, checkBlockers, observeTool, resetBlockers } from './bloc
 import { strictHoldMessage } from './review.mjs';
 import { parseControlCommand, setMute, sessionMuted, muteMessage, claimFirstNotice, firstNoticeLine } from './mute.mjs';
 import { parseVetoCommand, vetoVerdict, findLatestRecord, vetoMessage } from './override.mjs';
+import { onHumanPrompt } from './notes.mjs';
 
 const WATCHDOG_MS = 110000;
 const FAILURE_RE = /(\bFAIL(ED)?\b|\d+ failed|Error:|Traceback \(most recent call last\)|SyntaxError|TypeError|ReferenceError|Cannot find module|ModuleNotFoundError|command not found|is not recognized as|[Ee]xit code:? [1-9]|npm ERR!|error TS\d+|panicked at|BUILD FAILED)/;
@@ -352,6 +353,7 @@ function touch(sessionKey, evt, extra = {}, newPrompt = false) {
           s.blockPrompt = sha1(evt.lastUserInput);
           s.pendingPrompt = s.blockPrompt;
         }
+        onHumanPrompt(state, sessionKey);
       }
       s.lastSeen = Date.now();
       s.adapter = evt.adapter;

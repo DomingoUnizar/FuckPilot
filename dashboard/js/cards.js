@@ -21,6 +21,10 @@ import {
   copyCanvasPng,
   copyTextToClipboard,
 } from './canvas.js';
+import {
+  MOMENT_TEMPLATES, MOMENT_RATIOS, momentTemplateKey, momentRatioKey,
+  resolveMomentStyle, randomMomentStyleChoice,
+} from './moment-styles.js';
 
 export function localDateStr(ts = Date.now()) {
   const d = new Date(ts || Date.now());
@@ -1798,6 +1802,16 @@ export function activeShareTheme(store) {
   return SHARE_CANVAS_THEMES[th] ? th : 'dark';
 }
 
+export function activeShareTemplate(store) {
+  const tpl = store.shareTemplate || 'duel';
+  return MOMENT_TEMPLATES.includes(tpl) ? tpl : 'duel';
+}
+
+export function activeShareRatio(store) {
+  const ratio = store.shareRatio || 'auto';
+  return MOMENT_RATIOS.includes(ratio) ? ratio : 'auto';
+}
+
 export function momentMatchesFilterClient(card, filter) {
   if (!card) return false;
   const f = String(filter || 'all');
@@ -1976,6 +1990,10 @@ function sharePreviewSig(ctx, card, theme) {
     card.id || '', card.serial || 0, card.ts || 0, theme, store.lang || '', store.censor ? '1' : '0',
     card.pinned ? '1' : '0', card.isDemo ? 'd' : '', Number(card.drama) || 0, redaction.total,
     quote, roast, evidence, admitQuote,
+    activeShareTemplate(store), activeShareRatio(store), Number(store.shareVariant) || 0,
+    Number(card.severity) || 0, Number(card.wastedMinutes) || 0,
+    card.aftermath?.admitted ? 1 : 0, card.aftermath?.recovered ? 1 : 0, card.aftermath?.relapse ? 1 : 0,
+    card.momentType || '', Array.isArray(card.types) ? card.types.join('+') : '',
   ].join('|');
 }
 
@@ -1988,6 +2006,9 @@ function momentCanvasFor(ctx, card, theme, { fresh = false } = {}) {
     t: i18n.t,
     pick: i18n.pick,
     num: i18n.num,
+    template: activeShareTemplate(store),
+    ratio: activeShareRatio(store),
+    variantSeed: Number(store.shareVariant) || 0,
   });
   store.sharePreviewSig = sig;
   store.sharePreviewCanvas = canvas;
@@ -2007,6 +2028,14 @@ export function renderShare(ctx) {
     btn.setAttribute('aria-checked', String(btn.dataset.shareTheme === theme));
     btn.title = shareThemeLabel(btn.dataset.shareTheme, store.lang);
   }
+  const templateSel = activeShareTemplate(store);
+  const ratioSel = activeShareRatio(store);
+  for (const btn of document.querySelectorAll('[data-share-template]')) {
+    btn.setAttribute('aria-checked', String(btn.dataset.shareTemplate === templateSel));
+  }
+  for (const btn of document.querySelectorAll('[data-share-ratio]')) {
+    btn.setAttribute('aria-checked', String(btn.dataset.shareRatio === ratioSel));
+  }
   const rageLink = $('#share-rage-link');
   if (rageLink) rageLink.href = siteRageUrl(store.lang);
 
@@ -2015,6 +2044,42 @@ export function renderShare(ctx) {
 
   const list = shareCardsList(store);
   const { card, idx, total } = activeShareCard(store);
+
+  // ---- style selector state ----
+  const cardStyle = resolveMomentStyle(card || {}, { template: templateSel, ratio: ratioSel });
+  const themesEl = $('#share-themes');
+  if (themesEl) {
+    themesEl.style.display = cardStyle.template === 'duel' ? '' : 'none';
+    themesEl.setAttribute('aria-hidden', String(cardStyle.template !== 'duel'));
+  }
+  const variantBtn = $('#share-next-variant');
+  if (variantBtn) {
+    variantBtn.style.display = cardStyle.template === 'duel' ? 'none' : '';
+    variantBtn.disabled = !card;
+  }
+  const hintEl = $('#share-style-hint');
+  if (hintEl) {
+    if (!card) hintEl.textContent = '';
+    else if (store.shareStyleNotice && store.shareStyleNotice.key) {
+      const n = store.shareStyleNotice;
+      hintEl.textContent = t(n.key, {
+        name: t(n.nameKey || momentTemplateKey(cardStyle.template)),
+        ratio: n.ratio || cardStyle.ratio,
+      });
+    } else if (templateSel === 'auto') {
+      hintEl.textContent = t('shareStyleAutoHint', {
+        name: t(momentTemplateKey(cardStyle.template)),
+        reason: t(cardStyle.recommended.reasonKey),
+        ratio: cardStyle.ratio,
+      });
+    } else {
+      hintEl.textContent = t('shareStyleManualHint', {
+        name: t(momentTemplateKey(cardStyle.template)),
+        ratio: cardStyle.ratio,
+        rec: t(momentTemplateKey(cardStyle.recommended.template)),
+      });
+    }
+  }
 
   const allCount = allMomentCards(store).filter((c) => !c.isDemo).length;
   const countEl = $('#share-count');
@@ -2173,6 +2238,59 @@ export function selectMoment(ctx, id) {
   const { store } = ctx;
   if (!id) return;
   store.selectedShareCardId = id;
+  store.shareStyleNotice = null;
+  renderShare(ctx);
+}
+
+export function setShareTemplate(ctx, template) {
+  const { store } = ctx;
+  if (!MOMENT_TEMPLATES.includes(template)) return;
+  store.shareTemplate = template;
+  store.shareVariant = 0;
+  store.shareStyleNotice = null;
+  renderShare(ctx);
+}
+
+export function setShareRatio(ctx, ratio) {
+  const { store } = ctx;
+  if (!MOMENT_RATIOS.includes(ratio)) return;
+  store.shareRatio = ratio;
+  store.shareStyleNotice = null;
+  renderShare(ctx);
+}
+
+export function randomizeShareStyle(ctx) {
+  const { store } = ctx;
+  const { card } = activeShareCard(store);
+  const cur = resolveMomentStyle(card || {}, {
+    template: activeShareTemplate(store),
+    ratio: activeShareRatio(store),
+  }).template;
+  const pick = randomMomentStyleChoice(cur);
+  store.shareTemplate = pick.template;
+  store.shareRatio = pick.ratio;
+  store.shareVariant = pick.variantSeed;
+  store.shareStyleNotice = {
+    key: 'shareStyleRandomOk',
+    nameKey: momentTemplateKey(pick.template),
+    ratio: pick.ratio,
+  };
+  renderShare(ctx);
+}
+
+export function cycleShareVariant(ctx) {
+  const { store } = ctx;
+  const { card } = activeShareCard(store);
+  const sel = resolveMomentStyle(card || {}, {
+    template: activeShareTemplate(store),
+    ratio: activeShareRatio(store),
+  });
+  if (sel.template === 'duel') return;
+  store.shareVariant = ((Number(store.shareVariant) || 0) + 1) % 3;
+  store.shareStyleNotice = {
+    key: 'shareStyleVariantOk',
+    nameKey: momentTemplateKey(sel.template),
+  };
   renderShare(ctx);
 }
 
@@ -2235,12 +2353,21 @@ export function handleMomentWallKeydown(ctx, event) {
   selectMoment(ctx, tile.dataset.momentId);
 }
 
+function shareDownloadName(store, card, ext = 'png') {
+  const base = `fuckpilot-moment-${String(card.serial || 'demo').padStart(4, '0')}`;
+  const templateSel = activeShareTemplate(store);
+  const ratioSel = activeShareRatio(store);
+  if (templateSel === 'duel' && ratioSel === 'auto') return `${base}.${ext}`;
+  const resolved = resolveMomentStyle(card, { template: templateSel, ratio: ratioSel });
+  return `${base}-${resolved.template}-${resolved.ratio.replace(':', 'x')}.${ext}`;
+}
+
 export function saveShareImage(ctx) {
   const { store } = ctx;
   const { card } = activeShareCard(store);
   if (!card) return;
   const canvas = momentCanvasFor(ctx, card, activeShareTheme(store));
-  downloadCanvasPng(canvas, `fuckpilot-moment-${String(card.serial || 'demo').padStart(4, '0')}.png`);
+  downloadCanvasPng(canvas, shareDownloadName(store, card, 'png'));
 }
 
 export async function copyShareImage(ctx) {
@@ -2274,7 +2401,7 @@ export async function shareNative(ctx) {
       canvas.toBlob(resolve, 'image/png');
     });
     if (blob && typeof File === 'function') {
-      const file = new File([blob], `fuckpilot-moment-${String(card.serial || 'demo').padStart(4, '0')}.png`, { type: 'image/png' });
+      const file = new File([blob], shareDownloadName(store, card, 'png'), { type: 'image/png' });
       if (navigator.canShare && navigator.canShare({ files: [file] })) payload.files = [file];
     }
   } catch {}
@@ -2452,13 +2579,28 @@ export function renderLog(ctx) {
     no_delivery: 'vetoOutcomeNoDelivery',
   }[outcome] || 'vetoOutcomeNoDelivery');
   const state = store.state;
+  const focus = store.sessionFocus && store.sessionFocus.ref ? store.sessionFocus : null;
+  const focusEl = $('#log-focus');
+  if (focusEl) {
+    if (focus) {
+      const label = [focus.agentName, focus.project].filter(Boolean).join(' · ');
+      focusEl.innerHTML = `<span class="log-focus-text">${esc(t('noteSessionFocus'))}${label ? ` · <b>${esc(label)}</b>` : ''}</span><button type="button" class="link-btn log-focus-clear">${esc(t('noteSessionClear'))}</button>`;
+      focusEl.hidden = false;
+      const clearBtn = focusEl.querySelector('.log-focus-clear');
+      if (clearBtn) clearBtn.onclick = () => { store.sessionFocus = null; store.shown = 30; renderLog(ctx); };
+    } else {
+      focusEl.innerHTML = '';
+      focusEl.hidden = true;
+    }
+  }
   const agents = [...new Set(state.recent.map((r) => r.agentName || r.adapter))];
   const chips = [['all', t('all')], ['roast', t('onlyRoasts')], ['pass', t('onlyPasses')], ...agents.map((a) => [`agent:${a}`, a])];
   $('#filters').innerHTML = chips.map(([k, label]) => `<button type="button" data-filter="${esc(k)}" aria-pressed="${store.filter === k}">${esc(label)}</button>`).join('');
   for (const b of document.querySelectorAll('[data-filter]')) {
-    b.onclick = () => { store.filter = b.dataset.filter; store.shown = 30; renderLog(ctx); };
+    b.onclick = () => { store.filter = b.dataset.filter; store.sessionFocus = null; store.shown = 30; renderLog(ctx); };
   }
-  const rows = state.recent.filter((r) => store.filter === 'all' || r.verdict === store.filter || (store.filter.startsWith('agent:') && (r.agentName || r.adapter) === store.filter.slice(6)));
+  const scoped = focus ? state.recent.filter((r) => r.sessionRef === focus.ref) : state.recent;
+  const rows = scoped.filter((r) => store.filter === 'all' || r.verdict === store.filter || (store.filter.startsWith('agent:') && (r.agentName || r.adapter) === store.filter.slice(6)));
   const log = $('#log');
   if (!rows.length) {
     log.innerHTML = `<li class="empty">${esc(t('logEmpty'))}</li>`;

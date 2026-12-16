@@ -15,6 +15,7 @@ contextBridge.exposeInMainWorld('fuckpilotDesktop', {
   isAppImage,
   getInfo: () => ipcRenderer.invoke('fp:get-info'),
   setAutostart: (enabled) => ipcRenderer.invoke('fp:set-autostart', Boolean(enabled)),
+  notifyNote: (payload) => ipcRenderer.invoke('fp:notify-note', payload || {}),
   checkUpdate: () => ipcRenderer.invoke('fp:check-update'),
   downloadUpdate: () => ipcRenderer.invoke('fp:download-update'),
   onUpdateProgress: (cb) => {

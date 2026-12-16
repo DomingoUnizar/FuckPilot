@@ -1,7 +1,7 @@
 import { localize } from '../i18n/core.js';
 import { SWEAR } from './i18n.js';
 import { reportPeriod, reportKicker, reportHeadline, reportTopAgentLabelKey, reportQuip, reportPassRateText, reportRankText, reportSummaryLines, reportRangeLabel } from './report-view.js';
-import { renderRageMomentCanvas } from './moment-poster.js';
+import { renderMomentCanvas } from './moment-styles.js';
 
 export const SHARE_THEMES = {
   dark: { zh: '暗黑', en: 'Dark', es: 'Oscuro', 'es-ES': 'Oscuro', 'es-419': 'Oscuro' },
@@ -375,7 +375,7 @@ export function renderDailyReportCanvas(report, { state, t, num, formatDate, loc
 }
 
 export function renderShareCardCanvas(card, themeName, opts) {
-  return renderRageMomentCanvas(card, themeName, opts);
+  return renderMomentCanvas(card, { ...opts, theme: themeName });
 }
 
 export function renderBoardShareCanvas(state, { t, num, crimeName, slogan }) {

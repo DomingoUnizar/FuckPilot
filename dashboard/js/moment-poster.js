@@ -317,7 +317,7 @@ function wrapLines(ctx, text, maxW) {
       }
       if (ctx.measureText(cur + part).width <= maxW) {
         cur += part;
-      } else if (ctx.measureText(part).width <= maxW) {
+      } else if (ctx.measureText(part).width <= maxW && !/[\u3040-\u30ff\u3400-\u9fff\uac00-\ud7af]/.test(part)) {
         if (cur.trimEnd()) out.push(cur.trimEnd());
         cur = part;
       } else {
@@ -1194,3 +1194,11 @@ export function renderRageMomentCanvas(card, themeName, { censor, t, pick, num }
 
   return c;
 }
+
+// Shared drawing primitives reused by the additional Rage Moments templates.
+export {
+  maskText, rr, shadowBox, drawHalftone, drawBurstLines, drawLightningBolt,
+  starburstPath, fitText, wrapFit, wrapLines, drawSpeechBubble, drawFlameGlyph,
+  drawRobot, drawFlameMascot, drawCheckBadge, drawWarningBadge,
+  headlineKeyFor, typeKeyFor,
+};

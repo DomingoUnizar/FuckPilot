@@ -12,6 +12,10 @@ if (cmd === 'antigravity-sidecar') {
   // hot path: keep imports minimal
   const { runHook } = await import('../src/hooks.mjs');
   await runHook(rest[0]);
+} else if (cmd === 'mcp') {
+  // stdio MCP server for agents that want to ask their human for help
+  const { runMcpServer } = await import('../src/mcp.mjs');
+  await runMcpServer(rest);
 } else {
   await main(cmd, rest);
 }

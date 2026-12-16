@@ -33,6 +33,10 @@ import {
   toggleMomentPin,
   handleMomentWallClick,
   handleMomentWallKeydown,
+  setShareTemplate,
+  setShareRatio,
+  randomizeShareStyle,
+  cycleShareVariant,
   saveShareImage,
   copyShareImage,
   copyShareText,
@@ -59,6 +63,7 @@ import { renderCommunity, bindCommunity } from './js/community.js';
 import { renderMeta, bindMeta, auditShareCard } from './js/meta.js';
 import { renderPauses, bindPauses, partialPauses } from './js/pauses.js';
 import { renderDiagnostics, bindDiagnostics } from './js/diagnostics.js';
+import { renderHumanNotes, bindHumanNotes } from './js/notes.js';
 
 const tokenMeta = document.querySelector('meta[name="fp-token"]');
 const TOKEN = tokenMeta && !tokenMeta.content.startsWith('__') ? tokenMeta.content : '';
@@ -67,7 +72,7 @@ const DESKTOP = !!window.fuckpilotDesktop;
 const desktop = window.fuckpilotDesktop || null;
 const $ = (s) => document.querySelector(s);
 
-const TABS = ['overview', 'voice', 'moments', 'companion', 'ecosystem', 'community', 'meta', 'all'];
+const TABS = ['overview', 'voice', 'moments', 'companion', 'ecosystem', 'community', 'meta', 'notes', 'all'];
 const THEMES = ['system', 'dark', 'light'];
 const THEME_META = {
   system: { icon: '◐', labelKey: 'themeSystem' },
@@ -118,6 +123,7 @@ const store = {
   sloganIdx: 0,
   filter: 'all',
   shown: 30,
+  sessionFocus: null,
   preview: null,
   sentText: null,
   extOpened: false,
@@ -156,6 +162,10 @@ const store = {
   shareFilter: 'all',
   shareFilteredCache: null,
   shareThemeOverride: null,
+  shareTemplate: 'duel',
+  shareRatio: 'auto',
+  shareVariant: 0,
+  shareStyleNotice: null,
   momentsAll: null,
   momentCounts: null,
   momentsLoadRetryAt: 0,
@@ -347,6 +357,7 @@ const ctx = {
   slogans,
   activeShareCard: () => activeShareCard(store),
   refreshReport: () => fetchReport(store.reportPeriod, store.reportDate || null),
+  rerender: () => render(),
 };
 
 function renderTopbar() {
@@ -439,6 +450,7 @@ function render(opts = {}) {
     sloganEl.title = sloganText;
   }
   renderTopbar();
+  renderHumanNotes(ctx);
 
   const banner = $('#banner');
   const notices = $('#blocker-notices');
@@ -755,6 +767,7 @@ async function fetchReport(period, date) {
 function bindControls() {
   bindCommunity(ctx);
   bindMeta(ctx);
+  bindHumanNotes(ctx);
   for (const btn of document.querySelectorAll('#workspace-tabs [data-tab-btn]')) {
     btn.addEventListener('click', () => {
       setActiveTab(btn.dataset.tabBtn, { scrollTop: true });
@@ -972,6 +985,7 @@ function bindControls() {
     if (list.length <= 1) return;
     const { idx } = activeShareCard(store);
     store.selectedShareCardId = list[(idx - 1 + list.length) % list.length].id;
+    store.shareStyleNotice = null;
     renderShare(ctx);
   });
   $('#share-next').addEventListener('click', () => {
@@ -979,6 +993,7 @@ function bindControls() {
     if (list.length <= 1) return;
     const { idx } = activeShareCard(store);
     store.selectedShareCardId = list[(idx + 1) % list.length].id;
+    store.shareStyleNotice = null;
     renderShare(ctx);
   });
   $('#share-save').addEventListener('click', () => store.state && saveShareImage(ctx));
@@ -1017,6 +1032,14 @@ function bindControls() {
       if (LIVE && store.state) save({ shareTheme: theme });
     });
   }
+  for (const btn of document.querySelectorAll('[data-share-template]')) {
+    btn.addEventListener('click', () => setShareTemplate(ctx, btn.dataset.shareTemplate));
+  }
+  for (const btn of document.querySelectorAll('[data-share-ratio]')) {
+    btn.addEventListener('click', () => setShareRatio(ctx, btn.dataset.shareRatio));
+  }
+  $('#share-random-style').addEventListener('click', () => randomizeShareStyle(ctx));
+  $('#share-next-variant').addEventListener('click', () => cycleShareVariant(ctx));
 
   $('#workshop-tab-curated').addEventListener('click', () => { store.workshopTab = 'curated'; renderWorkshop(ctx); });
   $('#workshop-tab-create').addEventListener('click', () => { store.workshopTab = 'create'; renderWorkshop(ctx); });

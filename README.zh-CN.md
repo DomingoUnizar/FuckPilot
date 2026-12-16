@@ -102,6 +102,7 @@ curl -fsSL https://raw.githubusercontent.com/DomingoUnizar/FuckPilot/main/script
 - **社区人格工坊。** 内置 8 套社区精选人格包（广式毒舌老细、Linus 式暴躁审稿人、催命产品经理、赛博木鱼主持、川渝麻辣嘴替、毒舌东京前辈、地狱测试猎手、冷血一刀流），支持自定义创作、`fp-persona:` 分享码导入导出（防 Prompt 注入），以及个人嘴替匿名导出。
 - **用户专属人格进化。** 默认关闭；开启后仅在本地基于脱敏后的用户提问，私密学习你的口头禅和常用脏话、最易引爆雷区、长短句风格、对不同智能体的容忍度与忍耐阈值。
 - **跨平台开放生态。** 保留现有 10 大智能体通道，新增版本化 `fuckpilot.adapter.v1` 协议、可靠反馈 ACK、安全停止，以及零运行时依赖的 TypeScript / Python SDK；支持脱敏 Webhook 和不含密钥的 `fuckpilot.bundle.v1` 便携备份。**多模型图形化设置：**支持 DeepSeek、OpenAI、Anthropic、Gemini、OpenRouter、Ollama、LM Studio 与自定义 OpenAI 兼容接口，提供模型发现、连接探测、显式故障链、分供应商凭据、调用/token 限制和成本估算；未知价格绝不会标成免费。
+- **Notes for my human。** 需要真人的事不硬催：智能体缺 Key、登录或审批时可直接通过 MCP 工具 `request_human` 求助，FuckPilot 也会在反复返工仍无进展时自动升级成待办。驾驶舱按智能体分组展示这些极简待办，可勾选完成、展开原因、跳回原会话；FuckPilot 会在待办挂起期间停止针对该问题的催促和辱骂，真人回复或阻塞消失后自动同步状态。每个智能体安装时自动接好 MCP 服务（`fuckpilot mcp --agent <id>`）。细节与通知/防滥用说明见 [`docs/notes-for-my-human.md`](docs/notes-for-my-human.md)。
 - **火力 1-5 档、10+1+工坊人格**，想收着点也行：阴阳怪气、暴躁老哥、精神攻击、魔鬼教官、地狱厨神，以及你自己的个人嘴替和社区工坊包。
 
 支持 Claude Code、Codex（CLI、IDE、桌面版）、ChatGPT Work 本地线程、Cursor、Gemini CLI、Antigravity、Orca 原生聊天，以及浏览器里的 ChatGPT、Claude、Gemini 和 DeepSeek。**本版没有经实机验证的 OpenCode、Kiro、Aider、Cline、Roo Code、Kilo Code、OpenAI Agents SDK、Claude Agent SDK 或 Google ADK 内置适配器**；自研集成可使用开放协议与 SDK。
@@ -216,6 +217,7 @@ fuckpilot roast-now           立刻代骂最近的智能体（Windows 快捷键
 fuckpilot stats               在终端里打印受气小票
 fuckpilot report [--date YYYY-MM-DD]   查看每日受气报告
 fuckpilot export <dir>        导出只读驾驶舱快照（分享前加 --redact 脱敏）
+fuckpilot mcp --agent <id>    启动 MCP 服务（request_human / resolve_human_note）
 fuckpilot backup [export [file]|import <file>]  导出/恢复便携配置备份（不含 API Key）
 fuckpilot stop | start        彻底停掉守护进程 / 重新启动
 fuckpilot uninstall [--purge] 拆掉所有钩子（加 --purge 连数据一起删）

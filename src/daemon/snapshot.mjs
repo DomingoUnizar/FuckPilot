@@ -197,6 +197,7 @@ export function publicState({ ttsStatus = null, locale = null } = {}) {
   if (latestConfirmed && !recentRecords.includes(latestConfirmed)) recentRecords.push(latestConfirmed);
   const recent = recentRecords.map(r => {
     const { sessionId, cwd, receipt, attempt, deliveryError, diagnostic: detail, providerAttempts, ...row } = r;
+    row.sessionRef = sessionRef(recordKey(r));
     if (r.verdict !== 'roast') return row;
     row.deliveryStatus = deliveryStatus(r);
     row.delivered = isConfirmed(r);
@@ -218,6 +219,31 @@ export function publicState({ ttsStatus = null, locale = null } = {}) {
   });
   const { webSeen: ignored, lastError, ...counters } = state.counters;
   if (lastError) counters.lastError = { at: Number(lastError.at), code: 'judge_error', status: Number(lastError.status) || 0 };
+  const humanNotes = (Array.isArray(state.humanNotes) ? state.humanNotes : []).map((n) => ({
+    id: n.id,
+    status: n.status,
+    mode: n.mode,
+    kind: n.kind,
+    rule: n.rule || '',
+    policy: n.policy || '',
+    agentName: n.agentName || '',
+    adapter: n.adapter || '',
+    model: n.model || '',
+    title: n.title || '',
+    detail: n.detail || '',
+    summary: n.summary || '',
+    operation: n.operation || '',
+    blockerKind: n.blockerKind || '',
+    roasts: Number.isFinite(Number(n.roasts)) ? Number(n.roasts) : null,
+    occurrences: n.occurrences || 1,
+    createdAt: n.createdAt || 0,
+    updatedAt: n.updatedAt || n.createdAt || 0,
+    resolvedAt: n.resolvedAt || null,
+    resolvedBy: n.resolvedBy || '',
+    resolution: n.resolution || '',
+    sessionRef: n.sessionKey ? sessionRef(n.sessionKey) : '',
+    sessionProject: n.sessionKey && state.sessions?.[n.sessionKey]?.cwd ? path.basename(state.sessions[n.sessionKey].cwd) : '',
+  })).sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
   return {
     version: VERSION,
     installMode: config.installMode || 'cli',
@@ -266,6 +292,7 @@ export function publicState({ ttsStatus = null, locale = null } = {}) {
     pauses: publicMuteSummary(config, state),
     judgeBlocker: route ? activeJudgeQuota(state, judgeQuotaKey(route, route.apiKey)) : null,
     recent,
+    humanNotes,
     overrides: overrideSummary(),
     quickTargets: targetOptions(state),
     counters,
@@ -294,7 +321,7 @@ export function exportSnapshot(outDir, { redact = false, dashboardDir = DASHBOAR
     delete st.config.installedRuntime;
     delete st.config.desktopExecutable;
     delete st.counters.lastError;
-    st.recent = st.recent.map(({ request, claim, evidence, cwd, sessionId, ...r }) => ({
+    st.recent = st.recent.map(({ request, claim, evidence, cwd, sessionId, sessionRef: ignoredRef, ...r }) => ({
       ...r,
       request: '',
       claim: '',
@@ -307,6 +334,15 @@ export function exportSnapshot(outDir, { redact = false, dashboardDir = DASHBOAR
       vetoNote: r.vetoNote ? scrubSnapshotText(r.vetoNote) : r.vetoNote,
       stubbornness: scrubStubbornnessList(r.stubbornness),
     }));
+    if (Array.isArray(st.humanNotes)) {
+      st.humanNotes = st.humanNotes.map(({ sessionRef: ignoredRef, sessionProject: ignoredProject, ...n }) => ({
+        ...n,
+        title: n.title ? scrubSnapshotText(n.title) : n.title,
+        detail: n.detail ? scrubSnapshotText(n.detail) : n.detail,
+        summary: n.summary ? scrubSnapshotText(n.summary) : n.summary,
+        operation: n.operation ? scrubSnapshotText(n.operation) : n.operation,
+      }));
+    }
     if (Array.isArray(st.shareCards)) {
       st.shareCards = st.shareCards.map((c) => {
         const next = { ...c, stubbornness: scrubStubbornnessList(c.stubbornness) };

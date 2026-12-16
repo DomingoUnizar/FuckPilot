@@ -44,6 +44,7 @@ import { intlTag, normalizeUiLocale, requestLocale, resolveSpanish } from '../i1
 import { serverT } from '../i18n/server.mjs';
 import { VERSION, angerSnapshot, publicState } from './snapshot.mjs';
 import { dossierSummary, findDossierSubject } from '../dossier.mjs';
+import { setHumanNoteDone } from '../notes.mjs';
 
 const CONFIG_KEYS = [
   'enabled', 'fireLevel', 'angerMode', 'persona', 'language', 'minSeverity', 'maxChase', 'maxReworkPerTurn',
@@ -452,6 +453,19 @@ export async function handleApiRequest({
     if (!result.ok) return json(res, result.code === 'record_not_found' ? 404 : 400, { ...result, message: vetoMessage(result, localeFor()) });
     if (!result.alreadyVetoed) { broadcast('config', {}); onStateChange?.(); }
     return json(res, 200, { ...result, message: vetoMessage(result, localeFor()) });
+  }
+  if (route === 'POST /api/notes/complete') {
+    const id = typeof body?.id === 'string' ? body.id.trim() : '';
+    if (!id) return json(res, 400, { ok: false, code: 'note_id_required' });
+    const done = body?.completed !== false;
+    const result = updateState((state) => {
+      const note = setHumanNoteDone(state, id, done);
+      return note ? { id: note.id, status: note.status, resolvedAt: note.resolvedAt || null, resolvedBy: note.resolvedBy || '', resolution: note.resolution || '' } : null;
+    });
+    if (!result) return json(res, 404, { ok: false, code: 'note_not_found' });
+    broadcast('config', {});
+    onStateChange?.();
+    return json(res, 200, { ok: true, note: result });
   }
   if (route === 'POST /api/delivery/retry') return json(res, 200, await retryDelivery(body.recordId));
   if (route === 'GET /api/state') {

@@ -593,6 +593,19 @@ async function main() {
     return { ok: true, enabled: actual };
   });
 
+  ipcMain.handle('fp:notify-note', (_event, payload = {}) => {
+    const title = String(payload?.title || 'Notes for my human').slice(0, 120);
+    const body = String(payload?.body || '').slice(0, 400);
+    if (!Notification.isSupported()) return { ok: false, reason: 'unsupported' };
+    const note = new Notification({ title, body });
+    note.on('click', () => {
+      showDashboard();
+      mainWindow?.webContents?.executeJavaScript?.("location.hash = '#tab=notes'").catch?.(() => {});
+    });
+    note.show();
+    return { ok: true };
+  });
+
   ipcMain.handle('fp:check-update', async () => runUpdateCheck());
 
   ipcMain.handle('fp:download-update', async () => {

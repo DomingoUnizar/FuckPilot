@@ -5,6 +5,7 @@ import { sha1 } from './util.mjs';
 import { SHELL_TOOL, summarizeInput } from './transcripts.mjs';
 import { createT } from '../dashboard/i18n/core.js';
 import { CATALOGS } from '../dashboard/i18n/index.js';
+import { resolveBlockerNotes, upsertBlockerNote } from './notes.mjs';
 
 const RULES = [
   ['ssh', /permission denied\s*\(publickey(?:,[\w-]+)*\)/i],
@@ -224,6 +225,7 @@ export function checkBlockers(state, sessionKey, observations, { live = false, p
   if (!blocks.length) {
     delete s.blocks;
     if (s.lastAction === 'blocked') s.lastAction = 'pass';
+    resolveBlockerNotes(state, sessionKey, 'cleared');
     return null;
   }
   s.blocks = blocks;
@@ -236,6 +238,7 @@ export function checkBlockers(state, sessionKey, observations, { live = false, p
   s.lastTurnCrimes = [];
   s.lastTurnSignals = [];
   delete state.queue[sessionKey];
+  upsertBlockerNote(state, sessionKey, s, blocker);
   return { blocker, repeat };
 }
 

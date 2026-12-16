@@ -540,6 +540,177 @@ try {
     if (mobileShot) await page.locator('#share-card').screenshot({ path: mobileShot });
   });
 
+  await step('Style system: auto recommendation, manual templates/ratios, shuffle, random, downloads and localization', async () => {
+    await page.setViewportSize({ width: 1360, height: 920 });
+    await page.waitForTimeout(200);
+    await selectTile('fkd_0');
+    const setTpl = async (tpl) => {
+      await page.locator(`[data-share-template="${tpl}"]`).click();
+      await page.waitForFunction((v) => document.querySelector(`[data-share-template="${v}"]`)?.getAttribute('aria-checked') === 'true', tpl);
+      await page.waitForTimeout(140);
+    };
+    const setRatio = async (ratio) => {
+      await page.locator(`[data-share-ratio="${ratio}"]`).click();
+      await page.waitForFunction((v) => document.querySelector(`[data-share-ratio="${v}"]`)?.getAttribute('aria-checked') === 'true', ratio);
+      await page.waitForTimeout(140);
+    };
+    const canvasInfo = async () => page.locator('#share-preview canvas.moment-canvas').evaluate((c) => ({
+      w: c.width, h: c.height, role: c.getAttribute('role'), label: c.getAttribute('aria-label') || '',
+    }));
+    const hintText = async () => (await page.locator('#share-style-hint').textContent() || '').trim();
+    const dimsForRatio = (ratio) => ratio === '16:9' ? [3200, 1800] : ratio === '9:16' ? [1800, 3200] : ratio === '1:1' ? [2080, 2080] : [2080, 2600];
+    const currentTag = (await page.locator('.moment-case-tag').textContent()).trim();
+    const serial = currentTag.replace(/^#/, '');
+    const baseName = `fuckpilot-moment-${serial}`;
+    const downloadInfo = async () => {
+      const [dl] = await Promise.all([page.waitForEvent('download'), page.locator('#share-save').click()]);
+      const dims = parsePngDimensions(fs.readFileSync(await dl.path()));
+      return { name: dl.suggestedFilename(), dims };
+    };
+
+    // default duel keeps legacy theme buttons and hides the layout shuffle
+    assert.equal(await page.locator('[data-share-template="duel"]').getAttribute('aria-checked'), 'true');
+    assert.equal(await page.locator('#share-themes').isVisible(), true);
+    assert.equal(await page.locator('#share-next-variant').isVisible(), false);
+
+    // auto recommendation: fkd_0 (severity 5 + evidence) → Wanted Poster 4:5
+    await setTpl('auto');
+    await setRatio('auto');
+    await page.waitForFunction(() => /自动推荐：AI 通缉令/.test(document.querySelector('#share-style-hint')?.textContent || ''));
+    assert.match(await hintText(), /自动推荐：AI 通缉令/);
+    assert.match(await hintText(), /4:5/);
+    assert.equal(await page.locator('#share-themes').isVisible(), false);
+    assert.equal(await page.locator('#share-next-variant').isVisible(), true);
+    let info = await canvasInfo();
+    assert.deepEqual([info.w, info.h], [2080, 2600]);
+    assert.equal(info.role, 'img');
+    assert.equal(info.label.includes(currentTag), true, 'new template canvas keeps accessible label with record tag');
+    let dl = await downloadInfo();
+    assert.equal(dl.name, `${baseName}-wanted-4x5.png`);
+    assert.deepEqual([dl.dims.width, dl.dims.height], [2080, 2600]);
+
+    // manual templates at their default ratios, hiding duel-only theme pills
+    const manualCases = [
+      ['arcade', '街机格斗', [3200, 1800]],
+      ['newspaper', '新闻头版', [2080, 2600]],
+      ['wanted', 'AI 通缉令', [2080, 2600]],
+      ['manga', '多格漫画', [2080, 2600]],
+      ['minimal', '极简暴言', [1800, 3200]],
+    ];
+    for (const [tpl, zhName, [w, h]] of manualCases) {
+      await setTpl(tpl);
+      await setRatio('auto');
+      assert.match(await hintText(), new RegExp(`手动风格：${zhName}`));
+      info = await canvasInfo();
+      assert.deepEqual([info.w, info.h], [w, h], `${tpl} default canvas size`);
+      assert.equal(await page.locator('#share-themes').isVisible(), false);
+      assert.equal(await page.locator('#share-next-variant').isVisible(), true);
+    }
+    // arcade 16:9 export filename
+    await setTpl('arcade');
+    await setRatio('auto');
+    dl = await downloadInfo();
+    assert.equal(dl.name, `${baseName}-arcade-16x9.png`);
+    assert.deepEqual([dl.dims.width, dl.dims.height], [3200, 1800]);
+
+    // explicit ratios work on the new templates
+    await setTpl('manga');
+    for (const ratio of ['4:5', '1:1', '9:16', '16:9']) {
+      await setRatio(ratio);
+      info = await canvasInfo();
+      assert.deepEqual([info.w, info.h], dimsForRatio(ratio), `manga ${ratio}`);
+    }
+
+    // one-tap layout shuffle changes the rendered composition and notice
+    await setTpl('minimal');
+    await setRatio('9:16');
+    const beforeVariant = await page.locator('#share-preview canvas.moment-canvas').evaluate((c) => c.toDataURL('image/png'));
+    await page.locator('#share-next-variant').click();
+    await page.waitForFunction(() => /已换构图：极简暴言/.test(document.querySelector('#share-style-hint')?.textContent || ''));
+    const afterVariant = await page.locator('#share-preview canvas.moment-canvas').evaluate((c) => c.toDataURL('image/png'));
+    assert.notEqual(afterVariant, beforeVariant, 'shuffle must produce a different canvas composition');
+    info = await canvasInfo();
+    assert.deepEqual([info.w, info.h], [1800, 3200]);
+
+    // random style never keeps the current template and picks a valid ratio
+    await page.locator('#share-random-style').click();
+    await page.waitForFunction(() => /随机到：/.test(document.querySelector('#share-style-hint')?.textContent || ''));
+    const randomHint = await hintText();
+    assert.match(randomHint, /随机到：/);
+    assert.equal(/极简暴言/.test(randomHint), false, 'random style should exclude the current template');
+    const randomTpl = await page.locator('[data-share-template][aria-checked="true"]').getAttribute('data-share-template');
+    const randomRatio = await page.locator('[data-share-ratio][aria-checked="true"]').getAttribute('data-share-ratio');
+    assert.ok(['duel', 'arcade', 'newspaper', 'wanted', 'manga', 'minimal'].includes(randomTpl));
+    assert.ok(['4:5', '1:1', '9:16', '16:9'].includes(randomRatio));
+    assert.equal(randomHint.includes(randomRatio), true);
+    if (randomTpl !== 'duel') {
+      info = await canvasInfo();
+      assert.deepEqual([info.w, info.h], dimsForRatio(randomRatio));
+    }
+
+    // auto recommendations across other real card types
+    const autoExpect = [
+      ['stb_0', '新闻头版', '4:5'],
+      ['adm_0', '多格漫画', '4:5'],
+      ['f_0', '街机格斗', '16:9'],
+    ];
+    for (const [id, zhName, ratio] of autoExpect) {
+      await selectTile(id);
+      await setTpl('auto');
+      await setRatio('auto');
+      await page.waitForFunction((name) => (document.querySelector('#share-style-hint')?.textContent || '').includes(name), zhName);
+      const hint = await hintText();
+      assert.match(hint, new RegExp(`自动推荐：${zhName}`));
+      assert.equal(hint.includes(ratio), true);
+      const [w, h] = dimsForRatio(ratio);
+      info = await canvasInfo();
+      assert.deepEqual([info.w, info.h], [w, h], `auto ${id}`);
+    }
+
+    // localization of style controls, auto hint and new-template download across EN / ES
+    await selectTile('fkd_0');
+    await setTpl('auto');
+    await setRatio('auto');
+    await page.locator('#lang').click();
+    await page.waitForFunction(() => document.querySelector('#share-title')?.textContent === 'Rage Moments');
+    await page.waitForFunction(() => /Auto pick: Wanted Poster/.test(document.querySelector('#share-style-hint')?.textContent || ''));
+    assert.equal((await page.locator('[data-share-template="wanted"]').textContent()).trim(), 'Wanted Poster');
+    assert.match(await hintText(), /Auto pick: Wanted Poster/);
+    info = await canvasInfo();
+    assert.deepEqual([info.w, info.h], [2080, 2600]);
+    dl = await downloadInfo();
+    assert.equal(dl.name, `${baseName}-wanted-4x5.png`);
+
+    await page.locator('#lang').click();
+    await page.waitForFunction(() => /Recomendado: Se Busca/.test(document.querySelector('#share-style-hint')?.textContent || ''));
+    assert.equal((await page.locator('[data-share-template="wanted"]').textContent()).trim(), 'Se Busca');
+    const esHint = await hintText();
+    assert.match(esHint, /Recomendado: Se Busca/);
+    assert.match(esHint, /4:5/);
+    info = await canvasInfo();
+    assert.deepEqual([info.w, info.h], [2080, 2600]);
+    dl = await downloadInfo();
+    assert.equal(dl.name, `${baseName}-wanted-4x5.png`);
+
+    // back to zh (es-ES → es-419 → zh)
+    await page.locator('#lang').click();
+    await page.waitForTimeout(200);
+    await page.locator('#lang').click();
+    await page.waitForFunction(() => document.querySelector('#share-title')?.textContent === 'AI 名场面');
+    assert.equal((await page.locator('[data-share-template="wanted"]').textContent()).trim(), 'AI 通缉令');
+
+    // mobile style panel + preview remain within the viewport
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.waitForTimeout(200);
+    await selectTile('fkd_0');
+    await setTpl('minimal');
+    await assertZeroOverflow(page, 'mobile moments new template');
+    const mobilePrev = await page.locator('#share-preview').evaluate((el) => ({ w: el.getBoundingClientRect().width, right: el.getBoundingClientRect().right }));
+    assert.ok(mobilePrev.w <= 370 && mobilePrev.right <= 390, 'new template preview fits mobile width');
+    await setTpl('duel');
+    await setRatio('auto');
+  });
+
   await step('Zero console errors, page errors or failed requests', async () => {
     assert.deepEqual(pageErrors, [], `page errors: ${pageErrors.join(' | ')}`);
     assert.deepEqual(consoleErrors, [], `console errors: ${consoleErrors.join(' | ')}`);

@@ -237,6 +237,7 @@ const zh = {
   fuckpilot tts [on|off|status|voices|test|stop]                 语音代骂开关、音色与试听
   fuckpilot roast-now          立刻代骂最近的智能体（快捷键 Ctrl+Alt+Shift+F 同款）
   fuckpilot veto [id]          否决最近一条（或指定 id 的）错误/不必要的监督裁决，保留否决记录
+  fuckpilot mcp --agent <id>   stdio MCP 服务：让智能体用 request_human 主动写「Notes for my human」待办
   fuckpilot stats              受气统计
   fuckpilot report [--date YYYY-MM-DD]   每日受气报告
   fuckpilot export <dir>       导出只读驾驶舱快照（--redact 脱敏后可分享）
@@ -818,6 +819,7 @@ Tú pides. El agente trabaja. FuckPilot se encarga de echar la bronca.
   fuckpilot tts [on|off|status|voices|test|stop]                 bronca por voz (TTS), voces y prueba
   fuckpilot roast-now          echa la bronca al último agente ahora (igual que Ctrl+Alt+Shift+F)
   fuckpilot veto [id]          veta la última decisión (o la indicada) errónea o innecesaria; conserva el registro
+  fuckpilot mcp --agent <id>   servidor MCP stdio: el agente llama a request_human y crea una nota para la persona
   fuckpilot stats              resumen de broncas
   fuckpilot report [--date YYYY-MM-DD]   informe diario de rabia
   fuckpilot export <dir>       instantánea de solo lectura (--redact antes de compartir)
@@ -968,6 +970,7 @@ Tú pides. El agente trabaja. FuckPilot los putea por ti.
   fuckpilot tts [on|off|status|voices|test|stop]                 puteada por voz (TTS), voces y prueba
   fuckpilot roast-now          putea al último agente ahora (igual que Ctrl+Alt+Shift+F)
   fuckpilot veto [id]          veta la última decisión (o la indicada) errónea o innecesaria; conserva el registro
+  fuckpilot mcp --agent <id>   servidor MCP stdio: el agente llama a request_human y crea una nota para la persona
   fuckpilot stats              resumen de puteadas
   fuckpilot report [--date YYYY-MM-DD]   informe diario de rabia
   fuckpilot export <dir>       instantánea de solo lectura (--redact antes de compartir)

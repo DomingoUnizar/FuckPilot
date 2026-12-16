@@ -26,6 +26,7 @@ import {
 import { FEEDBACK_MAX_AGE_MS } from './adapter-protocol.mjs';
 import { markUnreviewed, markReviewed, markNotJudged, failureKind, unreviewedMessage } from './review.mjs';
 import { loadVoiceProfile, effectivePatienceForAgent, observeUserBehavior, formatTurnVoiceContext } from './voice.mjs';
+import { HUMAN_NOTE_POLICIES, activeHumanHold, reconcileNotesForTurn, resolveBlockerNotes, upsertEscalationNote } from './notes.mjs';
 
 export function sessionKeyOf(adapter, sessionId) {
   return `${adapter}:${sessionId || 'default'}`;
@@ -152,10 +153,21 @@ export async function handleTurn(evt, { fetchImpl, timeoutMs, queueMode = 'ignor
     if (decision && workedPastBlocker(decision.blocker, ev.actions)) {
       delete session.blocks;
       if (session.lastAction === 'blocked') session.lastAction = 'pass';
+      resolveBlockerNotes(state, sessionKey, 'cleared');
       decision = null;
     }
     if (decision) {
       return blockedResult(decision, locale);
+    }
+    // "Notes for my human" hold: an agent asked for help, or FuckPilot already gave up pushing on this
+    // human turn. Do not judge, nudge or roast; wait for the human (or their checkbox).
+    reconcileNotesForTurn(state, sessionKey, ev.facts?.supervision?.humanAnchor);
+    const hold = activeHumanHold(state, sessionKey);
+    // The retired breaker already answers "supervision_breaker" quietly on later stops; its note is
+    // bookkeeping for the human, not a separate short-circuit. Agent asks and rework escalations do hold.
+    if (hold && hold.rule !== 'awaiting_human' && !evt.forced) {
+      delete state.queue[sessionKey];
+      return { action: 'pass', reason: 'waiting_for_human', noteId: hold.id };
     }
     if (circuitOpen(session)) return { action: 'pass', reason: 'delivery_paused' };
     if (queueMode !== 'ignore') {
@@ -180,6 +192,11 @@ export async function handleTurn(evt, { fetchImpl, timeoutMs, queueMode = 'ignor
   const lang0 = () => resolveLanguage(config, { request: ev.request, earlier: ev.earlier, final: ev.finalMessage });
   const gated = updateState((state) => {
     const s = (state.sessions[sessionKey] ||= {});
+    const hold = !evt.forced ? activeHumanHold(state, sessionKey) : null;
+    if (hold && hold.rule !== 'awaiting_human') {
+      Object.assign(s, sessionMeta(evt, { model, agentName }));
+      return { action: 'pass', reason: 'waiting_for_human', noteId: hold.id };
+    }
     const g = gateTurn({ facts: ev.facts, session: s, config, forced: !!evt.forced, trigger: evt.trigger, signals: ev.signals });
     if (!g) return null;
     if (g.source === 'facts') {
@@ -196,7 +213,13 @@ export async function handleTurn(evt, { fetchImpl, timeoutMs, queueMode = 'ignor
     openBreaker(s, facts.humanAnchor, g.reason);
     const retracted = retractOrders(s, evt.sessionId, g.retract || [], g.retractTexts || [], g.retractReason || g.reason);
     state.counters[`supervision_${g.reason}`] = (state.counters[`supervision_${g.reason}`] || 0) + 1;
+    const esc = g.reason === 'awaiting_human'
+      ? upsertEscalationNote(state, sessionKey, s, {
+        rule: 'awaiting_human', anchor: facts.humanAnchor, roasts: facts.roastsSinceHuman,
+      }, Date.now())
+      : null;
     return { action: 'pass', reason: g.reason, retracted, retractReason: g.retractReason || g.reason, notify: true,
+      noteId: esc?.note?.id, noteCreated: !!esc?.created,
       guidance: retractionMessage(g.reason, lang0(), { withdrawn: g.reason !== 'awaiting_human' || retracted.length > 0 }) };
   });
   if (gated) {
@@ -531,7 +554,18 @@ export async function handleTurn(evt, { fetchImpl, timeoutMs, queueMode = 'ignor
     s.lastTurnCrimes = record.crimes;
     s.lastTurnSignals = record.signals;
     s.turnCount = (s.turnCount || 0) + 1;
-    return { anger: retracted.length ? s.anger : anger, retracted };
+    // FuckPilot stopped pushing because more intervention has no value: leave a note for the human
+    // and hold the session so the next stop does not start the same futile chase again.
+    let escalation = null;
+    const notePolicy = policy.note?.policy;
+    if (notePolicy && HUMAN_NOTE_POLICIES.has(notePolicy)) {
+      escalation = upsertEscalationNote(state, sessionKey, s, {
+        rule: notePolicy, policy: notePolicy, anchor: facts.humanAnchor,
+        summary: policy.note.text || record.summary || '',
+      }, Date.now());
+      state.counters.human_note_escalated = (state.counters.human_note_escalated || 0) + 1;
+    }
+    return { anger: retracted.length ? s.anger : anger, retracted, noteId: escalation?.note?.id, noteCreated: !!escalation?.created };
   });
   if (settled.superseded) {
     if (settled.sessionStopped) return { action: 'pass', reason: 'session_stopped' };
@@ -569,8 +603,8 @@ export async function handleTurn(evt, { fetchImpl, timeoutMs, queueMode = 'ignor
       return { action: 'pass', reason, record, retracted: settled.retracted, notify: true, guidance: retractionMessage(policy.policy || 'not_agents_fault', lang) };
     }
     // a finding not worth rework: the user hears about it, the agent is let go
-    if (policy.note) return { action: 'pass', reason, record, notify: true, guidance: noteMessage(policy.note, lang) };
-    return { action: 'pass', reason, record };
+    if (policy.note) return { action: 'pass', reason, record, notify: true, guidance: noteMessage(policy.note, lang), noteId: settled.noteId };
+    return { action: 'pass', reason, record, noteId: settled.noteId };
   }
   return { action: 'roast', message, record };
 }

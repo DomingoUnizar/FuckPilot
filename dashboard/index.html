@@ -26,7 +26,8 @@
         <button type="button" role="tab" data-tab-btn="ecosystem" aria-selected="false" title="生态与设置"><svg class="nav-ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 2.8v2.4M12 18.8v2.4M2.8 12h2.4M18.8 12h2.4M5.5 5.5l1.7 1.7M16.8 16.8l1.7 1.7M5.5 18.5l1.7-1.7M16.8 7.2l1.7-1.7"/></svg><span class="nav-text" data-i18n="tabEcosystem">生态与设置</span><kbd class="nav-key" aria-hidden="true" data-key="5"></kbd></button>
         <button type="button" role="tab" data-tab-btn="community" aria-selected="false" title="社区"><svg class="nav-ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8.5" r="3.2"/><path d="M3.5 19.5a5.5 5.5 0 0 1 11 0"/><circle cx="16.8" cy="9.5" r="2.5"/><path d="M15.5 14.4a4.6 4.6 0 0 1 5 5.1"/></svg><span class="nav-text" data-i18n="tabCommunity">社区</span><kbd class="nav-key" aria-hidden="true" data-key="6"></kbd></button>
         <button type="button" role="tab" data-tab-btn="meta" aria-selected="false" title="AI 监督 AI"><svg class="nav-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.5 4 7v5.5c0 4.2 3.2 7 8 8 4.8-1 8-3.8 8-8V7l-8-3.5Z"/><path d="M9 11.5h.01M15 11.5h.01M9.5 15c1.6 1.3 3.4 1.3 5 0"/></svg><span class="nav-text" data-i18n="tabMeta">AI 监督 AI</span><kbd class="nav-key" aria-hidden="true" data-key="7"></kbd></button>
-        <button type="button" role="tab" data-tab-btn="all" aria-selected="false" title="全部"><svg class="nav-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.5 21 8l-9 4.5L3 8l9-4.5Z"/><path d="m3 12 9 4.5 9-4.5M3 16l9 4.5 9-4.5"/></svg><span class="nav-text" data-i18n="tabAll">全部</span><kbd class="nav-key" aria-hidden="true" data-key="8"></kbd></button>
+        <button type="button" role="tab" data-tab-btn="notes" aria-selected="false" title="Notes for my human"><svg class="nav-ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="3.5" width="16" height="17" rx="3"/><path d="M8 9.5h8M8 13.5h5"/><path d="m13.8 17.2 1.7 1.7 3-3.4"/></svg><span class="nav-text" data-i18n="tabNotes">待办</span><span class="nav-badge" id="notes-badge" hidden></span><kbd class="nav-key" aria-hidden="true" data-key="8"></kbd></button>
+        <button type="button" role="tab" data-tab-btn="all" aria-selected="false" title="全部"><svg class="nav-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.5 21 8l-9 4.5L3 8l9-4.5Z"/><path d="m3 12 9 4.5 9-4.5M3 16l9 4.5 9-4.5"/></svg><span class="nav-text" data-i18n="tabAll">全部</span><kbd class="nav-key" aria-hidden="true" data-key="9"></kbd></button>
       </nav>
       <div class="side-foot">
         <div class="side-prefs">
@@ -70,6 +71,19 @@
 
       <main id="main" class="stack">
         <div id="blocker-notices" class="banner" role="status" hidden></div>
+        <section id="notes-card" class="card notes-card" data-tab="notes" aria-labelledby="human-notes-title">
+          <div class="notes-head">
+            <div class="notes-head-copy">
+              <h2 id="human-notes-title" class="notes-title"><svg class="notes-title-ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="3.5" width="16" height="17" rx="3"/><path d="M8 9.5h8M8 13.5h5"/><path d="m13.8 17.2 1.7 1.7 3-3.4"/></svg><span data-i18n="humanNotesTitle">Notes for my human</span></h2>
+              <p class="sub notes-sub" data-i18n="humanNotesSubtitle">智能体需要你出手的事。处理完就勾掉。</p>
+            </div>
+            <div class="notes-head-tools">
+              <button id="notes-alert-toggle" class="notes-alert-btn" type="button" aria-pressed="false" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6.5 10a5.5 5.5 0 0 1 11 0c0 4 1.5 5.2 2 5.8H4.5c.5-.6 2-1.8 2-5.8Z"/><path d="M10 19a2.2 2.2 0 0 0 4 0"/></svg><span id="notes-alert-label"></span></button>
+              <span id="notes-summary" class="notes-summary-pill"></span>
+            </div>
+          </div>
+          <div id="notes-body" class="notes-body" aria-live="polite"></div>
+        </section>
         <section id="desktop-onboarding" class="card desktop-card onboarding-card" data-tab="overview" aria-labelledby="onboarding-title" hidden></section>
         <section id="update-notice" class="card update-notice" data-tab="overview" aria-labelledby="update-notice-title" hidden></section>
 
@@ -156,6 +170,7 @@
     <section id="log-card" class="card" data-tab="overview" aria-labelledby="log-title">
       <div class="card-head"><h2 id="log-title" data-i18n="log">骂人记录</h2></div>
       <div id="filters" class="pills small"></div>
+      <div id="log-focus" class="log-focus" hidden></div>
       <ul id="log" class="log"></ul>
       <button id="more" class="link-btn more" type="button" hidden></button>
     </section>
@@ -345,6 +360,35 @@
           </div>
           <a id="share-rage-link" class="link-btn moments-rage-link" href="https://fuckpilot.todomingo.company/rage/" target="_blank" rel="noopener noreferrer" data-i18n="shareBrowseRage">逛 RageCoding 破防墙 ↗</a>
         </div>
+      </div>
+      <div class="share-style-panel">
+        <div class="share-style-row">
+          <span class="share-style-label" data-i18n="shareStyleLabel">风格</span>
+          <div id="share-templates" class="pills small" role="radiogroup" aria-label="分享版式">
+            <button type="button" role="radio" data-share-template="auto" aria-checked="false" data-i18n="shareTemplateAuto">自动</button>
+            <button type="button" role="radio" data-share-template="duel" aria-checked="true" data-i18n="shareTemplateDuel">红蓝对决</button>
+            <button type="button" role="radio" data-share-template="arcade" aria-checked="false" data-i18n="shareTemplateArcade">街机格斗</button>
+            <button type="button" role="radio" data-share-template="newspaper" aria-checked="false" data-i18n="shareTemplateNewspaper">新闻头版</button>
+            <button type="button" role="radio" data-share-template="wanted" aria-checked="false" data-i18n="shareTemplateWanted">AI 通缉令</button>
+            <button type="button" role="radio" data-share-template="manga" aria-checked="false" data-i18n="shareTemplateManga">多格漫画</button>
+            <button type="button" role="radio" data-share-template="minimal" aria-checked="false" data-i18n="shareTemplateMinimal">极简暴言</button>
+          </div>
+          <div class="share-style-tools">
+            <button id="share-random-style" class="btn small ghost" type="button" data-i18n="shareStyleRandom">随机风格</button>
+            <button id="share-next-variant" class="btn small ghost" type="button" data-i18n="shareStyleVariant">换个构图</button>
+          </div>
+        </div>
+        <div class="share-style-row">
+          <span class="share-style-label" data-i18n="shareStyleRatioLabel">比例</span>
+          <div id="share-ratios" class="pills small" role="radiogroup" aria-label="分享图片比例">
+            <button type="button" role="radio" data-share-ratio="auto" aria-checked="true" data-i18n="shareRatioAuto">自动</button>
+            <button type="button" role="radio" data-share-ratio="4:5" aria-checked="false" data-i18n="shareRatio45">4:5 竖图</button>
+            <button type="button" role="radio" data-share-ratio="1:1" aria-checked="false" data-i18n="shareRatio11">1:1 方图</button>
+            <button type="button" role="radio" data-share-ratio="9:16" aria-checked="false" data-i18n="shareRatio916">9:16 故事</button>
+            <button type="button" role="radio" data-share-ratio="16:9" aria-checked="false" data-i18n="shareRatio169">16:9 横图</button>
+          </div>
+        </div>
+        <p id="share-style-hint" class="share-style-hint"></p>
       </div>
       <div class="moment-wall-wrap">
         <div class="moment-wall-head">
@@ -654,6 +698,15 @@
 
       </main>
     </div>
+  </div>
+  <div id="notes-notify" class="notes-notify" role="status" aria-live="polite" hidden>
+    <span class="notes-notify-ic" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M6.5 10a5.5 5.5 0 0 1 11 0c0 4 1.5 5.2 2 5.8H4.5c.5-.6 2-1.8 2-5.8Z"/><path d="M10 19a2.2 2.2 0 0 0 4 0"/></svg></span>
+    <div class="notes-notify-copy">
+      <strong id="notes-notify-title"></strong>
+      <p id="notes-notify-body"></p>
+    </div>
+    <button id="notes-notify-open" class="notes-notify-open" type="button"></button>
+    <button id="notes-notify-close" class="notes-notify-close" type="button" aria-label="Dismiss"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
   </div>
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
   <script type="module" src="app.js"></script>

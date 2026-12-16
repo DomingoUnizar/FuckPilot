@@ -1,9 +1,10 @@
 // Claude Code: hooks in ~/.claude/settings.json. A Stop hook that answers
 // {"decision":"block","reason": ...} makes Claude read the reason and keep working.
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import { claudeDir } from '../paths.mjs';
-import { backupFile, readConfigJSON, writeConfigJSON, upsertMatcherHooks, removeMatcherHooks, hasMatcherHooks, hookCommand, which } from './common.mjs';
+import { backupFile, readConfigJSON, writeConfigJSON, upsertMatcherHooks, removeMatcherHooks, hasMatcherHooks, hookCommand, mcpServerEntry, upsertJsonMcpServer, removeJsonMcpServer, which } from './common.mjs';
 
 export const id = 'claude-code';
 export const name = 'Claude Code';
@@ -11,6 +12,13 @@ export const kind = 'hook';
 
 export function configPath() {
   return path.join(claudeDir(), 'settings.json');
+}
+
+/** Claude Code keeps user-scope MCP servers in ~/.claude.json (or the config dir when overridden). */
+export function mcpConfigPath() {
+  return process.env.CLAUDE_CONFIG_DIR
+    ? path.join(process.env.CLAUDE_CONFIG_DIR, '.claude.json')
+    : path.join(os.homedir(), '.claude.json');
 }
 
 export function detect() {
@@ -40,19 +48,28 @@ export function install(opts = {}) {
     UserPromptSubmit: { command: cmd, timeout: 15 },
   });
   writeConfigJSON(file, settings);
-  return { file, backup, command: cmd, note: null };
+  // Wire the "request_human" MCP tool too, so Claude can ask its human for help instead of guessing.
+  const mcp = upsertJsonMcpServer(mcpConfigPath(), 'fuckpilot', mcpServerEntry(id, opts));
+  return { file, backup, command: cmd, note: null, mcp };
 }
 
 export function uninstall() {
   const file = configPath();
-  if (!fs.existsSync(file)) return { file, changed: false };
-  const settings = readConfigJSON(file);
-  if (!settings.hooks) return { file, changed: false };
-  const backup = backupFile(file);
-  settings.hooks = removeMatcherHooks(settings.hooks);
-  if (Object.keys(settings.hooks).length === 0) delete settings.hooks;
-  writeConfigJSON(file, settings);
-  return { file, backup, changed: true };
+  let backup = null;
+  let changed = false;
+  if (fs.existsSync(file)) {
+    const settings = readConfigJSON(file);
+    if (settings.hooks) {
+      backup = backupFile(file);
+      settings.hooks = removeMatcherHooks(settings.hooks);
+      if (Object.keys(settings.hooks).length === 0) delete settings.hooks;
+      writeConfigJSON(file, settings);
+      changed = true;
+    }
+  }
+  const mcp = removeJsonMcpServer(mcpConfigPath(), 'fuckpilot');
+  if (mcp.changed) { changed = true; backup ||= mcp.backup; }
+  return { file, backup, changed };
 }
 
 /** Hook stdin -> engine event. */
