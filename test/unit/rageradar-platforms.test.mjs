@@ -62,6 +62,10 @@ test('bilibili: parses search cards, keeps the original publish date and enriche
 
   const checked = await bili.check(item, { request });
   assert.deepEqual(checked, { alive: true, engagement: item.engagement });
+
+  // A risk-control page with no video cards must fail the task (retried/skipped), not look like an empty result.
+  const riskRequest = async (url) => (url.includes('/finger/spi') ? { data: { b_3: 'b' } } : '<html>请完成安全验证</html>');
+  await assert.rejects(() => bili.collect(baseCtx(riskRequest, { queries: { en: [], zh: ['Claude Code 删库'] } })), /risk control/);
 });
 
 test('reddit: OAuth client-credentials search, window filtering and liveness check', async () => {

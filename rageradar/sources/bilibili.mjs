@@ -150,7 +150,14 @@ export async function collect(ctx) {
       html = await ctx.request(`${SEARCH}?keyword=${encodeURIComponent(query)}`, { as: 'text', headers: headers(cookie, 'https://search.bilibili.com/') });
     } catch (error) { lastError = error; continue; }
     if (!html) { lastError = new Error('bilibili search returned no HTML'); continue; }
-    const cards = parseSearchHtml(html, Date.now()).filter((c) => {
+    const parsed = parseSearchHtml(html, Date.now());
+    if (!parsed.length) {
+      lastError = new Error(/安全验证|滑动验证|验证码|captcha|risk/i.test(html)
+        ? 'bilibili search hit risk control (no video cards)'
+        : 'bilibili search returned no video cards');
+      continue;
+    }
+    const cards = parsed.filter((c) => {
       if (!Number.isFinite(c.publishedMs)) return true;
       return c.publishedMs >= sinceMs - 2 * 86400000 && c.publishedMs <= untilMs + 2 * 86400000;
     });
