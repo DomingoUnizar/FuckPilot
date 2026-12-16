@@ -71,30 +71,52 @@ FuckPilot 的另一半职责：**需要真人出手的事，不再让 AI 硬撑�
 
 ![已完成待办展开状态](notes-for-my-human/05-completed-note.png)
 
+## 真实 Codex 端到端验收
+
+2026-12-16 使用真实 Codex CLI（0.177.4，`codex exec --json`）跑通完整闭环，两种 provider 均通过：原生 OpenAI provider（用户 `~/.codex`，模型 `gpt-6.3-astra`，`--codex-native --only codex` **35/35**）与一次性 `CODEX_HOME` + DeepSeek official Responses provider（`deepseek-flash`，`--only codex` **35/35**）。隔离 `FUCKPILOT_HOME` 里的 MCP Server、hooks、驾驶舱和存储全部是真实链路：
+
+- **AI 主动求助**：真实 Codex 调用 MCP `request_human` 创建待办；第二次换标题、不传 key 的重复请求命中 `open_request_exists` 被拦下，没有叠加第二条待办；`humanHold` 生效，Stop hook 走 `waiting_for_human`，没有裁判或代骂；驾驶舱实时收到应用内 + 系统通知，待办页按 Codex 分组并可展开详情。
+- **真人回复与恢复监督**：通过 `codex exec resume <sessionId>` 发出真人消息后，待办变为 `resolved / human_replied`，hold 释放；随后 Stop hook 交给真实裁判并得到 `pass`，待办自动移入「已完成」，不再针对该问题干预。
+- **自动升级**：真实 Codex 在未运行验证的情况下反复宣称「已修复」，真实 Stop hook 投递 1 次 roast 后自动创建 `rework_budget` 待办并设置 hold；hold 期间不再裁判、不再投递，也不产生第二条自动待办。真人回复后待办解决、hold 清除、监督恢复并产生 1 条 `pass` 判定。
+- 自动升级段使用确定性本地裁判桩保证返工预算耗尽可复现；Codex 本身、hooks、监督引擎、存储、Stop 续跑、hold、真人回复与恢复监督均为真实链路。主动求助段使用真实 DeepSeek 裁判。
+- 原生 OpenAI provider 额度恢复后已用 `node test/e2e/human-notes-live.mjs --codex-native --only codex` 复跑 **35/35 通过**（模型 `gpt-6.3-astra`）；06–08 截图即来自该原生 provider 真机验收。
+
+![真实 Codex 主动求助时驾驶舱收到待办通知](notes-for-my-human/06-codex-live-notification.png)
+![真实 Codex 待办在驾驶舱中的展开详情](notes-for-my-human/07-codex-live-note-detail.png)
+![真人回复后真实 Codex 待办移入已完成](notes-for-my-human/08-codex-live-resolved.png)
+
+### 真实验收发现并修复的问题
+
+- **Codex MCP 工具审批**：Codex 在 `approval_policy="never"` 下会拒绝未声明为非破坏性的 MCP 工具。给 `request_human` / `resolve_human_note` 补充 `annotations`，并在 Codex 适配器写入的 `[mcp_servers.fuckpilot]` 中增加 `default_tools_approval_mode = "auto"`；同时更新单测断言。
+- **Codex 宿主沙箱启动失败误报**：Windows 上 `CreateProcessAsUserW failed: 5 (拒绝访问)` 属于 Codex 自身沙箱子进程启动失败，不是需要真人授权的环境阻塞；`src/blockers.mjs` 不再把它归为 access blocker，并追加单测（真实工作区 `Permission denied` 仍归为 access）。
+- **Windows PowerShell hook 隔离**：验收脚本的 Codex hook 命令改为 `& "node" "wrapper" codex`，修复引号路径在 PowerShell 中不执行导致隔离 hook 失效的问题。
+
 ## 验收
 
 ```powershell
-node --test test/unit/human-notes.test.mjs
+node --test test/unit/human-notes.test.mjs test/unit/blockers.test.mjs
 node test/browser/human-notes.test.mjs
 node test/browser/human-notes-notify.test.mjs
 node test/e2e/human-notes-live.mjs --only claude
 node test/e2e/human-notes-live.mjs --only escalate
 node test/e2e/human-notes-live.mjs --only codex
+# 原生 OpenAI provider：
+node test/e2e/human-notes-live.mjs --codex-native --only codex
 ```
 
 2026-12-16 本机结果：
-- `human-notes.test.mjs`：14 项通过（含新增的滥用防护、hold 作用域、多智能体独立 hold、完成/解决/真人回复恢复条件）。
-- `human-notes.test.mjs` 浏览器测试：通过；新增 `human-notes-notify.test.mjs`：通过（聚合通知、应用内通知跳转展开、单条深链、开关静音、桌面桥接）。
+- `human-notes.test.mjs` + `blockers.test.mjs`：30/30 通过（含工具 annotations、Codex 自动审批配置、沙箱启动失败不计 blocker）；全量单测 `node --test --test-concurrency=1 "test/unit/*.test.mjs"`：**639/639 通过**。
+- 浏览器测试：`human-notes.test.mjs` 通过；`human-notes-notify.test.mjs` 通过（聚合通知、应用内通知跳转展开、单条深链、开关静音、桌面桥接）。
 - 真实 Claude Code：主动求助 14/14 通过；自动升级 9/9 通过（真实 Claude Code + 钩子 + 引擎，配合确定性本地裁判桩稳定复现返工预算耗尽）。
-- 真实 Codex：仍被外部 `Your workspace is out of credits` 阻断，未算通过；Codex 配置安装/卸载与 MCP stdio 有单测覆盖。
-- `dashboard-i18n.test.mjs` 3/3 通过；`dashboard-features.test.mjs` 15/15 通过；`dashboard-desktop-lifecycle.test.mjs` 8/8 通过；收尾时当前工作树全量单测 633/633 通过。
+- 真实 Codex CLI：`--codex-native --only codex` **35/35 通过**（原生 OpenAI provider，模型 `gpt-6.3-astra`，主动求助/防滥用/通知/真人回复/恢复监督 + 自动升级/hold/真人回复/恢复监督）；`--only codex` **35/35 通过**（一次性 `CODEX_HOME` + DeepSeek official Responses provider `deepseek-flash`，同一脚本）。
 
 ## 下一版本统一集成检查点
 
-纳入统一集成负责人的下一版本开发检查清单，待所有并行会话收尾后一并处理：
+**状态（2026-12-16 所有者确认）**：本模块**暂时验收通过，纳入下一版本统一集成**；两个 provider 的真实 Codex CLI 端到端验收均已通过（原生 OpenAI provider 与 DeepSeek official Responses provider 均 **35/35**）。纳入统一集成负责人的下一版本开发检查清单，待所有并行会话收尾后一并处理：
 
-- [ ] 把 `docs/notes-for-my-human.md`、`docs/notes-for-my-human/` 截图与更新后的 Human Notes/MCP 改动纳入固定快照与集成台账。
-- [ ] **待 Codex 额度恢复后**运行 `node test/e2e/human-notes-live.mjs --only codex`，补齐真实 Codex 主动求助 → MCP 待办 → hold → 真人回复自动解决的端到端验收；通过前不得在发布说明中写成已验证。
-- [ ] 回归 `dashboard-desktop-lifecycle.test.mjs`（与桌面通知 IPC 共用 `dashboard` / `desktop/src/{main.mjs,preload.cjs}`）及 `npm test` 全量单测。
-- [ ] 保持轻量：不新增服务端通知配置、不引入工单流；保留现有高级自定义（Webhook、人格、语音等）。
+- [x] 把 `docs/notes-for-my-human.md`、`docs/notes-for-my-human/` 截图与 Human Notes/MCP 改动纳入固定快照与集成台账（Codex 本轮改动与 06–08 截图留在工作树，待下一快照/集成提交纳入）。
+- [x] 真实 Codex CLI 完整闭环：原生 OpenAI provider（`--codex-native --only codex`，35/35）与 DeepSeek official Responses provider（`--only codex`，35/35）均通过，覆盖主动求助 → MCP 待办 → hold → 真人回复自动解决，以及自动升级 → roast → 自动待办 → hold → 真人回复 → 恢复监督。
+- [x] OpenAI 原生 provider 验收完成（模型 `gpt-6.3-astra`，35/35；截图 06–08 已更新为原生 provider 真机验收）。
+- [ ] 回归 `dashboard-desktop-lifecycle.test.mjs`（与桌面通知 IPC 共用 `dashboard` / `desktop/src/{main.mjs,preload.cjs}`）并纳入下一快照全量验收。
+- [x] 保持轻量：不新增服务端通知配置、不引入工单流；保留现有高级自定义（Webhook、人格、语音等）。
 - [ ] 暂不创建 PR、暂不发版。

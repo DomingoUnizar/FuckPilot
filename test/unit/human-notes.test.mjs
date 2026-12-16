@@ -176,6 +176,11 @@ test('MCP handler: initialize, tools, validation, and notifications', async () =
   assert.deepEqual((await mcp.handleRpc({ jsonrpc: '2.0', id: 2, method: 'ping' }, {})).result, {});
   const list = await mcp.handleRpc({ jsonrpc: '2.0', id: 3, method: 'tools/list' }, {});
   assert.deepEqual(list.result.tools.map((t) => t.name), ['request_human', 'resolve_human_note']);
+  for (const tool of list.result.tools) {
+    assert.equal(tool.annotations.destructiveHint, false, `${tool.name} is not destructive`);
+    assert.equal(tool.annotations.openWorldHint, false, `${tool.name} stays local`);
+    assert.equal(tool.annotations.idempotentHint, true, `${tool.name} is idempotent`);
+  }
   assert.deepEqual((await mcp.handleRpc({ jsonrpc: '2.0', id: 4, method: 'resources/list' }, {})).result, { resources: [] });
   const missing = await mcp.handleRpc({ jsonrpc: '2.0', id: 5, method: 'tools/call', params: { name: 'request_human', arguments: { title: '   ' } } }, {});
   assert.equal(missing.result.isError, true);
@@ -628,7 +633,7 @@ test('adapters: Claude Code and Codex install and remove the FuckPilot MCP serve
   const installed = fs.readFileSync(codexToml, 'utf8');
   assert.match(installed, /\[mcp_servers\.other\]\ncommand = "other-mcp"/);
   assert.match(installed, /# >>> fuckpilot mcp >>>/);
-  assert.match(installed, /\[mcp_servers\.fuckpilot\]\ncommand = "[^"]*"\nargs = \["[^"]*fuckpilot\.mjs", "mcp", "--agent", "codex"\]/);
+  assert.match(installed, /\[mcp_servers\.fuckpilot\]\ncommand = "[^"]*"\nargs = \["[^"]*fuckpilot\.mjs", "mcp", "--agent", "codex"\]\ndefault_tools_approval_mode = "auto"/);
   codex.install({ command: `node "${CLI}" hook codex`, script: CLI, nodeOnPath: null, nodePath: process.execPath });
   assert.equal((fs.readFileSync(codexToml, 'utf8').match(/\[mcp_servers\.fuckpilot\]/g) || []).length, 1, 'reinstall is idempotent');
   codex.uninstall();

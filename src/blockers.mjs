@@ -30,6 +30,10 @@ const ERROR_CODES = new Map([
 ]);
 const GITHUB_HOST = /(?:^|[\s/@'"])github\.com(?=[:/\s)'"]|$)/i;
 const PRINT_COMMAND = /^\s*(?:echo|printf|Write-Output|Write-Host)\b/i;
+// Codex's own Windows sandbox launcher can fail to spawn a child process (CreateProcessAsUserW
+// failed: 5 拒绝访问) before the command even runs. That is a host runner failure, not a missing
+// credential or a workspace permission the human can grant; the agent can retry or use another tool.
+const CODEX_SPAWN_FAILURE = /Failed to create unified exec process:\s*runner failed during SpawnChild:\s*CreateProcessAsUserW failed/i;
 
 function diagnosticKind(text) {
   if (!text) return null;
@@ -46,6 +50,7 @@ function diagnosticKind(text) {
 function failureKind(action) {
   const out = String(action.output || '').trim();
   if (!action.isError && (action.exitCode === 0 || action.success === true)) return null;
+  if (CODEX_SPAWN_FAILURE.test(out)) return null;
   const codeKind = ERROR_CODES.get(String(action.errorCode || '').toLowerCase()) || ERROR_CODES.get(String(action.status || '').toLowerCase());
   if (codeKind) return codeKind;
   if (/^(denied|declined|rejected|requires_approval)$/i.test(action.status || '')) return 'approval';

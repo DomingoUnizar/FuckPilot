@@ -24,6 +24,7 @@ const TOOLS = [
       },
       required: ['title'],
     },
+    annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
   },
   {
     name: 'resolve_human_note',
@@ -37,6 +38,7 @@ const TOOLS = [
         session_id: { type: 'string', description: 'Optional host session id.' },
       },
     },
+    annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
   },
 ];
 

@@ -47,6 +47,7 @@ function codexMcpBlock(entry) {
     '[mcp_servers.fuckpilot]',
     `command = ${q(entry.command)}`,
     `args = [${entry.args.map(q).join(', ')}]`,
+    'default_tools_approval_mode = "auto"',
   ];
   const env = Object.entries(entry.env || {});
   if (env.length) {
