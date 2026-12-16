@@ -305,6 +305,17 @@
 - **有效方案和范围**　用可见结果区分明确空跑与未知。监督评测单列首次记录、问题标签和证据位置，再用隐藏用例检查等额重试的终稿。见 `node --test test/unit/permissive-runner.test.mjs test/unit/judging-eval.test.mjs test/unit/controlled-score.test.mjs`。
 - **限制**　通过率差异不能单独证明监督增益。任务数、模型和宿主覆盖有限。
 
+### 并行特性线与后续补丁汇合时先按路径拆分增量，再做三方合并
+
+- **状态：** 已验证（2026-12-16，Windows 11，FuckPilot 1.2.1，Node v22.23.2），统一集成候选版本。
+- **适用范围：** `feat/user-override` 与 `origin/main` 及多个 Codex 会话分支（`codex/fp-compat-1216`、`codex/rage-brand-1216`、`codex/fp-outcomes`）汇合时的仓库操作与 `scripts/release-scan.mjs`。
+- **问题：** 集成提交 `codex/fp-compat-1216` 是把 `feat/user-override` 旧检查点压成单提交再叠加跨功能防护；`codex/rage-brand-1216` 又与它同时改了 `dashboard/app.js`、`dashboard/js/cards.js`、`src/share.mjs` 和 `docs/rage-moments.md`。另一方面，测试夹具改成 `['sk','…'].join('-')` 后，`release-scan` 的 `git log --all -p` 历史扫描把删除旧假密钥的行也报成密钥。
+- **根因：** 整分支合入会把 `origin/main` 上较新的 RageRadar 文件覆盖回旧版，`git apply --3way` 整份补丁无法表达「只取集成分支相对其特性基线的增量」；历史扫描的白名单只锚定原始夹具提交 `d2c0ec1`，没考虑后续提交只删除夹具字面量。
+- **失败方案：** 直接 `git merge` 单提交集成分支；或对整份 `git diff 38decd0 e902a8a` 做三方合并导致 RageRadar 文件回退；把测试夹具恢复成字面密钥；把 `example.org` 文档域名当真实邮箱。
+- **有效方案：** 先提交本工作树已有改动，按顺序合入 `origin/feat/user-override`（9ad6261）和 `origin/main`（9507672）；对 `e902a8a` 只提取其相对 `38decd0` 的兼容性防护/素材路径做三方合并，冲突的 `src/share.mjs` 保留 7 模板版本的本地/文件路径脱敏再调用共享 `redactPublic`，`src/moments.mjs`/文档统一用 `recordKey`（adapter + sessionId）；随后 cherry-pick `origin/main..b4daa7b` 与 `fp-outcomes-reviewed` 未提交补丁；`release-scan` 允许已知夹具值出现在原始提交或后续删除行，`example.org` 按 RFC 2606 视同 `example.com`。
+- **证据：** `feat/user-override` 本地候选提交 `a459c34`→`7f0410d` 及随后文档提交；`docs/acceptance-rc-2026-12-16.md` 记录全量单测、10 组浏览器、官网共享模块 8/8、桌面构建与 `ci-smoke PASSED (win32, v1.2.1)`。
+- **推测：** 以后任何把假密钥改成拼接字符串的清理提交都会再次触发同样历史扫描误报；先按本条目规则处理，不要放宽对其他文件/值的扫描。
+
 ## 当前没做完
 
 这些是界限，不是下一条记录的草稿。有了真机证据再改状态。

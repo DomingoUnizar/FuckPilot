@@ -1,10 +1,22 @@
 # 下一版本开发成果清单与集成台账
 
 - 维护角色：统一集成负责人
-- 最近核对：2026-12-16 13:59（Europe/Madrid）
+- 最近核对：2026-12-16 21:45（Europe/Madrid）
 - 原则：保留当前稳定检查点；不干扰正在进行的开发；不删减功能；不创建 PR；不合并 main；不发版。每次合并、验收或确认新会话成果后更新本文件。
 
-## 当前稳定检查点
+## 当前统一集成候选版本（2026-12-16 晚）
+
+- 本轮对全部开发会话、分支、PR、worktree 与未提交改动做了统一集成与整体兼容性验收，详见 [`docs/acceptance-rc-2026-12-16.md`](acceptance-rc-2026-12-16.md)。
+
+| 项目 | 状态 |
+|---|---|
+| 分支 | `feat/user-override`（本地候选；未推送、未合并 `main`、未创建 PR、未发版） |
+| 候选代码提交 | `a459c34`（Codex 真实验收补强）→ `d46e775`（并入 `origin/feat/user-override` `9ad6261` 台账）→ `5ccd387`（并入 `origin/main` `9507672`：RageRadar 9 提交）→ `c678ae8`（并入 `codex/rage-brand-1216` `94ab19b` 插画版 7 模板）→ `f35e843`（并入 `codex/fp-compat-1216` `e902a8a` 跨功能防护/品牌素材/桌面图标/集成测试）→ `56b2992`、`5943456`、`bebb8d8`、`6463735`（`codex/fp-outcomes` `b4daa7b` 4 提交）→ `d78e304`（`fp-outcomes-reviewed` 未提交的第三方 MCP 工具补丁）→ `7f0410d`（release-scan 夹具清理误报修复）；随后文档提交含 `CHANGELOG.md`、`docs/ACCEPTANCE.md`、`docs/experience/README.md`、本台账与验收报告 |
+| 已集成并验收 | 全量单测、10 组浏览器、官网共享模块 8/8、桌面构建与 `ci-smoke` 均见验收报告；结果摘要见文末「统一集成与整体兼容性验收登记」 |
+| 保留未合并 | `codex/completion-verification`（实验分支，按 `docs/ACCEPTANCE.md` 默认关闭保留）；`archive/*` 封存分支/标签；旧设计/官网分支；`origin/rageradar-data` 数据分支；未跟踪 `showcase/`、`security-audit/`、`site-preview/`、`site-v2/`、`site-v3/` 原样保留 |
+| 发布状态 | 未创建 PR、未合并 main、未推送、未发版；旧检查点 `188f8f2`/`b513134` 仍在 `origin/feat/user-override` |
+
+### 上一已推送检查点记录（2026-12-16 13:59，保留为历史）
 
 | 项目 | 状态 |
 |---|---|
@@ -28,7 +40,7 @@
 | 5 | 官网共享模块同步 | `D:\KiroProjects\fuckpilot-site`（独立仓库）`main` 基于 `2db50e6`，当前工作树有 1 个未提交修改 `site/lib/rageradar/redaction.mjs`（由本轮同步写入） | 同步源：`dashboard/js/community-data.js`、`rageradar/config.mjs`、`rageradar/score.mjs`、`src/redaction.mjs`；映射见 `scripts/site-sync.mjs` | 无 | `test/unit/rageradar-site.test.mjs` 5 项在固定快照通过（依赖本地相邻 `fuckpilot-site/site`）；`--check` 复跑输出 `website copies are up to date` | `scripts/site-sync.mjs` 注释、`docs/rageradar.md` | **本地已同步且 `--check` 通过**；官网仓库修改未提交、未推送；共享模块后续变更需重新运行同步并复测 |
 | 6 | 本地素材与审计资料（不在检查点/快照内） | 未跟踪，未提交 | `showcase/rage-moments/`（13 文件，约 14.6 MB，12 张 PNG + `manifest.json`，生成时间 2026-12-16T09:36:06Z）；`showcase/rage-moments-styles/`（55 文件，约 58 MB，新模板展示素材）；`security-audit/`（31 文件，约 0.6 MB，含 `REPORT.md`、after/baseline 证据、脚本，其中 23 个为非忽略未跟踪文件，报告记录线上验收 57/57）；`site-preview/`、`site-v2/`、`site-v3/`（各 102 文件约 2.6–2.7 MB，官网独立预览副本，含被忽略的 dist） | 上述目录本身即素材/证据 | 未被固定快照验收覆盖；仓库测试/文档未引用（`docs/rage-moments.md` 提及 `test-results/showcase-work/capture-showcase-v2.mjs`，该脚本位于被忽略目录） | 无新增文档 | **本地保留、未提交**；需所有者决定归档/纳入仓库/清理；切勿删除 |
 
-| 7 | RageRadar 生产稳定性与内容扩充（历史来源复核、B 站新版回填、看门狗调度、X 公开嵌入核验、官网实际部署、凭据接入流程） | 已推送 `origin/main`：`e241979`、`565be50`、`a13874d`、`fc36fea`、`516ccf4`、`3561d7f`、`9507672`；**尚未合并** `feat/user-override` | 见下节「RageRadar 生产稳定性会话登记」；未改共享脱敏/评分模块，无需 site-sync | 无新增本地素材；未清理任何未跟踪资料 | `RAGERADAR_SITE_DIR` 指向官网工作树时 RageRadar 单测 **68/68**；真实生产复核与 B 站回填结果见下节 | `docs/rageradar.md`、`scripts/rageradar-preflight.mjs`、`.github/workflows/rageradar-preflight.yml` | **已生产运行并推送 `origin/main`；待统一集成负责人纳入下一版本；未合并 main、未创建 PR** |
+| 7 | RageRadar 生产稳定性与内容扩充（历史来源复核、B 站新版回填、看门狗调度、X 公开嵌入核验、官网实际部署、凭据接入流程） | 已推送 `origin/main`：`e241979`、`565be50`、`a13874d`、`fc36fea`、`516ccf4`、`3561d7f`、`9507672`；**尚未合并** `feat/user-override` | 见下节「RageRadar 生产稳定性会话登记」；未改共享脱敏/评分模块，无需 site-sync | 无新增本地素材；未清理任何未跟踪资料 | `RAGERADAR_SITE_DIR` 指向官网工作树时 RageRadar 单测 **68/68**；真实生产复核与 B 站回填结果见下节 | `docs/rageradar.md`、`scripts/rageradar-preflight.mjs`、`.github/workflows/rageradar-preflight.yml` | **已在候选版合并 `origin/main`（`5ccd387`），见文末「统一集成与整体兼容性验收登记」；未合并 main、未创建 PR** |
 
 ## 638 项单测构成与验收记录（已闭合）
 
@@ -92,4 +104,24 @@
 - `188f8f2` feat: integrate human notes, moment style templates and wire persistence（49 文件 +7230/−48；含 CHANGELOG、docs/notes-for-my-human.md + 5 截图、docs/rage-moments.md、本台账；不含本地未跟踪的 showcase/security-audit/site-preview/v2/v3）
 - `9bff93b` fix: respect explicit auto-wire choices and record Linux lifecycle acceptance（21 文件 +385/−33，生命周期会话提交）
 - `b6924f2` test: align override fixtures with strict extension-origin auth（上一已验证并推送检查点）
-- 验收依据：固定快照 `D:\KiroProjects\fuckpilot-fixed-20261216-integrated-v2`，452 文件，清单 SHA-256 `8e4f694c4ce000e098e579a2143e208a56937824649641b2ca95af9c469b7b68`；单测 638/638；浏览器 10 组全部通过。
+- 验收依据（上一已推送检查点）：固定快照 `D:\KiroProjects\fuckpilot-fixed-20261216-integrated-v2`，452 文件，清单 SHA-256 `8e4f694c4ce000e098e579a2143e208a56937824649641b2ca95af9c469b7b68`；单测 638/638；浏览器 10 组全部通过。
+
+## 统一集成与整体兼容性验收登记（2026-12-16 晚）
+
+- 验收对象：`feat/user-override` 本地候选（代码提交至 `7f0410d` + 本文档提交）；主工作树未跟踪目录保持原样：`showcase/`（68 文件 72.5 MB）、`security-audit/`（31 文件 0.6 MB）、`site-preview/`/`site-v2/`/`site-v3/`（各 102 文件约 2.6–2.7 MB）。
+- 成果合并与取舍：
+  - `origin/main` `9507672`（9 个 RageRadar 提交）已合入（`5ccd387`），并修正 `docs/rageradar.md` 合并冲突中的缩进回退。
+  - `codex/rage-brand-1216`（`54a0d18`、`e8558ad`、`94ab19b`）已合入（`c678ae8`）：7 模板（新增翻车小票 receipt）、FuckPilot 美术包本地 SVG/WebP/字体、内容驱动排版、短句脱敏、本地投稿检查与扩充测试；旧 6 模板 Canvas 方案保留在提交 `188f8f2` 与 `showcase/rage-moments-styles/` 未跟踪素材中，不重复维护两套界面。
+  - `codex/fp-compat-1216`（`e902a8a`）的跨功能防护、桌面品牌图标、release-scan 夹具处理、截图输出重定向与 `integrated-workflows.test.mjs` 已纳入（`f35e843`），并与插画版名场面三方合并：`src/share.mjs` 保留本地/文件链接、相对路径与字面值脱敏并调用共享 `redactPublic`；`src/moments.mjs` 与文档统一使用 `recordKey`（adapter + sessionId）；`dashboard/art/` 素材保留。
+  - `codex/fp-outcomes`（`959bdaf`→`b4daa7b`）与 `fp-outcomes-reviewed` 未提交补丁（`d78e304`）已纳入；`health-balanced`、`health-fc36` 工作树未提交内容逐文件比对为 `959bdaf` 早期快照，已被 `b4daa7b` 取代；`codex/desktop-comic` 工作树未提交素材与 `f35e843` 完全一致；上述工作树均保持原样。
+  - Codex 真实验收补强已提交 `a459c34`（真实 Codex 原生 OpenAI 与 DeepSeek Responses 各 35/35 的既有证据见 `docs/notes-for-my-human.md`，含 06–08 截图）。
+  - 未纳入：`codex/completion-verification`（实验分支，`docs/ACCEPTANCE.md` 明确默认关闭/保留）；`archive/*` 封存项；`codex/restore-claude-ui`、`codex/fuckpilot-design-lab` 等旧分支；既有开放 PR #13（`fix/issue-8`，2026-12-13，CONFLICTING，与本轮无关）；`origin/rageradar-data` 数据分支。
+- 修复的集成问题：`docs/rageradar.md` 缩进冲突；`src/share.mjs` 本地/文件链接与相对路径脱敏、证据先脱敏后截断、字面值传递与共享 `redactPublic` 合并；`docs/rage-moments.md` 后续时间线按 `recordKey` 描述；`scripts/release-scan.mjs` 对已知夹具删除行与 `example.org`（RFC 2606）的误报。
+- 验收摘要（完整证据见 [`docs/acceptance-rc-2026-12-16.md`](acceptance-rc-2026-12-16.md)）：
+  - 全量单测首轮：670 项，667 通过、3 项失败（仅因本地相邻 `D:\KiroProjects\fuckpilot-site` 落后 `origin/main` 4 个提交）；对官网 `origin/main` 临时导出目录同步共享模块后 `rageradar-site.test.mjs` 8/8 通过；固定快照设置 `RAGERADAR_SITE_DIR` 复跑结果见验收报告第 6 节。
+  - 浏览器端：10 组 `test/browser/*.test.mjs` 全部通过（dashboard-desktop-lifecycle 8/8、dashboard-features 15/15、dashboard-meta-report 7/7、dashboard-providers、dashboard-usability 7/7、extension 7/7、human-notes、human-notes-notify、override-ui、rage-moments 12/12）；使用 `FUCKPILOT_QA_OUT` 输出截图，测试前后工作树无 tracked 变化。
+  - 桌面：`build-assets.mjs` 重建与提交一致；`stage-core.mjs` 成功；`electron-builder --dir --win` 与 `--win nsis --x64` 生成 `desktop/dist/FuckPilot-Setup-1.2.1-x64.exe`（147,989,737 字节，未签名）；`ci-smoke` 输出 `ci-smoke PASSED (win32, v1.2.1)`。
+  - 语法与 CLI：127 个源码模块 `node --check` 0 失败；隔离 `FUCKPILOT_HOME` 下 `fuckpilot --version/--help/status` 正常。
+  - 发布扫描：本地 `node scripts/release-scan.mjs` 余 4 条（3 条为未跟踪 `security-audit/after/` 本地验收证据中的 JWT 形态字符串；1 条为本地封存分支 `feat/fulfillment-tracking` 提交 `6939e52` 中的 Windows 临时目录路径）；候选单分支干净克隆结果见验收报告第 6 节。
+  - 官网：未改动本地 `D:\KiroProjects\fuckpilot-site`；对 `origin/main` 导出副本同步后 `site-sync --check` 通过、`rageradar-site.test.mjs` 8/8 通过。
+- 未做/边界：未重跑需要真实付费额度的在线 E2E；未实测 macOS DMG / Linux 安装包；未重跑 7 阶段 NSIS 安装升级 E2E；所有者更新本地官网仓库后需重跑 `node scripts/site-sync.mjs D:\KiroProjects\fuckpilot-site\site`。
