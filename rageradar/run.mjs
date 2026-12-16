@@ -51,6 +51,26 @@ export function itemId(source, sourceId) {
   return `rr-${sha(`${source}:${sourceId}`, 10)}`;
 }
 
+/**
+ * Who started this run. Only the real GitHub `schedule` event may be called `schedule`; a workflow_dispatch
+ * is `watchdog` only when the watchdog asked for it (`reason=watchdog`) and `manual` otherwise. Local runs are `local`.
+ */
+export function triggerOf(env = {}) {
+  const event = env.GITHUB_EVENT_NAME || '';
+  const explicit = String(env.RAGERADAR_TRIGGER || '').trim();
+  if (event === 'schedule') return 'schedule';
+  if (event === 'workflow_dispatch') return explicit === 'watchdog' ? 'watchdog' : 'manual';
+  return explicit || event || 'local';
+}
+
+/** Compact form of the maintain result for runs/history.json. */
+export function maintainSummary(maintain) {
+  if (!maintain) return null;
+  if (maintain.error) return 'error';
+  if (maintain.skipped) return `skipped:${maintain.skipped}`;
+  return { reviewed: Array.isArray(maintain.reviewed) ? maintain.reviewed.length : 0, pending: maintain.pending ?? null };
+}
+
 /** Public, redacted record for an analyzed incident. */
 export function buildRecord(raw, analysis, { now = new Date().toISOString(), model = null } = {}) {
   // raw.title/raw.text are already redacted (see redactRaw); the quote is redacted again in case the model added anything.
@@ -171,7 +191,7 @@ export async function run(args, { fetchImpl = globalThis.fetch, adapters = ADAPT
   const cachePath = path.join(dir, 'cache', 'analyses.json');
   const cache = readJson(cachePath, {});
   migrateHistory(history, state, db, todayN);
-  const runLog = { startedAt: started.toISOString(), sources: {}, counts: { fetched: 0, fresh: 0, prefiltered: 0, duplicates: 0, analyzed: 0, incidents: 0, published: 0, pooled: 0, rejected: 0, promoted: 0, gone: 0 }, model: null, errors: [] };
+  const runLog = { startedAt: started.toISOString(), trigger: triggerOf(env), sources: {}, counts: { fetched: 0, fresh: 0, prefiltered: 0, duplicates: 0, analyzed: 0, incidents: 0, published: 0, pooled: 0, rejected: 0, promoted: 0, gone: 0 }, model: null, errors: [] };
   const ctxRequest = (url, opts = {}) => request(url, { fetchImpl, ...opts });
   const siteBase = env.RAGERADAR_SITE || BRAND.site;
 
@@ -514,6 +534,21 @@ export async function run(args, { fetchImpl = globalThis.fetch, adapters = ADAPT
   state.lastRun = started.toISOString();
   writeJson(statePath, state);
 
+  // 12. Let the website process pending user submissions (best effort). The endpoint is OIDC-only; local runs
+  // without GitHub Actions credentials skip it. This runs before the run log is written so latest.json and
+  // history.json record what maintain actually returned (or why it was skipped).
+  if (args.site && env.ACTIONS_ID_TOKEN_REQUEST_URL && env.ACTIONS_ID_TOKEN_REQUEST_TOKEN) {
+    try {
+      const token = await actionsOidcToken(env, fetchImpl);
+      runLog.maintain = await ctxRequest(`${siteBase}/api/rage/maintain`, { method: 'POST', headers: { authorization: `Bearer ${token}` }, retries: 1 });
+    } catch (error) {
+      runLog.maintain = { error: error.message.slice(0, 200) };
+      runLog.errors.push(`maintain: ${error.message}`);
+    }
+  } else {
+    runLog.maintain = { skipped: args.site ? 'no-oidc' : 'site-disabled' };
+  }
+
   runLog.finishedAt = new Date(now()).toISOString();
   runLog.http = { requests: httpStats.requests, retries: httpStats.retries, failures: httpStats.failures };
   runLog.model = model ? model.summary() : { order: [], exhausted: true };
@@ -521,17 +556,8 @@ export async function run(args, { fetchImpl = globalThis.fetch, adapters = ADAPT
   runLog.feed = { published: live.length, pool: meta.counts.pool, cards: cards.size };
   writeJson(path.join(dir, 'runs', 'latest.json'), runLog);
   const runHistory = readJson(path.join(dir, 'runs', 'history.json'), []);
-  runHistory.unshift({ at: runLog.startedAt, counts: runLog.counts, model: runLog.model, errors: runLog.errors.length, sources: Object.fromEntries(Object.entries(runLog.sources).map(([k, v]) => [k, v.ok === undefined ? 'skipped' : v.ok ? v.fetched : 'failed'])) });
+  runHistory.unshift({ at: runLog.startedAt, trigger: runLog.trigger, counts: runLog.counts, model: runLog.model, errors: runLog.errors.length, sources: Object.fromEntries(Object.entries(runLog.sources).map(([k, v]) => [k, v.ok === undefined ? 'skipped' : v.ok ? v.fetched : 'failed'])), maintain: maintainSummary(runLog.maintain) });
   writeJson(path.join(dir, 'runs', 'history.json'), runHistory.slice(0, 200));
-
-  // 12. Let the website process pending user submissions (best effort). The endpoint is OIDC-only;
-  // local runs without GitHub Actions credentials skip it.
-  if (args.site && env.ACTIONS_ID_TOKEN_REQUEST_URL && env.ACTIONS_ID_TOKEN_REQUEST_TOKEN) {
-    try {
-      const token = await actionsOidcToken(env, fetchImpl);
-      runLog.maintain = await ctxRequest(`${siteBase}/api/rage/maintain`, { method: 'POST', headers: { authorization: `Bearer ${token}` }, retries: 1 });
-    } catch (error) { runLog.errors.push(`maintain: ${error.message}`); }
-  }
   return runLog;
 }
 
@@ -539,7 +565,7 @@ const isMain = process.argv[1] && path.resolve(process.argv[1]) === path.resolve
 if (isMain) {
   const args = parseArgs(process.argv.slice(2));
   run(args).then((log) => {
-    console.log(JSON.stringify({ counts: log.counts, sources: log.sources, model: log.model, feed: log.feed, errors: log.errors.slice(0, 10) }, null, 1));
+    console.log(JSON.stringify({ trigger: log.trigger, counts: log.counts, sources: log.sources, model: log.model, feed: log.feed, maintain: log.maintain, errors: log.errors.slice(0, 10) }, null, 1));
   }).catch((error) => {
     console.error(error);
     process.exitCode = 1;

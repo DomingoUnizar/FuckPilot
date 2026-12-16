@@ -28,10 +28,15 @@ on:
         description: 'Website origin for analysis and votes: empty = production, or a fuckpilot-site.pages.dev preview'
         required: false
         default: ''
+      reason:
+        description: 'Why this run was started: manual (default) or watchdog (set only by the RageRadar watchdog)'
+        required: false
+        default: 'manual'
 
 permissions:
   contents: write
   id-token: write
+  issues: write
 
 concurrency:
   group: rageradar
@@ -91,8 +96,17 @@ jobs:
           IN_ANALYZE: ${{ inputs.analyze }}
           IN_SITE: ${{ inputs.site }}
           IN_BACKFILL: ${{ inputs.backfill }}
+          IN_EVENT: ${{ github.event_name }}
+          IN_REASON: ${{ inputs.reason }}
         run: |
           set -o pipefail
+          # Who started this run, recorded in runs/latest.json and runs/history.json. Only the real GitHub
+          # `schedule` event is called "schedule"; a dispatch is "watchdog" only when the watchdog asked for it.
+          if [ "$IN_EVENT" = "schedule" ]; then export RAGERADAR_TRIGGER=schedule
+          elif [ "$IN_EVENT" = "workflow_dispatch" ] && [ "$IN_REASON" = "watchdog" ]; then export RAGERADAR_TRIGGER=watchdog
+          elif [ "$IN_EVENT" = "workflow_dispatch" ]; then export RAGERADAR_TRIGGER=manual
+          else export RAGERADAR_TRIGGER="${IN_EVENT:-local}"
+          fi
           args=(--data data --cards)
           if [[ "$IN_SOURCES" =~ ^[a-z0-9,-]+$ ]]; then args+=(--sources "$IN_SOURCES"); fi
           if [[ "$IN_ANALYZE" =~ ^[0-9]+$ ]]; then args+=(--analyze "$IN_ANALYZE"); fi
@@ -102,6 +116,7 @@ jobs:
           node rageradar/run.mjs "${args[@]}" | tee run-summary.json
 
       - name: Store the results
+        id: store
         # also after a failed run: then only the analysis cache is kept, so answers already paid for are not
         # requested again; everything else stays as it was
         if: always() && steps.collect.outcome != 'skipped'
@@ -144,3 +159,15 @@ jobs:
             cat run-summary.json 2>/dev/null || echo '{}'
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Alert on failure
+        # A failed scheduled run must not fail silently: open (or comment on) the single rageradar-alert issue.
+        if: failure()
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+          ALERT_TITLE: RageRadar 运行失败
+          ALERT_BODY: |
+            RageRadar 运行失败（event: ${{ github.event_name }}，collect: ${{ steps.collect.outcome }}，store: ${{ steps.store.outcome }}）。
+            运行日志：${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: node rageradar/alert.mjs

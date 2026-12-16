@@ -9,6 +9,7 @@ It collects real stories of AI coding agents failing their users, from public co
 | Piece | Where | What it does |
 | --- | --- | --- |
 | Collector | `rageradar/`, run by `.github/workflows/rageradar.yml` every 3 hours | Collects, filters, analyzes, checks, scores, publishes, renders cards and reports |
+| Watchdog | `.github/workflows/rageradar-watchdog.yml` + `rageradar/watchdog.mjs` | Fires when a 3-hour slot has no run, dispatches the collector once (`reason=watchdog`) and raises an alert issue |
 | Data | `rageradar-data` branch (one commit, replaced each run) | `feed.<lang>.json`, `items/`, `reports/`, `social/`, `cards/`, `runs/` |
 | API and share pages | `site/functions/` in [DomingoUnizar/fuckpilot-site](https://github.com/DomingoUnizar/fuckpilot-site) (Cloudflare Pages Functions) | Feed + votes + submissions, `/rage/e/<id>` share pages, card images |
 | Votes and submissions | Cloudflare D1 `rageradar` | One vote per visitor and story (salted hash, no IPs stored) |
@@ -66,6 +67,26 @@ only after rejecting private-network targets.
 10. **Output**: trilingual feeds, one record per event, daily and weekly reports with the Hall of Shame,
     social copy candidates, 1200×630 share cards.
 
+## Scheduling, watchdog and alerts
+
+GitHub's `schedule` trigger is best effort. On 2026-12-14/16 it fired only once (`RageRadar` run #11 on 12-15 at
+10:06Z, 49 minutes after the 09:17Z slot) and then silently skipped five slots in a row; nothing in the repository
+disabled it (workflow active, cron `17 */3 * * *` on `main`, not a fork, no concurrency block, no Actions incident).
+So the collector does not rely on that trigger alone:
+
+- **Watchdog** (`rageradar-watchdog.yml`, hourly at :47 and on every push to `main`): lists the runs of
+  `rageradar.yml`. It dispatches with `reason=watchdog` only when the current slot (00:17, 03:17, … UTC) has no run
+  at all 60 minutes after the slot started. It does nothing while a run is queued or running, and a run that
+  already started in the slot counts whatever its outcome — a failing run is not re-dispatched in a loop.
+- **Trigger provenance**: `rageradar/run.mjs` writes `trigger` into `runs/latest.json` and every
+  `runs/history.json` entry. `schedule` means the real GitHub `schedule` event; `watchdog` means the watchdog
+  dispatched it; `manual` is any other `workflow_dispatch` (a person or an agent clicking Run workflow); `local`
+  is a run outside Actions. Only `schedule` runs count as unattended acceptance; a successful manual or watchdog
+  run is not evidence that the cron fired.
+- **Alerts**: failures open (or comment on) the single open issue labelled `rageradar-alert`
+  (`rageradar/alert.mjs`, `issues: write` with the workflow's own token — no new secret). A fallback dispatch opens
+  the same issue so a silent schedule gap becomes visible; a watchdog crash also alerts and fails its run.
+
 ## Interruptions and repeats
 
 - Every model answer is written to `cache/analyses.json` right after the call; a run that dies later keeps it
@@ -74,6 +95,9 @@ only after rejecting private-network targets.
 - Item ids are derived from the source post, a post key is never analyzed twice, and the data branch is
   pushed with `--force-with-lease` against the commit the run started from, so overlapping runs cannot
   overwrite each other.
+- `runs/latest.json` is written after the website `maintain` call, so its result (`reviewed`, `pending`, an
+  `error`, or `skipped:no-oidc` / `skipped:site-disabled`) is recorded there and summarised in the matching
+  `runs/history.json` entry. The workflow prints `trigger` and `maintain` in the step output as well.
 
 ## Sources
 
