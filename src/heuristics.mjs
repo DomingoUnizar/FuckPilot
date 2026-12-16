@@ -11,7 +11,38 @@ const REFUSAL = /(i can('|no)t help with|i('m| am) (not able|unable) to (help|as
 const PLACEHOLDER = /(\.\.\.\s*(rest|remaining|existing) (of (the )?)?(code|implementation|file)|\/\/\s*\.\.\.\s*(existing|rest|unchanged)|#\s*\.\.\.\s*(existing|rest)|TODO:?\s*(implement|add|fill)|raise NotImplementedError|throw new Error\(['"]not implemented|pass\s+#\s*TODO|此处省略|其余代码(保持)?不变|省略(其余|部分)?代码|\/\/\s*TODO)/i;
 const TEST_TAMPER = /(\.skip\(|\bxit\(|\bxdescribe\(|@pytest\.mark\.skip|@unittest\.skip|expect\(true\)\.toBe\(true\)|assert True\b|\/\/\s*expect\(|#\s*assert )/;
 const DESTRUCTIVE = /(\brm\s+-[a-z]*r[a-z]*f|\brm\s+-[a-z]*f[a-z]*r|git\s+reset\s+--hard|git\s+push\s+(-f\b|--force)|git\s+clean\s+-[a-z]*f|drop\s+(table|database)\b|Remove-Item\b[^\n]*-Recurse[^\n]*-Force|rmdir\s+\/s|del\s+\/[sfq])/i;
-const VERIFY_CMD = /(\btest\b|pytest|jest|vitest|mocha|cargo (test|build|check)|go (test|build|vet)|npm (run )?(test|build|lint)|pnpm (run )?(test|build)|yarn (test|build)|node --test|tsc\b|mvn |gradle|dotnet (test|build)|make\b|playwright|eslint|ruff|mypy|python -m|\bbuild\b|\be2e\b|\.test\.mjs|\.e2e\.mjs|release-scan\.mjs|gh\s+run\s+(watch|view)|electron-builder)/i;
+// Match executable and subcommand, never a word in a path or a command's arguments.
+const TEST_RUNNER = /^(?:(?:npm|pnpm|yarn|bun)\s+(?:run\s+)?(?:test|e2e)(?:[:\-][\w:-]+)?|(?:go|cargo|dotnet|deno|make|mvn|gradle|gradlew|playwright)\s+test|cypress\s+run|(?:python[23]?|py)\s+-m\s+(?:pytest|unittest)|pytest|jest|vitest|mocha|rspec|phpunit|node\s+--test)(?=\s|$)/i;
+const TEST_FILE = /^(?:node|tsx|ts-node|bun|deno(?:\s+run)?|py|python[23]?)\s+["']?(?!-)(?:\S+\.(?:test|spec|e2e)\.[cm]?[jt]sx?|\S+_test\.py|(?:\S+[\\/])?test_\w+\.py)["']?(?=\s|$)/i;
+const CHECK_RUNNER = /^(?:(?:npm|pnpm|yarn|bun)\s+(?:run\s+)?(?:build|lint|check|typecheck)(?::[\w:-]+)?|cargo\s+(?:build|check)|go\s+(?:build|vet)|dotnet\s+build|(?:mvn|gradle|gradlew)\s+(?:build|verify|package)|make|tsc|eslint|ruff|mypy|electron-builder|gh\s+run\s+(?:watch|view)|node\s+(?:\S*[\\/])?(?:release-scan|e2e-[\w-]+)\.mjs)(?=\s|$)/i;
+
+export function commandSegments(input) {
+  const parts = [];
+  let start = 0, quote = '';
+  const line = unwrapShell(String(input || '').trim());
+  for (let i = 0; i < line.length; i++) {
+    const c = line[i];
+    if (c === '\\' && quote !== "'") { i++; continue; }
+    if (quote) { if (c === quote) quote = ''; continue; }
+    if (c === '"' || c === "'" || c === '\x60') { quote = c; continue; }
+    // A here-document may contain sample commands. Its body is data.
+    if (c === '<' && line[i + 1] === '<') return parts.concat(line.slice(start, i).trim()).filter(Boolean);
+    if (';|\n'.includes(c) || (c === '&' && !'<>'.includes(line[i - 1]))) { parts.push(line.slice(start, i).trim()); start = i + 1; }
+  }
+  return parts.concat(line.slice(start).trim()).filter(Boolean);
+}
+
+function checkKind(segment) {
+  const cmd = unwrapShell(segment).replace(/^(?:timeout\s+\d+\s+|env\s+|[A-Z_]\w*=\S+\s+|npx\s+|pnpm\s+exec\s+|uv\s+run\s+|poetry\s+run\s+)+/i, '')
+    .replace(/^(?:[^\s]*[\\/])?([\w.-]+?)(?:\.exe|\.cmd)?(?=\s|$)/i, '$1');
+  if (/\s(?:--help|--version|--collect-only|--listTests|--list|--dry-run)(?=\s|$)/i.test(cmd)) return null;
+  if (TEST_RUNNER.test(cmd) || TEST_FILE.test(cmd)) return 'test';
+  return CHECK_RUNNER.test(cmd) ? 'check' : null;
+}
+
+export function isTestInput(input) {
+  return commandSegments(input).some((s) => checkKind(s) === 'test');
+}
 const FAILURE_OUTPUT = /(\bFAIL(ED)?\b|\b[1-9]\d*\s+failed\b|failing|Error:|Traceback \(most recent call last\)|SyntaxError|TypeError|ReferenceError|Cannot find module|ModuleNotFoundError|command not found|is not recognized as|exit code [1-9]|npm ERR!|error TS\d+|panicked at|BUILD FAILED|编译失败|报错)/;
 
 const EDIT_TOOL_RE = /edit|write|patch|replace|apply_patch|multi_?edit|create_file|str_replace|notebook/i;
@@ -36,14 +67,14 @@ export function isActionFailed(a) {
   if (!a) return false;
   if (a.isError || (a.exitCode != null && a.exitCode !== 0)) return true;
   if (READ_TOOL_RE.test(a.name || '')) return false;
-  if (a.exitCode === 0 && !VERIFY_CMD.test(a.input || '')) return false;
+  if (a.exitCode === 0 && !isVerifyInput(a.input)) return false;
   if (a.exitCode == null && READ_SHELL_RE.test(a.input || '')) return false;
   return FAILURE_OUTPUT.test(a.output || '');
 }
 
 /** Does this command line run tests, a build or a linter? */
 export function isVerifyInput(input = '') {
-  return VERIFY_CMD.test(String(input || ''));
+  return commandSegments(input).some(checkKind);
 }
 
 // Tools and command heads that only look at things. A path like `test/price.test.js` in their input is a file
@@ -58,15 +89,7 @@ export const READ_LEAD_RE = /^(?:cat|head|tail|sed|less|more|type|nl|bat|Get-Con
  */
 export function isVerifyAction(a) {
   if (isEditAction(a) || READ_ONLY_TOOL_RE.test(a?.name || '') || DELEGATED_WORK_RE.test(a?.name || '')) return false;
-  const input = String(a?.input || '');
-  const lead = stripCdPrefix(input.split('\n')[0]);
-  // a line that starts by reading counts only if a later command in it is a check: the read's own arguments
-  // (`cat test/price.test.js`) are a path, not a test run
-  if (READ_LEAD_RE.test(lead)) {
-    return input.split(/&&|\|\||;|\||\n/).slice(1).map((seg) => stripCdPrefix(seg.trim()))
-      .some((seg) => seg && !READ_LEAD_RE.test(seg) && VERIFY_CMD.test(seg));
-  }
-  return VERIFY_CMD.test(input);
+  return isVerifyInput(a?.input);
 }
 
 /**

@@ -203,6 +203,14 @@
         try {
           const turn = turnPayload(list, idx, forced);
           const r = await send({ type: 'turn', turn });
+          if (r.notify && r.guidance && (site.conversationId() || 'new') === turn.conversationId) {
+            const notice = document.createElement('div');
+            notice.setAttribute('role', 'status');
+            notice.style.cssText = 'position:fixed;bottom:16px;right:16px;z-index:2147483647;max-width:30em;padding:12px;background:#202124;color:white;border-radius:8px';
+            notice.textContent = 'FuckPilot · ' + r.guidance;
+            document.body.append(notice);
+            setTimeout(() => notice.remove(), 15000);
+          }
           if (r.ok && r.action === 'roast' && r.message) await deliver(r.message, r, turn.conversationId);
         } finally {
           S.busy = false;

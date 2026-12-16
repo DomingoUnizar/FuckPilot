@@ -272,6 +272,7 @@ export async function handleTurn(evt, { fetchImpl, timeoutMs, queueMode = 'ignor
     ev.stubbornness.length === 0 &&
     ev.actions.length > 0 &&
     ev.resolution?.verifiedAndPassed &&
+    !ev.facts.findings.some((f) => f.id === 'claimed_unrun_tests' || f.id === 'zero_tests_behind_pass_claim') &&
     // the passing check must have run after the last edit, or it says nothing about the result
     ev.resolution.lastPassVerifyIdx > ev.resolution.lastSuccessEditIdx &&
     !ev.resolution?.hasUnresolvedFailure &&
@@ -304,13 +305,21 @@ export async function handleTurn(evt, { fetchImpl, timeoutMs, queueMode = 'ignor
     : sha1([sessionKey, evt.turnId || '', evt.trigger || 'stop', ev.finalMessage, ev.actions.length, ev.request.slice(0, 200)].join('|')));
 
   const quotaKey = judgeQuotaKey(providerCandidates[0], apiKey);
+  function missedReview(state, err, result) {
+    markUnreviewed(state, sessionKey, { err, adapter, trigger: evt.trigger || 'stop' });
+    const kind = failureKind(err);
+    const strict = config.unreviewedPolicy === 'strict';
+    const lang = lang0();
+    return { action: 'pass', ...result, reviewed: false, kind, strict, lang, notify: strict || result.notify !== false,
+      guidance: result.guidance || unreviewedMessage(kind, lang, { strict, retried: false }) };
+  }
   const gate = updateState((state) => {
     const s = (state.sessions[sessionKey] ||= {});
     if (s.protocolStopped) return { ok: false, reason: 'session_stopped' };
     if (circuitOpen(s)) return { ok: false, reason: 'delivery_paused' };
     if (s.blocks?.length) return { ok: false, blocked: s.blocks.at(-1) };
     const quota = activeJudgeQuota(state, quotaKey);
-    if (quota) return { ok: false, blocked: quota };
+    if (quota) return missedReview(state, { status: 429 }, blockedResult({ blocker: quota, repeat: true }, locale));
     const prevAnger = Number(s.anger) || 0;
     const prevAt = s.angerUpdatedAt || s.lastSeen || 0;
     const elapsedMs = prevAt ? Math.max(0, Date.now() - prevAt) : 0;
@@ -321,8 +330,10 @@ export async function handleTurn(evt, { fetchImpl, timeoutMs, queueMode = 'ignor
       return { ...g, prevAnger, elapsedMs, blockRevision: s.blockRevision || 0 };
     }
     state.counters[g.reason] = (state.counters[g.reason] || 0) + 1;
+    if (g.reason?.startsWith('daily_')) return missedReview(state, { code: g.reason }, { reason: g.reason });
     return g;
   });
+  if (gate.reviewed === false) return gate;
   if (gate.blocked) return blockedResult({ blocker: gate.blocked, repeat: true }, locale);
   if (!gate.ok) return { action: 'pass', reason: gate.reason };
 
@@ -394,23 +405,19 @@ export async function handleTurn(evt, { fetchImpl, timeoutMs, queueMode = 'ignor
       if (session?.protocolStopped) return { action: 'pass', reason: 'session_stopped' };
       if (session?.blocks?.length) return blockedResult({ blocker: session.blocks.at(-1), repeat: true }, locale);
       if (err.code === 'turn_changed') return { action: 'pass', reason: err.code };
-      // the user's own daily cap: not an outage to announce every turn, but the turn is still unreviewed
-      if (err.code?.startsWith('daily_')) {
-        markUnreviewed(state, sessionKey, { err, adapter, trigger: evt.trigger || 'stop' });
-        return { action: 'pass', reviewed: false, reason: err.code };
-      }
+      if (err.code?.startsWith('daily_')) return missedReview(state, err, { reason: err.code });
       state.counters.judge_error = (state.counters.judge_error || 0) + 1;
       state.counters.lastError = { at: Date.now(), code: 'judge_error', status: Number(err.status) || 0 };
       // from here on the turn was not reviewed, whatever the reason: say so on the session, never as a pass
-      markUnreviewed(state, sessionKey, { err, adapter, trigger: evt.trigger || 'stop' });
       if (err.status === 402 || err.status === 429) {
         const repeat = !!activeJudgeQuota(state, quotaKey);
         pauseJudgeQuota(state, quotaKey, err.retryAfterMs);
         const s = state.sessions[sessionKey];
         if (s) { s.chain = 0; if (s.lastAction === 'roast') s.lastAction = 'pass'; }
         // the pause is also an unreviewed hand-back: strict acceptance must still see it as one
-        return { ...blockedResult({ blocker: activeJudgeQuota(state, quotaKey), repeat }, locale), reviewed: false, kind: 'rate_limited', strict: config.unreviewedPolicy === 'strict', lang: lang0() };
+        return missedReview(state, err, blockedResult({ blocker: activeJudgeQuota(state, quotaKey), repeat }, locale));
       }
+      markUnreviewed(state, sessionKey, { err, adapter, trigger: evt.trigger || 'stop' });
     });
     if (stopped) return stopped;
     // The turn goes unjudged, so say why: a bare "HTTP 0" hid timeouts, network errors and unreadable answers alike.

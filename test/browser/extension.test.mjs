@@ -181,6 +181,18 @@ try {
     assert.equal(sent.length, 1);
     await page.close();
   });
+  await step('FP-04: user-only notice reaches the original tab without sending another prompt', async () => {
+    saveConfig({ dailyCallLimit: 1, judgeMode: 'every_turn', unreviewedPolicy: 'strict' });
+    const page = await context.newPage();
+    await page.goto('https://chatgpt.com/c/replica-notice');
+    await page.evaluate(() => window.__replies.push('全部测试都通过了。'));
+    await page.locator('.ProseMirror').click();
+    await page.keyboard.type('修复登录并跑测试');
+    await page.keyboard.press('Enter');
+    await page.getByRole('status').filter({ hasText: 'FuckPilot' }).waitFor({ timeout: 15000 });
+    assert.equal(await page.evaluate(() => window.__sent.length), 1);
+    await page.close();
+  });
 } finally {
   await context.close();
   await srv.close();

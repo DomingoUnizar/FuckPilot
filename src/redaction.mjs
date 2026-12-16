@@ -21,13 +21,15 @@ export const SECRET_RULES = [
   [/\b([a-z][a-z0-9+.-]*:\/\/[^\s:@/]+):[^\s@/]+@/gi, '$1:[REDACTED]@'],
   // query-string secrets
   [/([?&](?:api_?key|apikey|token|secret|access_token|auth|key)=)[^&\s"'`#]+/gi, '$1[REDACTED]'],
+  // Unlabelled assignments in pasted environment files and voice samples.
+  [/(\b[\w.-]+[ \t]*=[ \t]*)(?!\[REDACTED\b)(?:"[^"\r\n]+"|'[^'\r\n]+'|[^\s\x60"',;)\]]{8,})/g, (m, lead) => m.includes('[REDACTED') ? m : lead + '[REDACTED]'],
   // NAME=value / "name": "value" where the name looks secret (.env files, configs, shell exports)
   [/\b((?:[A-Za-z0-9]+[_-])*(?:api[_-]?key|apikey|secret|token|passw(?:or)?d|pwd|private[_-]?key|access[_-]?key|client[_-]?secret|credential|auth)(?:[_-][A-Za-z0-9]+)*["']?\s*[:=]\s*["']?)(?!\[REDACTED\b)([^\s"'`,;)]{6,})/gi, '$1[REDACTED]'],
 ];
 
 export const EMAIL_RE = /\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}\b/g;
 export const IPV4_RE = /\b(?:(?:25[0-5]|2[0-4]\d|1?\d\d?)\.){3}(?:25[0-5]|2[0-4]\d|1?\d\d?)(?::\d{1,5})?\b/g;
-export const URL_RE = /https?:\/\/[^\s"'`<>)\]]+/gi;
+export const URL_RE = /https?:\/\/(?:\[REDACTED[^\]]*\]|\[[\da-f:]+\]|[^\s"'\x60<>)\[\]])+/gi;
 export const PHONE_RE = /(?<!\d)(?:\+?86[-\s]?)?1[3-9]\d{9}(?!\d)|(?<!\d)(?:\+?\d{1,3}[-\s])?\(?\d{3}\)?[-\s]\d{3,4}[-\s]\d{4}(?!\d)/g;
 export const WIN_ABS_PATH_RE = /\b[A-Za-z]:[\\/][^\s"'`,;)\]]+/g;
 export const POSIX_ABS_PATH_RE = /(?:~|\/(?:Users|home|var|etc|opt|srv|root|tmp|mnt|Volumes))\/[^\s"'`,;)\]]+/g;

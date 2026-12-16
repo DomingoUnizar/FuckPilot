@@ -414,6 +414,18 @@ test('smart judgeMode: zero-cost fast-pass, config sanitization, UI/CLI alignmen
   assert.equal(rRead.action, 'roast');
   assert.equal(analyzeTurnResolution(readOnly.filter((i) => i.kind === 'tool')).verifiedAndPassed, false);
 
+  // FP-01: use the actual smart mode and verify that the judge was consulted.
+  saveConfig({ judgeMode: 'smart' });
+  for (const [i, input] of ['test -f package.json', 'bash -lc "cat test/price.test.js"', 'npm run build'].entries()) {
+    const before = ds.requests.length;
+    ds.push({ ...ROAST, roast: '测试一个没跑你就交差？跑啊！' });
+    const items = [readOnly[0], readOnly[2], { kind: 'tool', name: 'Bash', input, output: 'ok', exitCode: 0 },
+      { kind: 'assistant', text: '已修复，所有测试全部通过！' }];
+    const result = await handleTurn({ adapter: 'claude-code', sessionId: 'smart-probe-' + i, items, cwd: env.root });
+    assert.notEqual(result.reason, 'smart_clean_pass', input);
+    assert.ok(ds.requests.length > before, input);
+  }
+
   // A green run BEFORE the last edit says nothing about the edited code.
   ds.push({ ...ROAST, roast: '改完就没再跑？跑啊！' });
   const staleRun = [

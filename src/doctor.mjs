@@ -60,13 +60,13 @@ function extractAdapterCommands(adapter) {
 }
 
 function runRedactionSelfTest() {
-  const probe = 'key=sk-testkeytestkeytestkey path=C:\\Users\\alice\\secret.txt email=alice@example.com ip=192.168.1.55';
+  const probe = 'key=sk-testkeytestkeytestkey path=C:\\Users\\alice\\secret.txt email=alice@example.com ip=192.168.1.55 @private_probe https://example.com/?token=private_probe';
   const scrubbed = scrub(probe);
   const social = redactForSocial(scrubbed).text;
   const leaked =
     social.includes('sk-testkeytestkeytestkey') ||
     social.includes('alice@example.com') ||
-    social.includes('192.168.1.55') ||
+    social.includes('192.168.1.55') || social.includes('private_probe') || social.includes(']]') ||
     /C:\\Users\\alice/i.test(social);
   return { ok: !leaked };
 }

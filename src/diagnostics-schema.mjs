@@ -119,9 +119,8 @@ const INVISIBLE_RE = /[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F-\u009Fâ€‹-â€
 export function cleanNote(text, literals = []) {
   let s = String(text ?? '').normalize('NFC').replace(INVISIBLE_RE, '').replace(/\r\n?/g, '\n');
   s = s.replace(/\n{3,}/g, '\n\n').trim();
-  if (s.length > MAX_NOTE_CHARS) s = s.slice(0, MAX_NOTE_CHARS);
-  s = redactSecrets(s, literals);
-  return redactPublic(s, { lang: 'en' }).text;
+  const clean = redactPublic(redactSecrets(s, literals), { lang: 'en' }).text;
+  return clean.slice(0, MAX_NOTE_CHARS).replace(/\[REDACTED[^\]]*$/i, '').trimEnd();
 }
 
 function note(v, p, strict) {

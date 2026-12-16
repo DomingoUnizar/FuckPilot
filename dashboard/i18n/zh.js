@@ -566,6 +566,7 @@ export default {
   "diagSendFailed": "发送失败，什么也没上传。可以先保存到本地，稍后再试。",
   "diagErrRateLimited": "发送太频繁了，请稍后再试。报告可以先保存到本地。",
   "diagErrUnreachable": "连不上诊断服务器，什么也没上传。FuckPilot 其他功能不受影响，可以先保存到本地。",
+  "diagErrUnauthorized": "诊断服务需要授权。请配置 FUCKPILOT_DIAGNOSTICS_TOKEN，或保存到本地。",
   "diagErrRejected": "服务器拒收了这份报告（格式或大小不符）。可以先保存到本地。",
   "diagPreviewFailed": "生成诊断报告失败。",
   "diagLeakBlocked": "本地检查发现报告里可能有敏感信息，已停止生成，没有发送任何内容。",
