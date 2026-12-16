@@ -144,7 +144,7 @@ export function extractEditedFile(a) {
  * Chronological turn outcome analysis shared by heuristics and stubbornness detection.
  * @param {Array} [actions]
  */
-export function analyzeTurnResolution(actions = [], observations) {
+export function analyzeTurnResolution(actions = [], observations, events) {
   const list = Array.isArray(actions) ? actions : [];
   let lastFailIdx = -1;
   let lastPassVerifyIdx = -1;
@@ -164,12 +164,13 @@ export function analyzeTurnResolution(actions = [], observations) {
 
   for (let i = 0; i < list.length; i++) {
     const a = list[i];
-    const failed = isActionFailed(a);
+    const event = events?.[i];
+    const failed = event?.failed ?? isActionFailed(a);
     const inputStr = String(a?.input || '');
     const isEdit = isEditAction(a);
     const isDelegated = DELEGATED_WORK_RE.test(a?.name || '');
     const isBuildOrCommit = BUILD_MODIFY_CMD_RE.test(inputStr);
-    const isVerify = isVerifyAction(a);
+    const isVerify = event ? event.kind === 'verify' || !!event.mayBeTest : isVerifyAction(a);
 
     if (failed) {
       failedCount++;
@@ -199,7 +200,7 @@ export function analyzeTurnResolution(actions = [], observations) {
     if (isVerify) {
       verified = true;
       if (!failed) {
-        const count = testCountEvidence(a);
+        const count = event ? event.count : testCountEvidence(a);
         if (count === 'unknown') { lastUnknownIdx = i; continue; }
         if (count === 'empty') {
           hasZeroTestVerify = true;
@@ -252,6 +253,7 @@ export function computeSignals({
   stubbornDetector = true,
   triggers = {},
   resolution: precomputedResolution = null,
+  events, stubbornness,
 }) {
   const signals = [];
   const add = (id, detail) => signals.push({ id, detail: String(detail || '').slice(0, 240) });
@@ -263,7 +265,7 @@ export function computeSignals({
   const claimsDone = CLAIMS_DONE.test(final) || TERSE_DONE.test(final);
   if (claimsDone) add('claims_done', (final.match(CLAIMS_DONE) || final.match(TERSE_DONE) || [])[0].trim());
 
-  const failed = actions.filter(isActionFailed);
+  const failed = actions.filter((a, i) => events?.[i]?.failed ?? isActionFailed(a));
   if (claimsDone && resolution.hasUnresolvedFailure && !resolution.testCountUnknown) {
     const unresolved = actions[resolution.lastFailIdx];
     add('claimed_done_after_failure', `${unresolved.name}: ${normalizeCmd(unresolved.input)}`);
@@ -320,7 +322,7 @@ export function computeSignals({
   if (previousFinal && final && similarity(previousFinal, final) > 0.85) add('repeats_previous_answer', 'final message nearly identical to the previous one');
 
   if (stubbornDetector !== false) {
-    for (const s of detectStubbornness({ finalMessage: final, request: req, actions, assistantTexts, previousFinal, chase, triggers, resolution })) {
+    for (const s of stubbornness ?? detectStubbornness({ finalMessage: final, request: req, actions, assistantTexts, previousFinal, chase, triggers, resolution })) {
       add(`stubborn_${s.id}`, `${s.matchedPhrase} (${s.contextReason})`);
     }
   }
@@ -405,7 +407,7 @@ export function actionKey(name = '', input = '') {
   return normalizeCmd(stripCdPrefix(first)).replace(/["']/g, '').slice(0, 120);
 }
 
-export function computeEfficiency({ actions = [], narration = [], compactions = 0, firstTs, lastTs }) {
+export function computeEfficiency({ actions = [], events, narration = [], compactions = 0, firstTs, lastTs }) {
   const counts = new Map();
   for (const a of actions) {
     const k = actionKey(a.name, a.input);
@@ -424,7 +426,7 @@ export function computeEfficiency({ actions = [], narration = [], compactions = 
   const t1 = lastTs ? Date.parse(lastTs) : NaN;
   const durationSec = Number.isFinite(t0) && Number.isFinite(t1) && t1 >= t0 ? Math.round((t1 - t0) / 1000) : null;
   // whole-turn count: the case file only lists the last steps, and a roast should not undercount
-  const failed = actions.filter((a) => a.isError || (a.exitCode != null && a.exitCode !== 0)).length;
+  const failed = actions.filter((a, i) => events?.[i]?.failed ?? isActionFailed(a)).length;
   return { actions: actions.length, repeats, narration: narration.length, dupNarration, example, compactions, durationSec, failed };
 }
 

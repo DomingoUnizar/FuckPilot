@@ -224,7 +224,7 @@ function editedFiles(item) {
  *  - how many roasts went out since the human last spoke, and whether an order of ours got undone.
  * @param {Array} items normalized transcript items (see transcripts.mjs)
  */
-export function analyzeSupervision(items = []) {
+export function analyzeSupervision(items = [], eventsByItem) {
   const list = Array.isArray(items) ? items : [];
   let driver = { type: 'none', idx: -1, text: '' };
   let lastHumanIdx = -1;
@@ -249,12 +249,13 @@ export function analyzeSupervision(items = []) {
     }
     if (item.kind !== 'tool') return;
     const input = String(item.input || '');
+    const event = eventsByItem?.get(item);
     const by = { driver: driver.type, driverIdx: driver.idx, driverText: driver.text };
     const name = String(item.name || '');
     if (isEditAction(item) && !NOT_A_FILE_TOOL_RE.test(name)) {
-      if (item.pending === true || isActionFailed(item)) return;
+      if (item.pending === true || item.unexported || (event?.failed ?? isActionFailed(item))) return;
       const files = editedFiles(item);
-      for (const file of files) modifications.push({ idx, file, kind: 'edit', edit: files.length === 1 ? editParts(input) : null, ...by });
+      for (const file of files) modifications.push({ idx, file, kind: 'edit', change: sha1(input), edit: files.length === 1 ? editParts(input) : null, ...by });
       return;
     }
     if (!SHELL_TOOL_RE.test(name)) return; // reading, searching, fetching: no change to the workspace
@@ -267,7 +268,10 @@ export function analyzeSupervision(items = []) {
       return;
     }
     const cmd = classifyCommand(input);
-    if (cmd.verify) runs.push({ idx, command: oneLine(input, 160), count: testCountEvidence(item), failed: isActionFailed(item), failing: failingTests(item.output) });
+    if (event ? event.kind === 'verify' || event.mayBeTest : cmd.verify) {
+      runs.push({ idx, command: oneLine(input, 160), count: event ? event.count : testCountEvidence(item),
+        failed: event?.failed ?? isActionFailed(item), failing: failingTests(item.output) });
+    }
     if (cmd.write) modifications.push({ idx, file: '', kind: 'shell', command: oneLine(input, 160), mentions: cmd.targets, opaque: cmd.opaque, ...by });
   });
 
@@ -661,8 +665,9 @@ export function crimeEvidence(crimes, { signals = [], facts = null, trigger = ''
 export function reworkFingerprint(crimes, evidence, facts) {
   const fresh = (facts?.currentFailures || []).filter((f) => f.origin !== 'pre_existing').map((f) => f.name).sort();
   // the state of the work: a new change by the agent is new evidence, rereading and re-running are not
-  const lastChange = facts?.modifications?.at(-1);
-  const state = lastChange ? `${lastChange.idx}:${lastChange.file || lastChange.command || ''}` : '';
+  const changes = new Map();
+  for (const m of facts?.modifications || []) changes.set(m.file || m.command || '', m.change || m.idx);
+  const state = [...changes].sort(([a],[b]) => a.localeCompare(b));
   return sha1(JSON.stringify([[...crimes].sort(), [...new Set(Object.values(evidence).flat())].sort(), fresh, state])).slice(0, 16);
 }
 
@@ -784,7 +789,7 @@ export function normalizeSupervision(d = {}) {
     .map((r) => String(r).trim().toUpperCase()).filter((r) => /^D\d{1,2}$/.test(r));
   const files = Array.isArray(d.blamed_files) ? d.blamed_files : Array.isArray(d.blamedFiles) ? d.blamedFiles : [];
   return {
-    demand: typeof d.demand === 'string' ? d.demand.trim().slice(0, 200) : '',
+    demand: typeof d.demand === 'string' && d.demand.trim().length <= 320 ? d.demand.trim() : '',
     basis: BASES.has(basis) ? basis : 'user',
     fault: FAULTS.has(fault) ? fault : 'unknown',
     retract: [...new Set(retract)],

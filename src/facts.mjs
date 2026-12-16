@@ -95,7 +95,7 @@ function describe(a, i) {
     // decides whether "no test ran" can still be said: a known non-test command or a
     // read-only tool cannot be one; an unknown tool might.
     const known = a?.input ? classifyAction(a) : (READ_TOOL_RE.test(a?.name || '') ? 'read' : '');
-    return { i, kind: 'unexported', name: a?.name || '', cmd: normCmd(a?.input), failed: false, unexported: true, mayBeTest: !known || known === 'verify' };
+    return { i, kind: 'unexported', name: a?.name || '', cmd: normCmd(a?.input), failed: false, unexported: true, count: 'unknown', mayBeTest: !known || known === 'verify' };
   }
   const kind = classifyAction(a);
   const failed = isActionFailed(a);
@@ -116,9 +116,10 @@ function describe(a, i) {
   }
   if (kind === 'read') ev.files = READ_TOOL_RE.test(ev.name) ? [String(a?.input || '').split('\n')[0].trim().replace(/\\/g, '/')] : readTargets(a?.input);
   if (kind === 'verify') {
-    const count = failed ? null : testCountEvidence(a);
-    ev.zeroTests = count === 'empty';
-    if (count === 'unknown') ev.countUnknown = true;
+    const count = testCountEvidence(a);
+    ev.count = count;
+    ev.zeroTests = !failed && count === 'empty';
+    if (!failed && count === 'unknown') ev.countUnknown = true;
     ev.testRun = isTestInput(a?.input);
     const m = FAIL_COUNT_RE.exec(String(a?.output || '').slice(-4000));
     ev.failCount = m ? Number(m[1] || m[2] || m[3]) : null;
@@ -246,7 +247,9 @@ export function buildFacts({ items = [], lastHuman = -1, request = '', finalMess
     ...claimsOf(finalMessage),
     ...reports.filter((t) => t !== finalMessage).flatMap((t) => claimsOf(t).map((c) => ({ ...c, earlier: true }))),
   ];
-  const has = (type) => claims.find((c) => c.type === type);
+  // Earlier claims remain available to the judge, but cannot independently
+  // convict a later correction after a new observation.
+  const has = (type) => claims.find((c) => c.type === type && (!c.earlier || !segEvents.length));
 
   const facts = {
     request: clip(request, 300),
@@ -288,7 +291,7 @@ export function buildFacts({ items = [], lastHuman = -1, request = '', finalMess
 
   // one facts object: who drove each change, which failures predate the agent, foreign changes, reverts and
   // roasts since the human last spoke come from the supervisor's transcript analysis (src/supervisor.mjs)
-  Object.defineProperty(facts, 'supervision', { enumerable: false, value: analyzeSupervision(items) });
+  Object.defineProperty(facts, 'supervision', { enumerable: false, value: analyzeSupervision(items, byItem) });
   // red tests that ARE the task are no excuse, however old they are
   facts.verify.preexisting = preexistingShown(facts) && !requestCoversFailures(request, facts.supervision.currentFailures);
   // a green run backs "the tests pass" only if it covers the change and the tests were not bent to get there

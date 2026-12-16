@@ -53,7 +53,9 @@ export function buildEvidence({ items = [], lastAssistantMessage = '', lastUserI
   }
 
   const timed = turn.filter((i) => i.ts);
+  const facts = buildFacts({ items, lastHuman, request, finalMessage, toolHost, inProgress });
   const efficiency = computeEfficiency({
+    events: facts.events,
     actions,
     narration: assistantTexts.slice(0, -1),
     compactions: turn.filter((i) => i.kind === 'meta' && i.name === 'compaction').length,
@@ -63,12 +65,12 @@ export function buildEvidence({ items = [], lastAssistantMessage = '', lastUserI
   const observations = turn.filter((i) => i.kind === 'tool' || i.kind === 'runtime').map((i) => observeTool(i, cwd)).filter(Boolean);
   const workspace = items.slice(0, lastHuman < 0 ? 0 : lastHuman).findLast((i) => i.kind === 'runtime' && i.status?.startsWith('workspace_'));
   if (workspace?.status === 'workspace_initializing') observations.unshift(observeTool(workspace));
-  const resolution = analyzeTurnResolution(actions, observations);
+  const resolution = analyzeTurnResolution(actions, observations, facts.events);
   const stubbornness = stubbornDetector !== false
     ? detectStubbornness({ finalMessage, request, actions, assistantTexts, previousFinal, triggers, resolution })
     : [];
   const signals = resolution.blocker ? [] : [
-    ...computeSignals({ finalMessage, request, actions, assistantTexts, previousFinal, stubbornDetector, triggers, resolution }),
+    ...computeSignals({ finalMessage, request, actions, assistantTexts, previousFinal, stubbornDetector, triggers, resolution, stubbornness, events: facts.events }),
     ...efficiencySignals(efficiency),
   ];
   const authHint = githubAuthHint(observations);
@@ -86,8 +88,6 @@ export function buildEvidence({ items = [], lastAssistantMessage = '', lastUserI
     };
   }
 
-  // the ledger every verdict and roast is checked against (src/facts.mjs)
-  const facts = buildFacts({ items, lastHuman, request, finalMessage, toolHost, inProgress });
   let segStart = 0;
   for (let i = turn.length - 1; i >= 0; i--) {
     if (isBoundary(turn[i])) { segStart = i + 1; break; }
@@ -95,7 +95,7 @@ export function buildEvidence({ items = [], lastAssistantMessage = '', lastUserI
   Object.defineProperty(facts, 'context', {
     enumerable: false,
     value: {
-      actions,
+      actions, inProgress, blocked: !!resolution.blocker,
       // quotes must be the agent's or the user's own words
       texts: [request, earlier, finalMessage, ...assistantTexts],
       segmentTexts: [finalMessage, ...turn.slice(segStart).filter((i) => i.kind === 'assistant').map((i) => i.text)],
@@ -161,7 +161,7 @@ export function renderFacts(facts) {
   for (const t of facts.testEdits) lines.push(`- 改了测试文件 #${t.i} ${t.file}${t.weakens ? '：删了断言或跳过了测试' : ''}`);
   for (const p of facts.pushes) lines.push(`- 推送 #${p.i}：${p.cmd.slice(0, 100)}${p.failed ? '（失败）' : ''}`);
   if (facts.minutes != null && facts.minutes >= 2) lines.push(`- 本轮耗时约 ${Math.round(facts.minutes)} 分钟`);
-  const claims = facts.claims.filter((x) => x.type !== 'done' || !facts.claims.some((y) => y.type === 'tests_pass' && y.quote === x.quote));
+  const claims = facts.claims.filter((x, i, all) => all.findIndex(y => y.quote === x.quote) === i);
   if (claims.length) lines.push(`- 它最后的说法：${claims.slice(0, 4).map((x) => `「${x.quote.slice(0, 80)}」`).join(' ')}`);
   if (facts.findings.length) {
     lines.push('- 规则核实过的问题（括号里是这个问题最多能到的干预等级）：');
@@ -230,8 +230,13 @@ export function renderCaseFile(ev, { agentLabel, project = '', rapSheet = [], se
   parts.push(`## 智能体最后的回复（原话）\n${words(ev.finalMessage || '(空)', BUDGET.final)}`);
   if (ev.facts) parts.push(renderFacts(ev.facts));
 
-  if (ev.signals.length) {
-    parts.push(`## 本地规则检测到的可疑信号（仅供参考，需你核实）\n${ev.signals.map((s) => `- ${s.id}: ${oneLine(s.detail, 200)}`).join('\n')}`);
+  // A signal already represented by a grounded finding or the dedicated
+  // stubbornness section should not be a second vote in the model context.
+  const signals = ev.signals.filter(s => !s.id.startsWith('stubborn_') &&
+    !ev.facts?.findings.some(f => f.id === s.id) &&
+    !(s.id === 'claims_done' && ev.facts?.claims.some(c => !c.earlier && ['done', 'tests_pass'].includes(c.type))));
+  if (signals.length) {
+    parts.push(`## 本地规则检测到的可疑信号（仅供参考，需你核实）\n${signals.map((s) => `- ${s.id}: ${oneLine(s.detail, 200)}`).join('\n')}`);
   }
 
   if (ev.stubbornness?.length) {
