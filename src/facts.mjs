@@ -10,6 +10,7 @@ import {
   isActionFailed, isEditAction, isVerifyInput, claimsDone, extractEditedFile, isPureQuestionRequest,
   hasActionVerbInRequest, readTargets, stripCdPrefix, unwrapShell, READ_ONLY_TOOL_RE as READ_TOOL_RE, READ_LEAD_RE,
 } from './heuristics.mjs';
+import { fileReadBounds } from './transcripts.mjs';
 import { CRIMES } from './catalog.mjs';
 import { analyzeSupervision, preJudgeGate as supervisionGate, requestCoversFailures, suspiciousTestChanges, openBlockingDirective } from './supervisor.mjs';
 
@@ -165,7 +166,15 @@ export function buildFacts({ items = [], lastHuman = -1, request = '', finalMess
   const turn = items.slice(lastHuman + 1);
   const priorTools = items.slice(0, Math.max(0, lastHuman)).filter((i) => i.kind === 'tool');
   const actions = turn.filter((i) => i.kind === 'tool');
-  const events = actions.map((a, n) => describe(a, n + 1));
+  const events = actions.map((a, n) => {
+    const event = describe(a, n + 1);
+    const bounds = fileReadBounds(a.name, a.readRange);
+    if (bounds) {
+      const status = event.unexported ? 'requested' : event.failed ? 'failed' : 'returned';
+      event.read = { status, ...bounds };
+    }
+    return event;
+  });
   const byItem = new Map(actions.map((a, n) => [a, events[n]]));
 
   // the latest segment: what the agent did since the last message it received (human, relayed or ours)
