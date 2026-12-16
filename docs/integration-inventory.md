@@ -28,6 +28,8 @@
 | 5 | 官网共享模块同步 | `D:\KiroProjects\fuckpilot-site`（独立仓库）`main` 基于 `2db50e6`，当前工作树有 1 个未提交修改 `site/lib/rageradar/redaction.mjs`（由本轮同步写入） | 同步源：`dashboard/js/community-data.js`、`rageradar/config.mjs`、`rageradar/score.mjs`、`src/redaction.mjs`；映射见 `scripts/site-sync.mjs` | 无 | `test/unit/rageradar-site.test.mjs` 5 项在固定快照通过（依赖本地相邻 `fuckpilot-site/site`）；`--check` 复跑输出 `website copies are up to date` | `scripts/site-sync.mjs` 注释、`docs/rageradar.md` | **本地已同步且 `--check` 通过**；官网仓库修改未提交、未推送；共享模块后续变更需重新运行同步并复测 |
 | 6 | 本地素材与审计资料（不在检查点/快照内） | 未跟踪，未提交 | `showcase/rage-moments/`（13 文件，约 14.6 MB，12 张 PNG + `manifest.json`，生成时间 2026-12-16T09:36:06Z）；`showcase/rage-moments-styles/`（55 文件，约 58 MB，新模板展示素材）；`security-audit/`（31 文件，约 0.6 MB，含 `REPORT.md`、after/baseline 证据、脚本，其中 23 个为非忽略未跟踪文件，报告记录线上验收 57/57）；`site-preview/`、`site-v2/`、`site-v3/`（各 102 文件约 2.6–2.7 MB，官网独立预览副本，含被忽略的 dist） | 上述目录本身即素材/证据 | 未被固定快照验收覆盖；仓库测试/文档未引用（`docs/rage-moments.md` 提及 `test-results/showcase-work/capture-showcase-v2.mjs`，该脚本位于被忽略目录） | 无新增文档 | **本地保留、未提交**；需所有者决定归档/纳入仓库/清理；切勿删除 |
 
+| 7 | RageRadar 生产稳定性与内容扩充（历史来源复核、B 站新版回填、看门狗调度、X 公开嵌入核验、官网实际部署、凭据接入流程） | 已推送 `origin/main`：`e241979`、`565be50`、`a13874d`、`fc36fea`、`516ccf4`、`3561d7f`、`9507672`；**尚未合并** `feat/user-override` | 见下节「RageRadar 生产稳定性会话登记」；未改共享脱敏/评分模块，无需 site-sync | 无新增本地素材；未清理任何未跟踪资料 | `RAGERADAR_SITE_DIR` 指向官网工作树时 RageRadar 单测 **68/68**；真实生产复核与 B 站回填结果见下节 | `docs/rageradar.md`、`scripts/rageradar-preflight.mjs`、`.github/workflows/rageradar-preflight.yml` | **已生产运行并推送 `origin/main`；待统一集成负责人纳入下一版本；未合并 main、未创建 PR** |
+
 ## 638 项单测构成与验收记录（已闭合）
 
 - 基线：固定检查点 `b6924f2` 为 614 项（64 个 unit 文件，0 失败）。
@@ -61,6 +63,28 @@
   - [ ] **待 OpenAI/Codex 额度恢复后**执行 `node test/e2e/human-notes-live.mjs --only codex`，补齐真实 Codex 主动求助 → MCP 待办 → hold → 真人回复自动解决的端到端验收；未通过前不得写成已验证。
   - [x] 入固定快照前核对 `desktop/src/main.mjs`、`desktop/src/preload.cjs` 与生命周期优化的并行改动，并回归 `test/browser/dashboard-desktop-lifecycle.test.mjs`、`test/unit/lifecycle.test.mjs`、`test/unit/auto-wire-preference.test.mjs`（固定快照已通过）。
   - [x] 全量单测与全部浏览器端到端通过后再纳入下一版本检查点（固定快照 638/638 + 10 组浏览器通过）。
+
+## RageRadar 生产稳定性会话登记（2026-12-16 17:55，保留）
+
+- 来源：RageRadar 生产稳定性验收、历史复核、B 站回填与凭据接入准备会话；面向下一版本统一集成负责人。**本登记只追加台账；未合并 main、未改动下方既有工作流，亦未清理 `showcase/`、`security-audit/`、`site-preview/`、`site-v2/`、`site-v3/`。**
+- 生产代码已推送 `origin/main`（当前 `9507672`），`feat/user-override` 目前只到旧合并 `288fdc8`，尚未包含以下提交：
+  - `e241979`：来源复核与自动撤回加固（429/5xx/Discourse 403/空 live 响应不撤回、不误清已验证状态；URL/作者/时间/原文冲突隐藏，连续两次冲突才 `gone`；空标题/文本不误判 `content_mismatch`）。
+  - `565be50`、`a13874d`、`fc36fea`：B 站新版搜索策略与相关性筛选、60 条聚焦查询、`scanned/filtered` 可观测性、Reddit/YouTube/X/知乎/小红书凭据接入步骤、`scripts/rageradar-preflight.mjs`。
+  - `516ccf4`：看门狗 cron 从每小时 `:47` 提升为 `:07/:27/:47` 三次/小时（沿用槽位去重，不增加运行或模型调用）；X `check()` 在无 `X_BEARER_TOKEN` 时调用 X 官方公开嵌入端点核验已知原帖 URL（作者、原文、UTC 时间；不能搜索，未使用 Grok 摘要或搜索结果页）；文档补全外部心跳步骤。
+  - `3561d7f`：新增只读凭据预检工作流 `.github/workflows/rageradar-preflight.yml`（`youtube` / `reddit`，输出仅数量与样本 URL/日期/布尔字段）。
+  - `9507672`：收紧 B 站账户/登录/渠道推广等广告噪声过滤（如“拒绝封号…推荐渠道”“接码容易翻车…登录验证避坑”）。
+- 本轮真实生产结果：
+  - **剩余历史 published 来源复核完成**：通过只采集、不调用模型的维护运行（`sources=none`、`analyze=0`，生产运行 `49846524348`、`49846565203`、`49847256198` 以及后续回填运行 `49847780033`、`49850058023`），数据分支 `7515e22` 显示 published **159 / verified 159 / unverified 0**，无缺少 author/url/postedAt 的已发布条目；线上 `GET /api/rage/feed?lang=zh` 已返回 **159 条全部 verified 且有作者、原帖 URL、原始发布时间**。三语文 feed 均为 159。
+  - **B 站新版回填完成**：`backfill=true, sources=bilibili` 生产运行 `49847780033`（成功，422s）与续跑 `49850058023`（成功，1m）完成 457 项计划（其中 B 站 60 条查询 35 项本轮待跑，34 项完成、1 项因原视频已删除 `code -404` 失败记录后继续）；`state.backfill.active=false`、`done=457`、`failed=1`、`stopReason=completed`。B 站本轮 `scanned=1428`、`filtered=321`、`fetched=12`、`fresh=5`、`prefiltered=1`、`analyzed=1`、`rejected=1`、`published=0`。真实抽检搜索结果多为教程、广告、产品新闻、账号/防封教程、泛评论和搬运，且 B 站只有标题/简介可核验，没有逐字口播证据；模型拒绝符合现有证据标准，**没有为了数量降低标准**，B 站有效收录仍为 0（不写成已扩大内容规模）。
+  - **调度真实状态（未完成无人值守验收）**：`49730675851`（2026-12-16T05:57Z）之后，12:17Z 与 15:17Z 两个真实 `schedule` 槽位均未出现 `schedule` 运行（15:17Z 槽位由 16:34Z 手动回填运行填上）；13:45Z 看门狗自身 `schedule` 延迟触发，以 `trigger=watchdog` 兜底失败槽位并更新 issue #21（仍 OPEN）；`516ccf4` 的 push 触发看门狗运行 `49848533080`、`49848825490` 成功。**没有把手动或 watchdog 运行当作真实定时验收**；下一真实槽位 18:17Z 仍待确认。外部心跳（cron-job.org 或 Cloudflare Worker cron 调用 `workflow_dispatch`）需要 owner 提供 fine-grained PAT（Actions: write），步骤已写入 `docs/rageradar.md`，未擅自配置。
+  - **官网实际部署完成**：官网仓库 `origin/main` 为 `85b08d4`（包含 `31bc6f6` 认证 Release 检查修复）；本轮在 Windows 用本机有效 Wrangler OAuth 执行 `npm run deploy`（非交互 token 未落盘），部署 `https://18da92ce.fuckpilot-site.pages.dev`，`verify-online` 24 页面/12 crawler/422 项检查通过；线上 `/rage/` 200，feed API 159 条全部核验且有原帖入口。本地 `D:\KiroProjects\fuckpilot-site` 仍有未提交的 `site/lib/rageradar/redaction.mjs`，本轮**未改动/未清理**。
+- 测试：独立工作树 `rageradar-main` 设置 `RAGERADAR_SITE_DIR` 指向官网工作树 `site/` 后，`node --test --test-concurrency=1 test/unit/rageradar*.test.mjs` 结果 **68/68 pass、0 fail、0 skipped**；新增 X 公开嵌入核验与 B 站广告噪声回归用例。
+- 凭据与平台状态：Reddit/YouTube 适配器已就绪、预检脚本与手动预检工作流已准备，尚未收到用户 Secrets；用户按 `docs/rageradar.md` 添加后，可运行 `RageRadar Credential Preflight` 验证，再开启对应 source/回填。X 无免费关键词搜索，已记录 Public Utility 申请与公开嵌入单帖核验备选；知乎/小红书无合规匿名搜索，继续不使用个人 Cookie、不采购付费服务。
+- 待统一集成负责人处理：
+  1. 将 `origin/main` 最新 RageRadar 提交（至少 `e241979` 至 `9507672`）纳入下一版本整合，勿覆盖 `feat/user-override` 现有并行会话改动；如需合并，`docs/rageradar.md` 为唯一说明。
+  2. 真实 `schedule` 槽位 18:17Z 及后续兜底/告警状态继续观察；当前 issue #21 未关闭。
+  3. 官网共享模块本轮未改；若后续同步，按既有流程运行 `node scripts/site-sync.mjs D:\KiroProjects\fuckpilot-site\site --check`。
+  4. 用户提供 YouTube/Reddit Secrets 后再启用平台；X 获批 full-archive token 后启用 X 回填。
 
 ## 集成提交记录
 
