@@ -210,7 +210,10 @@ never a token. Do not commit credentials or paste them into issues, logs or chat
 
 To add a GitHub Actions secret: repository **Settings → Secrets and variables → Actions → New repository
 secret**, enter the exact name below, paste the value, save; then tell the operator or continue with the preflight
-step. Secrets are never readable back from GitHub after saving.
+step. Secrets are never readable back from GitHub after saving. After saving, the operator can run **Actions →
+RageRadar Credential Preflight → Run workflow** and choose `youtube` or `reddit`; that workflow uses the real
+adapter once and prints only the safe summary (no secret, no content dump). A local preflight works the same way
+if the variables are exported in the shell.
 
 - **Reddit**: Reddit closed new requests for public Data API access on 2026-10-31 and requires approved apps to
   register by 2027-01-12; the free tier is limited to approved non-commercial apps (about 100 queries/minute per
