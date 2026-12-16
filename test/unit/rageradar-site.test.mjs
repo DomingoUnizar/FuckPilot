@@ -142,3 +142,25 @@ test('website accepts verified feed entries carrying provenance metadata and rej
   assert.equal(isTraceableRecord({ ...item, provenance: undefined }, Date.parse('2026-12-16T10:00:00Z')), false);
   assert.equal(isTraceableRecord({ ...item, url: 'https://www.google.com/search?q=claude' }, Date.parse('2026-12-16T10:00:00Z')), false);
 });
+
+test('feed handler keeps traceable records when filtering the array (no index passed as clock)', { skip }, async () => {
+  const { onRequestGet } = await import(pathToFileURL(path.join(SITE, 'functions', 'api', 'rage', 'feed.js')).href);
+  const good = {
+    id: 'rr-feed1234', origin: 'external', source: 'hn', sourceId: '4242', sourceName: 'Hacker News', community: 'news.ycombinator.com',
+    url: 'https://news.ycombinator.com/item?id=4242', author: 'alice', postedAt: '2026-12-13T10:00:00.000Z', publishedAt: '2026-12-14T10:00:00.000Z',
+    title: { zh: '标题', en: 'Title', es: 'Título' }, summary: { zh: '摘要', en: 'Summary', es: 'Resumen' },
+    quote: { text: 'The agent said tests passed after deleting the only failing test.', lang: 'en' },
+    provenance: { verified: true, checkedAt: '2026-12-16T10:00:00.000Z' },
+  };
+  const realFetch = globalThis.fetch;
+  globalThis.fetch = async () => new Response(JSON.stringify({ meta: { counts: { published: 1 } }, items: [good] }), { status: 200, headers: { 'content-type': 'application/json' } });
+  try {
+    const res = await onRequestGet({ request: new Request('https://fuckpilot.todomingo.company/api/rage/feed?lang=zh'), env: {} });
+    const body = await res.json();
+    assert.equal(res.status, 200);
+    assert.deepEqual(body.items.map((item) => item.id), ['rr-feed1234']);
+    assert.equal(body.items[0].author, 'alice');
+  } finally {
+    globalThis.fetch = realFetch;
+  }
+});
