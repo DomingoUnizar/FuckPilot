@@ -998,6 +998,7 @@ function bindControls() {
   });
   $('#share-save').addEventListener('click', () => store.state && saveShareImage(ctx));
   $('#share-copy-img').addEventListener('click', () => store.state && copyShareImage(ctx));
+  $('#share-copy-short').addEventListener('click', () => store.state && copyShareText(ctx, true));
   $('#share-copy-text').addEventListener('click', () => store.state && copyShareText(ctx));
   $('#share-native').addEventListener('click', () => store.state && shareNative(ctx));
   $('#share-to-rage').addEventListener('click', () => store.state && shareToRage(ctx));

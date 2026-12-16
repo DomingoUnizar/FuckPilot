@@ -53,7 +53,7 @@ function wrapLines(ctx, text, maxW) {
       continue;
     }
     let cur = '';
-    for (const part of para.split(/(\s+|[\p{Script=Latin}\p{M}0-9_’']+)/u)) {
+    for (const part of para.split(/(\s+|[\p{Script=Latin}\p{M}0-9_’']+(?:-[\p{Script=Latin}0-9_]+)*)/u)) {
       if (!part) continue;
       if (/^\s+$/.test(part)) {
         if (cur) {
@@ -196,7 +196,7 @@ export function extractMomentContent(card, { censor, t, pick, num }) {
       kind: 'recovered',
       text: t(turns === 1 ? 'sharePosterPassOne' : 'sharePosterPass', { n: num(turns) }),
     });
-  else if (am.relapse) {
+  if (am.relapse) {
     const count = Number(am.relapseCount) > 1 ? ` ×${num(am.relapseCount)}` : '';
     aftermathLines.push({ kind: 'relapse', text: `${t('shareAftermathRelapse')}${count}` });
   }
@@ -244,6 +244,8 @@ export function extractMomentContent(card, { censor, t, pick, num }) {
     typeLabel: t(`shareType${typeKey}`),
     extraTypeLabels: typeLabels,
     burstText: t(`shareBurst${typeKey}`),
+    recordedNote: Boolean(cardObj.recordedNote),
+    speaker: cardObj.recordedNote ? t('shareCaseEvidence') : cardObj.agentName || 'AI',
     agentName: cardObj.agentName || 'AI',
     model: cardObj.model || '',
     tag: cardObj.tag || '#0001',

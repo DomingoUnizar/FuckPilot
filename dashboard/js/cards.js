@@ -1,3 +1,5 @@
+import { socialCaption } from './moment-ink.js';
+import { extractMomentContent, locFieldFromCard } from './moment-kit.js';
 import { siteRageUrl } from './community-data.js';
 import { MASCOT_MOODS, renderMascotSvg } from './mascot.js';
 import {
@@ -1888,9 +1890,7 @@ export function ensureMomentsLoaded(ctx) {
 }
 
 function momentLocField(card, field, pick, fallback = '') {
-  const map = card?.localized?.[field];
-  const val = map && typeof map === 'object' ? pick(map) : (typeof map === 'string' ? map : '');
-  return val || fallback || '';
+  return locFieldFromCard(card || {}, field, pick, fallback);
 }
 
 function momentHeadline(card, pick, t) {
@@ -1987,7 +1987,7 @@ function sharePreviewSig(ctx, card, theme) {
   const admitQuote = momentLocField(card, 'admitQuote', pick, card.aftermath?.quote || '');
   const redaction = momentRedactionSummary(card, i18n.t, i18n.num);
   return [
-    card.id || '', card.serial || 0, card.ts || 0, theme, store.lang || '', store.censor ? '1' : '0',
+    card.id || '', card.serial || 0, card.ts || 0, card.recordedNote, card.agentName, theme, store.lang || '', store.censor ? '1' : '0',
     card.pinned ? '1' : '0', card.isDemo ? 'd' : '', Number(card.drama) || 0, redaction.total,
     quote, roast, evidence, admitQuote,
     activeShareTemplate(store), activeShareRatio(store), Number(store.shareVariant) || 0,
@@ -2097,7 +2097,7 @@ export function renderShare(ctx) {
 
   const pinBtn = $('#share-pin');
   const hasCard = Boolean(card);
-  for (const sel of ['#share-save', '#share-copy-img', '#share-copy-text', '#share-native', '#share-to-rage']) {
+  for (const sel of ['#share-save', '#share-copy-img', '#share-copy-text', '#share-copy-short', '#share-native', '#share-to-rage']) {
     const b = $(sel);
     if (b) b.disabled = !hasCard;
   }
@@ -2179,7 +2179,8 @@ export function renderShare(ctx) {
   const row = (labelKey, valueHtml) => (valueHtml
     ? `<div class="moment-case-row"><span class="moment-case-label">${esc(t(labelKey))}</span><div class="moment-case-value">${valueHtml}</div></div>`
     : '');
-  rows.push(row('shareCaseAiSaid', quote ? `<p class="moment-quote">“${esc(quote)}”</p>` : ''));
+  rows.push(row(card.recordedNote ? 'shareCaseEvidence' : 'shareCaseAiSaid',
+    quote ? '<p class="moment-quote">' + (card.recordedNote ? esc(quote) : '“' + esc(quote) + '”') + '</p>' : ''));
   rows.push(row('shareCaseEvidence', evidence ? `<p class="moment-evidence">${esc(evidence)}</p>` : ''));
   rows.push(row('shareCaseRoast', roast ? `<p class="moment-roast">${bleep(roast)}</p>` : ''));
 
@@ -2379,11 +2380,13 @@ export async function copyShareImage(ctx) {
   toast(i18n.t(ok ? 'shareCopiedImg' : 'shareCopyImgFail'), ok ? 'ok' : 'err');
 }
 
-export async function copyShareText(ctx) {
+export async function copyShareText(ctx, short = false) {
   const { store, i18n, toast } = ctx;
   const { card } = activeShareCard(store);
   if (!card) return;
-  const text = i18n.pick(card.shareText);
+  const text = short ? socialCaption(extractMomentContent(card, {
+    censor: store.censor, t: i18n.t, pick: i18n.pick, num: i18n.num,
+  })) : i18n.pick(card.shareText);
   const ok = await copyTextToClipboard(text);
   toast(i18n.t(ok ? 'shareCopiedText' : 'shareCopyTextFail'), ok ? 'ok' : 'err');
 }

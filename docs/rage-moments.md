@@ -30,8 +30,9 @@
 
 ## 多模板视觉生成系统
 
-- 模板目录与调度在 `dashboard/js/moment-styles.js`，共享原语（字体、比例表、`wrapFitBox`、`templateVariant`、脱敏内容提取）在 `dashboard/js/moment-kit.js`；全部用 Canvas 2D 与系统字体绘制，不接入付费生图或新 API。
-- 六种模板使用同一份脱敏数据。红蓝对决以惊慌的显示器和火焰对峙，街机格斗在像素日落下对战，讽刺头版用点评做头条，通缉令用西部肖像和罪名印章，多格漫画按证据和后续增减猫咪分镜，极简暴言以大字和笑脸为主。共享排版在 `moment-press.js`，角色路径在 `moment-ink.js`。长文优先缩字号，超出画面时省略并显示 …，全文仍可在案件事实中查看。后续只写记录中的认错、复核通过或再犯。
+- 模板目录与调度在 `dashboard/js/moment-styles.js`，共享原语（字体、比例表、`wrapFitBox`、`templateVariant`、脱敏内容提取）在 `dashboard/js/moment-kit.js`；使用 Canvas 2D、本地字体及系统字体回退，不接入付费生图或新 API。
+- 六个版式沿用 FuckPilot 美术包的字标、飞行员、终端和印刷网点。红蓝对决以扩音器回击，街机格斗用回车键对战，讽刺头版用点评做头条，通缉令用终端嫌犯照，多格漫画按证据和后续增减分镜，极简暴言以大字和情绪贴纸为主。共享排版在 `moment-press.js`，本地 SVG、WebP 及 Barlow Condensed、DM Mono 字体在 `dashboard/moment-art/`，由 `moment-ink.js` 解码。原始 WebP 插画为位图，导出的 PNG 为 2× 画布。
+- 「复制短文案」提取双方原话，复用海报的脱敏与遮罩设置。原有「复制文案」、系统分享和社区投稿保留长版。摘录省略处用 … 标记，长文仍可在案件事实中查看。来自 hook 的循环提醒和没有原话时的证据摘要按记录标注。后续只指同一会话之后的判定，不能由此推出那次修改已验证。原话和点评保留原语言。
 - 比例：`4:5`（1040×1300 逻辑，2× 输出 2080×2600）、`1:1`（2080×2080）、`9:16`（1800×3200）、`16:9`（3200×1800）。四种比例均按目标画布直接构图，对决模板也固定为所选比例。
 - 自动推荐 `recommendMomentStyle(card)` 只用卡片已有真实字段（后续、类型、严重度、证据与对话长度、暴言长度），优先级：认错/返工 → 多格漫画 4:5；再翻车 → 街机格斗 16:9；嘴硬 → 新闻头版 4:5；严重度高且有证据 → AI 通缉令 4:5；短暴言犯蠢 → 极简暴言 9:16；假装完成或兜底 → 街机格斗 16:9。没有的后续/证据/统计不会补写。
 - 模板内部变体由 `templateVariant(card, template, variantSeed, 3)` 按记录 id/时间戳/模板哈希决定；同一条记录在同一模板稳定，不同记录在配色、分栏、角色位置、版面顺序等上有差异，「换个构图」递增 `variantSeed`。
@@ -48,3 +49,5 @@
 - 浏览器端到端：`test/browser/rage-moments.test.mjs`（16 条 confirmed 种子 + 新增记录：名场面墙、隐私、后续、筛选与键盘导航、收藏、三主题 2× PNG、复制 / 原生分享 / 破防墙联动、zh / en / es-ES / es-419 多语言、刷新补全、移动端 390px 溢出检查、风格面板自动推荐/手动模板与比例/随机/换构图/下载文件名/多语言、零控制台错误，可用 `FUCKPILOT_QA_OUT` 输出截图）。
 - 运行 `node test/browser/rage-gallery.mjs` 可在 `test-results/rage-gallery/` 生成 7 条合成记录 × 4 种比例及同一事件的六版对照。脚本额外验证 72 种长文组合的尺寸、遮罩和省略，不读取用户会话，不投稿。
 - 既有回归：`test/browser/dashboard-features.test.mjs` 的分享入口与索引断言。
+
+- 可选社区集成检查。将 `FUCKPILOT_QA_SITE` 设为包含 `dist/` 和 `functions/` 的本地官网目录，再运行 `node test/browser/rage-moments.test.mjs`。以合成数据走页面、同意校验、官网提交函数和 SQLite 内存库回读。仅模拟 D1 接口，未启用线上审核和发布。

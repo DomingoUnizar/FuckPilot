@@ -79,6 +79,7 @@ try {
   await page.route('**/*', (route) => {
     const url = new URL(route.request().url());
     if (url.pathname === '/') return route.fulfill({ contentType: 'text/html', body: '<!doctype html>' });
+    if (/^\/moment-art\/[\w.-]+$/.test(url.pathname)) return route.fulfill({ path: 'dashboard' + url.pathname });
     if (!/^\/(js|i18n)\/[\w.-]+\.js$/.test(url.pathname)) return route.abort();
     return route.fulfill({ path: 'dashboard' + url.pathname, contentType: 'text/javascript' });
   });
@@ -117,12 +118,21 @@ try {
   const checks = await page.evaluate(async (card) => {
     const { renderMomentCanvas, MOMENT_CONCRETE_TEMPLATES } = await import('/js/moment-styles.js');
     const { createI18n } = await import('/js/i18n.js');
+    if (!document.fonts.check('700 36px PilotCondensed') || !document.fonts.check('400 24px PilotMono')) {
+      throw Error('Missing local typefaces');
+    }
     const opts = createI18n(
       () => 'es-ES',
       () => ({}),
     );
     const proto = CanvasRenderingContext2D.prototype;
     const original = proto.fillText;
+    const originalDraw = proto.drawImage;
+    let art = [];
+    proto.drawImage = function (img, ...args) {
+      art.push(img.src);
+      return originalDraw.call(this, img, ...args);
+    };
     let drawn = [],
       count = 0;
     proto.fillText = function (...args) {
@@ -139,9 +149,12 @@ try {
         ]) {
           for (let variantSeed = 0; variantSeed < 3; variantSeed++) {
             drawn = [];
+            art = [];
             const canvas = renderMomentCanvas(card, { ...opts, template, ratio, censor: true, variantSeed });
             const text = drawn.join('');
             if (
+              art.length < 2 ||
+              !art.some((src) => src.includes('brand-wordmark')) ||
               canvas.width !== w ||
               canvas.height !== h ||
               /dev@example|Damn|undefined|NaN/i.test(text) ||
@@ -158,6 +171,7 @@ try {
       }
     } finally {
       proto.fillText = original;
+      proto.drawImage = originalDraw;
     }
     return count;
   }, stress);

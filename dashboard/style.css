@@ -859,16 +859,18 @@ pre.sent { margin: 8px 0 0; max-height: 360px; overflow: auto; padding: 12px 14p
 }
 .moment-wall-empty { margin: 0; padding: 14px 4px; }
 .moment-tile {
-  --tile-accent: #ffd43b;
+  --tile-accent: #f3efe6;
+  --pose: url('./moment-art/pilot-4.svg');
   position: relative;
   flex: 0 0 214px;
   width: 214px;
   min-height: 152px;
-  border-radius: 14px;
+  border-radius: 5px;
   border: 2px solid #0b0b0f;
   background:
+    var(--pose) right 3px center / 83px auto no-repeat,
     radial-gradient(circle at 1px 1px, rgba(255, 255, 255, .16) 1px, transparent 1.4px) 0 0 / 9px 9px,
-    linear-gradient(118deg, #1642a8 0 47%, #a91d24 47% 100%);
+    linear-gradient(110deg, #101010 0 59%, #ff4433 59% 100%);
   color: #fff;
   padding: 11px 12px 10px;
   display: grid;
@@ -883,18 +885,17 @@ pre.sent { margin: 8px 0 0; max-height: 360px; overflow: auto; padding: 12px 14p
   font-family: var(--font);
 }
 .moment-tile:hover { transform: translateY(-2px); box-shadow: 4px 6px 0 rgba(0, 0, 0, .4); }
-.moment-tile:focus-visible { outline: 3px solid #ffd43b; outline-offset: 2px; }
-.moment-tile.is-active { box-shadow: 0 0 0 3px #ffd43b, 4px 5px 0 rgba(0, 0, 0, .45); transform: translateY(-2px); }
-.moment-tile.type-fake_done { --tile-accent: #ffd43b; }
-.moment-tile.type-stubborn { --tile-accent: #ff9f43; }
-.moment-tile.type-facepalm { --tile-accent: #74c0fc; }
+.moment-tile:focus-visible { outline: 3px solid #ff4433; outline-offset: 2px; }
+.moment-tile.is-active { box-shadow: 0 0 0 3px #ff4433, 4px 5px 0 rgba(0, 0, 0, .45); transform: translateY(-2px); }
+.moment-tile.type-stubborn { --pose: url('./moment-art/pilot-2.svg'); }
+.moment-tile.type-facepalm { --pose: url('./moment-art/pilot-1.svg'); }
 .moment-tile-top { display: flex; align-items: center; gap: 6px; min-width: 0; }
 .moment-tile-tag {
   font-size: 11px; font-weight: 800; letter-spacing: .04em; color: #fff;
   background: rgba(0, 0, 0, .55); border: 1px solid rgba(255, 255, 255, .28);
   border-radius: 999px; padding: 1px 7px; white-space: nowrap;
 }
-.moment-tile-drama { font-size: 11px; font-weight: 800; color: #ffe066; white-space: nowrap; }
+.moment-tile-drama { font-size: 11px; font-weight: 800; color: #f3efe6; white-space: nowrap; }
 .moment-tile-pin {
   margin-left: auto;
   width: 24px; height: 24px;
@@ -912,7 +913,7 @@ pre.sent { margin: 8px 0 0; max-height: 360px; overflow: auto; padding: 12px 14p
 .moment-tile-pin[aria-pressed="true"] { background: #ffd43b; border-color: #0b0b0f; color: #0b0b0f; }
 .moment-tile-burst {
   justify-self: start;
-  max-width: 100%;
+  max-width: 58%;
   transform: rotate(-1.6deg);
   background: var(--tile-accent);
   color: #0b0b0f;
@@ -928,6 +929,7 @@ pre.sent { margin: 8px 0 0; max-height: 360px; overflow: auto; padding: 12px 14p
   overflow-wrap: anywhere;
 }
 .moment-tile-head {
+  max-width: 59%;
   font-size: 13px; font-weight: 800; line-height: 1.28; color: #fff;
   display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden;
   text-shadow: 0 1px 0 rgba(0, 0, 0, .5);

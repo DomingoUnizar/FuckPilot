@@ -1,59 +1,52 @@
-import { press } from './moment-press.js';
-import { monitor, inferno } from './moment-ink.js';
-import { drawHalftone, drawStar, IMPACT_FONT, DISPLAY_FONT } from './moment-kit.js';
+import { ink, K, P, R, Head } from './moment-ink.js';
 
-const inks = {
-  dark: ['#1646ec', '#f33225', '#ffdc25', '#fff8e6', '#100e1a', '#84d7ff'],
-  terminal: ['#006051', '#781154', '#beff19', '#defff5', '#070c19', '#1eefa5'],
-  poster: ['#1283b7', '#d83719', '#ffb914', '#ffedc8', '#221b1d', '#a0e0e0'],
-};
-
+// The megaphone is the pivot. Its shout crosses the split between the two speakers.
 export function renderDuelTemplate(_, c, opt) {
   const { W, H, t, variant: v, theme } = opt;
-  const p = press(c, opt);
-  const { canvas, g, rect, path, at, block, rays, line, receipt, after, credit, wide, story } = p;
-  const [blue, red, gold, paper, k, ice] = inks[theme] || inks.dark;
-  const mid = H * 0.49,
-    s = Math.min(W / 1080, H / 1240);
-  const axis = [0.5, 0.55, 0.45][v] * W;
+  const {
+    canvas,
+    rect,
+    path,
+    line,
+    art,
+    block,
+    tag,
+    dots,
+    quote,
+    roast,
+    wide,
+    story,
+    rays,
+    footer,
+    proof,
+    burst,
+  } = ink(c, opt);
+  const blue = theme === 'poster' ? '#47799c' : theme === 'terminal' ? '#12585a' : '#224d8c';
+  const y = wide ? H * 0.37 : H * (story ? 0.35 : 0.32);
   rect(0, 0, W, H, blue);
-  path(`M${axis + 100} 0H${W}V${H}H${axis - 110}L${axis + 38} ${mid + 24}h-106Z`, red, k, 15);
-  drawHalftone(g, 0, 0, W, H, '#100d2738', 15, 3.8);
-  rays(axis, mid, 230, W * 1.9, 49, '#ffffff50', 0.012);
-  path(`M${axis + 100} 0L${axis - 68} ${mid + 24}h106L${axis - 110} ${H}`, null, gold, 9);
-  at(axis * 0.5, mid + 16, s * (v === 1 ? 1.04 : 1), -0.17, () => monitor(p, k, paper, ice, gold));
-  at((axis + W) * 0.5, mid + 25, s * (v === 2 ? 1.02 : 0.96), 0.18, () => inferno(p, k, paper, red, gold));
-  at(axis, mid, s, -0.15, () => {
-    drawStar(g, 0, 0, 143, 93, 13, k);
-    drawStar(g, 0, 0, 127, 81, 13, gold);
-    line('VS', 2, 5, 131, 102, k, IMPACT_FONT);
-  });
-  const footer = [receipt, after].filter(Boolean).join('     /     ');
-  const end = H - (footer ? H * 0.117 : 58);
-  const top = mid - 227 * s,
-    bottom = mid + 220 * s;
-  function balloon(y, h, txt, label, bg, tail, sign) {
-    const x = wide ? W * 0.085 : 44,
-      w = W - 2 * x;
-    rect(x + 10, y + 12, w, h, k, 36);
-    rect(x, y, w, h, bg, 36, k, 9);
-    const anchor = sign > 0 ? y + h : y;
-    path(`M${tail - 51} ${anchor - sign * 4}l60 ${sign * 43}l5 ${-sign * 43}`, bg, k, 9);
-    rect(tail - 54, anchor - 6, 70, 12, bg);
-    const lx = sign > 0 ? x + 38 : x + w - 342;
-    at(lx, y - 6, 1, -0.045, () => {
-      rect(0, -23, 304, 51, k);
-      line(label, 152, 5, 277, 28, paper, DISPLAY_FONT);
-    });
-    block(txt, x + 30, y + 26, w - 60, h - 45, sign > 0 ? 78 : 94, k);
+  dots(0, 0, W, y, K, 20);
+  path(`M0 ${y + 48}L${W} ${y - 56}V${H}H0Z`, R, K, 14);
+  rays(W * 0.27, H * 0.57, 212, W * 1.6, 49, '#10101077', 0.016);
+  const m = wide ? 58 : 36;
+  const end = H - 82;
+  const stop = end - (proof ? H * 0.13 : 0);
+  const edge = wide ? W * 0.36 : W * 0.32;
+  const hero = wide ? W * 0.37 : W * 0.488;
+  const center = y + (stop - y) * 0.51;
+  burst(edge * 0.77, center, hero * 0.59, K, null, 28);
+  art('megaphone.webp', edge * 0.77, center, hero, Math.min(stop - y + 122, 790), [-0.09, 0.04, -0.16][v]);
+  const x = wide ? W * 0.47 : W * 0.535;
+  rect(x - 33, y + 10, W - x + 40, stop - y - 20, K, 32);
+  block(roast, x - 8, y + 28, W - x - 18, stop - y - 58, story ? 87 : 78, P, Head, 'left');
+  art('crt-agent', W * 0.835, y * 0.45, W * 0.26, y * 0.77, 0.09);
+  rect(m, 38, W * 0.66 - m, y - 63, P, 22, K, 8);
+  tag(m + 149, 42, 270, c.speaker);
+  block(quote, m + 16, 69, W * 0.66 - m - 32, y - 112, 65, K, Head, 'left');
+  if (proof) {
+    rect(0, stop, W, end - stop, P, 0, K, 8);
+    line(t('shareEvidenceLabel'), m, stop + (end - stop) / 2, W * 0.19, 34, R, Head, 'left');
+    block(proof, W * 0.24, stop + 10, W * 0.72, end - stop - 20, 32, K, Head, 'left');
   }
-  balloon(89, top - 89, c.quote, c.agentName, paper, W * 0.3, 1);
-  balloon(bottom, end - bottom - 17, c.roast, 'FuckPilot', gold, W * 0.57, -1);
-  rect(0, 0, W, 48, k);
-  line(c.typeLabel + '   //   ' + c.tag, 32, 25, W * 0.54, 26, gold, DISPLAY_FONT, 'left');
-  line('FUCKPILOT    /    RAGE MOMENTS', W - 32, 25, W * 0.4, 23, paper, undefined, 'right');
-  rect(0, end, W, H - end, k);
-  if (footer) block(footer, 34, end + 6, W - 68, H - end - 51, story ? 34 : 29, paper);
-  line(credit + '   /   ' + t('shareStatDrama') + ' ' + c.drama + '/100', W / 2, H - 25, W - 60, 22, ice);
+  footer();
   return canvas;
 }

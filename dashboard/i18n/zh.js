@@ -500,6 +500,7 @@ export default {
   "shareTypedVal": "0 字",
   "shareSave": "保存分享卡片",
   "shareCopyImg": "复制图片",
+  "shareCopyShort": "复制短文案",
   "shareCopyText": "复制文案",
   "sharePin": "收藏",
   "sharePinned": "已收藏",

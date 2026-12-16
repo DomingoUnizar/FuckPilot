@@ -181,9 +181,12 @@ const badResponses = [];
 try {
   const context = await browser.newContext({ viewport: { width: 1360, height: 920 }, acceptDownloads: true });
   await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+  const local = process.env.FUCKPILOT_QA_SITE
+    ? await (await import('./rage-local-site.mjs')).localSite(process.env.FUCKPILOT_QA_SITE) : null;
   const rageWallHits = [];
   await context.route('https://fuckpilot.todomingo.company/**', (route) => {
     rageWallHits.push(route.request().url());
+    if (local) return local.route(route);
     return route.fulfill({ status: 200, contentType: 'text/html', body: '<!doctype html><title>RageCoding stub</title><p>RageCoding wall stub</p>' });
   });
   const page = await context.newPage();
@@ -268,8 +271,14 @@ try {
       assert.equal(previewText.includes(secret), false, `DOM leaked ${secret}`);
     }
 
-    await page.locator('#share-copy-text').click();
+    await page.locator('#share-copy-short').click();
     await waitToast(/分享文案已复制到剪贴板/);
+    const short = await page.evaluate(() => navigator.clipboard.readText());
+    assert.match(short, /FuckPilot/);
+    assert.ok(Array.from(short).length <= 280);
+    for (const secret of Object.values(SENSITIVE)) assert.ok(!short.includes(secret));
+    await page.locator('#share-copy-text').click();
+    await page.waitForFunction(async () => (await navigator.clipboard.readText()).includes('#0016'));
     const copied = await page.evaluate(() => navigator.clipboard.readText());
     assert.match(copied, /#0016/);
     assert.match(copied, /嘴上说搞定了，记录当场打脸/);
@@ -443,6 +452,7 @@ try {
     const popup = await popupPromise;
     await popup.waitForLoadState('domcontentloaded');
     assert.equal(popup.url(), 'https://fuckpilot.todomingo.company/zh/rage/#submit');
+    if (local) await local.submit(popup, await popup.evaluate(() => navigator.clipboard.readText()));
     await popup.close();
     await waitToast(/投稿文案已复制，破防墙已打开/);
     const rageCopied = await page.evaluate(() => navigator.clipboard.readText());

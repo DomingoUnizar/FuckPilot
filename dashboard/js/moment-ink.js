@@ -1,70 +1,143 @@
-// Original cut-paper characters. Local origin at the centre of each face.
-export function monitor(p, k, paper, shade, accent, mood = 'panic') {
-  const { rect, oval, path, at } = p;
-  path('M-54 -117L-93 -192M-54 -117L-18 -176', null, k, 10);
-  oval(-93, -192, 14, 14, accent, k, 8);
-  oval(-18, -176, 10, 10, paper, k, 7);
-  rect(-182, -100, 345, 246, shade, 43, k, 12);
-  rect(-156, -122, 339, 246, paper, 43, k, 12);
-  for (let i = 0; i < 6; i++) rect(-172, 9 + i * 12, 12, 5, k);
-  rect(-132, -95, 291, 174, k, 36);
-  path('M-110 -42 Q-113 -76 -79 -76 H-49 M-111 -23v2', null, shade, 6);
-  rect(-105, 94, 77, 11, k, 6);
-  for (const x of [85, 112, 139]) oval(x, 99, 8, 8, x === 139 ? accent : k, k, 3);
-  const smug = mood === 'smug',
-    outlaw = mood === 'outlaw';
-  for (const d of [-1, 1])
-    at(23 + d * 53, -22, 1, 0, () => {
-      if (smug) {
-        path('M-33 10 Q0 -42 32 10 Q0 -6 -33 10', paper, paper, 5);
-      } else {
-        oval(0, 0, 39, 48, paper);
-        oval(d * 6 + 9, 4, outlaw ? 12 : 9, outlaw ? 26 : 14, k);
-        oval(d * 6 + 12, 0, 3, 4, paper);
-        if (outlaw) path(d < 0 ? 'M-50 -54L42 -5V-54' : 'M50 -54L-42 -5V-54', k, k, 8);
-      }
-      for (let i = 0; i < 3; i++) path('M' + (-17 + i * 11) + ' 45l-6 10', null, accent, 4);
-    });
-  if (smug) path('M-10 22 Q15 35 65 14 Q28 83 -10 22', paper, paper, 4);
-  else if (!outlaw) path('M-12 58 Q11 5 56 55L39 49L27 57L7 48Z', accent, paper, 4);
-  if (mood === 'panic') {
-    for (const [x, y, a] of [
-      [-165, -108, -0.7],
-      [-211, -51, -1],
-      [183, -127, 0.7],
-    ])
-      at(x, y, 1, a, () => {
-        path('M0 26Q-38 -6 0 -49 Q38 -6 0 26Z', paper, k, 8);
-        path('M-8 -3l3 -13', null, shade, 5);
-      });
-  }
+import { press } from './moment-press.js';
+import { DISPLAY_FONT, makeRng } from './moment-kit.js';
+
+export const K = '#101010',
+  P = '#f3efe6',
+  R = '#ff4433';
+export const Head = 'PilotCondensed, ' + DISPLAY_FONT,
+  Mono = 'PilotMono, Consolas, monospace';
+const files =
+  'brand-wordmark-light brand-wordmark-dark pilot-2 pilot-3 pilot-4 pilot-5 inspect dispatch crt-agent key-return strike-zap ring-proof brush-double megaphone.webp receipt-pilot.webp'.split(
+    ' ',
+  );
+const images = new Map();
+const url = (file) => new URL('../moment-art/' + file, import.meta.url).href;
+
+// Decode once, before the synchronous Canvas API is exposed. Never use third-party fonts or images.
+async function image(file) {
+  const img = new Image();
+  img.src = url(file.includes('.') ? file : file + '.svg');
+  await img.decode();
+  images.set(file, img);
+}
+async function font(name, file, weight) {
+  const face = new FontFace(name, 'url("' + url(file) + '")', { weight });
+  document.fonts.add(await face.load());
+}
+if (typeof Image !== 'undefined' && typeof document !== 'undefined') {
+  await Promise.allSettled([
+    ...files.map(image),
+    font('PilotCondensed', 'barlow-700.woff', '700'),
+    font('PilotMono', 'dm-mono-400.woff', '400'),
+  ]);
 }
 
-export function inferno(p, k, paper, hot, yellow) {
-  const { path, oval, at } = p;
-  path(
-    'M-12 161C-155 156 -212 27 -155 -92Q-141 -45 -103 -53Q-140 -148 -56 -216Q-63 -131 -13 -134Q63 -145 44 -239Q162 -148 113 -45Q153 -61 156 -96C239 73 100 177 -12 161Z',
-    hot,
-    k,
-    13,
+// Excerpts are always contiguous slices. Never infer a punchline from a verdict.
+export function excerpt(str, n) {
+  const chars = Array.from(String(str || '').trim());
+  if (chars.length <= n) return chars.join('');
+  const head = chars.slice(0, n - 1).join('');
+  const stop = Math.max(
+    ...['。', '！', '？', '. ', '! ', '? ', '，', ', ', ' '].map((mark) => head.lastIndexOf(mark)),
   );
-  path(
-    'M-102 93Q-157 16 -106 -16L-81 17Q-81 -59 -28 -83Q-38 -41 9 -49Q79 -63 78 -118Q132 -68 104 3L136 -9Q159 49 103 100Q0 183 -102 93',
-    yellow,
-  );
-  for (const d of [-1, 1])
-    at(-13, 0, 1, 0, () => {
-      p.g.scale(d, 1);
-      path('M8 13L99 -30Q113 57 8 13', paper, k, 10);
-      oval(30, 10, 10, 12, k);
-      path('M0 -10L76 -50', null, k, 12);
+  return (stop > head.length * 0.56 ? head.slice(0, stop + 1) : head).trimEnd() + '…';
+}
+export function opening(text, n) {
+  const clean = text
+    .replace(/\[([^\]]+)\]\(\[[^\]]+\]\)/g, '$1')
+    .replace(/\x60([^\x60]+)\x60/g, '$1')
+    .replace(/\*\*(.+?)\*\*/g, '$1')
+    .trim();
+  if (Array.from(clean).length <= n) return clean;
+  const lead = clean.match(/^.{14,}?(?=，详情|[。！？])/u)?.[0];
+  if (lead && lead.length < n) return lead + '…';
+  const start = Array.from(clean)
+    .slice(0, n - 1)
+    .join('');
+  const ends = [...start.matchAll(/[。！？]|[.!?](?=\s|$)/gu)];
+  const last = ends.at(-1)?.index;
+  if (last >= 12) return start.slice(0, last).trimEnd() + '…';
+  return excerpt(clean, n);
+}
+export function socialCaption(c) {
+  const who = excerpt(c.speaker, 21);
+  const response = excerpt(c.roast, 135);
+  const claim = opening(c.quote, Math.min(148, 260 - Array.from(who).length - Array.from(response).length));
+  return who + '  ' + (c.recordedNote ? claim : '“' + claim + '”') + '\n\nFuckPilot  “' + response + '”';
+}
+export function ink(c, opt) {
+  const p = press(c, opt);
+  const { g, at, rect, path, block, line } = p;
+  const { W, H, variant: v } = opt;
+  const rng = makeRng(345 + v);
+  function art(key, x, y, w, h, angle = 0) {
+    const img = images.get(key);
+    if (!img) {
+      if (key.startsWith('brand-'))
+        line('FUCKPILOT', x, y, w, Math.min(w / 4, h), key.endsWith('dark') ? P : K, Head);
+      return;
+    }
+    const s = Math.min(w / img.naturalWidth, h / img.naturalHeight);
+    at(x, y, s, angle, () => g.drawImage(img, -img.naturalWidth / 2, -img.naturalHeight / 2));
+  }
+  function dots(x, y, w, h, color, step = 15, reverse = false) {
+    g.beginPath();
+    for (let j = 0; j < h / step; j++)
+      for (let i = 0; i < w / step; i++) {
+        const a = x + (i + 0.5 * (j % 2)) * step,
+          b = y + j * step;
+        const r = step * 0.44 * (reverse ? (j * step) / h : 1 - (j * step) / h);
+        g.moveTo(a + r, b);
+        g.arc(a, b, r, 0, Math.PI * 2);
+      }
+    g.fillStyle = color;
+    g.fill();
+  }
+  function burst(x, y, r, fill, outline, points = 22) {
+    const pointsXY = [];
+    for (let i = 0; i < points * 2; i++) {
+      const a = (Math.PI * i) / points,
+        s = r * (i % 2 ? 0.72 : 0.9 + rng() * 0.16);
+      pointsXY.push([x + Math.cos(a) * s, y + Math.sin(a) * s]);
+    }
+    path('M' + pointsXY.join('L') + 'Z', fill, outline, 7);
+  }
+  function mark(x, y, w, dark = false, angle = 0) {
+    art(dark ? 'brand-wordmark-dark' : 'brand-wordmark-light', x, y, w, w * 0.23, angle);
+  }
+  function tag(x, y, w, str, bg = K, fg = P, angle = -0.05) {
+    at(x, y, 1, angle, () => {
+      rect(-w / 2, -24, w, 48, bg);
+      line(str, 0, 1, w - 24, 31, fg, Head);
     });
-  path('M-78 93Q-41 22 53 60L71 83Q-17 63 -78 93', paper, k, 9);
-  path('M-35 60l3 15 M17 54l3 20', null, k, 5);
-  path(
-    'M-174 -145Q-206 -162 -191 -208Q-151 -171 -174 -145M115 -194Q127 -235 157 -245Q164 -211 115 -194',
-    yellow,
-    k,
-    7,
-  );
+  }
+  function footer(bg = K, fg = P) {
+    rect(0, H - 82, W, 82, bg);
+    mark(164, H - 41, 251, bg === K);
+    const detail = [c.agentName, c.tag, p.after, c.redactionTotal ? c.redactChip : '']
+      .filter(Boolean)
+      .join('   /   ');
+    line(detail, W - 38, H - 40, W - 372, 24, fg, Mono, 'right', 700);
+  }
+  function speech(str, x, y, w, h, side = 1, bg = P, max = 58) {
+    const tail = x + w * (side === 1 ? 0.23 : 0.77);
+    rect(x + 7, y + 10, w, h, K, Math.min(58, h * 0.22));
+    rect(x, y, w, h, bg, Math.min(58, h * 0.22), K, 8);
+    path(`M${tail - 34} ${y + h - 2}l${34 + side * 35} 42l${34 - side * 35} -42`, bg, K, 8);
+    rect(tail - 30, y + h - 8, 60, 15, bg);
+    block(str, x + 26, y + 16, w - 52, h - 32, max, K, Head);
+  }
+  return {
+    ...p,
+    art,
+    dots,
+    burst,
+    mark,
+    tag,
+    footer,
+    speech,
+    quote: opening(c.quote, p.wide ? 144 : 172),
+    roast: excerpt(c.roast, 210),
+    proof: excerpt(p.evidence, 108),
+  };
 }

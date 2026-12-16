@@ -500,6 +500,7 @@ export default {
   "shareTypedVal": "0 chars",
   "shareSave": "Save Share Card",
   "shareCopyImg": "Copy Image",
+  "shareCopyShort": "Copy short caption",
   "shareCopyText": "Copy Text",
   "sharePin": "Pin",
   "sharePinned": "Pinned",

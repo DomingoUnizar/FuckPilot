@@ -303,3 +303,25 @@ test('daemon API exposes enriched moments, counts, filters and redacted snapshot
     await srv.close?.();
   }
 });
+test('share surfaces hide local links, workspace paths and email display names; hook notes are not agent quotes', () => {
+  const [card] = buildShareCards([{
+    id:'loop-note',ts:42,verdict:'roast',delivered:true,deliveryStatus:'confirmed',
+    agentName:'user@example.org',claim:'（还没干完，正在原地打转：读取 src/private/index.ts）',
+    evidence:'file:///C:/workspace/private.md (#local_ae9c2244-0952-47bf) /Workspaces/secret/foo',
+    roast:'Still reading dashboard/index.html?',
+  }]);
+  assert.equal(card.recordedNote,true);
+  assert.doesNotMatch(JSON.stringify(card),/local_ae9|workspace|private|file:\/\/|user@example|index\.html/i);
+  assert.doesNotMatch(card.ragePost.en,/It said:/);
+  assert.doesNotMatch(card.shareText.zh,/🤖 AI/);
+  assert.match(card.shareText.en,/Record ·/);
+  assert.equal(redactForSocial('300/301 tests passed and 3.14 is unchanged').redactedCount,0);
+});
+
+test('short captions preserve the response and context within 280 code points', async () => {
+  const { socialCaption } = await import('../../dashboard/js/moment-ink.js');
+  const text = socialCaption({ speaker: 'Agent'.repeat(10), quote:'😀'.repeat(500), roast:'word '.repeat(60) });
+  assert.ok(Array.from(text).length <= 280);
+  assert.match(text, /FuckPilot/);
+  assert.ok(text.isWellFormed());
+});
