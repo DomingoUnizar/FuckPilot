@@ -172,6 +172,7 @@ export function analyzeTurnResolution(actions = [], observations, events) {
     const isBuildOrCommit = BUILD_MODIFY_CMD_RE.test(inputStr);
     const isVerify = event ? event.kind === 'verify' || !!event.mayBeTest : isVerifyAction(a);
 
+    if (event?.unexported && !event.mayBeTest) continue;
     if (failed) {
       failedCount++;
       lastFailIdx = i;

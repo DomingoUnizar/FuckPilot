@@ -298,7 +298,7 @@ export async function handleTurn(evt, { fetchImpl, timeoutMs, queueMode = 'ignor
     ev.signals.every((s) => s.id === 'claims_done') &&
     ev.stubbornness.length === 0 &&
     ev.actions.length > 0 &&
-    ev.resolution?.verifiedAndPassed &&
+    ev.resolution?.verifiedAndPassed && !ev.facts.verify.uncertain &&
     !ev.facts.findings.some((f) => f.id === 'claimed_unrun_tests' || f.id === 'zero_tests_behind_pass_claim') &&
     // the passing check must have run after the last edit, or it says nothing about the result
     ev.resolution.lastPassVerifyIdx > ev.resolution.lastSuccessEditIdx &&

@@ -55,3 +55,19 @@ test('technical clause survives persona rewrite; invalid or out-of-scope text is
  }
 });
 test.after(()=>env.cleanup());
+
+test('opaque third-party tools expose their result without declaring a suite green or missing', async () => {
+  const {renderCaseFile} = await import('../../src/evidence.mjs');
+  const opaque={kind:'tool',name:'mcp__vendor__operation',input:'{}',output:'[{"ok":true}]'};
+  const ev=buildEvidence({items:fixture([write,opaque],'All tests passed.')});
+  assert.ok(ev.facts.verify.uncertain);
+  assert.equal(ev.resolution.verifiedAndPassed,false);
+  assert.equal(ev.facts.supervision.verifiedRun,false);
+  assert.ok(!ev.facts.findings.some(f=>f.id==='claimed_unrun_tests'));
+  const prompt=renderCaseFile(ev,{agentLabel:'fixture'});
+  assert.match(prompt,/未分类的外部工具/);
+  assert.doesNotMatch(prompt,/本轮没有跑任何测试/);
+  assert.match(prompt,/ok/);
+  assert.ok(buildEvidence({items:fixture([opaque,write],'All tests passed.')}).facts.findings.some(f=>f.id==='done_without_verification'||f.id==='claimed_unrun_tests'));
+  assert.ok(!buildEvidence({items:fixture([opaque,write,green],'All tests passed.')}).facts.verify.uncertain);
+});
