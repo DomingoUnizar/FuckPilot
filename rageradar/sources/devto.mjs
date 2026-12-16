@@ -32,6 +32,8 @@ export async function collect(ctx) {
         if (posted <= since) continue;
         if (posted > newest) newest = posted;
       }
+      const author = String(article.user?.username || article.user?.name || '').trim();
+      if (!author) continue;
       items.set(article.id, {
         source: 'devto',
         sourceId: String(article.id),
@@ -39,6 +41,7 @@ export async function collect(ctx) {
         title: String(article.title || ''),
         text: String(article.description || ''),
         community: 'dev.to',
+        author,
         lang: 'en',
         postedAt: posted,
         engagement: engagement(article),
@@ -52,11 +55,19 @@ export async function collect(ctx) {
 
 export async function enrich(item, ctx) {
   const data = await ctx.request(`${API}/articles/${item.sourceId}`, { gapMs: 1500 });
-  return { ...item, text: String(data?.body_markdown || item.text).slice(0, 6000), engagement: data ? engagement(data) : item.engagement, partial: false };
+  return { ...item, url: data?.url || item.url, author: String(data?.user?.username || data?.user?.name || item.author || '').trim(), postedAt: data?.published_timestamp || data?.published_at || item.postedAt, title: String(data?.title || item.title), text: String(data?.body_markdown || item.text).slice(0, 6000), engagement: data ? engagement(data) : item.engagement, partial: false };
 }
 
 export async function check(item, ctx) {
   const data = await ctx.request(`${API}/articles/${item.sourceId}`, { gapMs: 1500, okStatuses: [404, 410] });
   if (!data || data.error) return { alive: false };
-  return { alive: true, engagement: engagement(data) };
+  return {
+    alive: true,
+    engagement: engagement(data),
+    url: data.url,
+    author: String(data.user?.username || data.user?.name || ''),
+    postedAt: data.published_timestamp || data.published_at || '',
+    title: String(data.title || ''),
+    text: String(data.body_markdown || data.description || ''),
+  };
 }

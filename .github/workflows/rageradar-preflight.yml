@@ -1,0 +1,43 @@
+name: RageRadar Credential Preflight
+
+# Manual, read-only check after an owner adds a platform credential as a GitHub Actions secret.
+# It runs the real adapter once and prints only counts and sample URL/date/boolean fields — never the secret.
+on:
+  workflow_dispatch:
+    inputs:
+      platform:
+        description: 'Platform credential to check'
+        required: true
+        default: 'youtube'
+        type: choice
+        options:
+          - youtube
+          - reddit
+
+permissions:
+  contents: read
+
+jobs:
+  preflight:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: |
+            rageradar
+            scripts
+          sparse-checkout-cone-mode: true
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Run read-only credential preflight
+        env:
+          REDDIT_CLIENT_ID: ${{ secrets.REDDIT_CLIENT_ID }}
+          REDDIT_CLIENT_SECRET: ${{ secrets.REDDIT_CLIENT_SECRET }}
+          REDDIT_USER_AGENT: ${{ secrets.REDDIT_USER_AGENT }}
+          YOUTUBE_API_KEY: ${{ secrets.YOUTUBE_API_KEY }}
+          IN_PLATFORM: ${{ inputs.platform }}
+        run: node scripts/rageradar-preflight.mjs "$IN_PLATFORM"

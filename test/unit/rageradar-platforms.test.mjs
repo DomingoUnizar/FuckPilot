@@ -9,6 +9,7 @@ import * as bili from '../../rageradar/sources/bilibili.mjs';
 import * as reddit from '../../rageradar/sources/reddit.mjs';
 import * as x from '../../rageradar/sources/x.mjs';
 import * as youtube from '../../rageradar/sources/youtube.mjs';
+import { forSite } from '../../rageradar/sources/discourse.mjs';
 
 politeness.enabled = false;
 
@@ -26,6 +27,12 @@ const baseCtx = (request, over = {}) => ({
 test('bilibili: parses search cards, keeps the original publish date and enriches via the view API', async () => {
   bili.resetCache();
   assert.equal(bili.parseCount('1.2万'), 12000);
+  assert.equal(bili.isRelevantBilibili('我是如何使用 Cursor 的保姆级教程，点击领取优惠'), false);
+  assert.equal(bili.isRelevantBilibili('12月最新Cursor，Grok订阅使用，仅为官方1.5折！官方正版账号，不改前端，不封号'), false);
+  assert.equal(bili.isRelevantBilibili('一行代码不会，他靠怒吼式 AI 编程爆火'), false);
+  assert.equal(bili.isRelevantBilibili('拒绝封号！普通人上车Claude的三个推荐渠道'), false);
+  assert.equal(bili.isRelevantBilibili('国内号用不了、接码容易翻车？Codex 登录验证避坑实操'), false);
+  assert.equal(bili.isRelevantBilibili('Claude Code 删库翻车实录\n它把我的数据库删了还说已经修好了'), true);
   assert.equal(bili.parseCount('2.3亿'), 230000000);
   assert.equal(bili.parseCardDate('2025年5月27日', Date.parse('2026-12-14T00:00:00Z')), Date.UTC(2025, 4, 27, 12));
   assert.equal(bili.parseCardDate('昨天', Date.parse('2026-12-14T00:00:00Z')), Date.parse('2026-12-13T00:00:00Z'));
@@ -43,7 +50,7 @@ test('bilibili: parses search cards, keeps the original publish date and enriche
     if (url.includes('search.bilibili.com')) return html;
     if (url.includes('/x/web-interface/view')) {
       assert.equal(opts.headers.cookie, 'buvid3=buvid-test; buvid4=buvid4-test');
-      return { code: 0, data: { bvid: 'BV1aaaaaaaaa', title: 'Claude Code 删库翻车实录', desc: '它把我的数据库删了还说已经修好了，全程没有问我。', pubdate: Math.floor(Date.parse('2026-07-01T08:00:00Z') / 1000), state: 0, stat: { view: 125000, like: 3000, reply: 200, share: 80, coin: 400, favorite: 500 } } };
+      return { code: 0, data: { bvid: 'BV1aaaaaaaaa', title: 'Claude Code 删库翻车实录', desc: '它把我的数据库删了还说已经修好了，全程没有问我。', pubdate: Math.floor(Date.parse('2026-07-01T08:00:00Z') / 1000), state: 0, owner: { name: '测试作者' }, stat: { view: 125000, like: 3000, reply: 200, share: 80, coin: 400, favorite: 500 } } };
     }
     throw new Error(`unexpected ${url}`);
   };
@@ -53,6 +60,7 @@ test('bilibili: parses search cards, keeps the original publish date and enriche
   assert.equal(item.sourceId, 'BV1aaaaaaaaa');
   assert.equal(item.postedAt, '2026-07-01T08:00:00.000Z');
   assert.equal(item.lang, 'zh');
+  assert.equal(item.author, '测试作者');
   assert.match(item.text, /删了我的数据库|删了/);
   assert.equal(item.engagement.views, 125000);
   assert.ok(item.engagement.n >= 125000);
@@ -61,11 +69,24 @@ test('bilibili: parses search cards, keeps the original publish date and enriche
   assert.ok(!calls.some((c) => c.url.includes('BV1bbbbbbbbb')), 'out-of-window video is never fetched');
 
   const checked = await bili.check(item, { request });
-  assert.deepEqual(checked, { alive: true, engagement: item.engagement });
+  assert.equal(checked.alive, true);
+  assert.equal(checked.author, '测试作者');
+  assert.equal(checked.url, 'https://www.bilibili.com/video/BV1aaaaaaaaa');
+  assert.equal(checked.postedAt, '2026-07-01T08:00:00.000Z');
+  assert.match(checked.text, /数据库/);
 
   // A risk-control page with no video cards must fail the task (retried/skipped), not look like an empty result.
   const riskRequest = async (url) => (url.includes('/finger/spi') ? { data: { b_3: 'b' } } : '<html>请完成安全验证</html>');
   await assert.rejects(() => bili.collect(baseCtx(riskRequest, { queries: { en: [], zh: ['Claude Code 删库'] } })), /risk control/);
+});
+
+test('discourse: HTTP 403 is a transient request failure, never a deleted topic', async () => {
+  const adapter = forSite('cursor-forum');
+  const request = async (url, opts = {}) => {
+    if (opts.okStatuses?.includes(403)) return null;
+    const error = new Error('HTTP 403'); error.status = 403; throw error;
+  };
+  await assert.rejects(() => adapter.check({ sourceId: '123', engagement: {} }, { request }), /403/);
 });
 
 test('reddit: OAuth client-credentials search, window filtering and liveness check', async () => {
@@ -76,7 +97,7 @@ test('reddit: OAuth client-credentials search, window filtering and liveness che
   const post = {
     id: 'abc123', title: 'Claude Code deleted my production database and said it was fine', selftext: 'It wiped the tables without asking and then claimed everything was fixed.',
     permalink: '/r/ClaudeCode/comments/abc123/claude_code_deleted/', subreddit: 'ClaudeCode', created_utc: Math.floor(Date.parse('2026-07-10T12:00:00Z') / 1000),
-    score: 900, num_comments: 120, is_self: true, url: 'https://www.reddit.com/r/ClaudeCode/comments/abc123/claude_code_deleted/',
+    score: 900, num_comments: 120, is_self: true, author: 'redditor', url: 'https://www.reddit.com/r/ClaudeCode/comments/abc123/claude_code_deleted/',
   };
   const request = async (url, opts = {}) => {
     calls.push({ url, opts });
@@ -104,6 +125,7 @@ test('reddit: OAuth client-credentials search, window filtering and liveness che
   assert.equal(result.items.length, 1);
   const item = result.items[0];
   assert.equal(item.sourceId, 'abc123');
+  assert.equal(item.author, 'redditor');
   assert.equal(item.community, 'reddit.com/r/ClaudeCode');
   assert.equal(item.url, 'https://www.reddit.com/r/ClaudeCode/comments/abc123/claude_code_deleted/');
   assert.equal(item.postedAt, new Date(post.created_utc * 1000).toISOString());
@@ -119,6 +141,10 @@ test('reddit: OAuth client-credentials search, window filtering and liveness che
   const checked = await reddit.check(item, { request });
   assert.equal(checked.alive, true);
   assert.equal(checked.engagement.score, 1200);
+  assert.equal(checked.author, 'redditor');
+  assert.equal(checked.url, item.url);
+  assert.equal(checked.postedAt, item.postedAt);
+  assert.match(checked.text, /wiped the tables/);
 
   // Implied agent from the subreddit makes a post without the agent name pass the cheap pre-filter.
   const pf = prefilter({ source: 'reddit', community: item.community, title: post.title, text: post.selftext, postedAt: item.postedAt, engagement: item.engagement, sourceId: 'x' }, { now: Date.parse('2026-12-14T10:00:00Z'), maxAgeDays: 181 });
@@ -143,24 +169,25 @@ test('youtube: official search ordered by views, original publish date, metrics 
       assert.equal(sp.get('publishedAfter'), BF.since);
       assert.equal(sp.get('publishedBefore'), BF.until);
       return { items: [
-        { id: { videoId: 'yt-low' }, snippet: { title: 'Claude Code 删库了', description: '它直接把数据库删了还说修好了，太离谱了，大家一定要小心。', publishedAt: '2026-07-02T00:00:00Z', defaultLanguage: 'zh' } },
-        { id: { videoId: 'yt-high' }, snippet: { title: 'Cursor wiped my repo', description: 'It deleted the whole repository without asking and said it was fixed.', publishedAt: '2026-08-02T00:00:00Z' } },
+        { id: { videoId: 'ytLow000001' }, snippet: { title: 'Claude Code 删库了', description: '它直接把数据库删了还说修好了，太离谱了，大家一定要小心。', publishedAt: '2026-07-02T00:00:00Z', defaultLanguage: 'zh', channelTitle: '测试UP' } },
+        { id: { videoId: 'ytHigh00001' }, snippet: { title: 'Cursor wiped my repo', description: 'It deleted the whole repository without asking and said it was fixed.', publishedAt: '2026-08-02T00:00:00Z', channelTitle: 'Dev Channel' } },
       ] };
     }
     if (url.includes('/videos?')) {
       const sp = new URL(url).searchParams;
       assert.equal(sp.get('key'), 'SECRET-YT-KEY');
       return { items: [
-        { id: 'yt-high', snippet: { title: 'Cursor wiped my repo', description: 'It deleted the whole repository without asking and said it was fixed.', publishedAt: '2026-08-02T00:00:00Z' }, statistics: { viewCount: '50000', likeCount: '500', commentCount: '40' }, status: { privacyStatus: 'public' } },
-        { id: 'yt-low', snippet: { title: 'Claude Code 删库了', description: '它直接把数据库删了还说修好了，太离谱了，大家一定要小心。', publishedAt: '2026-07-02T00:00:00Z', defaultLanguage: 'zh' }, statistics: { viewCount: '9000', likeCount: '100', commentCount: '10' }, status: { privacyStatus: 'public' } },
+        { id: 'ytHigh00001', snippet: { title: 'Cursor wiped my repo', description: 'It deleted the whole repository without asking and said it was fixed.', publishedAt: '2026-08-02T00:00:00Z', channelTitle: 'Dev Channel' }, statistics: { viewCount: '50000', likeCount: '500', commentCount: '40' }, status: { privacyStatus: 'public' } },
+        { id: 'ytLow000001', snippet: { title: 'Claude Code 删库了', description: '它直接把数据库删了还说修好了，太离谱了，大家一定要小心。', publishedAt: '2026-07-02T00:00:00Z', defaultLanguage: 'zh', channelTitle: '测试UP' }, statistics: { viewCount: '9000', likeCount: '100', commentCount: '10' }, status: { privacyStatus: 'public' } },
       ] };
     }
     throw new Error(`unexpected ${url}`);
   };
   const result = await youtube.collect(baseCtx(request, { queries: { en: ['Claude Code deleted my code'], zh: [] } }));
   assert.equal(result.items.length, 2);
-  assert.equal(result.items[0].sourceId, 'yt-high', 'sorted by engagement');
-  assert.equal(result.items[0].url, 'https://www.youtube.com/watch?v=yt-high');
+  assert.equal(result.items[0].sourceId, 'ytHigh00001', 'sorted by engagement');
+  assert.equal(result.items[0].author, 'Dev Channel');
+  assert.equal(result.items[0].url, 'https://www.youtube.com/watch?v=ytHigh00001');
   assert.equal(result.items[0].postedAt, '2026-08-02T00:00:00.000Z');
   assert.equal(result.items[0].engagement.views, 50000);
   assert.equal(result.items[0].engagement.n, 50000 + 1000 + 40);
@@ -170,6 +197,10 @@ test('youtube: official search ordered by views, original publish date, metrics 
   const checked = await youtube.check(result.items[0], { request });
   assert.equal(checked.alive, true);
   assert.equal(checked.engagement.views, 50000);
+  assert.equal(checked.author, 'Dev Channel');
+  assert.equal(checked.url, 'https://www.youtube.com/watch?v=ytHigh00001');
+  assert.equal(checked.postedAt, '2026-08-02T00:00:00Z');
+  assert.match(checked.text, /deleted the whole repository/);
 
   const failing = baseCtx(async () => { throw new Error('HTTP 403 for https://www.googleapis.com/youtube/v3/search?key=SECRET-YT-KEY'); }, { queries: { en: ['Claude Code deleted'], zh: [] } });
   await assert.rejects(() => youtube.collect(failing), (error) => !String(error.message).includes('SECRET-YT-KEY') && /YouTube API request failed/.test(error.message));
@@ -191,36 +222,60 @@ test('x: full-archive search, archive-access error message, note_tweet text and 
       assert.equal(sp.get('max_results'), '100');
       return {
         data: [
-          { id: 't1', author_id: 'u1', text: 'short text', note_tweet: { text: 'Claude Code deleted my code and claimed it was fixed. Long form details here.' }, created_at: '2026-07-01T10:00:00.000Z', lang: 'en', public_metrics: { like_count: 100, retweet_count: 20, reply_count: 10, quote_count: 5 }, entities: { urls: [{ expanded_url: 'https://example.com/a' }] } },
-          { id: 't2', author_id: 'u1', text: 'Cursor wiped my repo and lied about the tests.', created_at: '2026-08-01T10:00:00.000Z', lang: 'en', public_metrics: { like_count: 300, retweet_count: 50, reply_count: 20, quote_count: 10 } },
-          { id: 'told', author_id: 'u1', text: 'old', created_at: '2026-01-01T00:00:00.000Z', lang: 'en', public_metrics: { like_count: 9999 } },
+          { id: '1001', author_id: 'u1', text: 'short text', summary: 'GROK SUMMARY MUST NEVER BE USED', note_tweet: { text: 'Claude Code deleted my code and claimed it was fixed. Long form details here.' }, created_at: '2026-07-01T10:00:00.000Z', lang: 'en', public_metrics: { like_count: 100, retweet_count: 20, reply_count: 10, quote_count: 5 }, entities: { urls: [{ expanded_url: 'https://example.com/a' }] } },
+          { id: '1002', author_id: 'u1', text: 'Cursor wiped my repo and lied about the tests.', created_at: '2026-08-01T10:00:00.000Z', lang: 'en', public_metrics: { like_count: 300, retweet_count: 50, reply_count: 20, quote_count: 10 } },
+          { id: '999', author_id: 'u1', text: 'old', created_at: '2026-01-01T00:00:00.000Z', lang: 'en', public_metrics: { like_count: 9999 } },
         ],
         includes: { users: [{ id: 'u1', username: 'devuser', name: 'Dev' }] },
       };
     }
-    if (url.includes('/tweets/t2?')) {
+    if (url.includes('/tweets/1002?')) {
       assert.equal(opts.headers.authorization, 'Bearer x-token');
-      return { data: { id: 't2', public_metrics: { like_count: 400, retweet_count: 60, reply_count: 25, quote_count: 12 } } };
+      assert.match(url, /expansions=author_id/);
+      return { data: { id: '1002', author_id: 'u1', text: 'Cursor wiped my repo and lied about the tests.', created_at: '2026-08-01T10:00:00.000Z', public_metrics: { like_count: 400, retweet_count: 60, reply_count: 25, quote_count: 12 } }, includes: { users: [{ id: 'u1', username: 'devuser', name: 'Dev' }] } };
     }
     throw new Error(`unexpected ${url}`);
   };
   const result = await x.collect(baseCtx(request, { queries: { en: ['Claude Code deleted my code'], zh: [] } }));
   assert.equal(result.items.length, 2, 'out-of-window tweet dropped');
-  assert.equal(result.items[0].sourceId, 't2', 'higher engagement first');
-  assert.equal(result.items[0].url, 'https://x.com/devuser/status/t2');
+  assert.equal(result.items[0].sourceId, '1002', 'higher engagement first');
+  assert.equal(result.items[0].url, 'https://x.com/devuser/status/1002');
+  assert.equal(result.items[0].author, 'devuser');
   assert.equal(result.items[0].engagement.n, 300 + 2 * 50 + 20 + 10);
   assert.equal(result.items[1].text.startsWith('Claude Code deleted my code and claimed'), true, 'note_tweet full text is preferred');
+  assert.ok(!result.items[1].text.includes('GROK SUMMARY'), 'Grok/search summaries are never substituted for original text');
   assert.deepEqual(result.items[1].links, ['https://example.com/a']);
 
   const checked = await x.check(result.items[0], { request });
   assert.equal(checked.alive, true);
   assert.equal(checked.engagement.likes, 400);
+  assert.equal(checked.author, 'devuser');
+  assert.equal(checked.url, 'https://x.com/devuser/status/1002');
+  assert.equal(checked.postedAt, '2026-08-01T10:00:00.000Z');
+  assert.match(checked.text, /lied about the tests/);
 
   const forbidden = baseCtx(async () => { const e = new Error('HTTP 403'); e.status = 403; throw e; }, { queries: { en: ['Claude Code deleted'], zh: [] } });
   await assert.rejects(() => x.collect(forbidden), /full-archive|HTTP 403/);
 
   delete process.env.X_BEARER_TOKEN;
   await assert.rejects(() => x.collect(baseCtx(async () => ({}), { queries: { en: ['Claude Code deleted'], zh: [] } })), /X_BEARER_TOKEN is not configured/);
+
+  // A known status URL can still be provenance-checked through X's public embed endpoint;
+  // this never invents search results or uses summaries.
+  const embedCalls = [];
+  const checkedPublic = await x.check(result.items[0], {
+    request: async (url) => {
+      embedCalls.push(url);
+      return { id_str: '1002', created_at: '2026/8/1 10:00:00', text: 'Cursor wiped my repo and lied about the tests.', user: { screen_name: 'devuser' } };
+    },
+  });
+  assert.equal(checkedPublic.alive, true);
+  assert.equal(checkedPublic.url, 'https://x.com/devuser/status/1002');
+  assert.equal(checkedPublic.author, 'devuser');
+  assert.equal(checkedPublic.postedAt, '2026-08-01T10:00:00.000Z');
+  assert.match(embedCalls[0], /^https:\/\/cdn\.syndication\.twimg\.com\/tweet-result\?id=1002/);
+  const gone = baseCtx(async () => { const e = new Error('HTTP 404'); e.status = 404; throw e; });
+  assert.equal((await x.check(result.items[0], gone)).alive, false);
 });
 
 test('prefilter: Chinese agents and multilingual failure signals pass; unrelated chatter does not', () => {

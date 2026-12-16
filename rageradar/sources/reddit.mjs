@@ -59,7 +59,10 @@ function toRaw(post, lang) {
   const at = (Number(post.created_utc) || 0) * 1000;
   if (!Number.isFinite(at) || at <= 0) return null;
   const id = String(post.id || '');
-  const permalink = post.permalink ? `https://www.reddit.com${post.permalink}` : `https://www.reddit.com/comments/${id}`;
+  if (!post.permalink) return null;
+  const permalink = new URL(post.permalink, 'https://www.reddit.com').href;
+  const author = String(post.author || '').trim();
+  if (!author) return null;
   const sub = post.subreddit || '';
   const links = [];
   if (post.url && !String(post.url).includes('reddit.com')) links.push(post.url);
@@ -70,6 +73,7 @@ function toRaw(post, lang) {
     title,
     text,
     community: sub ? `reddit.com/r/${sub}` : 'reddit.com',
+    author,
     lang: hasCjk(`${title}\n${text}`) ? 'zh' : lang,
     postedAt: new Date(at).toISOString(),
     engagement: engagementOf(post),
@@ -122,7 +126,15 @@ export async function check(item, ctx) {
     const data = await authedGet(ctx, token, `/api/info?id=t3_${encodeURIComponent(item.sourceId)}&raw_json=1`);
     const post = data?.data?.children?.[0]?.data;
     if (!post || post.removed_by_category || post.author === '[deleted]') return { alive: false };
-    return { alive: true, engagement: engagementOf(post) };
+    return {
+      alive: true,
+      engagement: engagementOf(post),
+      url: post.permalink ? new URL(post.permalink, 'https://www.reddit.com').href : '',
+      author: String(post.author || ''),
+      postedAt: new Date((Number(post.created_utc) || 0) * 1000).toISOString(),
+      title: String(post.title || ''),
+      text: htmlToText(post.selftext || ''),
+    };
   } catch (error) {
     if (error.status === 404 || error.status === 410) return { alive: false };
     throw error;

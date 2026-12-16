@@ -93,3 +93,74 @@ test('the website copies of shared modules are in step with this repository', { 
   const { execFileSync } = await import('node:child_process');
   execFileSync(process.execPath, [path.join(ROOT, 'scripts', 'site-sync.mjs'), SITE, '--check'], { stdio: 'pipe' });
 });
+
+test('share page displays author, original posting time, evidence and a prominent original-post link; hides untraceable items', { skip }, async () => {
+  const { shareHandler } = await import(pathToFileURL(path.join(SITE, 'functions', '_lib', 'share.js')).href);
+  const good = {
+    id: 'rr-good1234', origin: 'external', source: 'hn', sourceId: '1', sourceName: 'Hacker News', community: 'news.ycombinator.com',
+    url: 'https://news.ycombinator.com/item?id=1', author: 'alice', postedAt: '2026-12-13T10:00:00.000Z', publishedAt: '2026-12-14T10:00:00.000Z',
+    agent: 'claude-code', agentName: 'Claude Code', category: 'fake_tests', score: 90, card: false,
+    title: { zh: '它把测试注释掉了', en: 'It commented out the test', es: 'Comentó el test' },
+    summary: { zh: '然后说全部通过。', en: 'Then it said it passed.', es: 'Y dijo que pasó.' },
+    quote: { text: 'Claude Code said all tests pass, but it had commented out the failing test.', lang: 'en' },
+    checks: { provenance: true, alive: true, evidence: true, numbers: true, privacy: 'clean' },
+  };
+  const untraceable = { ...good, id: 'rr-bad12345', author: '', checks: { provenance: false, alive: true } };
+  const realFetch = globalThis.fetch;
+  globalThis.fetch = async (url) => {
+    const u = String(url);
+    if (u.includes(`items/${good.id}.json`)) return new Response(JSON.stringify(good), { status: 200 });
+    if (u.includes(`items/${untraceable.id}.json`)) return new Response(JSON.stringify(untraceable), { status: 200 });
+    return new Response('not found', { status: 404 });
+  };
+  try {
+    const res = await shareHandler('zh')({ params: { id: 'rr-good1234' }, env: {} });
+    assert.equal(res.status, 200);
+    const html = await res.text();
+    assert.match(html, /查看原帖/);
+    assert.match(html, /class="rw-orig rw-orig-btn" href="https:\/\/news\.ycombinator\.com\/item\?id=1"/);
+    assert.match(html, /alice/);
+    assert.match(html, /原文证据/);
+    assert.match(html, /原帖发布于/);
+    assert.match(html, /2026-12-13 10:00 UTC/);
+
+    const bad = await shareHandler('zh')({ params: { id: 'rr-bad12345' }, env: {} });
+    assert.equal(bad.status, 302, 'untraceable external item is not shareable');
+  } finally {
+    globalThis.fetch = realFetch;
+  }
+});
+
+test('website accepts verified feed entries carrying provenance metadata and rejects old ones', { skip }, async () => {
+  const { isTraceableRecord } = await import(pathToFileURL(path.join(SITE, 'lib', 'rageradar', 'provenance.mjs')).href);
+  const item = {
+    origin: 'external', source: 'github', sourceId: 'anthropics/claude-code#1', url: 'https://github.com/anthropics/claude-code/issues/1',
+    author: 'alice', postedAt: '2026-12-13T10:00:00.000Z', quote: { text: 'Claude said the tests passed although it skipped them.' },
+    provenance: { verified: true, checkedAt: '2026-12-16T10:00:00.000Z' },
+  };
+  assert.equal(isTraceableRecord(item, Date.parse('2026-12-16T10:00:00Z')), true);
+  assert.equal(isTraceableRecord({ ...item, provenance: undefined }, Date.parse('2026-12-16T10:00:00Z')), false);
+  assert.equal(isTraceableRecord({ ...item, url: 'https://www.google.com/search?q=claude' }, Date.parse('2026-12-16T10:00:00Z')), false);
+});
+
+test('feed handler keeps traceable records when filtering the array (no index passed as clock)', { skip }, async () => {
+  const { onRequestGet } = await import(pathToFileURL(path.join(SITE, 'functions', 'api', 'rage', 'feed.js')).href);
+  const good = {
+    id: 'rr-feed1234', origin: 'external', source: 'hn', sourceId: '4242', sourceName: 'Hacker News', community: 'news.ycombinator.com',
+    url: 'https://news.ycombinator.com/item?id=4242', author: 'alice', postedAt: '2026-12-13T10:00:00.000Z', publishedAt: '2026-12-14T10:00:00.000Z',
+    title: { zh: '标题', en: 'Title', es: 'Título' }, summary: { zh: '摘要', en: 'Summary', es: 'Resumen' },
+    quote: { text: 'The agent said tests passed after deleting the only failing test.', lang: 'en' },
+    provenance: { verified: true, checkedAt: '2026-12-16T10:00:00.000Z' },
+  };
+  const realFetch = globalThis.fetch;
+  globalThis.fetch = async () => new Response(JSON.stringify({ meta: { counts: { published: 1 } }, items: [good] }), { status: 200, headers: { 'content-type': 'application/json' } });
+  try {
+    const res = await onRequestGet({ request: new Request('https://fuckpilot.todomingo.company/api/rage/feed?lang=zh'), env: {} });
+    const body = await res.json();
+    assert.equal(res.status, 200);
+    assert.deepEqual(body.items.map((item) => item.id), ['rr-feed1234']);
+    assert.equal(body.items[0].author, 'alice');
+  } finally {
+    globalThis.fetch = realFetch;
+  }
+});

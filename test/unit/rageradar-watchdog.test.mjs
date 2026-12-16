@@ -30,7 +30,7 @@ test('maintainSummary: compact result for the run history', () => {
 });
 
 // Minimal offline run: one non-incident post keeps the model call trivial, no cards.
-const post = { source: 'hn', sourceId: '9', url: 'https://news.ycombinator.com/item?id=9', title: '', community: 'news.ycombinator.com', lang: 'en', postedAt: '2026-12-13T10:00:00Z', engagement: { n: 10 }, links: [], text: 'Codex rewrote my whole auth module and then said the build was green.' };
+const post = { source: 'hn', sourceId: '9', url: 'https://news.ycombinator.com/item?id=9', title: '', community: 'news.ycombinator.com', author: 'alice', lang: 'en', postedAt: '2026-12-13T10:00:00Z', engagement: { n: 10 }, links: [], text: 'Codex rewrote my whole auth module and then said the build was green.' };
 const adapters = { hn: { collect: async () => ({ items: [post], cursor: {} }), check: async () => ({ alive: true }) } };
 const modelFetch = async (url, init) => {
   if (String(url).startsWith('https://oidc.test')) return new Response(JSON.stringify({ value: 'jwt-1' }), { status: 200 });

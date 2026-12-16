@@ -28,6 +28,7 @@ export function forSite(id) {
       for (const post of data?.posts || []) {
         const topic = topics.get(post.topic_id);
         if (!topic || items.has(topic.id) || topic.archetype !== 'regular') continue;
+        const author = String(post.username || post.display_username || topic.posters?.find((p) => p.user)?.user?.username || '').trim();
         if (bf) {
           const at = Date.parse(topic.created_at);
           if (!Number.isFinite(at) || at < sinceMs || at > untilMs) continue;
@@ -39,6 +40,7 @@ export function forSite(id) {
           title: htmlToText(topic.title || topic.fancy_title || ''),
           text: htmlToText(post.blurb || ''),
           community: host,
+          author,
           lang: 'en',
           postedAt: topic.created_at,
           engagement: { n: (Number(topic.like_count) || 0) + (Number(topic.posts_count) || 0), posts: topic.posts_count, likes: topic.like_count ?? null },
@@ -59,6 +61,9 @@ export function forSite(id) {
     const likes = (data?.post_stream?.posts || []).reduce((sum, post) => sum + (Number(post.like_count) || 0), 0);
     return {
       ...item,
+      url: data?.slug && data?.id ? `${base}/t/${data.slug}/${data.id}` : item.url,
+      author: String(first?.username || first?.display_username || item.author || '').trim(),
+      postedAt: first?.created_at || item.postedAt,
       text: first ? htmlToText(first.cooked) : item.text,
       engagement: { ...item.engagement, n: Math.max(item.engagement.n, (Number(data?.posts_count) || 0) + likes + Math.round((Number(data?.views) || 0) / 100)) },
       partial: false,
@@ -66,9 +71,20 @@ export function forSite(id) {
   }
 
   async function check(item, ctx) {
-    const data = await ctx.request(`${base}/t/${item.sourceId}.json`, { gapMs: GAP, okStatuses: [403, 404, 410] });
+    // Only 404/410 are definitive removal. 403 is commonly a temporary WAF/rate-limit response and must throw,
+    // never look like a deleted topic during provenance re-checks.
+    const data = await ctx.request(`${base}/t/${item.sourceId}.json`, { gapMs: GAP, okStatuses: [404, 410] });
     if (!data || data.deleted_at || data.archetype === 'banner') return { alive: false };
-    return { alive: true, engagement: { n: Math.max(item.engagement?.n || 0, (Number(data.posts_count) || 0) + (Number(data.like_count) || 0)) } };
+    const first = data?.post_stream?.posts?.[0];
+    return {
+      alive: true,
+      engagement: { n: Math.max(item.engagement?.n || 0, (Number(data.posts_count) || 0) + (Number(data.like_count) || 0)) },
+      url: data?.slug && data?.id ? `${base}/t/${data.slug}/${data.id}` : item.url,
+      author: String(first?.username || first?.display_username || data?.posters?.[0]?.user?.username || ''),
+      postedAt: first?.created_at || data.created_at || '',
+      title: htmlToText(data.title || ''),
+      text: htmlToText(first?.cooked || ''),
+    };
   }
 
   return { collect, enrich, check };

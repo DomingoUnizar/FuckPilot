@@ -25,6 +25,7 @@ import { redactPublic } from '../src/redaction.mjs';
 import { learn, queries as discoveryQueries, extraAgents, hotTags, emptyDiscovery } from './discover.mjs';
 import { dailyReport, weeklyReport, eventPost, weeklyPosts } from './report.mjs';
 import { sha, clip, isoDay, isoWeek, norm } from './util.mjs';
+import { rawProvenance, verifySourceConsistency, applyProvenance, isTraceableRecord, provenanceIssueKind } from './provenance.mjs';
 
 const LANGS = ['zh', 'en', 'es'];
 
@@ -78,6 +79,7 @@ export function buildRecord(raw, analysis, { now = new Date().toISOString(), mod
   // raw.title/raw.text are already redacted (see redactRaw); the quote is redacted again in case the model added anything.
   const quote = redactPublic(analysis.evidence || '', { lang: raw.lang === 'zh' ? 'zh' : 'en' });
   const checks = verifyResult(raw, analysis);
+  const prov = rawProvenance(raw);
   const redactHeavy = (raw.redactedCount || 0) > 4;
   return {
     id: itemId(raw.source, raw.sourceId),
@@ -87,6 +89,7 @@ export function buildRecord(raw, analysis, { now = new Date().toISOString(), mod
     sourceId: raw.sourceId,
     url: raw.url,
     community: raw.community,
+    author: String(raw.author || '').trim(),
     lang: raw.lang || '',
     postedAt: raw.postedAt,
     collectedAt: now,
@@ -106,6 +109,11 @@ export function buildRecord(raw, analysis, { now = new Date().toISOString(), mod
       numbers: checks.numbers,
       titles: checks.titles,
       privacy: analysis.privacyRisk || redactHeavy ? 'risk' : 'clean',
+      link: prov.link.ok,
+      author: prov.author,
+      postedAt: prov.postedAt.ok,
+      content: checks.evidence,
+      provenance: false,
       alive: null,
       checkedAt: null,
     },
@@ -134,10 +142,13 @@ export function feedEntry(item, lang, cards) {
     id: item.id,
     origin: item.origin,
     source: item.source,
+    sourceId: item.sourceId,
     sourceName: item.sourceName,
     community: item.community,
+    author: item.author || '',
     url: item.url,
     postedAt: item.postedAt,
+    provenance: { verified: item.checks?.provenance === true, checkedAt: item.checks?.provenanceAt || null },
     publishedAt: item.publishedAt,
     agent: item.agent,
     agentName: item.agentName,
@@ -193,7 +204,7 @@ export async function run(args, { fetchImpl = globalThis.fetch, adapters = ADAPT
   const cachePath = path.join(dir, 'cache', 'analyses.json');
   const cache = readJson(cachePath, {});
   migrateHistory(history, state, db, todayN);
-  const runLog = { startedAt: started.toISOString(), trigger: triggerOf(env), sources: {}, counts: { fetched: 0, fresh: 0, prefiltered: 0, duplicates: 0, analyzed: 0, incidents: 0, published: 0, pooled: 0, rejected: 0, promoted: 0, gone: 0 }, model: null, errors: [] };
+  const runLog = { startedAt: started.toISOString(), trigger: triggerOf(env), sources: {}, counts: { fetched: 0, fresh: 0, prefiltered: 0, duplicates: 0, analyzed: 0, incidents: 0, published: 0, pooled: 0, rejected: 0, promoted: 0, gone: 0, untraceable: 0 }, model: null, errors: [] };
   const ctxRequest = (url, opts = {}) => request(url, { fetchImpl, ...opts });
   const siteBase = env.RAGERADAR_SITE || BRAND.site;
 
@@ -256,7 +267,7 @@ export async function run(args, { fetchImpl = globalThis.fetch, adapters = ADAPT
       const stats = runLog.sources[task.source] || (runLog.sources[task.source] = { ok: false, fetched: 0, ms: 0, tasks: 0, failedTasks: 0 });
       stats.tasks++;
       try {
-        const { items: got } = await adapter.collect({
+        const { items: got, stats: collectStats } = await adapter.collect({
           cursor: null,
           backfill: { since: bf.since, until: bf.until },
           queries: task.lang === 'zh' ? { en: [], zh: [task.query] } : { en: [task.query], zh: [] },
@@ -273,6 +284,10 @@ export async function run(args, { fetchImpl = globalThis.fetch, adapters = ADAPT
         bfLog.doneThisRun++;
         bfLog.fetched += inWindow.length;
         stats.fetched += inWindow.length;
+        if (collectStats) {
+          stats.scanned = (stats.scanned || 0) + (collectStats.scanned || 0);
+          stats.filtered = (stats.filtered || 0) + (collectStats.filtered || 0);
+        }
       } catch (error) {
         bf.failed[task.id] = (bf.failed[task.id] || 0) + 1;
         stats.failedTasks++;
@@ -305,13 +320,13 @@ export async function run(args, { fetchImpl = globalThis.fetch, adapters = ADAPT
       const soft = { ok: 0, failed: 0, last: null };
       const softRequest = (url, opts) => ctxRequest(url, opts).then((data) => { soft.ok++; return data; }, (error) => { soft.failed++; soft.last = error; return null; });
       try {
-        const { items: got, cursor } = await adapter.collect({ cursor: state.cursors[id], backfill: null, queries: q, maxAgeDays: maxAge, perSource: LIMITS.perSourcePerRun, request: softRequest, extraTags: hotTags(state.discovery) });
+        const { items: got, cursor, stats: collectStats } = await adapter.collect({ cursor: state.cursors[id], backfill: null, queries: q, maxAgeDays: maxAge, perSource: LIMITS.perSourcePerRun, request: softRequest, extraTags: hotTags(state.discovery) });
         if (soft.failed && !soft.ok) throw soft.last;
         state.cursors[id] = cursor;
         health.fails = 0;
         health.lastOk = started.toISOString();
         raws.push(...got);
-        runLog.sources[id] = { ok: true, fetched: got.length, ms: Date.now() - t0, ...(soft.failed ? { partialErrors: soft.failed, lastError: soft.last.message.slice(0, 160) } : {}) };
+        runLog.sources[id] = { ok: true, fetched: got.length, ms: Date.now() - t0, ...(collectStats ? { scanned: collectStats.scanned || 0, filtered: collectStats.filtered || 0 } : {}), ...(soft.failed ? { partialErrors: soft.failed, lastError: soft.last.message.slice(0, 160) } : {}) };
       } catch (error) {
         health.fails++;
         health.lastError = `${started.toISOString()} ${error.message}`.slice(0, 300);
@@ -334,6 +349,10 @@ export async function run(args, { fetchImpl = globalThis.fetch, adapters = ADAPT
   runLog.counts.dupKinds = {};
   const candidates = [];
   for (const raw of raws) {
+    if (!raw.partial) {
+      const prov = rawProvenance(raw, now());
+      if (!prov.ok) { runLog.counts.untraceable++; continue; }
+    }
     const key = postKey(raw.source, raw.sourceId);
     if (history.hasSeen(key)) continue;
     history.markSeen(key, todayN);
@@ -369,7 +388,7 @@ export async function run(args, { fetchImpl = globalThis.fetch, adapters = ADAPT
   candidates.sort((a, b) => b.pf.pre - a.pf.pre);
   // Posts that could not get a model analysis earlier go first; then the best new ones.
   db.backlog = [];
-  const chosen = [...backlog, ...candidates].slice(0, args.analyze);
+  let chosen = [...backlog, ...candidates].slice(0, args.analyze);
   db.backlog.push(...[...backlog, ...candidates].slice(args.analyze).slice(0, LIMITS.backlogMax)
     .map((c) => (c.redacted ? c : { ...c, raw: redactRaw(c.raw), redacted: true })));
 
@@ -380,6 +399,16 @@ export async function run(args, { fetchImpl = globalThis.fetch, adapters = ADAPT
       try { c.raw = await adapter.enrich(c.raw, { request: ctxRequest }); c.redacted = false; } catch (error) { runLog.errors.push(`enrich ${c.raw.source}: ${error.message}`); }
     }
   }
+
+  // Drop anything whose original link, author, posting time or text could not be established after enrichment.
+  chosen = chosen.filter((c) => {
+    const prov = rawProvenance(c.raw, now());
+    if (prov.ok) return true;
+    if (c.fpKey) history.update(c.fpKey, { status: 'r' });
+    runLog.counts.untraceable++;
+    runLog.errors.push(`untraceable ${c.raw.source} ${c.raw.sourceId}: ${prov.issues.join(',')}`);
+    return false;
+  });
 
   // Redact before anything leaves this process or is written to the public data branch.
   for (const c of chosen) if (!c.redacted) { c.raw = redactRaw(c.raw); c.redacted = true; }
@@ -455,20 +484,35 @@ export async function run(args, { fetchImpl = globalThis.fetch, adapters = ADAPT
     if (evt?.kind === 'related' && evt.entry.id) record.related = [evt.entry.id];
     history.update(c.fpKey, { status: 'i', id: record.id, summarySim, agents: [analysis.agent] });
     let status = decide(record.score.total, record.gates);
+    let hardProvenanceFail = false;
     if (status !== 'rejected') {
-      // Only now spend a request on liveness: the source must still be there before anything is shown.
+      // Only now spend a request on liveness: the source must still be there and confirm the same canonical
+      // URL, author, original posting date and evidence text before anything is shown.
       try {
         const res = await adapters[record.source].check(record, { request: ctxRequest });
-        record.checks.alive = res.alive;
         record.checks.checkedAt = started.toISOString();
-        if (res.engagement) record.engagement = { ...record.engagement, ...res.engagement };
+        if (res.alive === true) {
+          record.checks.alive = true;
+          const verified = verifySourceConsistency(record, res, { nowMs: now() });
+          if (verified.ok) applyProvenance(record, verified, started.toISOString());
+          else {
+            record.checks.provenance = false;
+            record.checks.provenanceIssues = verified.issues;
+            hardProvenanceFail = ['conflict', 'record'].includes(provenanceIssueKind(verified.issues)) || verified.issues.some((issue) => String(issue).startsWith('live_url:'));
+          }
+          if (res.engagement) record.engagement = { ...record.engagement, ...res.engagement };
+        } else {
+          record.checks.alive = false;
+          record.checks.provenance = false;
+        }
       } catch (error) {
         record.checks.alive = null; // unknown: not published this run, retried with the pool
+        record.checks.provenance = false;
         runLog.errors.push(`check ${record.source}: ${error.message.slice(0, 120)}`);
       }
       rescore(record, votes);
-      status = decide(record.score.total, record.gates);
-      if (status === 'published' && record.checks.alive !== true) status = 'pool';
+      status = hardProvenanceFail ? 'rejected' : decide(record.score.total, record.gates);
+      if (status === 'published' && (record.checks.alive !== true || record.checks.provenance !== true)) status = 'pool';
     }
     if (status === 'rejected') {
       history.update(c.fpKey, { status: 'r' });
@@ -485,15 +529,25 @@ export async function run(args, { fetchImpl = globalThis.fetch, adapters = ADAPT
     if (item.status !== 'pool') continue;
     if ((started.getTime() - Date.parse(item.collectedAt)) / 86400000 > LIMITS.poolDays) { item.status = 'expired'; continue; }
     rescore(item, votes);
-    if (decide(item.score.total, item.gates.filter((g) => g !== 'source_gone')) !== 'published') continue;
+    const blockers = item.gates.filter((g) => g !== 'source_gone' && g !== 'unverified_source');
+    if (decide(item.score.total, blockers) !== 'published') continue;
     try {
+      item.checks = item.checks || { link: false, author: false, postedAt: false, content: false, provenance: false };
       const res = await adapters[item.source].check(item, { request: ctxRequest });
-      item.checks.alive = res.alive;
       item.checks.checkedAt = started.toISOString();
-      if (res.engagement) item.engagement = { ...item.engagement, ...res.engagement };
+      if (res.alive === true) {
+        item.checks.alive = true;
+        const verified = verifySourceConsistency(item, res, { nowMs: now(), allowMissingAuthor: true });
+        if (verified.ok) applyProvenance(item, verified, started.toISOString());
+        else { item.checks.provenance = false; item.checks.provenanceIssues = verified.issues; }
+        if (res.engagement) item.engagement = { ...item.engagement, ...res.engagement };
+      } else {
+        item.checks.alive = false;
+        item.checks.provenance = false;
+      }
     } catch { continue; }
     rescore(item, votes);
-    if (decide(item.score.total, item.gates) === 'published' && item.checks.alive) {
+    if (decide(item.score.total, item.gates) === 'published' && item.checks.alive === true && item.checks.provenance === true) {
       item.status = 'published';
       item.publishedAt = started.toISOString();
       runLog.counts.promoted++;
@@ -531,14 +585,53 @@ export async function run(args, { fetchImpl = globalThis.fetch, adapters = ADAPT
 
   // 8. Re-check published items whose source was not checked recently; withdraw dead ones.
   const due = [...items.values()]
-    .filter((item) => item.status === 'published' && (started.getTime() - Date.parse(item.checks.checkedAt || 0)) / 86400000 >= LIMITS.recheckAfterDays)
-    .sort((a, b) => Date.parse(a.checks.checkedAt || 0) - Date.parse(b.checks.checkedAt || 0))
+    .filter((item) => item.status === 'published' && (item.checks?.provenance !== true || (started.getTime() - Date.parse(item.checks.checkedAt || 0)) / 86400000 >= LIMITS.recheckAfterDays))
+    .sort((a, b) => Number(a.checks?.provenance === true) - Number(b.checks?.provenance === true) || Date.parse(a.checks.checkedAt || 0) - Date.parse(b.checks.checkedAt || 0))
     .slice(0, LIMITS.recheckPerRun);
   for (const item of due) {
     try {
+      item.checks = item.checks || { link: false, author: false, postedAt: false, content: false, provenance: false };
       const res = await adapters[item.source].check(item, { request: ctxRequest });
       item.checks.checkedAt = started.toISOString();
-      if (!res.alive) { item.checks.alive = false; item.status = 'gone'; item.goneAt = started.toISOString(); runLog.counts.gone++; continue; }
+      if (res && res.alive === false) {
+        item.checks.alive = false;
+        item.checks.provenance = false;
+        item.status = 'gone';
+        item.goneAt = started.toISOString();
+        runLog.counts.gone++;
+        continue;
+      }
+      if (!res || res.alive !== true) {
+        runLog.errors.push(`recheck incomplete ${item.source} ${item.id}: live check returned no liveness`);
+        continue;
+      }
+      item.checks.alive = true;
+      const verified = verifySourceConsistency(item, res, { nowMs: now(), allowMissingAuthor: true });
+      if (!verified.ok) {
+        const kind = provenanceIssueKind(verified.issues);
+        item.checks.provenanceIssues = verified.issues;
+        if (kind === 'incomplete' || kind === 'record') {
+          // Missing/partial API metadata is not proof the post changed; keep an already-verified record intact
+          // and retry next run. A record with invalid stored metadata simply stays hidden until repaired.
+          if (kind === 'record') item.checks.provenance = false;
+          runLog.errors.push(`recheck ${kind} ${item.source} ${item.id}: ${verified.issues.join(',')}`);
+          continue;
+        }
+        // Confirmed live conflict: hide immediately, but only withdraw after it repeats on the next run so a
+        // transient platform/CDN anomaly cannot remove a normal post.
+        const failures = (Number(item.checks.provenanceFailures) || 0) + 1;
+        item.checks.provenanceFailures = failures;
+        item.checks.provenance = false;
+        if (failures >= 2) {
+          item.status = 'gone';
+          item.goneAt = started.toISOString();
+          runLog.counts.gone++;
+        } else {
+          runLog.errors.push(`recheck conflict ${item.source} ${item.id}: ${verified.issues.join(',')}`);
+        }
+        continue;
+      }
+      applyProvenance(item, verified, started.toISOString());
       if (res.engagement) item.engagement = { ...item.engagement, ...res.engagement };
       rescore(item, votes);
     } catch (error) { runLog.errors.push(`recheck ${item.source}: ${error.message.slice(0, 120)}`); }
@@ -552,7 +645,7 @@ export async function run(args, { fetchImpl = globalThis.fetch, adapters = ADAPT
   delete db.rejected;
 
   // 11. Outputs.
-  const published = [...items.values()].filter((item) => item.status === 'published')
+  const published = [...items.values()].filter((item) => item.status === 'published' && isTraceableRecord(item, now()) && gates(item).length === 0)
     .sort((a, b) => Date.parse(b.publishedAt) - Date.parse(a.publishedAt) || b.score.total - a.score.total);
   const keep = new Set(published.slice(0, LIMITS.feedMax).map((item) => item.id));
   for (const item of published) if (!keep.has(item.id)) item.status = 'archived';

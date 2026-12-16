@@ -16,8 +16,16 @@ const T0 = Date.parse('2026-12-14T10:00:00Z');
 const tmp = () => fs.mkdtempSync(path.join(os.tmpdir(), 'rr-dedupe-'));
 const env = { RAGERADAR_LLM_URL: 'https://llm.test/v1/chat/completions', RAGERADAR_LLM_KEY: 'k', RAGERADAR_LLM_MODEL: 'm' };
 
+const canonical = (source, id) => {
+  if (source === 'hn') return { sourceId: id, url: `https://news.ycombinator.com/item?id=${id}` };
+  if (source === 'v2ex') return { sourceId: id, url: `https://www.v2ex.com/t/${id}` };
+  if (source === 'mastodon') return { sourceId: id, url: `https://mastodon.social/@alice/${id}` };
+  if (source === 'bluesky') return { sourceId: `at://did:plc:test/app.bsky.feed.post/${id}`, url: `https://bsky.app/profile/test.bsky.social/post/${id}` };
+  if (source === 'github') return { sourceId: `acme/app#${id}`, url: `https://github.com/acme/app/issues/${id}` };
+  return { sourceId: id, url: `https://forum.cursor.com/t/topic/${id}` };
+};
 const post = (source, sourceId, text, over = {}) => ({
-  source, sourceId, url: `https://${source}.test/p/${sourceId}`, title: '', community: source, lang: 'en',
+  source, ...canonical(source, sourceId), title: '', community: source, author: 'alice', lang: 'en',
   postedAt: '2026-12-13T10:00:00Z', engagement: { n: 300 }, links: [], text, ...over,
 });
 
@@ -47,7 +55,7 @@ function model() {
 // adapters for several sources; `feed` maps source → posts returned this run
 const adapters = (feed, { alive = true } = {}) => Object.fromEntries(['hn', 'bluesky', 'v2ex', 'mastodon', 'github'].map((id) => [id, {
   collect: async () => ({ items: feed[id] || [], cursor: {} }),
-  check: async () => ({ alive, engagement: { n: 300 } }),
+  check: async (item) => ({ alive, engagement: { n: 300 }, url: item.url, author: item.author, postedAt: item.postedAt, title: '', text: item.fingerprint || item.quote?.text || '' }),
 }]));
 
 const go = (data, feed, at, fetchImpl, extra = {}) => run({ data, model: true, cards: false, site: false, analyze: 50 }, { fetchImpl, adapters: adapters(feed), now: () => at, log: () => {}, env, ...extra });
@@ -73,7 +81,7 @@ test('fingerprints: cross-post, cross-language and similar-but-different are tol
   const a = fingerprintOf(post('hn', '1', STORY_EN));
   const zh = fingerprintOf(post('v2ex', '2', STORY_ZH, { lang: 'zh' }));
   const copy = fingerprintOf(post('mastodon', '3', `${STORY_EN} Unreal.`));
-  const linking = fingerprintOf(post('bluesky', '4', 'Look at this mess, wow.', { links: ['https://hn.test/p/1'] }));
+  const linking = fingerprintOf(post('bluesky', '4', 'Look at this mess, wow.', { links: ['https://news.ycombinator.com/item?id=1'] }));
   const u1 = fingerprintOf(post('hn', '5', OTHER_USER));
   const u2 = fingerprintOf(post('github', '6', OTHER_USER2));
   assert.equal(relation(zh, a, { agentsA: ['claude-code'], agentsB: ['claude-code'] }), 'cross-language');
@@ -125,7 +133,7 @@ test('cross-platform: a repost and a post linking to the story join the event in
   const log = await go(data, {
     hn: [post('hn', '1', STORY_EN)],
     mastodon: [post('mastodon', '2', `${STORY_EN} Unreal.`)],
-    bluesky: [post('bluesky', '3', 'Claude Code wiped a release branch and said it was done. Brutal thread.', { links: ['https://hn.test/p/1'] })],
+    bluesky: [post('bluesky', '3', 'Claude Code wiped a release branch and said it was done. Brutal thread.', { links: ['https://news.ycombinator.com/item?id=1'] })],
   }, T0, m);
   assert.deepEqual(m.calls, [1], 'one post analyzed, two reposts skipped');
   assert.equal(log.counts.dupKinds['cross-post'], 2);

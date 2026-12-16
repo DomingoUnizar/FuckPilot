@@ -51,6 +51,7 @@ function toRaw(searchItem, video, taskLang) {
     title,
     text,
     community: 'youtube.com',
+    author: String(s.channelTitle || '').trim(),
     lang: langOf(s, taskLang, text),
     postedAt: new Date(postedMs).toISOString(),
     engagement: engagementOf(video.statistics),
@@ -117,10 +118,19 @@ export async function collect(ctx) {
 
 export async function check(item, ctx) {
   try {
-    const data = await ytGet(ctx, `videos?part=statistics,status&id=${encodeURIComponent(item.sourceId)}`);
+    const data = await ytGet(ctx, `videos?part=statistics,status,snippet&id=${encodeURIComponent(item.sourceId)}`);
     const video = data?.items?.[0];
     if (!video || video.status?.privacyStatus !== 'public') return { alive: false };
-    return { alive: true, engagement: engagementOf(video.statistics) };
+    const s = video.snippet || {};
+    return {
+      alive: true,
+      engagement: engagementOf(video.statistics),
+      url: `https://www.youtube.com/watch?v=${video.id}`,
+      author: String(s.channelTitle || ''),
+      postedAt: s.publishedAt || '',
+      title: String(s.title || ''),
+      text: [String(s.title || '').trim(), String(s.description || '').trim()].filter(Boolean).join('\n'),
+    };
   } catch (error) {
     if (error.status === 404 || error.status === 410) return { alive: false };
     throw error;

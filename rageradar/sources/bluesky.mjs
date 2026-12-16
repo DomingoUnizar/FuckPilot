@@ -35,6 +35,8 @@ export async function collect(ctx) {
       const external = post.embed?.external?.uri || record.embed?.external?.uri;
       if (external) links.push(external);
       for (const facet of record.facets || []) for (const f of facet.features || []) if (f.uri) links.push(f.uri);
+      const author = String(post.author?.handle || '').trim();
+      if (!author) continue;
       items.set(post.uri, {
         source: 'bluesky',
         sourceId: post.uri,
@@ -42,6 +44,7 @@ export async function collect(ctx) {
         title: '',
         text: String(record.text || ''),
         community: 'bsky.app',
+        author,
         lang: (record.langs || [])[0] || '',
         postedAt: record.createdAt || post.indexedAt,
         engagement: engagement(post),
@@ -58,5 +61,13 @@ export async function check(item, ctx) {
   const data = await ctx.request(`${API}/app.bsky.feed.getPosts?uris=${encodeURIComponent(item.sourceId)}`);
   const post = data?.posts?.[0];
   if (!post) return { alive: false };
-  return { alive: true, engagement: engagement(post) };
+  return {
+    alive: true,
+    engagement: engagement(post),
+    url: postUrl(post),
+    author: String(post.author?.handle || ''),
+    postedAt: post.record?.createdAt || post.indexedAt || '',
+    title: '',
+    text: String(post.record?.text || ''),
+  };
 }

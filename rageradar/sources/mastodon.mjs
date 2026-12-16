@@ -20,13 +20,16 @@ export async function collect(ctx) {
     for (const status of Array.isArray(data) ? data : []) {
       if (!sinceIds[tag] || BigInt(status.id) > BigInt(sinceIds[tag])) sinceIds[tag] = status.id;
       if (status.reblog || status.sensitive || status.visibility !== 'public' || items.has(status.uri)) continue;
+      const author = String(status.account?.acct || status.account?.username || '').trim();
+      if (!author || !status.url) continue;
       items.set(status.uri, {
         source: 'mastodon',
         sourceId: status.id,
-        url: status.url || status.uri,
+        url: status.url,
         title: '',
         text: htmlToText(status.content),
         community: (status.account?.acct || '').split('@')[1] || new URL(base).host,
+        author,
         lang: status.language || '',
         postedAt: status.created_at,
         engagement: engagement(status),
@@ -40,5 +43,13 @@ export async function collect(ctx) {
 export async function check(item, ctx) {
   const data = await ctx.request(`${base}/api/v1/statuses/${item.sourceId}`, { gapMs: 1500, okStatuses: [404, 410] });
   if (!data || data.error) return { alive: false };
-  return { alive: true, engagement: engagement(data) };
+  return {
+    alive: true,
+    engagement: engagement(data),
+    url: data.url || data.uri || '',
+    author: String(data.account?.acct || data.account?.username || ''),
+    postedAt: data.created_at || '',
+    title: '',
+    text: htmlToText(data.content || ''),
+  };
 }
