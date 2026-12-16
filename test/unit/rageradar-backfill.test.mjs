@@ -29,15 +29,22 @@ test('backfill plan: six-month window, deterministic tasks across platforms, age
   assert.equal(Date.parse(win.until) - Date.parse(win.since), BACKFILL.maxAgeDays * 86400000);
 
   const tasks = backfillTasks();
-  assert.ok(tasks.length > 30);
+  assert.ok(tasks.length > 600, `expanded plan has ${tasks.length} tasks`);
   assert.equal(new Set(tasks.map((t) => t.id)).size, tasks.length, 'task ids are unique');
   assert.deepEqual(backfillTasks(), tasks, 'deterministic across calls');
   const sources = new Set(tasks.map((t) => t.source));
-  for (const s of ['hn', 'bluesky', 'cursor-forum', 'openai-forum', 'github', 'devto']) assert.ok(sources.has(s), `${s} has backfill tasks`);
+  for (const s of ['hn', 'bluesky', 'cursor-forum', 'openai-forum', 'github', 'devto', 'bilibili', 'reddit', 'x', 'youtube']) assert.ok(sources.has(s), `${s} has backfill tasks`);
   assert.ok(!sources.has('v2ex') && !sources.has('mastodon'), 'sources without a history search API are left out');
+  assert.ok(!sources.has('zhihu') && !sources.has('xiaohongshu'), 'login-and-signature-only sources are not queried without a public path');
+  assert.ok(tasks.some((t) => t.source === 'hn' && t.id === 'hn|en|Claude Code deleted'), 'legacy task ids stay stable for carried-over progress');
+  assert.ok(tasks.some((t) => t.source === 'bilibili' && t.lang === 'zh'));
+  assert.ok(tasks.some((t) => t.source === 'reddit' && /^subreddit:/.test(t.query)));
+  assert.ok(tasks.some((t) => t.source === 'x' && t.lang === 'zh'));
+  assert.ok(tasks.some((t) => t.source === 'youtube' && t.lang === 'zh'));
   // Top agent × typical failure combinations come first on the two broad search platforms.
   assert.deepEqual(tasks.slice(0, 2).map((t) => [t.source, t.query]), [['hn', 'Claude Code deleted'], ['hn', 'Claude Code lied']]);
   assert.ok(tasks.some((t) => t.source === 'bluesky' && t.lang === 'zh'));
+  assert.ok(tasks.some((t) => t.source === 'bluesky' && t.lang === 'es'));
   assert.deepEqual(backfillProgress({ backfill: { done: { [tasks[0].id]: 'x' } } }, tasks), { total: tasks.length, done: 1, remaining: tasks.length - 1 });
   assert.deepEqual(backfillProgress({}, tasks), { total: tasks.length, done: 0, remaining: tasks.length });
 });
@@ -171,23 +178,27 @@ test('run: backfill sweep keeps the original posting date, shares the pipeline a
   const feed = JSON.parse(fs.readFileSync(path.join(data, 'feed.en.json'), 'utf8'));
   assert.equal(feed.items[0].postedAt, '2026-07-01T00:00:00Z');
 
-  // Run 2: an ordinary run without --backfill resumes the active sweep from where it stopped, without repeating
-  // finished tasks, and finishes the plan.
+  // Run 2+: ordinary runs without --backfill resume the active sweep from where it stopped, without repeating
+  // finished tasks, and keep going until the expanded plan completes.
   const doneBefore = new Set(calls.map((c) => c.query));
-  const second = await run(baseArgs(data), { fetchImpl: fakeModelFetch(), adapters, now: () => now + 3600000, log: quiet, env });
-  assert.equal(second.mode, 'backfill');
-  assert.equal(second.backfill.stopReason, 'completed');
-  assert.equal(second.backfill.remaining, 0);
-  assert.equal(second.backfill.doneThisRun, total - BACKFILL.tasksPerRun);
+  let completed = null;
+  for (let i = 2; i <= 10 && !completed; i++) {
+    const next = await run(baseArgs(data), { fetchImpl: fakeModelFetch(), adapters, now: () => now + i * 3600000, log: quiet, env });
+    assert.equal(next.mode, 'backfill');
+    if (next.backfill.stopReason === 'completed') completed = next;
+  }
+  assert.ok(completed, 'the plan completes across resumed runs');
+  assert.equal(completed.backfill.remaining, 0);
+  assert.ok(completed.backfill.doneThisRun > 0);
   const secondQueries = calls.slice(BACKFILL.tasksPerRun).map((c) => c.query);
   assert.ok(secondQueries.length && secondQueries.every((q) => !doneBefore.has(q)), 'finished tasks are not repeated');
   const state2 = JSON.parse(fs.readFileSync(path.join(data, 'state.json'), 'utf8'));
   assert.equal(state2.backfill.active, false);
   assert.ok(state2.backfill.completedAt);
-  assert.equal(second.counts.fresh, 0, 'history dedupe already knows the post from run 1');
+  assert.equal(completed.counts.fresh, 0, 'history dedupe already knows the post from run 1');
 
-  // Run 3: backfill is over, so the next ordinary run is incremental again and moves the cursor.
-  const third = await run(baseArgs(data), { fetchImpl: fakeModelFetch(), adapters, now: () => now + 2 * 3600000, log: quiet, env });
+  // Once backfill is over, the next ordinary run is incremental again and moves the cursor.
+  const third = await run(baseArgs(data), { fetchImpl: fakeModelFetch(), adapters, now: () => now + 20 * 3600000, log: quiet, env });
   assert.equal(third.mode, 'incremental');
   assert.equal(third.backfill, undefined);
   const lastCall = calls.at(-1);
@@ -210,9 +221,32 @@ test('run: a failing backfill task is retried once, then skipped so the sweep st
 
   const second = await run(baseArgs(data), { fetchImpl: fakeModelFetch(), adapters, now: () => now + 60000, log: quiet, env });
   assert.equal(calls.filter((c) => c.query === 'Claude Code lied').length, 2, 'second attempt');
-  assert.equal(second.backfill.stopReason, 'completed');
-  assert.equal(second.backfill.remaining, 0);
-  assert.equal(second.backfill.done, tasks.length);
+  let final = second;
+  for (let i = 2; i <= 10 && final.backfill.stopReason !== 'completed'; i++) {
+    final = await run(baseArgs(data), { fetchImpl: fakeModelFetch(), adapters, now: () => now + (i + 1) * 60000, log: quiet, env });
+  }
+  assert.equal(final.backfill.stopReason, 'completed');
+  assert.equal(final.backfill.remaining, 0);
+  assert.equal(final.backfill.done, tasks.length);
+});
+
+test('run: a newly expanded plan carries over finished task ids from the previous sweep', async () => {
+  const data = tmp();
+  const tasks = backfillTasks().filter((t) => t.source === 'hn');
+  const carriedId = tasks[0].id;
+  fs.writeFileSync(path.join(data, 'state.json'), JSON.stringify({
+    version: 1, cursors: {}, health: {}, discovery: emptyDiscovery(), budget: { day: '', providers: {} },
+    backfill: { active: false, completedAt: '2026-12-15T00:00:00Z', since: '2026-06-18T00:00:00Z', until: '2026-12-15T00:00:00Z', done: { [carriedId]: '2026-12-15T00:00:00Z' }, failed: {} },
+  }));
+  const { adapters, calls } = backfillAdapters();
+  const reopened = await run(baseArgs(data, { backfill: true }), { fetchImpl: fakeModelFetch(), adapters, now: () => now, log: quiet, env });
+  assert.equal(reopened.mode, 'backfill');
+  assert.equal(reopened.backfill.total, tasks.length);
+  assert.equal(reopened.backfill.done, 1 + BACKFILL.tasksPerRun, 'carried task plus this run’s new tasks');
+  assert.ok(!calls.some((c) => c.query === 'Claude Code deleted'), 'the already-finished query is not fetched again');
+  const state = JSON.parse(fs.readFileSync(path.join(data, 'state.json'), 'utf8'));
+  assert.ok(state.backfill.done[carriedId]);
+  assert.equal(state.backfill.since, backfillWindow(now).since, 'a new sweep uses a fresh six-month window');
 });
 
 test('run: backfill pauses when the daily model budget is exhausted and resumes when it resets', async () => {

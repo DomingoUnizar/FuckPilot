@@ -20,7 +20,7 @@ on:
         required: false
         default: '320'
       backfill:
-        description: 'Start or resume the historical backfill (last six months, batched by platform, agent and typical failure)'
+        description: 'Start or resume the expanded historical backfill (last six months, batched by platform, agent, language and typical failure)'
         type: boolean
         required: false
         default: false
@@ -92,6 +92,12 @@ jobs:
           RAGERADAR_FREE_URL: ${{ secrets.RAGERADAR_FREE_URL }}
           RAGERADAR_FREE_KEY: ${{ secrets.RAGERADAR_FREE_KEY }}
           RAGERADAR_FREE_MODEL: ${{ secrets.RAGERADAR_FREE_MODEL }}
+          # Optional platform credentials; leave unset until the matching source is enabled in config.mjs.
+          REDDIT_CLIENT_ID: ${{ secrets.REDDIT_CLIENT_ID }}
+          REDDIT_CLIENT_SECRET: ${{ secrets.REDDIT_CLIENT_SECRET }}
+          REDDIT_USER_AGENT: ${{ secrets.REDDIT_USER_AGENT }}
+          X_BEARER_TOKEN: ${{ secrets.X_BEARER_TOKEN }}
+          YOUTUBE_API_KEY: ${{ secrets.YOUTUBE_API_KEY }}
           IN_SOURCES: ${{ inputs.sources }}
           IN_ANALYZE: ${{ inputs.analyze }}
           IN_SITE: ${{ inputs.site }}

@@ -20,21 +20,44 @@ export function backfillTasks() {
     tasks.push({ id, source, query: q, lang });
   };
   // 1. Broad text-search platforms: top agents × typical failures, then the remaining agents, then the
-  //    failures on their own (and the Chinese ones on Bluesky, where they are common).
+  //    failures on their own, then broader scenario queries and the Chinese/Spanish sweeps on Bluesky.
   for (const source of BACKFILL.textSources) {
     for (const agent of BACKFILL.topAgents) for (const failure of BACKFILL.topFailures) add(source, `${agentName(agent)} ${failure}`);
     for (const agent of BACKFILL.coreAgents.filter((id) => !BACKFILL.topAgents.includes(id))) add(source, `${agentName(agent)} deleted`);
     for (const failure of BACKFILL.failures.en) add(source, failure);
+    for (const scenario of BACKFILL.scenarios.en) add(source, scenario);
   }
-  for (const source of BACKFILL.zhSources) for (const failure of BACKFILL.failures.zh) add(source, failure, 'zh');
+  for (const source of BACKFILL.zhSources) {
+    for (const failure of BACKFILL.failures.zh) add(source, failure, 'zh');
+    for (const agent of BACKFILL.zhAgents) for (const failure of BACKFILL.zhTopFailures) add(source, `${agentName(agent)} ${failure}`, 'zh');
+    for (const scenario of BACKFILL.scenarios.zh) add(source, scenario, 'zh');
+  }
+  for (const source of BACKFILL.esSources) {
+    for (const failure of BACKFILL.failures.es) add(source, failure, 'es');
+    for (const scenario of BACKFILL.scenarios.es) add(source, scenario, 'es');
+  }
   // 2. Forums: Discourse search ordered by likes within the window.
   for (const [source, queries] of Object.entries(BACKFILL.forums)) for (const query of queries) add(source, query);
   // 3. GitHub issues in the agents' own repositories, ordered by reactions within the window.
   for (const phrase of BACKFILL.githubPhrases) add('github', phrase);
   // 4. DEV Community's public API has no full-text search: the top articles of its AI-coding tags cover the window.
   for (const tag of BACKFILL.devtoTags) add('devto', tag);
+  // 5. Bilibili has a public HTML search page (30–40 cards per query); the adapter enriches candidates through
+  //    the public video view API to get the original publish date, description and stats.
+  for (const query of BACKFILL.bilibiliQueries) add('bilibili', query, 'zh');
+  // 6. Reddit: agent × failure queries plus subreddit-scoped sweeps (OAuth app credentials required).
+  for (const agent of BACKFILL.reddit.agents) for (const failure of BACKFILL.reddit.failures) add('reddit', `${agentName(agent)} ${failure}`, 'en');
+  for (const sub of BACKFILL.reddit.subs) for (const failure of BACKFILL.reddit.subFailures) add('reddit', `subreddit:${sub} ${failure}`, 'en');
+  // 7. X: full-archive search (Enterprise/Academic bearer token required for six-month history).
+  for (const agent of BACKFILL.x.agents) for (const failure of BACKFILL.x.failures) add('x', `${agentName(agent)} ${failure}`, 'en');
+  for (const agent of BACKFILL.x.zhAgents) for (const failure of BACKFILL.x.zhAgentFailures) add('x', `${agentName(agent)} ${failure}`, 'zh');
+  for (const failure of BACKFILL.x.zhFailures) add('x', failure, 'zh');
+  // 8. YouTube Data API v3 (free API key, 10,000 quota units/day): search ordered by view count inside the window.
+  for (const query of BACKFILL.youtube.queries) add('youtube', query, 'en');
+  for (const query of BACKFILL.youtube.zhQueries) add('youtube', query, 'zh');
   // Mastodon has no unauthenticated search (v2/search returns empty) and V2EX has no history API: both stay
-  // incremental-only and are left out of the plan.
+  // incremental-only and are left out of the plan. Zhihu and Xiaohongshu need authenticated sessions and request
+  // signatures, so they are documented as blocked rather than queried without a reliable public path.
   return tasks;
 }
 

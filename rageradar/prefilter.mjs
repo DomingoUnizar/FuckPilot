@@ -5,6 +5,7 @@ import { norm } from './util.mjs';
 // Sources whose posts are about one agent by definition.
 const SOURCE_AGENT = { 'cursor-forum': 'cursor' };
 const REPO_AGENT = { 'anthropics/claude-code': 'claude-code', 'openai/codex': 'codex', 'google-gemini/gemini-cli': 'gemini-cli', 'cline/cline': 'cline', 'RooCodeInc/Roo-Code': 'roo-code' };
+const REDDIT_AGENT = { ClaudeAI: 'claude-code', ClaudeCode: 'claude-code', cursor: 'cursor', codex: 'codex', GithubCopilot: 'copilot', CLine: 'cline', RooCode: 'roo-code', windsurf: 'windsurf', Trae: 'trae' };
 
 /** Agent ids mentioned in a text. `extra` are discovered agent names ({ id, match[] }). */
 export function detectAgents(text, extra = []) {
@@ -20,6 +21,10 @@ export function detectAgents(text, extra = []) {
 export function impliedAgent(item) {
   if (SOURCE_AGENT[item.source]) return SOURCE_AGENT[item.source];
   if (item.source === 'github') return REPO_AGENT[item.sourceId.split('#')[0]] || null;
+  if (item.source === 'reddit') {
+    const m = /\/r\/([A-Za-z0-9_]+)/.exec(item.community || '');
+    return m ? REDDIT_AGENT[m[1]] || null : null;
+  }
   return null;
 }
 

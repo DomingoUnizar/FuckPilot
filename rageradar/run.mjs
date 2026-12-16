@@ -224,14 +224,19 @@ export async function run(args, { fetchImpl = globalThis.fetch, adapters = ADAPT
   const model = args.model ? createRouter({ providers: providersFor(env, fetchImpl), budget: state.budget, log: (m) => runLog.errors.push(m) }) : null;
   const resumeBackfill = Boolean(state.backfill?.active) && !args.sources;
   if (args.backfill || resumeBackfill) {
+    const enabledPlan = backfillTasks().filter((t) => adapters[t.source] && SOURCES[t.source]?.enabled);
     if (!state.backfill?.active) {
       const win = backfillWindow(started.getTime());
-      state.backfill = { active: true, startedAt: started.toISOString(), since: win.since, until: win.until, done: {}, failed: {} };
+      // When the plan grows (new platforms, agents or scenarios), keep the finished task ids that are still in the
+      // plan so an expanded sweep starts with what is actually new instead of re-fetching months already covered.
+      const current = new Set(enabledPlan.map((t) => t.id));
+      const carried = Object.fromEntries(Object.entries(state.backfill?.done || {}).filter(([id]) => current.has(id)));
+      state.backfill = { active: true, startedAt: started.toISOString(), since: win.since, until: win.until, done: carried, failed: {} };
     }
     const bf = state.backfill;
     bf.done = bf.done || {};
     bf.failed = bf.failed || {};
-    const plan = backfillTasks().filter((t) => adapters[t.source] && SOURCES[t.source]?.enabled);
+    const plan = enabledPlan;
     const scope = args.sources ? plan.filter((t) => args.sources.includes(t.source)) : plan;
     const todo = scope.filter((t) => !bf.done[t.id]);
     const sinceMs = Date.parse(bf.since);
