@@ -2,6 +2,21 @@
 // the social share cards (share.mjs), the RageRadar collector and the website's submission endpoint.
 // Pure module: no Node imports, so the Cloudflare Pages Functions can bundle it unchanged.
 
+// Quotes and length alone say nothing about secrecy. Ordinary test output often
+// includes both. Explicit credentials and known literals are handled independently.
+function redactAssignment(match, lead, quoted, single, bare) {
+  const value = quoted ?? single ?? bare;
+  if (value.startsWith('[REDACTED')) return match;
+  const sensitiveName = /(?:^|[_.-])(?:(?:api|access|private|client|secret)?key|(?:access|refresh|api)?token|(?:client)?secret|password|passwd|pwd|credential|auth)(?:[_.-]|\s*=)/i.test(lead);
+  // A custom credential can be pasted under an unrelated name. Look for a
+  // credential marker or interleaved letters and digits, not a build number,
+  // a digest, or a single numeric suffix on an ordinary identifier.
+  const opaque = /^[a-z\d_+\/-]{16,}={0,2}$/i.test(value) && /\d/.test(value) && !/^[a-f\d]+$/i.test(value)
+    && (/(?:secret|credential|password|token|api[_-]?key)/i.test(value)
+      || (/[A-Z]/.test(value) && /[a-z]/.test(value) && (value.match(/\d[a-z]/gi)?.length || 0) >= 2));
+  return sensitiveName || opaque ? lead + '[REDACTED]' : match;
+}
+
 export const SECRET_RULES = [
   [/-----BEGIN [A-Z0-9 ]*PRIVATE KEY-----[\s\S]*?(?:-----END [A-Z0-9 ]*PRIVATE KEY-----|$)/g, '[REDACTED private key]'],
   [/\bsk-(?:proj-|ant-[a-z0-9]*-|or-v1-|live-|test-)?[A-Za-z0-9_-]{16,}/g, '[REDACTED api key]'],
@@ -21,8 +36,7 @@ export const SECRET_RULES = [
   [/\b([a-z][a-z0-9+.-]*:\/\/[^\s:@/]+):[^\s@/]+@/gi, '$1:[REDACTED]@'],
   // query-string secrets
   [/([?&](?:api_?key|apikey|token|secret|access_token|auth|key)=)[^&\s"'`#]+/gi, '$1[REDACTED]'],
-  // Unlabelled assignments in pasted environment files and voice samples.
-  [/(\b[\w.-]+[ \t]*=[ \t]*)(?!\[REDACTED\b)(?:"[^"\r\n]+"|'[^'\r\n]+'|[^\s\x60"',;)\]]{8,})/g, (m, lead) => m.includes('[REDACTED') ? m : lead + '[REDACTED]'],
+  [/(\b[\w.-]+[ \t]*=[ \t]*)(?!\[REDACTED\b)(?:"([^"\r\n]+)"|'([^'\r\n]+)'|([^\s\x60"',;)\]]+))/g, redactAssignment],
   // NAME=value / "name": "value" where the name looks secret (.env files, configs, shell exports)
   [/\b((?:[A-Za-z0-9]+[_-])*(?:api[_-]?key|apikey|secret|token|passw(?:or)?d|pwd|private[_-]?key|access[_-]?key|client[_-]?secret|credential|auth)(?:[_-][A-Za-z0-9]+)*["']?\s*[:=]\s*["']?)(?!\[REDACTED\b)([^\s"'`,;)]{6,})/gi, '$1[REDACTED]'],
 ];

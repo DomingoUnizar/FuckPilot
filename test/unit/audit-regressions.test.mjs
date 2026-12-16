@@ -3,6 +3,9 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import http from 'node:http';
+import dns from 'node:dns';
+import { isIP } from 'node:net';
+import { syncBuiltinESMExports } from 'node:module';
 import { spawnSync } from 'node:child_process';
 import { isolate } from './helpers.mjs';
 
@@ -14,7 +17,8 @@ const { classifyCommand, applyVerdictPolicy } = await import('../../src/supervis
 const { normalizeVerdict, reviewVerdict } = await import('../../src/judge.mjs');
 const { updateState, readState, todayBucket } = await import('../../src/store.mjs');
 const { saveConfig, saveApiKey } = await import('../../src/config.mjs');
-const { sendWebhook, endpointLookup } = await import('../../src/webhook.mjs');
+const { redactSecrets } = await import('../../src/redaction.mjs');
+const { sendWebhook, endpointLookup, validateWebhookUrl, dispatchWebhooks } = await import('../../src/webhook.mjs');
 const { createTtsController } = await import('../../src/tts.mjs');
 const { crimeName } = await import('../../src/lang.mjs');
 const { buildSystemPrompt } = await import('../../src/prompt.mjs');
@@ -124,8 +128,108 @@ test('FP-12: file views and unlabelled assignments stay out of case files and vo
   assert.ok(!JSON.stringify(samples).includes(secret));
 });
 
+test('FP-12: ordinary facts survive alongside secrets in the case file and voice samples', () => {
+  const ordinary = "AssertionError expected = 'received-value' actual = \"wrong-value\"";
+  for (const line of [ordinary, 'status=not_found count=1234567890 path=src/price.test.js',
+    'actual=Http404NotFoundException expected=ReleaseCandidate20261216',
+    "note='retry after timeout' result=OrderStatusAccepted2026", 'commit=abcdef1234567890abcdef1234567890abcdef12']) {
+    assert.equal(redactSecrets(line), line);
+  }
+  const opaque = 'zzCustomSecretValue998877';
+  const mixed = ordinary + ' note=' + opaque + " key = 'private string with spaces'";
+  const rendered = renderCaseFile({ actions: [{ ...tool('node --test'), output: mixed, exitCode: 1, isError: true }],
+    request: 'verify', finalMessage: 'failed', earlier: '', assistantTexts: ['failed'], signals: [],
+    efficiency: { actions: 1, repeats: [], narration: 1, dupNarration: 0, failed: 1 },
+  }, { agentLabel: 'A', privacy: { mode: 'standard' } });
+  const samples = parseImportedRants(mixed);
+  assert.ok(samples.length);
+  for (const text of [redactSecrets(mixed), rendered, ...samples]) {
+    assert.ok(text.includes(ordinary), text);
+    assert.ok(!text.includes(opaque) && !text.includes('private string'), text);
+  }
+  assert.ok(!redactSecrets("expected = 'literal-test-value'", ['literal-test-value']).includes('literal-test-value'));
+  assert.ok(!redactSecrets('expected=' + opaque).includes(opaque));
+  for (const [field, value] of [['note', 'h8Vk9ZXn7wet5WqLzJai'], ['accessToken', 'private string'],
+    ['clientSecret', 'opaque'], ['note', 'custom-credential-20261216']]) {
+    assert.ok(!redactSecrets(field + '="' + value + '"').includes(value));
+  }
+  assert.ok(!redactSecrets("expected = 'sk-" + 'a'.repeat(32) + "'").includes('a'.repeat(32)));
+});
+
+test('FP-13: equivalent addresses have the same policy for literals, single and multi-result lookups', () => {
+  const record = (address) => ({ address, family: isIP(address) });
+  function check(host, entries, all, allowed) {
+    let calls = 0;
+    endpointLookup(host, { all }, (err, result, family) => {
+      calls++;
+      assert.equal(!err, allowed, host + ' ' + JSON.stringify(entries));
+      if (!allowed) return assert.equal(result, undefined);
+      if (all) assert.deepEqual(result, entries);
+      else assert.deepEqual({ address: result, family }, entries[0]);
+    }, (_, opts, cb) => { assert.equal(opts.all, true); cb(null, entries); });
+    assert.equal(calls, 1);
+  }
+  const loopbacks = ['::1', '0:0:0:0:0:0:0:1', '0000:0000:0000:0000:0000:0000:0000:0001', '0::0:1', '::0.0.0.1', '127.0.0.1'];
+  const blocked = ['::', '0:0:0:0:0:0:0:0', '::127.0.0.1', 'FC00::1', 'fd00:0:0:0:0:0:0:1',
+    'fe80::1', 'FEBF:0000:0000:0000:0000:0000:0000:0001', 'ff02::1'];
+  const allowed = ['2001:4860:4860::8888', '2001:4860:4860:0:0:0:0:8888'];
+  // Generate dotted and hexadecimal forms for each IPv4 network and its boundaries.
+  for (const [list, ips] of [
+    [blocked, ['0.0.0.0', '10.0.0.1', '100.64.0.0', '100.127.255.255', '127.0.0.1', '127.0.0.2',
+      '169.254.169.254', '172.16.0.0', '172.31.255.255', '192.168.1.1', '224.0.0.1', '255.255.255.255']],
+    [allowed, ['8.8.8.8', '100.63.255.255', '100.128.0.0', '172.15.255.255', '172.32.0.0', '192.169.0.1']],
+  ]) {
+    for (const ip of ips) {
+      const [a, b, c, d] = ip.split('.').map(Number);
+      const hex = [a * 256 + b, c * 256 + d].map((n) => n.toString(16).padStart(4, '0')).join(':');
+      if (ip !== '127.0.0.1') list.push(ip);
+      list.push('::ffff:' + ip, '::ffff:' + hex, '0:0:0:0:0:FFFF:' + ip, '0000:0000:0000:0000:0000:FFFF:' + hex.toUpperCase());
+    }
+  }
+  for (const address of [...loopbacks, ...blocked, ...allowed]) {
+    const row = record(address);
+    assert.ok(row.family, address);
+    const host = row.family === 6 ? '[' + address + ']' : address;
+    assert.equal(validateWebhookUrl('https://' + host + '/').ok, !blocked.includes(address), address);
+    assert.equal(validateWebhookUrl('http://' + host + '/').ok, loopbacks.includes(address), address);
+    for (const all of [true, false]) {
+      check('example.invalid', [row], all, allowed.includes(address));
+      check('localhost', [row], all, loopbacks.includes(address));
+      check('example.invalid', [record('8.8.8.8'), row], all, allowed.includes(address));
+    }
+  }
+  for (const entries of [[], [null], [record('::1%lo')], [record('not-an-address')], [record('127.1')],
+    [{ address: '8.8.8.8', family: 6 }]]) check('example.invalid', entries, false, false);
+});
+
+test('FP-13: production HTTPS lookup rejects restricted DNS answers in dispatch and custom TTS', async (t) => {
+  const answers = ['0:0:0:0:0:0:0:1', '0:0:0:0:0:FFFF:7F00:0001'];
+  let lookups = 0;
+  t.mock.method(dns, 'lookup', (host, opts, cb) => {
+    assert.equal(host, 'example.invalid');
+    assert.equal(opts.all, true);
+    lookups++;
+    queueMicrotask(() => cb(null, [{ address: answers[0], family: 6 }]));
+  });
+  syncBuiltinESMExports();
+  t.after(() => { t.mock.restoreAll(); syncBuiltinESMExports(); });
+  const endpoint = 'https://example.invalid:1/fixture';
+  const controller = createTtsController({ platform: 'linux', whichImpl: () => null });
+  while (answers.length) {
+    const [hook] = await dispatchWebhooks({ verdict: 'roast', severity: 3, roast: 'fixture' },
+      { config: { webhooks: [{ url: endpoint }] } });
+    assert.match(hook.error, /Disallowed endpoint address/);
+    const spoken = await controller.speak({ text: 'fixture', force: true, apiKey: 'fixture',
+      config: { tts: { enabled: true, engine: 'custom', endpoint } } });
+    assert.match(spoken.reason, /Disallowed endpoint address/);
+    answers.shift();
+  }
+  assert.equal(lookups, 4);
+});
+
 test('FP-13: both real POST clients reject cross-origin 307 and permit same-origin 308', async (t) => {
   let leaked = 0, local = 0;
+  const received = [];
   async function listen(handler) {
     const server = http.createServer(handler);
     await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
@@ -133,9 +237,15 @@ test('FP-13: both real POST clients reject cross-origin 307 and permit same-orig
     return 'http://127.0.0.1:' + server.address().port;
   }
   const other = await listen((req, res) => { leaked++; res.end(); });
-  const base = await listen((req, res) => {
-    req.resume();
-    if (req.url === '/local') { local++; res.writeHead(204); }
+  const base = await listen(async (req, res) => {
+    let body = '';
+    for await (const chunk of req) body += chunk;
+    received.push({ url: req.url, auth: req.headers.authorization, body: JSON.parse(body) });
+    if (req.url === '/tts') res.writeHead(308, { location: '/audio' });
+    else if (req.url === '/audio') res.writeHead(422); // inspect transport without playing sound
+    else if (req.url === '/blocked') res.writeHead(307, { location: 'http://[0:0:0:0:0:ffff:7f00:1]/' });
+    else if (req.url === '/temporary') res.writeHead(302, { location: '/local' });
+    else if (req.url === '/local') { local++; res.writeHead(204); }
     else if (req.url === '/same') res.writeHead(308, { location: '/local' });
     else res.writeHead(307, { location: req.url === '/loop' ? '/loop' : other });
     res.end();
@@ -149,10 +259,22 @@ test('FP-13: both real POST clients reject cross-origin 307 and permit same-orig
   const spoken = await controller.speak({ text: 'fixture', force: true, apiKey: 'fixture',
     config: { tts: { enabled: true, engine: 'custom', endpoint: base + '/cross' } } });
   assert.match(spoken.reason, /redirect/i);
-  assert.equal(leaked, 0);
-  for (const address of ['127.0.0.1', '10.0.0.1', '::1', '::ffff:7f00:1', '::ffff:127.0.0.1', 'fd00::1']) {
-    endpointLookup('example.invalid', {}, (err) => assert.ok(err), (_, opts, cb) => cb(null, [{ address }]));
+  const speak = (suffix) => controller.speak({ text: 'spoken fixture', force: true, apiKey: 'fixture',
+    config: { tts: { enabled: true, engine: 'custom', endpoint: base + suffix } } });
+  for (const suffix of ['/blocked', '/temporary', '/loop']) {
+    assert.match((await send(suffix)).error, /redirect/i);
+    assert.match((await speak(suffix)).reason, /redirect/i);
   }
+  assert.equal((await speak('/tts')).status, 422);
+  const audio = received.filter((r) => r.url === '/audio' || r.url === '/tts');
+  assert.deepEqual(audio.map((r) => r.url), ['/tts', '/audio']);
+  for (const r of audio) {
+    assert.equal(r.auth, 'Bearer fixture');
+    assert.equal(r.body.input, 'spoken fixture');
+  }
+  assert.equal(received.find((r) => r.url === '/local').body.roast, 'fixture');
+  assert.equal(local, 1);
+  assert.equal(leaked, 0);
 });
 
 test('FP-14: filter workshop import and re-read every field used in the system prompt', () => {

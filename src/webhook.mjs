@@ -3,6 +3,7 @@
 import path from 'node:path';
 import https from 'node:https';
 import { lookup } from 'node:dns';
+import { BlockList, isIP } from 'node:net';
 import { Readable } from 'node:stream';
 import { scrub } from './privacy.mjs';
 import { redactForSocial } from './share.mjs';
@@ -14,40 +15,31 @@ import { newId } from './util.mjs';
 export const WEBHOOK_FORMATS = ['generic', 'discord', 'slack', 'feishu', 'dingtalk'];
 
 const LOOPBACK_HOSTS = new Set(['127.0.0.1', 'localhost', '::1', '[::1]']);
-const BLOCKED_HOSTS = new Set(['0.0.0.0', '169.254.169.254', 'metadata.google.internal', 'metadata', 'localhost.localdomain', '::', '[::]']);
+const BLOCKED_HOSTS = new Set(['metadata.google.internal', 'metadata', 'localhost.localdomain']);
 
-function isPrivateIpv4(ip) {
-  const m = /^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/.exec(ip);
-  if (!m) return false;
-  const [a, b, c, d] = m.slice(1).map(Number);
-  if ([a, b, c, d].some((n) => n < 0 || n > 255)) return false;
-  if (a === 127 && b === 0 && c === 0 && d === 1) return false;
-  if (a === 127 || a === 0 || a === 10) return true;
-  if (a === 169 && b === 254) return true;
-  if (a === 172 && b >= 16 && b <= 31) return true;
-  if (a === 192 && b === 168) return true;
-  if (a === 100 && b >= 64 && b <= 127) return true;
-  return false;
-}
+// Compare parsed addresses, including IPv4-mapped IPv6, against the same network
+// ranges for URL literals and socket lookup results. Only explicit local endpoints
+// can use loopback. A remote hostname resolving to loopback is never local.
+const restricted = new BlockList();
+for (const [network, bits] of [
+  ['0.0.0.0', 8], ['10.0.0.0', 8], ['100.64.0.0', 10], ['127.0.0.0', 8],
+  ['169.254.0.0', 16], ['172.16.0.0', 12], ['192.168.0.0', 16], ['224.0.0.0', 3],
+]) restricted.addSubnet(network, bits, 'ipv4');
+// ::/96 covers unspecified, loopback and deprecated compatible addresses.
+// Mapped addresses (::ffff:0:0/96) are checked against the IPv4 ranges above.
+for (const [network, bits] of [
+  ['::', 96], ['fc00::', 7], ['fe80::', 10], ['ff00::', 8],
+]) restricted.addSubnet(network, bits, 'ipv6');
 
-function isDisallowedIpHost(rawHost) {
-  const bare = (rawHost.startsWith('[') && rawHost.endsWith(']') ? rawHost.slice(1, -1) : rawHost).split('%')[0].toLowerCase();
-  if (!bare) return true;
-  if (BLOCKED_HOSTS.has(rawHost) || BLOCKED_HOSTS.has(bare)) return true;
-  if (bare === 'localhost' || bare === '127.0.0.1' || bare === '::1') return false;
-  if (isPrivateIpv4(bare)) return true;
-  const v4Hex = /^::ffff:([0-9a-f]{1,4}):([0-9a-f]{1,4})$/.exec(bare);
-  if (v4Hex) {
-    const hi = Number.parseInt(v4Hex[1], 16);
-    const lo = Number.parseInt(v4Hex[2], 16);
-    const ipv4 = `${(hi >> 8) & 0xff}.${hi & 0xff}.${(lo >> 8) & 0xff}.${lo & 0xff}`;
-    return ipv4 === '127.0.0.1' || isPrivateIpv4(ipv4);
-  }
-  const v4Dot = /^::ffff:(\d+\.\d+\.\d+\.\d+)$/.exec(bare);
-  if (v4Dot) return v4Dot[1] === '127.0.0.1' || isPrivateIpv4(v4Dot[1]);
-  if (/^0{0,4}(?::0{0,4})+$/.test(bare) || bare === '::') return true;
-  if (/^fe[89ab][0-9a-f]:/i.test(bare) || /^f[cd][0-9a-f]{2}:/i.test(bare)) return true;
-  return false;
+const localV6 = new BlockList();
+localV6.addAddress('::1', 'ipv6');
+
+function allowedAddress(address, local, family) {
+  if (typeof address !== 'string' || address.includes('%')) return false;
+  const version = isIP(address);
+  if (!version || (family !== undefined && family !== version)) return false;
+  if (local) return version === 4 ? address === '127.0.0.1' : localV6.check(address, 'ipv6');
+  return !restricted.check(address, version === 4 ? 'ipv4' : 'ipv6');
 }
 
 export function validateWebhookUrl(rawUrl) {
@@ -66,7 +58,8 @@ export function validateWebhookUrl(rawUrl) {
   if (!host || BLOCKED_HOSTS.has(host) || host.endsWith('.internal')) {
     return { ok: false, error: 'Webhook host is not allowed' };
   }
-  if (isDisallowedIpHost(host)) {
+  const address = host.startsWith('[') ? host.slice(1, -1) : host;
+  if (isIP(address) && !allowedAddress(address, LOOPBACK_HOSTS.has(host))) {
     return { ok: false, error: 'Private, link-local, or metadata webhook host is not allowed' };
   }
   if (u.protocol === 'https:') {
@@ -84,9 +77,8 @@ export function endpointLookup(host, options, callback, resolve = lookup) {
   resolve(host, { ...options, all: true }, (err, addresses) => {
     if (err) return callback(err);
     const local = host === 'localhost';
-    if (!addresses.length || addresses.some(({ address }) => local
-      ? !LOOPBACK_HOSTS.has(address)
-      : LOOPBACK_HOSTS.has(address) || isDisallowedIpHost(address))) {
+    if (!Array.isArray(addresses) || !addresses.length ||
+        addresses.some((entry) => !allowedAddress(entry?.address, local, entry?.family))) {
       return callback(new Error('Disallowed endpoint address'));
     }
     if (options.all) return callback(null, addresses);
