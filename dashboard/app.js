@@ -36,7 +36,7 @@ import {
   setShareTemplate,
   setShareRatio,
   randomizeShareStyle,
-  cycleShareVariant,
+  cycleShareVariant, nextShareStyle,
   saveShareImage,
   copyShareImage,
   copyShareText,
@@ -1019,6 +1019,7 @@ function bindControls() {
   for (const btn of document.querySelectorAll('[data-share-filter]')) {
     btn.addEventListener('click', () => {
       store.shareFilter = btn.dataset.shareFilter;
+      store.shareStyleNotice = null;
       store.shareFilteredCache = null;
       renderShare(ctx);
     });
@@ -1040,6 +1041,26 @@ function bindControls() {
     btn.addEventListener('click', () => setShareRatio(ctx, btn.dataset.shareRatio));
   }
   $('#share-random-style').addEventListener('click', () => randomizeShareStyle(ctx));
+  const view = $('#share-lightbox');
+  $('#share-zoom').addEventListener('click', () => {
+    view.showModal();
+    renderShare(ctx);
+  });
+  $('#share-preview').addEventListener('click', event => {
+    if (event.target.matches('canvas')) $('#share-zoom').click();
+  });
+  $('#share-lightbox-close').addEventListener('click', () => view.close());
+  view.addEventListener('close', () => {
+    const canvas = view.querySelector('canvas');
+    canvas.classList.remove('full-size');
+    canvas.width = 0;
+  });
+  view.addEventListener('click', event => {
+    const action = event.target.closest('[data-action]')?.dataset.action;
+    if (action) document.getElementById(action).click();
+    if (event.target.matches('canvas')) event.target.classList.toggle('full-size');
+  });
+  $('#share-next-style').addEventListener('click', () => nextShareStyle(ctx));
   $('#share-next-variant').addEventListener('click', () => cycleShareVariant(ctx));
 
   $('#workshop-tab-curated').addEventListener('click', () => { store.workshopTab = 'curated'; renderWorkshop(ctx); });

@@ -7,7 +7,7 @@ export const K = '#101010',
 export const Head = 'PilotCondensed, ' + DISPLAY_FONT,
   Mono = 'PilotMono, Consolas, monospace';
 const files =
-  'brand-wordmark-light brand-wordmark-dark pilot-2 pilot-3 pilot-4 pilot-5 inspect dispatch crt-agent key-return strike-zap ring-proof brush-double megaphone.webp receipt-pilot.webp'.split(
+  'brand-wordmark-light brand-wordmark-dark pilot-1 pilot-2 pilot-3 pilot-4 pilot-5 inspect dispatch crt-agent key-return strike-zap ring-proof brush-double megaphone.webp receipt-pilot.webp'.split(
     ' ',
   );
 const images = new Map();

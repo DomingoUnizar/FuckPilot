@@ -180,7 +180,7 @@ test('share cards carry grounded moment fields, redaction breakdown, multilingua
   assert.notEqual(fake.shareText.es, fake.shareText.en);
   // Existing share-text contract tests keep passing
   assert.match(fake.shareText.zh, /FuckPilot 名场面 #\d{4}/);
-  assert.match(fake.shareText.zh, /0 字/);
+  assert.doesNotMatch(fake.shareText.zh, /0 字|真改对了/);
   assert.match(fake.shareText.zh, /Automate everything\. Even your rage\./);
   assert.match(fake.shareText.en, /github\.com\/DomingoUnizar\/FuckPilot/);
   // Grounded: real claim / evidence / roast flow into the copy
@@ -324,4 +324,19 @@ test('short captions preserve the response and context within 280 code points', 
   assert.ok(Array.from(text).length <= 280);
   assert.match(text, /FuckPilot/);
   assert.ok(text.isWellFormed());
+});
+
+test('social data is scrubbed before excerpting and distinguishes measurements from estimates', () => {
+  const record={id:'test',ts:15,delivered:true,deliveryStatus:'confirmed',verdict:'roast',claim:'ok',
+    evidence:'one\ntwo\n'+'X'.repeat(257)+' sk-abcdefghijklmnopqrstuvwx',roast:'Check again.'};
+  const [a]=buildShareCards([record]);
+  assert.match(a.evidence,/^one\ntwo\n/);
+  assert.doesNotMatch(JSON.stringify(a),/sk-abc/);
+  assert.match(a.shareText.en,/estimated/);
+  assert.doesNotMatch(a.shareText.en,/typed 0/i);
+  const [b]=buildShareCards([{...record,turnDurationSec:41,userTypedChars:12}]);
+  assert.match(b.shareText.en,/Turn duration 41 s/);
+  assert.match(b.shareText.en,/Typed 12 chars/);
+  assert.equal(b.userTypedChars,12);
+  assert.doesNotMatch(b.shareText.en,/estimated|fixed for real/);
 });

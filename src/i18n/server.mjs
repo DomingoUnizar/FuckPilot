@@ -32,7 +32,7 @@ export const SERVER_CATALOGS = {
     shareMomentsStubbornBadge: '命中嘴硬话术',
     shareMomentsTimeLabel: '时间：{when}',
     shareMomentsCrimesLabel: '罪名：{crimes}',
-    shareMomentsWastedLabel: '浪费：{wasted}',
+    shareMomentsWastedLabel: '回合耗时：{wasted}',
     shareMomentsAiSaidLabel: '- **AI 原话：**「{quote}」',
     shareMomentsRoastLabel: '- **FuckPilot 开喷：**「{roast}」',
 
@@ -124,7 +124,7 @@ export const SERVER_CATALOGS = {
     shareMomentsStubbornBadge: 'Stubbornness detected',
     shareMomentsTimeLabel: 'Time: {when}',
     shareMomentsCrimesLabel: 'Crimes: {crimes}',
-    shareMomentsWastedLabel: 'Wasted: {wasted}',
+    shareMomentsWastedLabel: 'Turn duration: {wasted}',
     shareMomentsAiSaidLabel: '- **AI said:** "{quote}"',
     shareMomentsRoastLabel: '- **FuckPilot said:** "{roast}"',
 
@@ -216,7 +216,7 @@ export const SERVER_CATALOGS = {
     shareMomentsStubbornBadge: 'Excusas detectadas',
     shareMomentsTimeLabel: 'Fecha: {when}',
     shareMomentsCrimesLabel: 'Faltas: {crimes}',
-    shareMomentsWastedLabel: 'Perdido: {wasted}',
+    shareMomentsWastedLabel: 'Duración del turno: {wasted}',
     shareMomentsAiSaidLabel: '- **La IA dijo:** "{quote}"',
     shareMomentsRoastLabel: '- **FuckPilot dijo:** "{roast}"',
 

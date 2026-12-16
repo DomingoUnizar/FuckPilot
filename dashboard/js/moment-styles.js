@@ -1,5 +1,7 @@
 // Rage Moments visual style system: template catalog, auto recommendation, ratio selection and dispatch.
-import { RATIO_SPECS, templateVariant, extractMomentContent, clamp } from './moment-kit.js';
+import { RATIO_SPECS, extractMomentContent, clamp } from './moment-kit.js';
+import { evidenceLines, planMoment } from './moment-layout.js';
+import { renderReceiptTemplate } from './moment-tpl-receipt.js';
 import { renderDuelTemplate } from './moment-poster.js';
 import { renderArcadeTemplate } from './moment-tpl-arcade.js';
 import { renderNewspaperTemplate } from './moment-tpl-newspaper.js';
@@ -7,8 +9,8 @@ import { renderWantedTemplate } from './moment-tpl-wanted.js';
 import { renderMangaTemplate } from './moment-tpl-manga.js';
 import { renderMinimalTemplate } from './moment-tpl-minimal.js';
 
-export const MOMENT_TEMPLATES = ['auto', 'duel', 'arcade', 'newspaper', 'wanted', 'manga', 'minimal'];
-export const MOMENT_CONCRETE_TEMPLATES = ['duel', 'arcade', 'newspaper', 'wanted', 'manga', 'minimal'];
+export const MOMENT_TEMPLATES = ['auto', 'duel', 'arcade', 'newspaper', 'wanted', 'manga', 'receipt', 'minimal'];
+export const MOMENT_CONCRETE_TEMPLATES = ['duel', 'arcade', 'newspaper', 'wanted', 'manga', 'receipt', 'minimal'];
 export const MOMENT_RATIOS = ['auto', '4:5', '1:1', '9:16', '16:9'];
 
 export const MOMENT_TEMPLATE_DEFAULT_RATIO = {
@@ -17,6 +19,7 @@ export const MOMENT_TEMPLATE_DEFAULT_RATIO = {
   newspaper: '4:5',
   wanted: '4:5',
   manga: '4:5',
+  receipt: '4:5',
   minimal: '9:16',
 };
 
@@ -27,6 +30,7 @@ const TEMPLATE_SUFFIX = {
   newspaper: 'Newspaper',
   wanted: 'Wanted',
   manga: 'Manga',
+  receipt: 'Receipt',
   minimal: 'Minimal',
 };
 
@@ -54,22 +58,25 @@ function textLen(v) {
 export function recommendMomentStyle(card) {
   const c = card || {};
   const am = c.aftermath || {};
-  const hasAftermath = Boolean(am.admitted || am.recovered || am.relapse);
+  const fragments = evidenceLines(c.evidence === c.agentQuote ? '' : c.evidence);
   const type = c.momentType || (Array.isArray(c.types) && c.types[0]) || 'facepalm';
   const severity = clamp(Number(c.severity) || 1, 1, 5);
   const quoteLen = textLen(c.agentQuote);
   const evidenceLen = textLen(c.evidence);
   const roastLen = textLen(c.roast);
-  const hasEvidence = evidenceLen > 0;
+  const hasEvidence = fragments.length > 0;
 
+  if (am.relapse && !am.admitted) {
+    return { template: 'arcade', ratio: '16:9', reasonKey: 'shareRecArcade' };
+  }
   if (am.admitted || am.recovered) {
     return { template: 'manga', ratio: '4:5', reasonKey: 'shareRecManga' };
   }
-  if (am.relapse) {
-    return { template: 'arcade', ratio: '16:9', reasonKey: 'shareRecArcade' };
-  }
   if (type === 'stubborn') {
     return { template: 'newspaper', ratio: '4:5', reasonKey: 'shareRecNewspaper' };
+  }
+  if (fragments.length >= 2 || (c.recordedNote && fragments.length)) {
+    return { template: 'receipt', ratio: fragments.length >= 4 ? '9:16' : '4:5', reasonKey: 'shareRecReceipt' };
   }
   if (severity >= 4 && hasEvidence) {
     return { template: 'wanted', ratio: '4:5', reasonKey: 'shareRecWanted' };
@@ -128,10 +135,20 @@ export function renderMomentCanvas(card, opts = {}) {
   const resolvedRatio = resolved.ratio;
   const content = extractMomentContent(card, { censor, t: safeT, pick: safePick, num: safeNum });
 
-  const variant = templateVariant(card, tpl, variantSeed, 3);
+  const plan = planMoment(card, content, tpl, resolvedRatio, variantSeed);
   const spec = RATIO_SPECS[resolvedRatio] || RATIO_SPECS['4:5'];
-  const args = { W: spec.w, H: spec.h, ratio: resolvedRatio, variant, theme, t: safeT, num: safeNum };
+  const args = { W: spec.w, H: spec.h, ...plan, theme, t: safeT, num: safeNum };
+  const canvas = drawTemplate(tpl, card, content, args);
+  canvas.dataset.template = tpl;
+  canvas.dataset.ratio = resolvedRatio;
+  canvas.dataset.composition = String(plan.variant + 1);
+  return canvas;
+}
+
+function drawTemplate(tpl, card, content, args) {
   switch (tpl) {
+    case 'receipt':
+      return renderReceiptTemplate(card, content, args);
     case 'arcade':
       return renderArcadeTemplate(card, content, args);
     case 'newspaper':

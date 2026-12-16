@@ -13,7 +13,23 @@ export function renderMinimalTemplate(_, c, opt) {
   mark(196, 67, 290, v === 1);
   line(c.speaker + '   /   ' + c.tag, W - x, 68, W * 0.5, 33, fg, Head, 'right');
   const split = wide ? H * 0.84 : H * 0.588;
-  const claimH = wide ? H * 0.165 : H * 0.155;
+  const claimH = H * (0.16 + opt.balance * 0.065);
+  if (v === 1) {
+    const end = H - 140;
+    const clauses = roast.match(/^(.{4,}[?!。！？,，]\s*)(.{3,})$/u);
+    const bottom = end - claimH - 22;
+    const h = bottom - 104;
+    if (clauses) {
+      const first = h * Math.min(0.67, Math.max(0.32, clauses[1].length / roast.length));
+      block(clauses[1], x, 110, W - 2 * x, first - 5, 158, P, Head, 'center', 900, 1.08);
+      block(clauses[2], x, 110 + first, W - 2 * x, h - first - 12, 170, R, Head, 'center', 900, 1.08);
+    } else block(roast, x, 110, W - 2 * x, h - 12, 168, R, Head);
+    rect(x, bottom, W - 2 * x, 5, P);
+    block(opening(c.quote, 135), x, bottom + 15, W - 2 * x, claimH, 44, P, Head);
+    art('brush-double', W * 0.5, H - 97, W * 0.56, 60);
+    line(after || c.typeLabel, W / 2, H - 42, W - 96, 30, P, Head);
+    return canvas;
+  }
   block(
     c.recordedNote ? opening(c.quote, 135) : '“' + opening(c.quote, 135) + '”',
     x,

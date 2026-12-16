@@ -14,12 +14,12 @@ const {
 } = await import('../../dashboard/js/moment-styles.js');
 const { templateVariant } = await import('../../dashboard/js/moment-kit.js');
 
-test('style catalog exposes duel + five new templates, four social ratios and i18n keys', () => {
-  assert.deepEqual(MOMENT_TEMPLATES, ['auto', 'duel', 'arcade', 'newspaper', 'wanted', 'manga', 'minimal']);
-  assert.deepEqual(MOMENT_CONCRETE_TEMPLATES, ['duel', 'arcade', 'newspaper', 'wanted', 'manga', 'minimal']);
+test('style catalog exposes seven templates, four social ratios and i18n keys', () => {
+  assert.deepEqual(MOMENT_TEMPLATES, ['auto', 'duel', 'arcade', 'newspaper', 'wanted', 'manga', 'receipt', 'minimal']);
+  assert.deepEqual(MOMENT_CONCRETE_TEMPLATES, ['duel', 'arcade', 'newspaper', 'wanted', 'manga', 'receipt', 'minimal']);
   assert.deepEqual(MOMENT_RATIOS, ['auto', '4:5', '1:1', '9:16', '16:9']);
   assert.deepEqual(MOMENT_TEMPLATE_DEFAULT_RATIO, {
-    duel: '4:5', arcade: '16:9', newspaper: '4:5', wanted: '4:5', manga: '4:5', minimal: '9:16',
+    duel: '4:5', arcade: '16:9', newspaper: '4:5', wanted: '4:5', manga: '4:5', receipt:'4:5', minimal: '9:16',
   });
   assert.equal(momentTemplateKey('wanted'), 'shareTemplateWanted');
   assert.equal(momentTemplateKey('unknown'), 'shareTemplateDuel');
@@ -125,4 +125,32 @@ test('templateVariant is deterministic and varies across records, variants and t
   }
   assert.equal(variants.size, 3, 'same template spreads records across all internal variants');
   assert.notEqual(templateVariant(card, 'arcade', 0, 3), templateVariant(other, 'arcade', 0, 3));
+});
+test('layout responds to content with record id, ratio and variant seed held constant', async () => {
+  const {planMoment}=await import('../../dashboard/js/moment-layout.js');
+  const card={id:'fixed',ts:42};
+  const layout=(over={},template='receipt',seed=0)=>planMoment(card,
+    {quote:'All green.',roast:'Check again.',...over},template,'4:5',seed);
+  const proof='A failed\nB failed\nB failed\nC failed\nD failed';
+  const base=layout();
+  const multi=layout({evidence:proof});
+  assert.deepEqual(multi.lines,['A failed','B failed','C failed','D failed']);
+  assert.equal(base.proofWeight,0);
+  assert.ok(multi.proofWeight>layout({evidence:'A failed'}).proofWeight);
+  assert.notEqual(multi.variant,base.variant);
+  assert.notEqual(layout({amAny:true}).variant,base.variant);
+  assert.equal(layout({amRelapse:true},'arcade').variant,2);
+  assert.equal(layout({typeKey:'Stubborn'},'duel').variant,1);
+  assert.equal(layout({typeKey:'FakeDone'},'wanted').variant,2);
+  assert.ok(layout({quote:'完整对话'.repeat(25)}).balance>0);
+  assert.ok(layout({roast:'long reply '.repeat(50)}).balance<0);
+  assert.equal(recommendMomentStyle({evidence:proof}).ratio,'9:16');
+  assert.equal(recommendMomentStyle({evidence:proof}).template,'receipt');
+  assert.equal(recommendMomentStyle({evidence:proof,agentQuote:proof}).template,'arcade');
+  assert.equal(recommendMomentStyle({aftermath:{relapse:true,recovered:true}}).template,'arcade');
+  for(const name of MOMENT_CONCRETE_TEMPLATES) {
+    const variants=[0,1,2,3].map(i=>layout({evidence:proof},name,i).variant);
+    assert.equal(new Set(variants).size,3);
+    assert.equal(variants[0],variants[3]);
+  }
 });

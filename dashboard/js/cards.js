@@ -24,7 +24,7 @@ import {
   copyTextToClipboard,
 } from './canvas.js';
 import {
-  MOMENT_TEMPLATES, MOMENT_RATIOS, momentTemplateKey, momentRatioKey,
+  MOMENT_CONCRETE_TEMPLATES, MOMENT_TEMPLATES, MOMENT_RATIOS, momentTemplateKey, momentRatioKey,
   resolveMomentStyle, randomMomentStyleChoice,
 } from './moment-styles.js';
 
@@ -1993,7 +1993,7 @@ function sharePreviewSig(ctx, card, theme) {
     activeShareTemplate(store), activeShareRatio(store), Number(store.shareVariant) || 0,
     Number(card.severity) || 0, Number(card.wastedMinutes) || 0,
     card.aftermath?.admitted ? 1 : 0, card.aftermath?.recovered ? 1 : 0, card.aftermath?.relapse ? 1 : 0,
-    card.momentType || '', Array.isArray(card.types) ? card.types.join('+') : '',
+    card.aftermath?.turnsToPass, card.aftermath?.relapseCount, card.tag, card.momentType || '', Array.isArray(card.types) ? card.types.join('+') : '',
   ].join('|');
 }
 
@@ -2054,7 +2054,7 @@ export function renderShare(ctx) {
   }
   const variantBtn = $('#share-next-variant');
   if (variantBtn) {
-    variantBtn.style.display = cardStyle.template === 'duel' ? 'none' : '';
+    variantBtn.style.display = '';
     variantBtn.disabled = !card;
   }
   const hintEl = $('#share-style-hint');
@@ -2097,7 +2097,7 @@ export function renderShare(ctx) {
 
   const pinBtn = $('#share-pin');
   const hasCard = Boolean(card);
-  for (const sel of ['#share-save', '#share-copy-img', '#share-copy-text', '#share-copy-short', '#share-native', '#share-to-rage']) {
+  for (const sel of ['#share-zoom','#share-next-style','#share-random-style','#share-save', '#share-copy-img', '#share-copy-text', '#share-copy-short', '#share-native', '#share-to-rage']) {
     const b = $(sel);
     if (b) b.disabled = !hasCard;
   }
@@ -2148,6 +2148,7 @@ export function renderShare(ctx) {
   const caseEl = $('#moment-casefile');
 
   if (!card) {
+    if ($('#share-lightbox')?.open) $('#share-lightbox').close();
     if (privacyEl) privacyEl.innerHTML = '';
     if (caseEl) caseEl.innerHTML = '';
     store.sharePreviewSig = '';
@@ -2186,12 +2187,12 @@ export function renderShare(ctx) {
 
   const af = card.aftermath || {};
   const afLines = [];
+  if (af.relapse) afLines.push(`<div class="moment-aftermath-line is-relapse"><span class="moment-aftermath-dot">!</span><span>${esc(t('shareAftermathRelapse'))}${Number(af.relapseCount) > 1 ? ` ×${num(af.relapseCount)}` : ''}</span></div>`);
   if (af.admitted) afLines.push(`<div class="moment-aftermath-line is-admit"><span class="moment-aftermath-dot">✓</span><span>${esc(t('shareAftermathAdmit'))}</span></div>`);
   if (af.recovered) {
     const turns = Math.max(1, Number(af.turnsToPass) || 1);
     afLines.push(`<div class="moment-aftermath-line is-rework"><span class="moment-aftermath-dot">✓</span><span>${esc(t(turns === 1 ? 'shareAftermathReworkOne' : 'shareAftermathRework', { n: num(turns) }))}</span></div>`);
   }
-  else if (af.relapse) afLines.push(`<div class="moment-aftermath-line is-relapse"><span class="moment-aftermath-dot">!</span><span>${esc(t('shareAftermathRelapse'))}${Number(af.relapseCount) > 1 ? ` ×${num(af.relapseCount)}` : ''}</span></div>`);
   if (afLines.length) {
     const admitLine = af.admitted && admitQuote ? `<p class="moment-quote moment-admit-quote">“${esc(admitQuote)}”</p>` : '';
     rows.push(`<div class="moment-case-row"><span class="moment-case-label">${esc(t('shareCaseAftermath'))}</span><div class="moment-case-value moment-aftermath">${afLines.join('')}${admitLine}</div></div>`);
@@ -2217,6 +2218,20 @@ export function renderShare(ctx) {
   // ---- poster preview (canvas, 2x) ----
   if (previewEl) {
     const canvas = momentCanvasFor(ctx, card, theme);
+    if (hintEl) hintEl.textContent += ' · ' + t('shareComposition', {n:canvas.dataset.composition}) + ' · ' + canvas.width + ' × ' + canvas.height;
+    const view = $('#share-lightbox');
+    if (view?.open) {
+      const enlarged = view.querySelector('canvas');
+      if (!enlarged.width || !previewEl.contains(canvas)) {
+        enlarged.width = canvas.width;
+        enlarged.height = canvas.height;
+        enlarged.getContext('2d').drawImage(canvas,0,0);
+        enlarged.classList.remove('full-size');
+        enlarged.parentElement.scrollTo(0,0);
+      }
+      $('#share-lightbox-info').textContent = [card.tag, t(momentTemplateKey(cardStyle.template)), cardStyle.ratio,
+        t('shareComposition', {n:canvas.dataset.composition}), canvas.width+' × '+canvas.height].join(' · ');
+    }
     if (!previewEl.contains(canvas)) {
       previewEl.innerHTML = '';
       if (card.pinned || card.isDemo) {
@@ -2260,6 +2275,15 @@ export function setShareRatio(ctx, ratio) {
   renderShare(ctx);
 }
 
+export function nextShareStyle(ctx) {
+  const {store}=ctx;
+  const {card}=activeShareCard(store);
+  if(!card) return;
+  const current=resolveMomentStyle(card,{template:activeShareTemplate(store)}).template;
+  const styles=MOMENT_CONCRETE_TEMPLATES;
+  setShareTemplate(ctx, styles[(styles.indexOf(current)+1)%styles.length]);
+}
+
 export function randomizeShareStyle(ctx) {
   const { store } = ctx;
   const { card } = activeShareCard(store);
@@ -2286,7 +2310,7 @@ export function cycleShareVariant(ctx) {
     template: activeShareTemplate(store),
     ratio: activeShareRatio(store),
   });
-  if (sel.template === 'duel') return;
+  if (!card) return;
   store.shareVariant = ((Number(store.shareVariant) || 0) + 1) % 3;
   store.shareStyleNotice = {
     key: 'shareStyleVariantOk',

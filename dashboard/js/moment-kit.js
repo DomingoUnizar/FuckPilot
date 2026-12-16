@@ -100,6 +100,10 @@ function wrapLines(ctx, text, maxW) {
 function headlineKeyFor(card) {
   const am = card.aftermath || {};
   if (am.recovered) return 'Rework';
+  if (am.relapse) {
+    const count = Number(am.relapseCount) > 1 ? ` ×${num(am.relapseCount)}` : '';
+    aftermathLines.push({ kind: 'relapse', text: `${t('shareAftermathRelapse')}${count}` });
+  }
   if (am.admitted) return 'Admit';
   if (card.momentType === 'fake_done') return 'FakeDone';
   if (card.momentType === 'stubborn') return 'Stubborn';
@@ -196,10 +200,6 @@ export function extractMomentContent(card, { censor, t, pick, num }) {
       kind: 'recovered',
       text: t(turns === 1 ? 'sharePosterPassOne' : 'sharePosterPass', { n: num(turns) }),
     });
-  if (am.relapse) {
-    const count = Number(am.relapseCount) > 1 ? ` ×${num(am.relapseCount)}` : '';
-    aftermathLines.push({ kind: 'relapse', text: `${t('shareAftermathRelapse')}${count}` });
-  }
   const typeKey = typeKeyFor(cardObj);
   const headline =
     (cardObj.headline ? pick(cardObj.headline) : '') ||
@@ -248,7 +248,7 @@ export function extractMomentContent(card, { censor, t, pick, num }) {
     speaker: cardObj.recordedNote ? t('shareCaseEvidence') : cardObj.agentName || 'AI',
     agentName: cardObj.agentName || 'AI',
     model: cardObj.model || '',
-    tag: cardObj.tag || '#0001',
+    tag: cardObj.tag || '',
     serial: cardObj.serial || 0,
     drama: clamp(Math.round(drama), 0, 100),
     severity,
