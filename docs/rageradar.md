@@ -111,10 +111,12 @@ GitHub's `schedule` trigger is best effort. On 2026-12-14/16 it fired only once 
 disabled it (workflow active, cron `17 */3 * * *` on `main`, not a fork, no concurrency block, no Actions incident).
 So the collector does not rely on that trigger alone:
 
-- **Watchdog** (`rageradar-watchdog.yml`, hourly at :47 and on every push to `main`): lists the runs of
+- **Watchdog** (`rageradar-watchdog.yml`, at :07/:27/:47 every hour and on every push to `main`): lists the runs of
   `rageradar.yml`. It dispatches with `reason=watchdog` only when the current slot (00:17, 03:17, … UTC) has no run
   at all 60 minutes after the slot started. It does nothing while a run is queued or running, and a run that
   already started in the slot counts whatever its outcome — a failing run is not re-dispatched in a loop.
+  Checking three times an hour narrows the blind window after the 60-minute grace period without adding model
+  calls: every check after the first successful dispatch sees the dispatched run in the slot and exits.
 - **Trigger provenance**: `rageradar/run.mjs` writes `trigger` into `runs/latest.json` and every
   `runs/history.json` entry. `schedule` means the real GitHub `schedule` event; `watchdog` means the watchdog
   dispatched it; `manual` is any other `workflow_dispatch` (a person or an agent clicking Run workflow); `local`
@@ -123,6 +125,14 @@ So the collector does not rely on that trigger alone:
 - **Alerts**: failures open (or comment on) the single open issue labelled `rageradar-alert`
   (`rageradar/alert.mjs`, `issues: write` with the workflow's own token — no new secret). A fallback dispatch opens
   the same issue so a silent schedule gap becomes visible; a watchdog crash also alerts and fails its run.
+- **External heartbeat (optional, needs owner credential)**: GitHub's scheduler controls the watchdog too (its
+  12:47Z check ran late at 13:45Z on 2026-12-16). If both workflows are dropped, a free external cron such as
+  cron-job.org or a Cloudflare Worker cron can POST
+  `https://api.github.com/repos/DomingoUnizar/FuckPilot/actions/workflows/rageradar-watchdog.yml/dispatches`
+  with body `{"ref":"main"}` and header `Authorization: Bearer <fine-grained PAT>` every 15–20 minutes. The PAT
+  only needs repository **Actions: write** (or classic scope `workflow`) on `DomingoUnizar/FuckPilot`; put it in
+  the external service's secret store, never in this repository. Even this heartbeat is deduplicated by the
+  watchdog's slot check, so it cannot add duplicate runs or model calls.
 
 ## Interruptions and repeats
 
@@ -146,7 +156,7 @@ maintenance, and costs nothing beyond the existing free channels.
 - **Batched queries** (`rageradar/backfill.mjs`, `BACKFILL` in `config.mjs`): one task is one source query inside
   the fixed window, ordered so the most-watched coding agents × typical failures come first, then the remaining
   agents, failures and broader scenarios, forum phrases, GitHub issue phrases, DEV tags, Bilibili queries, Reddit
-  queries, X queries and YouTube queries. The expanded plan has 643 tasks across 10 platforms (435 active now;
+  queries, X queries and YouTube queries. The expanded plan has 665 tasks across 10 platforms (457 active now;
   Reddit 98, X 74 and YouTube 36 are listed but skipped until their credentials are configured and enabled).
   Hacker News (Algolia `search`, relevance/points), Bluesky (`sort=top`, including Chinese and Spanish phrases and
   agent × failure combinations), the Discourse forums (`order:likes`), GitHub issues (`sort=reactions`), DEV
@@ -193,16 +203,25 @@ until credentials exist so a sweep cannot burn retry attempts on an unconfigured
 ### User-assisted credential onboarding
 
 Run `node scripts/rageradar-preflight.mjs reddit|youtube` locally with the candidate credentials exported in the
-environment before enabling anything. The preflight performs one read-only request through the real adapter and
-prints only counts and a sample URL/date/boolean fields — never a token. Do not commit credentials or paste them
-into issues, logs or chat.
+environment before enabling anything. For X, `node scripts/rageradar-preflight.mjs x <status-url>` verifies one
+known status URL through X's official public embed endpoint even without a bearer token. The preflight performs
+one read-only request through the real adapter and prints only counts and a sample URL/date/boolean fields —
+never a token. Do not commit credentials or paste them into issues, logs or chat.
+
+To add a GitHub Actions secret: repository **Settings → Secrets and variables → Actions → New repository
+secret**, enter the exact name below, paste the value, save; then tell the operator or continue with the preflight
+step. Secrets are never readable back from GitHub after saving.
 
 - **Reddit**: Reddit closed new requests for public Data API access on 2026-10-31 and requires approved apps to
   register by 2027-01-12; the free tier is limited to approved non-commercial apps (about 100 queries/minute per
-  OAuth client). If you already have an approved app (or obtain approval), open <https://www.reddit.com/prefs/apps>,
-  use its client ID and secret as `REDDIT_CLIENT_ID` / `REDDIT_CLIENT_SECRET`, optionally set a descriptive
-  `REDDIT_USER_AGENT` such as `RageRadar/1.0 by u/<your-reddit-name> (+https://fuckpilot.todomingo.company/rage/)`,
-  then run the preflight. No Reddit password or user cookie is used.
+  OAuth client). If you already have an approved app (or obtain approval), open <https://www.reddit.com/prefs/apps>
+  (create an app if yours is gone; use the client ID and secret, not your password), add
+  `REDDIT_CLIENT_ID` and `REDDIT_CLIENT_SECRET`; optionally add a descriptive `REDDIT_USER_AGENT` such as
+  `RageRadar/1.0 by u/<your-reddit-name> (+https://fuckpilot.todomingo.company/rage/)`. Then run the preflight.
+  No Reddit password or user cookie is used. If your account cannot create or register an approved app, the
+  compliant alternative is to request Reddit Data API approval; unofficial mirrors, Pushshift-style archives,
+  unauthenticated HTML/JSON scraping and RSS replay are not reliable or licensed for unattended historical search
+  and are not enabled.
 - **YouTube**: In Google Cloud Console create or select a project, enable **YouTube Data API v3** under
   *APIs & Services → Library*, then *Credentials → Create credentials → API key* and restrict the key to the
   YouTube Data API v3 (keep it server-side; GitHub Actions has no fixed IP). Add it as `YOUTUBE_API_KEY`, then run
@@ -212,10 +231,18 @@ into issues, logs or chat.
 - **X**: X removed the free tier for new developers in February 2026; public search via the official API is
   pay-per-use (about $0.005 per returned post), while six-month full-archive search is Enterprise/Pro-only.
   Because the project must not purchase services automatically and automated scraping/mirrors violate X's terms
-  or cannot guarantee original-text verification, the X adapter stays ready and disabled until an eligible
-  credential is explicitly provided. Recent incremental search (7 days) can use the existing adapter if a token
-  with recent-search access is supplied; six-month backfill cannot be honestly delivered without full-archive
-  access. Grok summaries or search-result pages are never used as original evidence.
+  or cannot guarantee original-text verification, the X adapter stays ready and disabled for keyword collection
+  until an eligible credential is explicitly provided. Recent incremental search (7 days) can use the existing
+  adapter if a token with recent-search access is supplied; six-month backfill cannot be honestly delivered
+  without full-archive access. Non-API options evaluated in December 2026: Nitter/RSSHub/self-hosted scrapers
+  and web-search scrapers are blocked or violate X terms; third-party tweet resellers require paid keys or lack
+  reliable provenance; Brave Search API now requires a card even for its monthly credit, and Google Custom Search
+  JSON API is closed to new customers and ends 2027-01-01, so neither is a no-cost unattended path. X's official
+  public embed/syndication endpoint *can* verify a known status URL (author, original text, UTC timestamp) and is
+  wired into `check()`/preflight as a no-credential fallback, but it provides no keyword discovery. The only free
+  discovery route is X's case-by-case **Public Utility** programme (publish the app in the Developer Exhibit, then
+  apply from that listing); approval is not guaranteed, and any approved full-archive token can be added as
+  `X_BEARER_TOKEN`. Grok summaries or search-result pages are never used as original evidence.
 - **Zhihu / Xiaohongshu**: unattended collection stays disabled; neither platform offers a reliable anonymous
   public search API and personal login cookies must not be deployed. Only official partner/developer programme
   credentials (with written permission for this use) would make an adapter viable; until then there is no
@@ -239,7 +266,7 @@ budget, dedupe, quality checks, publishing and maintenance pipeline.
 | DEV Community | connected; backfill through `top` tag lists inside the window |
 | Bilibili | connected (no credentials): backfill through public search HTML + view API; original `pubdate` and stats kept |
 | Reddit | adapter ready, disabled until `REDDIT_CLIENT_ID`/`REDDIT_CLIENT_SECRET` are configured |
-| X | adapter ready, disabled until `X_BEARER_TOKEN` with full-archive access is configured |
+| X | adapter ready for keyword search disabled until `X_BEARER_TOKEN` with full-archive access is configured; known status URLs can be provenance-checked through X's official public embed endpoint without a token (no keyword discovery) |
 | YouTube | adapter ready, disabled until `YOUTUBE_API_KEY` is configured |
 | Zhihu, Xiaohongshu | blocked: need logged-in cookie + request signatures; no unattended public path |
 

@@ -3,8 +3,53 @@
 // incremental runs use recent search (/2/tweets/search/recent, last 7 days). If a token lacks full-archive access
 // the backfill task fails with a clear message and is retried/skipped by the backfill state machine.
 const API = 'https://api.x.com/2';
+const SYNDICATION = 'https://cdn.syndication.twimg.com/tweet-result';
 
 const token = () => process.env.X_BEARER_TOKEN || '';
+
+// Public embed metadata is an official X endpoint and needs no credential. It cannot search,
+// but it can verify a known status URL (author, original text and UTC timestamp) without
+// falling back to a Grok summary, a search-result page or an unlicensed mirror.
+function syndicationToken(id) {
+  return ((Number(id) / 1e15) * Math.PI).toString(36).replace(/(0+|\.)/g, '');
+}
+
+function syndicationDate(value) {
+  const m = String(value || '').match(/^(\d{4})\/(\d{1,2})\/(\d{1,2})\s+(\d{1,2}):(\d{2}):(\d{2})$/);
+  if (m) {
+    const d = new Date(Date.UTC(+m[1], +m[2] - 1, +m[3], +m[4], +m[5], +m[6]));
+    return Number.isFinite(d.getTime()) ? d.toISOString() : '';
+  }
+  const ms = Date.parse(String(value || ''));
+  return Number.isFinite(ms) ? new Date(ms).toISOString() : '';
+}
+
+async function publicCheck(item, ctx) {
+  const id = String(item.sourceId || String(item.url || '').match(/status\/(\d+)/)?.[1] || '').trim();
+  if (!/^\d+$/.test(id)) return { alive: false };
+  let data;
+  try {
+    data = await ctx.request(`${SYNDICATION}?id=${encodeURIComponent(id)}&lang=en&token=${encodeURIComponent(syndicationToken(id))}`, { headers: { accept: 'application/json' } });
+  } catch (error) {
+    if (error.status === 404 || error.status === 410) return { alive: false };
+    throw error;
+  }
+  if (!data || data.__typename === 'TweetTombstone') return { alive: false };
+  const username = String(data.user?.screen_name || '').trim();
+  const text = String(data.text || '');
+  const postedAt = syndicationDate(data.created_at);
+  if (String(data.id_str || id) !== id || !username || !text || !postedAt) {
+    throw new Error('X public embed returned incomplete data');
+  }
+  return {
+    alive: true,
+    url: `https://x.com/${username}/status/${id}`,
+    author: username,
+    postedAt,
+    title: '',
+    text,
+  };
+}
 
 async function xGet(ctx, path) {
   const bearer = token();
@@ -125,6 +170,7 @@ export async function collect(ctx) {
 }
 
 export async function check(item, ctx) {
+  if (!token()) return publicCheck(item, ctx);
   try {
     const params = new URLSearchParams({
       'tweet.fields': 'public_metrics,created_at,author_id,note_tweet',

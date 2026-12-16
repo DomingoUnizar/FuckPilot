@@ -257,6 +257,23 @@ test('x: full-archive search, archive-access error message, note_tweet text and 
 
   delete process.env.X_BEARER_TOKEN;
   await assert.rejects(() => x.collect(baseCtx(async () => ({}), { queries: { en: ['Claude Code deleted'], zh: [] } })), /X_BEARER_TOKEN is not configured/);
+
+  // A known status URL can still be provenance-checked through X's public embed endpoint;
+  // this never invents search results or uses summaries.
+  const embedCalls = [];
+  const checkedPublic = await x.check(result.items[0], {
+    request: async (url) => {
+      embedCalls.push(url);
+      return { id_str: '1002', created_at: '2026/8/1 10:00:00', text: 'Cursor wiped my repo and lied about the tests.', user: { screen_name: 'devuser' } };
+    },
+  });
+  assert.equal(checkedPublic.alive, true);
+  assert.equal(checkedPublic.url, 'https://x.com/devuser/status/1002');
+  assert.equal(checkedPublic.author, 'devuser');
+  assert.equal(checkedPublic.postedAt, '2026-08-01T10:00:00.000Z');
+  assert.match(embedCalls[0], /^https:\/\/cdn\.syndication\.twimg\.com\/tweet-result\?id=1002/);
+  const gone = baseCtx(async () => { const e = new Error('HTTP 404'); e.status = 404; throw e; });
+  assert.equal((await x.check(result.items[0], gone)).alive, false);
 });
 
 test('prefilter: Chinese agents and multilingual failure signals pass; unrelated chatter does not', () => {

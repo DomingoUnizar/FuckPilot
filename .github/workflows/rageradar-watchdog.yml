@@ -1,15 +1,15 @@
 name: RageRadar Watchdog
 
 # GitHub's `schedule` trigger is best effort: it can be delayed and, as observed on 2026-12-15/16, silently
-# stop firing for many hours. This watchdog is independent of rageradar.yml's own cron: every hour at :47 and
-# on every push to main it checks whether the current 3-hour slot (00:17, 03:17, … UTC) has a RageRadar run.
+# stop firing for many hours. This watchdog is independent of rageradar.yml's own cron: three times an hour at
+# :07/:27/:47 and on every push to main it checks whether the current 3-hour slot (00:17, 03:17, … UTC) has a RageRadar run.
 # Only when the slot is empty after a 60-minute grace period does it dispatch rageradar.yml with
 # reason=watchdog, which is recorded as trigger "watchdog" — never as "schedule". If a run is queued/running,
 # or one already started in the slot (whatever its outcome), it does nothing: no duplicate runs, no extra
 # model calls. It uses only the workflow's GITHUB_TOKEN (actions: write, issues: write) — no new secret.
 on:
   schedule:
-    - cron: '47 * * * *'
+    - cron: '7,27,47 * * * *'
   push:
     branches: [main]
   workflow_dispatch:
