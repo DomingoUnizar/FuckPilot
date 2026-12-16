@@ -30,6 +30,7 @@ export function scoreOf(ratings, heatValue) {
 export function gates(item) {
   const failed = [];
   if (item.checks?.alive === false) failed.push('source_gone');
+  if (item.checks?.provenance !== true && item.origin !== 'user') failed.push('unverified_source');
   if (!SOURCES[item.source]?.enabled && item.origin !== 'user') failed.push('permission_unclear');
   if (item.checks?.privacy === 'risk') failed.push('privacy');
   if (item.checks?.evidence === false) failed.push('untraceable');

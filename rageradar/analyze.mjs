@@ -134,7 +134,7 @@ export function titlesOk(result) {
 export function verifyResult(item, result) {
   const source = norm(`${item.title || ''} ${item.text || ''}`);
   const evidence = norm(result.evidence || '').replace(/^["'“”]+|["'“”.…]+$/g, '');
-  const evidenceOk = evidence.length >= 12 && source.includes(evidence.slice(0, 160));
+  const evidenceOk = evidence.length >= 12 && source.includes(evidence);
   const known = numbers(source).flatMap((n) => [n.base, n.value]);
   const claimed = ['en', 'zh', 'es'].flatMap((l) => [...numbers(result.title?.[l]), ...numbers(result.summary?.[l])]);
   const numbersOk = claimed.every((n) => known.some((k) => near(n.value, k) || near(n.base, k)));

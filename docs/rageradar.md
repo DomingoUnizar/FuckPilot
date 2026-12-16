@@ -54,18 +54,50 @@ only after rejecting private-network targets.
    (`src/redaction.mjs`, shared with the app's share cards).
 5. **Analyze** with a model (Workers AI through the website, batched, daily cap). The model must quote the post verbatim.
    Without a model answer the post waits in a backlog instead of being judged on keywords.
-6. **Check facts**: the quote must appear in the post, every number in the title and summary must appear in the post,
-   the source must still be online.
+6. **Check facts and source provenance**: the full quote must appear in the post, every number in the title and
+   summary must appear in the post, and the live source must still be online. A live `check()` also returns the
+   canonical original-post URL, author, original posting time and post text; they must all match the stored
+   record before `checks.provenance` becomes true. A mismatch (wrong/edited author, date, URL or evidence text)
+   rejects the post; an unreachable check leaves it in the pool, never published.
 7. **Score** (0–100): specificity 30, resonance 25, relevance to what FuckPilot catches 20, entertainment 15,
    community heat 10 (platform engagement plus site votes).
    80+ publishes, 60–79 goes to the candidate pool, below 60 is dropped.
-   Dead source, unclear permission, privacy risk, untraceable facts or missing translations never publish.
-8. **Maintain**: pool items are re-scored with fresh votes and promoted when they qualify; published items are
-   re-checked and withdrawn when the source is deleted.
+   Dead source, unverified source, unclear permission, privacy risk, untraceable facts or missing translations
+   never publish.
+8. **Maintain**: pool items are re-scored with fresh votes and promoted only after the provenance check passes;
+   published items are re-checked and withdrawn when the source is deleted, edited away from the evidence quote,
+   or no longer matches the stored URL/author/time. Published records without provenance (legacy rows) are
+   re-checked first and stay hidden from the website until verified; legacy rows may adopt the live author.
 9. **Discover**: search phrases, agent names and hashtags that keep appearing in accepted stories are added to the
    queries, capped, and retired when they stop finding anything.
 10. **Output**: trilingual feeds, one record per event, daily and weekly reports with the Hall of Shame,
     social copy candidates, 1200×630 share cards.
+
+
+## Source traceability (all platforms)
+
+Every collected post, on every platform, must keep a real accessible original-post URL, its original posting
+time, its author and verbatim original evidence. The rules are enforced in code, not only in prompts:
+
+- **Fields**: raw items and stored records carry `url`, `postedAt`, `author` and `quote.text` (redacted verbatim
+  evidence). `feed.<lang>.json` exposes `sourceId`, `author`, `postedAt`, `quote` and `url`.
+- **Canonical links**: `rageradar/provenance.mjs` validates the canonical original-post pattern per source:
+  HN `item?id=`, Bluesky `profile/<handle>/post/<rkey>`, Discourse `/t/.../<topicId>`, GitHub
+  `/<owner>/<repo>/issues/<n>`, DEV `/<user>/<slug>`, V2EX `/t/<id>`, Mastodon `/@<user>/<id>`, Bilibili
+  `/video/BV...`, Reddit `/comments/<id>`, X `/<username>/status/<id>`, YouTube `/watch?v=<id>`. Search result
+  pages, search engines, aggregators, profiles, `x.com/i/web/status/` and mismatched ids are rejected. Missing
+  authors, deleted/unknown placeholders and future/invalid dates are rejected before the model.
+- **Link-content consistency**: every adapter's `check()` returns live canonical URL, author, original date and
+  text (X uses `tweet.note_tweet.text || tweet.text` with author expansion; Grok/search summaries are never read
+  or substituted). `verifySourceConsistency()` requires the stored and live URL/author/date (5-minute timestamp
+  tolerance) and the stored evidence quote to match the live post text; a live content mismatch is rejected and a
+  deleted/changed post is withdrawn on re-check.
+- **Website guard and display**: the feed API and `/rage/e/<id>` share page call `isTraceableRecord()` and hide
+  anything lacking `checks.provenance === true` or the required fields (user submissions keep their labelled,
+  separately reviewed path). Wall cards and share pages display the author, exact original posting time (UTC),
+  the evidence quote and a prominent **查看原帖 / View original post** button that opens the original platform in
+  a new tab. Legacy records without provenance are hidden until a run re-verifies them and writes `author` and
+  `checks.provenance` back.
 
 ## Scheduling, watchdog and alerts
 

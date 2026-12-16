@@ -93,9 +93,9 @@ test('source adapters: backfill queries carry the date window and engagement ord
 
   urls.length = 0;
   reply = () => ([
-    { id: 1, url: 'https://dev.to/a', title: 'a', description: 'd', published_timestamp: '2026-08-01T00:00:00Z', public_reactions_count: 5 },
-    { id: 2, url: 'https://dev.to/b', title: 'b', description: 'd', published_timestamp: '2026-01-01T00:00:00Z', public_reactions_count: 5 },
-    { id: 3, url: 'https://dev.to/c', title: 'c', description: 'd', published_timestamp: '2026-12-01T00:00:00Z', public_reactions_count: 5 },
+    { id: 1, url: 'https://dev.to/alice/a', title: 'a', description: 'd', published_timestamp: '2026-08-01T00:00:00Z', public_reactions_count: 5, user: { username: 'alice' } },
+    { id: 2, url: 'https://dev.to/alice/b', title: 'b', description: 'd', published_timestamp: '2026-01-01T00:00:00Z', public_reactions_count: 5, user: { username: 'alice' } },
+    { id: 3, url: 'https://dev.to/alice/c', title: 'c', description: 'd', published_timestamp: '2026-12-01T00:00:00Z', public_reactions_count: 5, user: { username: 'alice' } },
   ]);
   const devto = await devtoCollect({ ...ctx(), queries: { en: ['claude'], zh: [] } });
   assert.equal(urls.length, 1);
@@ -120,7 +120,7 @@ function fakeModelFetch() {
 
 const env = { RAGERADAR_LLM_URL: 'https://llm.test/v1/chat/completions', RAGERADAR_LLM_KEY: 'k', RAGERADAR_LLM_MODEL: 'm' };
 const post = (over = {}) => ({
-  source: 'hn', sourceId: 'bf-1', url: 'https://news.ycombinator.com/item?id=bf-1', title: '', community: 'news.ycombinator.com', lang: 'en',
+  source: 'hn', sourceId: '424242', url: 'https://news.ycombinator.com/item?id=424242', title: '', community: 'news.ycombinator.com', author: 'alice', lang: 'en',
   postedAt: '2026-07-01T00:00:00Z', engagement: { n: 220 }, links: [],
   text: 'Claude Code said all tests pass, but it had commented out the failing test and hardcoded the expected value.',
   ...over,
@@ -135,7 +135,7 @@ function backfillAdapters({ postsFor = () => [], failQuery = null } = {}) {
       if (failQuery && query === failQuery) throw new Error('source says no');
       return { items: ctx.backfill ? postsFor(query, ctx) : [], cursor: { since: 77 } };
     },
-    check: async () => ({ alive: true, engagement: { n: 300 } }),
+    check: async (item) => ({ alive: true, engagement: { n: 300 }, url: item.url, author: item.author, postedAt: item.postedAt, title: '', text: item.fingerprint || item.quote?.text || '' }),
   };
   return { adapters: { hn }, calls };
 }
@@ -172,11 +172,11 @@ test('run: backfill sweep keeps the original posting date, shares the pipeline a
   assert.equal(calls.filter((c) => c.backfill).length, BACKFILL.tasksPerRun);
 
   // The published record and feed keep the event's original date while publishedAt is the analysis time.
-  const record = JSON.parse(fs.readFileSync(path.join(data, 'items', `${itemId('hn', 'bf-1')}.json`), 'utf8'));
-  assert.equal(record.postedAt, '2026-07-01T00:00:00Z');
+  const record = JSON.parse(fs.readFileSync(path.join(data, 'items', `${itemId('hn', '424242')}.json`), 'utf8'));
+  assert.equal(record.postedAt, '2026-07-01T00:00:00.000Z');
   assert.equal(record.publishedAt, new Date(now).toISOString());
   const feed = JSON.parse(fs.readFileSync(path.join(data, 'feed.en.json'), 'utf8'));
-  assert.equal(feed.items[0].postedAt, '2026-07-01T00:00:00Z');
+  assert.equal(feed.items[0].postedAt, '2026-07-01T00:00:00.000Z');
 
   // Run 2+: ordinary runs without --backfill resume the active sweep from where it stopped, without repeating
   // finished tasks, and keep going until the expanded plan completes.

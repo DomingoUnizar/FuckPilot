@@ -126,6 +126,7 @@ function toRaw(data) {
     title,
     text,
     community: 'bilibili.com',
+    author: String(data.owner?.name || '').trim(),
     lang: 'zh',
     postedAt: new Date(postedMs).toISOString(),
     engagement: engagementOf(data),
@@ -193,7 +194,17 @@ export async function check(item, ctx) {
   try {
     const data = await fetchView(item.sourceId, ctx);
     if (Number(data.state) < 0) return { alive: false };
-    return { alive: true, engagement: engagementOf(data) };
+    const title = htmlToText(data.title || '');
+    const desc = htmlToText(data.desc || '');
+    return {
+      alive: true,
+      engagement: engagementOf(data),
+      url: `https://www.bilibili.com/video/${data.bvid}`,
+      author: String(data.owner?.name || ''),
+      postedAt: new Date((Number(data.pubdate) || 0) * 1000).toISOString(),
+      title,
+      text: [title, desc && desc !== '-' ? desc : ''].filter(Boolean).join('\n'),
+    };
   } catch (error) {
     if (error.status === 404 || error.status === 410 || [62002, 62004, 62006, -404].includes(error.code)) return { alive: false };
     throw error;

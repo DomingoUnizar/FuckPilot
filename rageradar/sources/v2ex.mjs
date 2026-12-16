@@ -10,6 +10,7 @@ const toItem = (topic) => ({
   title: String(topic.title || ''),
   text: String(topic.content || ''),
   community: `v2ex.com/go/${topic.node?.name || ''}`,
+  author: String(topic.member?.username || '').trim(),
   lang: 'zh',
   postedAt: new Date((Number(topic.created) || 0) * 1000).toISOString(),
   engagement: { n: Number(topic.replies) || 0, replies: Number(topic.replies) || 0 },
@@ -36,5 +37,13 @@ export async function check(item, ctx) {
   const data = await ctx.request(`${API}/topics/show.json?id=${item.sourceId}`, { gapMs: 2000 });
   const topic = Array.isArray(data) ? data[0] : null;
   if (!topic) return { alive: false };
-  return { alive: true, engagement: { n: Number(topic.replies) || 0 } };
+  return {
+    alive: true,
+    engagement: { n: Number(topic.replies) || 0 },
+    url: `https://www.v2ex.com/t/${topic.id}`,
+    author: String(topic.member?.username || ''),
+    postedAt: new Date((Number(topic.created) || 0) * 1000).toISOString(),
+    title: String(topic.title || ''),
+    text: String(topic.content || ''),
+  };
 }

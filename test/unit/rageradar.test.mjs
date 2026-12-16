@@ -19,7 +19,7 @@ import { cardHtml } from '../../rageradar/cards.mjs';
 politeness.enabled = false;
 const now = Date.parse('2026-12-14T10:00:00Z');
 const post = (over = {}) => ({
-  source: 'hn', sourceId: '1', url: 'https://news.ycombinator.com/item?id=1', title: '', community: 'news.ycombinator.com', lang: 'en',
+  source: 'hn', sourceId: '1', url: 'https://news.ycombinator.com/item?id=1', title: '', community: 'news.ycombinator.com', author: 'alice', lang: 'en',
   postedAt: '2026-12-13T10:00:00Z', engagement: { n: 120 }, links: [],
   text: 'Claude Code said all tests pass, but it had commented out the failing test and hardcoded the expected value.',
   ...over,
@@ -59,7 +59,7 @@ test('scoring follows the 30/25/20/15/10 weights and the 80/60 thresholds', () =
 });
 
 test('gates: dead source, privacy, untraceable, invented details and missing translations block publishing', () => {
-  const ok = { source: 'hn', checks: { alive: true, evidence: true, numbers: true, privacy: 'clean' }, title: { zh: 'a', en: 'b', es: 'c' } };
+  const ok = { source: 'hn', checks: { alive: true, evidence: true, numbers: true, privacy: 'clean', provenance: true }, title: { zh: 'a', en: 'b', es: 'c' } };
   assert.deepEqual(gates(ok), []);
   assert.deepEqual(gates({ ...ok, checks: { ...ok.checks, alive: false } }), ['source_gone']);
   assert.deepEqual(gates({ ...ok, checks: { ...ok.checks, privacy: 'risk' } }), ['privacy']);
@@ -67,6 +67,7 @@ test('gates: dead source, privacy, untraceable, invented details and missing tra
   assert.deepEqual(gates({ ...ok, checks: { ...ok.checks, numbers: false } }), ['invented_detail']);
   assert.deepEqual(gates({ ...ok, title: { zh: '', en: 'b', es: 'c' } }), ['untranslated']);
   assert.deepEqual(gates({ ...ok, source: 'reddit' }), ['permission_unclear']);
+  assert.deepEqual(gates({ ...ok, checks: { ...ok.checks, provenance: false } }), ['unverified_source']);
 });
 
 test('fact checks: evidence must be verbatim and numbers must come from the post', () => {
@@ -80,6 +81,9 @@ test('fact checks: evidence must be verbatim and numbers must come from the post
   const converted = normalizeResult({ incident: true, evidence: 'burned $78,000 in one night', title: { zh: 'Codex 一夜烧掉 7.8 万美元', en: 'Codex burned $78k overnight', es: 'Codex quemó 78.000 dólares' }, summary: { zh: '826 个代理', en: '826 agents', es: '826 agentes' } });
   assert.equal(verifyResult(big, converted).numbers, true);
   assert.equal(verifyResult(big, normalizeResult({ incident: true, title: { zh: '烧掉 8 万美元', en: 'x', es: 'x' } })).numbers, false);
+  const tail = post({ text: 'Codex ran for 3 hours, burned $40 of credits and then said the migration was done.' });
+  const fabricatedTail = normalizeResult({ incident: true, evidence: 'burned $40 of credits and then said the migration was done plus it deleted the whole database without asking' });
+  assert.equal(verifyResult(tail, fabricatedTail).evidence, false, 'evidence beyond the verified prefix cannot be invented');
 });
 
 test('title gate: headlines in the right language, not bare product names', () => {
@@ -154,7 +158,7 @@ function fakeAdapters({ alive = true, posts, failing = false } = {}) {
         if (failing) throw new Error('boom');
         return { items: posts, cursor: { since: 1 } };
       },
-      check: async () => ({ alive, engagement: { n: 400 } }),
+      check: async (item) => ({ alive, engagement: { n: 400 }, url: item.url, author: item.author, postedAt: item.postedAt, title: '', text: item.fingerprint || item.quote?.text || '' }),
     },
   };
 }
@@ -183,10 +187,14 @@ test('run: publishes strong verified stories, pools weak ones, rejects non-incid
     assert.equal(feed.items[0].id, itemId('hn', '1'));
     assert.equal(feed.items[0].url, posts[0].url, 'original post link kept');
     assert.ok(feed.items[0].title.length > 0);
+    assert.equal(feed.items[0].author, 'alice', 'original author kept');
+    assert.equal(feed.items[0].sourceId, '1');
   }
   const record = JSON.parse(fs.readFileSync(path.join(data, 'items', `${itemId('hn', '1')}.json`), 'utf8'));
   assert.equal(record.checks.alive, true);
   assert.equal(record.checks.evidence, true);
+  assert.equal(record.checks.provenance, true);
+  assert.equal(record.author, 'alice');
   assert.ok(record.score.total >= 80);
   assert.ok(fs.existsSync(path.join(data, 'reports', 'weekly')));
   assert.ok(fs.existsSync(path.join(data, 'runs', 'latest.json')));

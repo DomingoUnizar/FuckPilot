@@ -32,8 +32,10 @@ function toRaw(tweet, users, taskLang) {
   const text = String(tweet.note_tweet?.text || tweet.text || '');
   const postedMs = Date.parse(tweet.created_at || '');
   if (!id || !text || !Number.isFinite(postedMs)) return null;
-  const username = users.get(tweet.author_id)?.username || '';
-  const url = username ? `https://x.com/${username}/status/${id}` : `https://x.com/i/web/status/${id}`;
+  // Only the post's own text is used. Search summaries / Grok summaries are never read or substituted for it.
+  const username = String(users.get(tweet.author_id)?.username || '').trim();
+  if (!username) return null;
+  const url = `https://x.com/${username}/status/${id}`;
   const links = [];
   for (const u of tweet.entities?.urls || []) if (u.expanded_url) links.push(u.expanded_url);
   return {
@@ -43,6 +45,7 @@ function toRaw(tweet, users, taskLang) {
     title: '',
     text,
     community: 'x.com',
+    author: username,
     lang: tweet.lang || taskLang || 'en',
     postedAt: new Date(postedMs).toISOString(),
     engagement: engagementOf(tweet.public_metrics),
@@ -123,9 +126,25 @@ export async function collect(ctx) {
 
 export async function check(item, ctx) {
   try {
-    const data = await xGet(ctx, `tweets/${encodeURIComponent(item.sourceId)}?tweet.fields=public_metrics,created_at`);
+    const params = new URLSearchParams({
+      'tweet.fields': 'public_metrics,created_at,author_id,note_tweet',
+      expansions: 'author_id',
+      'user.fields': 'username,name',
+    });
+    const data = await xGet(ctx, `tweets/${encodeURIComponent(item.sourceId)}?${params.toString()}`);
     if (!data?.data) return { alive: false };
-    return { alive: true, engagement: engagementOf(data.data.public_metrics) };
+    const tweet = data.data;
+    const user = (data.includes?.users || []).find((u) => u.id === tweet.author_id);
+    const username = String(user?.username || '');
+    return {
+      alive: true,
+      engagement: engagementOf(tweet.public_metrics),
+      url: username ? `https://x.com/${username}/status/${tweet.id}` : '',
+      author: username,
+      postedAt: tweet.created_at || '',
+      title: '',
+      text: String(tweet.note_tweet?.text || tweet.text || ''),
+    };
   } catch (error) {
     if (error.status === 404 || error.status === 410) return { alive: false };
     throw error;

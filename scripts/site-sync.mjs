@@ -2,7 +2,7 @@
 // Keeps the shared modules of the standalone website repository (DomingoUnizar/fuckpilot-site) in step with this
 // repository, which is their source of truth:
 //   dashboard/js/community-data.js → site/lib/community-data.mjs
-//   rageradar/config.mjs, rageradar/score.mjs, src/redaction.mjs → site/lib/rageradar/
+//   rageradar/config.mjs, rageradar/score.mjs, rageradar/provenance.mjs, src/redaction.mjs → site/lib/rageradar/
 //
 //   node scripts/site-sync.mjs <path to fuckpilot-site/site>          write the copies
 //   node scripts/site-sync.mjs <path to fuckpilot-site/site> --check  fail if any copy is stale
@@ -16,6 +16,7 @@ const FILES = [
   ['dashboard/js/community-data.js', 'lib/community-data.mjs', false], // verified byte-for-byte by the site's own check
   ['rageradar/config.mjs', 'lib/rageradar/config.mjs', true],
   ['rageradar/score.mjs', 'lib/rageradar/score.mjs', true],
+  ['rageradar/provenance.mjs', 'lib/rageradar/provenance.mjs', true],
   ['src/redaction.mjs', 'lib/rageradar/redaction.mjs', true],
 ];
 

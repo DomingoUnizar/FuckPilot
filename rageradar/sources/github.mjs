@@ -30,6 +30,7 @@ function toItem(issue) {
     title: String(issue.title || ''),
     text: String(issue.body || '').slice(0, 6000),
     community: `github.com/${repo}`,
+    author: String(issue.user?.login || '').trim(),
     lang: 'en',
     postedAt: issue.created_at,
     engagement: engagement(issue),
@@ -65,5 +66,13 @@ export async function check(item, ctx) {
   const [repo, number] = item.sourceId.split('#');
   const data = await ctx.request(`${API}/repos/${repo}/issues/${number}`, { headers: headers(), gapMs: 1000, okStatuses: [404, 410] });
   if (!data || data.state_reason === 'spam') return { alive: false };
-  return { alive: true, engagement: engagement(data) };
+  return {
+    alive: true,
+    engagement: engagement(data),
+    url: data.html_url,
+    author: String(data.user?.login || ''),
+    postedAt: data.created_at || '',
+    title: String(data.title || ''),
+    text: String(data.body || ''),
+  };
 }
