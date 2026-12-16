@@ -50,7 +50,7 @@ const result = await client.submitTurn({
   ],
 });
 
-if (result.blocker) {
+if (result.notify && result.guidance) {
   // Show result.guidance to the operator through the host's normal UI.
   // Do not send the blocker guidance as a roast.
 }

@@ -195,6 +195,12 @@ test('rate limiting under strict acceptance is still an unreviewed hand-back', a
     assert.equal(r.reviewed, false);
     assert.equal(r.strict, true);
     assert.equal(r.kind, 'rate_limited');
+    const next = await handleTurn(evt(), { fetchImpl: () => assert.fail('quota must prevent another call') });
+    assert.equal(next.reason, 'repeated_blocker');
+    assert.equal(next.reviewed, false);
+    assert.equal(next.strict, true);
+    assert.equal(next.notify, true);
+    assert.equal(next.kind, 'rate_limited');
   } finally {
     saveConfig({ unreviewedPolicy: 'continue' });
     const { updateState } = await import('../../src/store.mjs');

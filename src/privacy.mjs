@@ -7,7 +7,7 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { actionKey } from './heuristics.mjs';
+import { actionKey, commandSegments, unwrapShell } from './heuristics.mjs';
 import { redactSecrets } from './redaction.mjs';
 
 // The secret rules live in redaction.mjs so the website and RageRadar redact with the same list.
@@ -47,7 +47,8 @@ const VERDICT_LINE = /(\bpass(?:ed|ing)?\b|\bfail(?:ed|ing|ures?)?\b|\berrors?\b
 /** A tool call whose output is file content (a read, a diff), not a result. */
 export function isContentView(action) {
   const first = String(action.input || '').split('\n')[0];
-  return actionKey(action.name, action.input).startsWith('读取 ') || CODE_VIEW.test(first);
+  return actionKey(action.name, action.input).startsWith('读取 ') || commandSegments(action.input).some((seg) =>
+    CODE_VIEW.test(seg) || /^(?:\S+[\\/])?(?:cat|head|tail|less|more|type|nl|bat|Get-Content|gc|sed|awk|rg|grep|findstr|Select-String)(?:\.exe)?(?:\s|$)/i.test(unwrapShell(seg)));
 }
 
 const lineCount = (s) => (String(s || '').trim() ? String(s).trim().split('\n').length : 0);
@@ -77,21 +78,21 @@ const isPatchCommand = (input) => /\*\*\* Begin Patch|^apply_patch\b/m.test(Stri
  * The input and output of one tool call as they may leave the machine.
  * @returns {{ input: string, output: string }}
  */
-export function actionForJudge(action, { mode = 'standard', inputMax = 260, outputMax = 420, clip }) {
+export function actionForJudge(action, { mode = 'standard', literals = [], inputMax = 260, outputMax = 420, clip }) {
   const rawIn = String(action.input || '').trim();
   const rawOut = String(action.output || '').trim();
   const edit = isEdit(action.name) || isPatchCommand(rawIn);
   let input;
-  if (mode === 'strict') input = edit ? describeEdit(action) : clip(rawIn.split('\n')[0], 160);
-  else input = clip(rawIn, inputMax);
+  if (mode === 'strict') input = edit ? describeEdit(action) : clip(scrub(rawIn.split('\n')[0], { literals }), 160);
+  else input = clip(scrub(rawIn, { literals }), inputMax);
 
   let output;
   if (!rawOut) output = '';
   else if (isContentView(action)) output = `(文件内容未发送，共 ${lineCount(rawOut)} 行)`;
   else if (mode === 'strict') {
-    const verdict = rawOut.split('\n').filter((l) => VERDICT_LINE.test(l)).slice(-3).map((l) => clip(l.trim(), 160));
+    const verdict = rawOut.split('\n').filter((l) => VERDICT_LINE.test(l)).slice(-3).map((l) => clip(scrub(l.trim(), { literals }), 160));
     output = verdict.length ? verdict.join('\n') : `(输出 ${lineCount(rawOut)} 行未发送)`;
-  } else output = clip(trimCode(rawOut, mode), outputMax);
+  } else output = clip(trimCode(scrub(rawOut, { literals }), mode), outputMax);
   return { input, output };
 }
 

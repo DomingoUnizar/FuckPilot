@@ -99,7 +99,7 @@ test('daemon routes localize error payloads with { error, code } via requestLoca
       fetch(`${base}${pathUrl}`, {
         method,
         headers: {
-          ...(ext ? { Origin: 'chrome-extension://abcdefghijklmnop' } : { 'x-fuckpilot-token': srv.token }),
+          ...(ext ? { Origin: 'chrome-extension://cnmmcbncmaamapplnkedpldmdjjkhomf' } : { 'x-fuckpilot-token': srv.token }),
           'Content-Type': 'application/json',
           'x-fuckpilot-locale': locale,
         },

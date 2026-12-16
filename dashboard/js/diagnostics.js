@@ -4,7 +4,7 @@
 
 import { downloadBlob } from './canvas.js';
 
-const SEND_ERRORS = { rate_limited: 'diagErrRateLimited', unreachable: 'diagErrUnreachable', timeout: 'diagErrUnreachable', too_large: 'diagErrRejected', rejected: 'diagErrRejected' };
+const SEND_ERRORS = { unauthorized: 'diagErrUnauthorized', rate_limited: 'diagErrRateLimited', unreachable: 'diagErrUnreachable', timeout: 'diagErrUnreachable', too_large: 'diagErrRejected', rejected: 'diagErrRejected' };
 
 const diag = {
   report: null,
@@ -37,10 +37,15 @@ function paintPreview(ctx) {
 }
 
 async function loadPreview(ctx) {
+  clearTimeout(diag.timer);
   const note = ctx.$('#diag-note').value;
   diag.busy = true;
   try {
     const r = await ctx.api('/api/diagnostics/preview', { note });
+    if (ctx.$('#diag-note').value !== note) {
+      diag.dirty = true;
+      return false;
+    }
     diag.report = r.report;
     diag.digest = r.digest;
     diag.fileName = r.fileName || diag.fileName;
@@ -162,6 +167,11 @@ export function bindDiagnostics(ctx) {
     diag.dirty = true;
     hideConfirm(ctx);
     clearTimeout(diag.timer);
-    diag.timer = setTimeout(() => { if (!diag.busy) loadPreview(ctx); }, 600);
+    const refresh = () => {
+      if (!diag.dirty) return;
+      if (diag.busy) diag.timer = setTimeout(refresh, 200);
+      else loadPreview(ctx);
+    };
+    diag.timer = setTimeout(refresh, 600);
   });
 }

@@ -169,7 +169,10 @@ export function shouldJudgeStop(evt) {
 }
 
 export function stopOutput(result) {
-  if (result.action !== 'roast') return '{}';
+  if (result.action !== 'roast') {
+    // A user notice must never be auto-submitted as another model turn.
+    return result.notify && result.guidance ? JSON.stringify({ user_message: 'FuckPilot · ' + result.guidance }) : '{}';
+  }
   return JSON.stringify({ followup_message: result.message });
 }
 

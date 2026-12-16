@@ -1,7 +1,7 @@
 // Auto-generated Redacted Social Share Cards ("自动生成社交分享内容").
 import path from 'node:path';
 import { scrub } from './privacy.mjs';
-import { EMAIL_RE, IPV4_RE, URL_RE, PHONE_RE, WIN_ABS_PATH_RE, POSIX_ABS_PATH_RE } from './redaction.mjs';
+import { redactPublic } from './redaction.mjs';
 import { ADAPTER_NAMES, CRIMES } from './catalog.mjs';
 import { SLOGANS } from './brand.mjs';
 import { localize, normalizeUiLocale } from './i18n/index.mjs';
@@ -17,91 +17,22 @@ const REPO_URL_RE = /^https?:\/\/(?:www\.)?github\.com\/DomingoUnizar\/FuckPilot
 
 const escapeRe = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
-function redactionTags(locale) {
-  const loc = String(locale || '').trim().toLowerCase();
-  if (loc.startsWith('es')) {
-    return {
-      url: '[enlace censurado]',
-      email: '[correo censurado]',
-      ip: '[IP censurada]',
-      phone: '[teléfono censurado]',
-      path: '[ruta censurada]',
-      project: '[proyecto]',
-    };
-  }
-  if (loc.startsWith('en')) {
-    return {
-      url: '[redacted link]',
-      email: '[redacted email]',
-      ip: '[redacted IP]',
-      phone: '[redacted phone]',
-      path: '[redacted path]',
-      project: '[project]',
-    };
-  }
-  return {
-    url: '[链接已脱敏]',
-    email: '[邮箱已脱敏]',
-    ip: '[IP已脱敏]',
-    phone: '[号码已脱敏]',
-    path: '[路径已脱敏]',
-    project: '[项目]',
-  };
-}
-
 export function redactForSocial(text, optsOrLocale = {}) {
   const opts = typeof optsOrLocale === 'string' ? { locale: optsOrLocale } : (optsOrLocale || {});
   const { literals = [], project = '', home, locale } = opts;
-  const tags = redactionTags(locale);
+  const lang = /^es/i.test(locale) ? 'es' : /^en/i.test(locale) ? 'en' : 'zh';
   const raw = String(text ?? '');
-  let redactedCount = 0;
-
-  const beforeRedactedTags = (raw.match(/\[REDACTED\b/g) || []).length;
-  let s = scrub(raw, { literals, home });
-  const afterRedactedTags = (s.match(/\[REDACTED\b/g) || []).length;
-  if (afterRedactedTags > beforeRedactedTags) {
-    redactedCount += afterRedactedTags - beforeRedactedTags;
-  } else if (s !== raw) {
-    redactedCount += 1;
-  }
-
-  s = s.replace(URL_RE, (m) => {
-    if (REPO_URL_RE.test(m)) return m;
-    redactedCount++;
-    return tags.url;
-  });
-
-  s = s.replace(EMAIL_RE, () => {
-    redactedCount++;
-    return tags.email;
-  });
-
-  s = s.replace(IPV4_RE, () => {
-    redactedCount++;
-    return tags.ip;
-  });
-
-  s = s.replace(PHONE_RE, () => {
-    redactedCount++;
-    return tags.phone;
-  });
-
-  s = s.replace(WIN_ABS_PATH_RE, () => {
-    redactedCount++;
-    return tags.path;
-  });
-
-  s = s.replace(POSIX_ABS_PATH_RE, () => {
-    redactedCount++;
-    return tags.path;
-  });
+  const cleaned = scrub(raw, { literals, home });
+  const result = redactPublic(cleaned, { lang, keepUrl: (url) => REPO_URL_RE.test(url) && !url.includes('[REDACTED') });
+  let s = result.text;
+  let redactedCount = result.redactedCount + (cleaned !== raw ? Math.max(1, (cleaned.match(/\[REDACTED\b/g) || []).length) : 0);
 
   const proj = String(project || '').trim();
   if (proj.length >= 3) {
     const projRe = new RegExp(escapeRe(proj), 'gi');
     s = s.replace(projRe, () => {
       redactedCount++;
-      return tags.project;
+      return { zh: '[项目]', en: '[project]', es: '[proyecto]' }[lang];
     });
   }
 

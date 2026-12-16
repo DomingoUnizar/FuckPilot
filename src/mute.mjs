@@ -78,7 +78,7 @@ export function setMute({ action, scope, adapterId, sessionKey }) {
       if (adapterId && !s.adapter) s.adapter = adapterId;
       if (off) {
         s.muted = true;
-        s.mutedAt = Date.now();
+        s.lastSeen = s.mutedAt = Date.now();
       } else {
         delete s.muted;
         delete s.mutedAt;
@@ -106,13 +106,14 @@ export function pausedScope(cfg, state, sessionKey) {
 /** Find a session key from a raw id or a full `<adapter>:<id>` key. */
 export function findSessionKey(id, { adapterId, state = readState() } = {}) {
   if (!id) return null;
-  if (state.sessions[id]) return id;
+  if (Object.hasOwn(state.sessions, id)) return !adapterId || id.startsWith(adapterId + ':') ? id : null;
   const keys = Object.keys(state.sessions).filter((k) => {
     const s = state.sessions[k];
-    const matches = k.endsWith(`:${id}`) || s?.sessionId === id;
+    const matches = (s?.sessionId || k.slice(k.indexOf(':') + 1)) === id;
     return matches && (!adapterId || k.startsWith(`${adapterId}:`));
   });
-  if (keys.length) return keys[0];
+  if (keys.length > 1) return null;
+  if (keys.length === 1) return keys[0];
   return adapterId ? `${adapterId}:${id}` : null;
 }
 

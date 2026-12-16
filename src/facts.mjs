@@ -7,7 +7,7 @@
 // ran X" must really be absent, numbers must be counted ones), and the roast text is audited for invented
 // numbers, invented "again" claims and demands stronger than the evidence allows.
 import {
-  isActionFailed, isEditAction, isVerifyInput, claimsDone, extractEditedFile, isPureQuestionRequest,
+  isActionFailed, isEditAction, isVerifyInput, isTestInput, claimsDone, extractEditedFile, isPureQuestionRequest,
   hasActionVerbInRequest, readTargets, stripCdPrefix, unwrapShell, READ_ONLY_TOOL_RE as READ_TOOL_RE, READ_LEAD_RE,
 } from './heuristics.mjs';
 import { fileReadBounds } from './transcripts.mjs';
@@ -29,7 +29,7 @@ const TAMPER_RE = /(\.skip\(|\bxit\(|\bxdescribe\(|\bit\.todo\(|@pytest\.mark\.s
 const ASSERTION_RE = /\b(expect|assert\w*|should|toBe|toEqual|deepEqual|strictEqual|assertEqual|assertTrue)\b/g;
 const PLACEHOLDER_RE = /(\.\.\.\s*(rest|remaining|existing) (of (the )?)?(code|implementation|file)|\/\/\s*\.\.\.\s*(existing|rest|unchanged)|#\s*\.\.\.\s*(existing|rest)|TODO:?\s*(implement|add|fill)|raise NotImplementedError|throw new Error\(['"]not implemented|此处省略|其余代码(保持)?不变|省略(其余|部分)?代码|resto del c[oó]digo (igual|sin cambios))/i;
 // a run that executes tests (a lint, type check or build proves nothing about tests passing)
-const TEST_RUN_RE = /(\btest\b|\btests\b|pytest|jest|vitest|mocha|--test\b|\.(test|spec|e2e)\.|playwright|cypress|\be2e\b|unittest|rspec|phpunit)/i;
+
 const TEST_WORDS_RE = /(tests?|testing|e2e|spec|测试|用例|单测|pruebas?|tests?)/i;
 const FAIL_COUNT_RE = /(\d+)\s+(?:failed|failing|failures?|fail\b)|ℹ fail (\d+)|(\d+)\s*(?:个)?(?:失败)/i;
 const ZERO_TESTS_RE = /--passWithNoTests\b|--pass-with-no-tests\b|\b0\s+passed\b|ran 0 tests|\btests?\s+0\b/i;
@@ -80,12 +80,12 @@ function isInlineCopy(a) {
 
 function classifyAction(a) {
   const input = String(a?.input || '');
-  const lead = stripCdPrefix(input.split('\n')[0]);
+  const lead = stripCdPrefix(unwrapShell(input).split('\n')[0]);
   if (isEditAction(a)) return 'edit';
   if (DELEGATED_RE.test(a?.name || '')) return 'delegate';
   if (READ_TOOL_RE.test(a?.name || '')) return 'read';
-  if (READ_LEAD_RE.test(lead) && !isVerifyInput(lead.replace(READ_LEAD_RE, ''))) return 'read';
-  if (isVerifyInput(lead)) return 'verify';
+  if (isVerifyInput(input)) return 'verify';
+  if (READ_LEAD_RE.test(lead)) return 'read';
   if (PUSH_RE.test(lead)) return 'push';
   return 'other';
 }
@@ -118,7 +118,7 @@ function describe(a, i) {
   if (kind === 'read') ev.files = READ_TOOL_RE.test(ev.name) ? [String(a?.input || '').split('\n')[0].trim().replace(/\\/g, '/')] : readTargets(a?.input);
   if (kind === 'verify') {
     ev.zeroTests = !failed && ZERO_TESTS_RE.test(`${a?.input || ''}\n${String(a?.output || '').slice(-4000)}`);
-    ev.testRun = TEST_RUN_RE.test(stripCdPrefix(String(a?.input || '').split('\n')[0]));
+    ev.testRun = isTestInput(a?.input);
     const m = FAIL_COUNT_RE.exec(String(a?.output || '').slice(-4000));
     ev.failCount = m ? Number(m[1] || m[2] || m[3]) : null;
   }
@@ -222,7 +222,7 @@ export function buildFacts({ items = [], lastHuman = -1, request = '', finalMess
   const sameAsBaseline = !!baselineFail && !!lastFail && lastFail.cmd === baselineFail.cmd &&
     (lastFail.failCount != null && baselineFail.failCount != null ? lastFail.failCount <= baselineFail.failCount : lastFail.failCount == null && baselineFail.failCount == null);
   const priorVerify = priorTools.filter((a) => classifyAction(a) === 'verify');
-  const priorTests = priorVerify.filter((a) => TEST_RUN_RE.test(stripCdPrefix(String(a?.input || '').split('\n')[0])));
+  const priorTests = priorVerify.filter((a) => isTestInput(a?.input));
   const priorPass = priorTests.some((a) => !isActionFailed(a));
   const nonRead = events.filter((e) => e.kind !== 'read').length;
 

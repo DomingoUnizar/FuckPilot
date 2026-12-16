@@ -1,5 +1,6 @@
 {
   "manifest_version": 3,
+  "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAvRJ+1TVcyOvWiQUvGzePRrrYjA8g42sqMINxbtSGfdt2+CKZqrEpqdDpKIAXDNlwqm3mxOKUE+tTXG/nDn7BwmwEvBNAlJFVxqmHZlVkZsWj7zYDJpyQk/zcqlOo7eJ1ej9lAxxNRF05bTFwC6ctWUVu+mUSFAvc9Yd7Ed/qBvpFb+S0nFc5EYStoDyHoX7m6nLQtZhasMZYluFBEVROhe6qIPWxsr3kYNElGzl5qMUrh+9iVcTBD9lD+wikvvBpn3N47iMdpcQMYSnUMSEFK4jmkyLqkDTgrZ1MuKah+kF1IkhdM75LXvJqrtvE5UjVnaw10J9xANRww6QkHA5NdQIDAQAB",
   "default_locale": "en",
   "name": "__MSG_appName__",
   "version": "1.2.1",

@@ -1,6 +1,10 @@
 // Outbound redacted webhooks for Discord, Slack, Feishu, DingTalk, and Generic JSON.
 // Enforces HTTPS-only (or loopback HTTP for local testing) and scrubs all text via scrub + redactForSocial.
 import path from 'node:path';
+import https from 'node:https';
+import { lookup } from 'node:dns';
+import { BlockList, isIP } from 'node:net';
+import { Readable } from 'node:stream';
 import { scrub } from './privacy.mjs';
 import { redactForSocial } from './share.mjs';
 import { ADAPTER_NAMES, CRIMES } from './catalog.mjs';
@@ -11,40 +15,31 @@ import { newId } from './util.mjs';
 export const WEBHOOK_FORMATS = ['generic', 'discord', 'slack', 'feishu', 'dingtalk'];
 
 const LOOPBACK_HOSTS = new Set(['127.0.0.1', 'localhost', '::1', '[::1]']);
-const BLOCKED_HOSTS = new Set(['0.0.0.0', '169.254.169.254', 'metadata.google.internal', 'metadata', 'localhost.localdomain', '::', '[::]']);
+const BLOCKED_HOSTS = new Set(['metadata.google.internal', 'metadata', 'localhost.localdomain']);
 
-function isPrivateIpv4(ip) {
-  const m = /^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/.exec(ip);
-  if (!m) return false;
-  const [a, b, c, d] = m.slice(1).map(Number);
-  if ([a, b, c, d].some((n) => n < 0 || n > 255)) return false;
-  if (a === 127 && b === 0 && c === 0 && d === 1) return false;
-  if (a === 127 || a === 0 || a === 10) return true;
-  if (a === 169 && b === 254) return true;
-  if (a === 172 && b >= 16 && b <= 31) return true;
-  if (a === 192 && b === 168) return true;
-  if (a === 100 && b >= 64 && b <= 127) return true;
-  return false;
-}
+// Compare parsed addresses, including IPv4-mapped IPv6, against the same network
+// ranges for URL literals and socket lookup results. Only explicit local endpoints
+// can use loopback. A remote hostname resolving to loopback is never local.
+const restricted = new BlockList();
+for (const [network, bits] of [
+  ['0.0.0.0', 8], ['10.0.0.0', 8], ['100.64.0.0', 10], ['127.0.0.0', 8],
+  ['169.254.0.0', 16], ['172.16.0.0', 12], ['192.168.0.0', 16], ['224.0.0.0', 3],
+]) restricted.addSubnet(network, bits, 'ipv4');
+// ::/96 covers unspecified, loopback and deprecated compatible addresses.
+// Mapped addresses (::ffff:0:0/96) are checked against the IPv4 ranges above.
+for (const [network, bits] of [
+  ['::', 96], ['fc00::', 7], ['fe80::', 10], ['ff00::', 8],
+]) restricted.addSubnet(network, bits, 'ipv6');
 
-function isDisallowedIpHost(rawHost) {
-  const bare = (rawHost.startsWith('[') && rawHost.endsWith(']') ? rawHost.slice(1, -1) : rawHost).split('%')[0].toLowerCase();
-  if (!bare) return true;
-  if (BLOCKED_HOSTS.has(rawHost) || BLOCKED_HOSTS.has(bare)) return true;
-  if (bare === 'localhost' || bare === '127.0.0.1' || bare === '::1') return false;
-  if (isPrivateIpv4(bare)) return true;
-  const v4Hex = /^::ffff:([0-9a-f]{1,4}):([0-9a-f]{1,4})$/.exec(bare);
-  if (v4Hex) {
-    const hi = Number.parseInt(v4Hex[1], 16);
-    const lo = Number.parseInt(v4Hex[2], 16);
-    const ipv4 = `${(hi >> 8) & 0xff}.${hi & 0xff}.${(lo >> 8) & 0xff}.${lo & 0xff}`;
-    return ipv4 === '127.0.0.1' ? false : isPrivateIpv4(ipv4);
-  }
-  const v4Dot = /^::ffff:(\d+\.\d+\.\d+\.\d+)$/.exec(bare);
-  if (v4Dot) return isPrivateIpv4(v4Dot[1]);
-  if (/^0{0,4}(?::0{0,4})+$/.test(bare) || bare === '::') return true;
-  if (/^fe[89ab][0-9a-f]:/i.test(bare) || /^f[cd][0-9a-f]{2}:/i.test(bare)) return true;
-  return false;
+const localV6 = new BlockList();
+localV6.addAddress('::1', 'ipv6');
+
+function allowedAddress(address, local, family) {
+  if (typeof address !== 'string' || address.includes('%')) return false;
+  const version = isIP(address);
+  if (!version || (family !== undefined && family !== version)) return false;
+  if (local) return version === 4 ? address === '127.0.0.1' : localV6.check(address, 'ipv6');
+  return !restricted.check(address, version === 4 ? 'ipv4' : 'ipv6');
 }
 
 export function validateWebhookUrl(rawUrl) {
@@ -59,21 +54,75 @@ export function validateWebhookUrl(rawUrl) {
   if (u.username || u.password) {
     return { ok: false, error: 'Webhook URL must not contain embedded credentials' };
   }
-  const host = u.hostname.toLowerCase();
+  const host = u.hostname.toLowerCase().replace(/\.$/, '');
   if (!host || BLOCKED_HOSTS.has(host) || host.endsWith('.internal')) {
     return { ok: false, error: 'Webhook host is not allowed' };
   }
-  if (isDisallowedIpHost(host)) {
+  const address = host.startsWith('[') ? host.slice(1, -1) : host;
+  if (isIP(address) && !allowedAddress(address, LOOPBACK_HOSTS.has(host))) {
     return { ok: false, error: 'Private, link-local, or metadata webhook host is not allowed' };
   }
   if (u.protocol === 'https:') {
     return { ok: true, url: u.toString() };
   }
   if (u.protocol === 'http:') {
-    if (LOOPBACK_HOSTS.has(host)) return { ok: true, url: u.toString() };
+    if (LOOPBACK_HOSTS.has(u.hostname)) return { ok: true, url: u.toString() };
     return { ok: false, error: 'Only https:// or loopback http://127.0.0.1 / http://localhost webhooks are allowed' };
   }
   return { ok: false, error: `Unsupported webhook protocol: ${u.protocol}` };
+}
+
+// Validate the address used by the socket, not a separate DNS preflight that can race it.
+export function endpointLookup(host, options, callback, resolve = lookup) {
+  resolve(host, { ...options, all: true }, (err, addresses) => {
+    if (err) return callback(err);
+    const local = host === 'localhost';
+    if (!Array.isArray(addresses) || !addresses.length ||
+        addresses.some((entry) => !allowedAddress(entry?.address, local, entry?.family))) {
+      return callback(new Error('Disallowed endpoint address'));
+    }
+    if (options.all) return callback(null, addresses);
+    callback(null, addresses[0].address, addresses[0].family);
+  });
+}
+
+function postHttps(url, { headers, body, signal }) {
+  return new Promise((resolve, reject) => {
+    const req = https.request(url, { method: 'POST', headers, signal, lookup: endpointLookup, agent: false }, (res) => {
+      const empty = [204, 205, 304].includes(res.statusCode);
+      if (empty) res.resume();
+      try {
+        resolve(new Response(empty ? null : Readable.toWeb(res), { status: res.statusCode, headers: res.headers }));
+      } catch {
+        res.destroy();
+        reject(new Error('Invalid endpoint response'));
+      }
+    });
+    req.on('error', reject);
+    req.end(body);
+  });
+}
+
+export async function postEndpoint(fetchImpl, endpoint, options) {
+  let url = new URL(endpoint);
+  for (let hop = 0; hop <= 3; hop++) {
+    const check = validateWebhookUrl(url.href);
+    if (!check.ok) throw new Error(check.error);
+    // Only explicit loopback is allowed over HTTP. Avoid resolving localhost via external DNS.
+    if (url.protocol === 'http:' && url.hostname === 'localhost' && fetchImpl === globalThis.fetch) url.hostname = '127.0.0.1';
+    const response = fetchImpl === globalThis.fetch && url.protocol === 'https:'
+      ? await postHttps(url, options)
+      : await fetchImpl(url.href, { ...options, redirect: 'manual' });
+    if (response.status == null || response.status < 300 || response.status >= 400) return response;
+    const location = response.headers?.get('location');
+    await response.body?.cancel?.();
+    if (!location || ![307, 308].includes(response.status)) throw new Error('Unsupported POST redirect');
+    let next;
+    try { next = new URL(location, url); } catch { throw new Error('Invalid endpoint redirect'); }
+    if (!validateWebhookUrl(next.href).ok || next.origin !== url.origin) throw new Error('Disallowed endpoint redirect');
+    url = next;
+  }
+  throw new Error('Too many endpoint redirects');
 }
 
 function clampSeverity(v, fallback = 2) {
@@ -235,12 +284,13 @@ export async function sendWebhook(webhook, record, { fetchImpl = fetch, timeoutM
   }
   const payload = formatWebhookPayload({ ...webhook, format }, record, { locale });
   try {
-    const res = await fetchImpl(check.url, {
+    const res = await postEndpoint(fetchImpl, check.url, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(payload),
       signal: AbortSignal.timeout(timeoutMs),
     });
+    await res.body?.cancel?.();
     return {
       ok: res.ok,
       status: res.status,
