@@ -484,6 +484,7 @@ export async function handleTurn(evt, { fetchImpl, timeoutMs, queueMode = 'ignor
     severity: verdict.severity,
     crimes: roastIt ? verdict.crimes : [],
     roast: roastIt ? verdict.roast : '',
+    ...(roastIt && verdict.demand ? { demand: scrub(verdict.demand, { literals }) } : {}),
     // the user's side of the story as the judge understood it; kept for the dashboard, never sent
     whyMad: roastIt ? verdict.whyMad : '',
     message,
