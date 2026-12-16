@@ -4,7 +4,7 @@
 import fs from 'node:fs';
 import { fpPaths } from './paths.mjs';
 import { loadConfig, saveConfig } from './config.mjs';
-import { HOOK_ADAPTERS, invalidateAdapterCache, adapterInstallOptions } from './adapters/index.mjs';
+import { HOOK_ADAPTERS, invalidateAdapterCache, adapterInstallOptions, shouldAutoWireAdapter } from './adapters/index.mjs';
 import { adapterFiles, beginRepairJournal, findExistingScript } from './repair.mjs';
 import { appScript, startDaemon, ping } from './installer.mjs';
 import { runDoctor } from './doctor.mjs';
@@ -78,7 +78,7 @@ export async function applyQuickSetup({
         const installedNow = a.isInstalled();
         const broken = validById.get(a.id) === false;
         if (!a.detect().present || (installedNow && !broken)) continue;
-        if (cfg.adapters && cfg.adapters[a.id] === false) continue;
+        if (!shouldAutoWireAdapter(a.id, cfg)) continue;
         for (const file of adapterFiles(a)) snap.file(file);
         a.install(adapterInstallOptions(a.id, cfg, { preserveCodex: true }));
         wired.push({ id: a.id, name: a.name });

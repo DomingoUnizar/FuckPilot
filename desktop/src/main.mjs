@@ -258,7 +258,7 @@ async function main() {
     { loadConfig, saveConfig, availableProviders },
     { fpPaths },
     { readState, readRecords, computeStats },
-    { HOOK_ADAPTERS, adapterStatus },
+    { HOOK_ADAPTERS, adapterStatus, shouldAutoWireAdapter },
     { isValidNodeCommand, defaultScriptPath },
     { currentAngerSummary },
     { loadVoiceProfile },
@@ -343,6 +343,7 @@ async function main() {
 
   const rescanAdapters = async () => {
     const cfg = loadConfig();
+    const autoWire = cfg.autoWire !== false;
     const script = cfg.installedScript || defaultScriptPath();
     const opts = {
       script,
@@ -350,19 +351,21 @@ async function main() {
       nodePath: cfg.installedRuntime || bundledNode,
     };
     const wired = [];
-    for (const a of Object.values(HOOK_ADAPTERS)) {
-      try {
-        if (a.detect().present && !a.isInstalled()) {
-          const perAdapter = a.id === 'codex'
-            ? { ...opts, preserveValid: (h) => isValidNodeCommand(h?.command, script) }
-            : opts;
-          a.install(perAdapter);
-          wired.push(a.name || a.id);
-        }
-      } catch {}
+    if (autoWire) {
+      for (const a of Object.values(HOOK_ADAPTERS)) {
+        try {
+          if (a.detect().present && !a.isInstalled() && shouldAutoWireAdapter(a.id, cfg)) {
+            const perAdapter = a.id === 'codex'
+              ? { ...opts, preserveValid: (h) => isValidNodeCommand(h?.command, script) }
+              : opts;
+            a.install(perAdapter);
+            wired.push(a.name || a.id);
+          }
+        } catch {}
+      }
     }
     trayCtrl?.refresh();
-    return { adapters: adapterStatus(), wired };
+    return { adapters: adapterStatus(), wired, autoWire };
   };
 
   // Agents installed after FuckPilot (e.g. the user adds Cursor next week) get wired without
@@ -634,8 +637,8 @@ async function main() {
   });
 
   ipcMain.handle('fp:rescan-agents', async () => {
-    const { adapters, wired } = await rescanAdapters();
-    return { ok: true, adapters, wired };
+    const { adapters, wired, autoWire } = await rescanAdapters();
+    return { ok: true, adapters, wired, autoWire };
   });
 
   ipcMain.handle('fp:hide-to-tray', () => {

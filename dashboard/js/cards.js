@@ -214,7 +214,8 @@ export function renderDesktopOnboarding(ctx) {
       const r = await desktop.rescanAgents();
       const wiredNow = r?.wired || [];
       if (typeof toast === 'function') {
-        if (wiredNow.length) toast(t('dtRescanWired', { names: wiredNow.join(' · ') }), 'ok');
+        if (r?.autoWire === false) toast(t('dtRescanAutoOff'), 'info');
+        else if (wiredNow.length) toast(t('dtRescanWired', { names: wiredNow.join(' · ') }), 'ok');
         else toast(t('dtRescanNone'), 'info');
       }
     } finally {
@@ -2536,15 +2537,32 @@ export function renderLog(ctx) {
 
 // ---------- agents ----------
 export function renderAgents(ctx) {
-  const { store, i18n, api, load, LIVE, $ } = ctx;
+  const { store, i18n, api, load, save, toast, LIVE, $ } = ctx;
   const { t, esc, ago } = i18n;
   const state = store.state;
+  const autoWire = state.config?.autoWire !== false;
+  const aw = $('#auto-wire');
+  if (aw) {
+    aw.setAttribute('aria-checked', autoWire ? 'true' : 'false');
+    aw.setAttribute('aria-label', t('autoWireTitle'));
+    aw.disabled = !LIVE;
+    aw.onclick = async () => {
+      const next = aw.getAttribute('aria-checked') !== 'true';
+      aw.setAttribute('aria-checked', next ? 'true' : 'false');
+      try {
+        await save({ autoWire: next });
+        toast(t(next ? 'autoWireOnToast' : 'autoWireOffToast'), 'ok');
+      } catch {
+        aw.setAttribute('aria-checked', next ? 'false' : 'true');
+      }
+    };
+  }
   const items = state.adapters.map((a) => {
     if (a.kind === 'browser') {
       const on = a.lastSeen && Date.now() - a.lastSeen < 7 * 86400e3;
       return `<li><div><div class="nm">${esc(a.name)} <span class="tag ${on ? 'pass' : 'grey'}">${esc(on ? t('online') : t('offline'))}</span></div><div class="path">${esc((a.hosts || []).join(' · '))}${on ? ` · ${esc(ago(a.lastSeen))}` : ''}</div></div><span></span></li>`;
     }
-    const tag = a.installed ? `<span class="tag pass">${esc(t('wired'))}</span>` : a.present ? `<span class="tag">${esc(t('notWired'))}</span>` : `<span class="tag grey">${esc(t('notFound'))}</span>`;
+    const tag = a.installed ? `<span class="tag pass">${esc(t('wired'))}</span>` : a.present ? `<span class="tag">${esc(a.optedOut ? t('notWiredKept') : t('notWired'))}</span>` : `<span class="tag grey">${esc(t('notFound'))}</span>`;
     const btn = LIVE && (a.present || a.installed) ? `<button type="button" class="btn small ${a.installed ? 'ghost' : ''}" data-adapter="${a.id}" data-op="${a.installed ? 'uninstall' : 'install'}">${esc(a.installed ? t('unwire') : t('wire'))}</button>` : '<span></span>';
     const note = a.id === 'codex' && a.installed ? `<div class="note">${esc(t('codexTrust'))}</div>` : '';
     return `<li><div><div class="nm">${esc(a.name)} ${tag}</div><div class="path">${esc(a.configPath || '')}</div>${note}</div>${btn}</li>`;

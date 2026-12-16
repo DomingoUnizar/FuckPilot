@@ -163,6 +163,33 @@ try {
     await p.waitForFunction(() => /No new agents found/.test(document.querySelector('#toast')?.textContent || ''));
   });
 
+  await step('Manual re-scan reports when auto-connect is switched off', async () => {
+    await p.evaluate(() => { window.__desktopMock.rescanResult = { ok: true, wired: [], autoWire: false }; });
+    await p.locator('#dt-rescan').click();
+    await p.waitForFunction(() => /Auto-connect is off/.test(document.querySelector('#toast')?.textContent || ''));
+  });
+
+  await step('Auto-connect toggle persists and a disconnected agent is marked as staying off', async () => {
+    await p.locator('[data-tab-btn="ecosystem"]').click();
+    await p.waitForSelector('#agents-card');
+    assert.equal(await p.locator('#auto-wire').getAttribute('aria-checked'), 'true');
+    const cfgSaved = p.waitForResponse((r) => r.url().endsWith('/api/config') && r.request().method() === 'POST');
+    await p.locator('#auto-wire').click();
+    await cfgSaved;
+    await p.waitForFunction(() => document.querySelector('#auto-wire')?.getAttribute('aria-checked') === 'false');
+    await p.waitForFunction(() => /Auto-connect off/.test(document.querySelector('#toast')?.textContent || ''));
+    await p.reload({ waitUntil: 'domcontentloaded' });
+    await p.waitForSelector('#topbar');
+    await p.locator('[data-tab-btn="ecosystem"]').click();
+    await p.waitForSelector('#agents-card');
+    await p.waitForFunction(() => document.querySelector('#auto-wire')?.getAttribute('aria-checked') === 'false');
+    const wireBtn = p.locator('[data-adapter="cursor"][data-op="install"]');
+    await wireBtn.click();
+    await p.waitForSelector('[data-adapter="cursor"][data-op="uninstall"]');
+    await p.locator('[data-adapter="cursor"][data-op="uninstall"]').click();
+    await p.waitForFunction(() => /Disconnected · stays off/.test(document.querySelector('#agents')?.textContent || ''));
+  });
+
   await step('Update notice and desktop cards fit a 390px mobile viewport with zero horizontal overflow', async () => {
     await p.setViewportSize({ width: 390, height: 844 });
     await p.waitForTimeout(200);

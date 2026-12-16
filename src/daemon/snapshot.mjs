@@ -5,7 +5,7 @@ import { loadConfig, getApiKey, getTtsApiKey, maskKey, detectKeys, providerStatu
 import { readState, readRecords, getRecordsRevision, computeStats, computeDailyReport, isConfirmed, isCountedRoast, confirmationTime } from '../store.mjs';
 import { deliveryStatus, diagnostic, canRetry, recordKey } from '../delivery.mjs';
 import { targetOptions } from './targets.mjs';
-import { adapterStatus } from '../adapters/index.mjs';
+import { adapterStatus, isAdapterOptedOut } from '../adapters/index.mjs';
 import { FIRE_LEVELS, LANGUAGES, CRIMES, allPersonas } from '../catalog.mjs';
 import { ANGER_STAGES, currentAngerSummary } from '../anger.mjs';
 import { loadVoiceProfile, TRIGGER_LABELS } from '../voice.mjs';
@@ -178,7 +178,9 @@ export function publicState({ ttsStatus = null, locale = null } = {}) {
   const sysTts = detectSystemTts();
   const today = state.daily[todayDate] || { calls: 0, costUSD: 0, roasts: 0, passes: 0, inputTokens: 0, outputTokens: 0 };
   const webSeen = state.counters.webSeen || {};
-  const adapters = adapterStatus().map((a) => (a.kind === 'browser' ? { ...a, lastSeen: webSeen[a.id] || 0, installed: !!webSeen[a.id] } : a));
+  const adapters = adapterStatus().map((a) => (a.kind === 'browser'
+    ? { ...a, lastSeen: webSeen[a.id] || 0, installed: !!webSeen[a.id] }
+    : { ...a, optedOut: isAdapterOptedOut(a.id, config) }));
   const anger = angerSnapshot(config, state, voiceProfile);
   const sessions = Object.entries(state.sessions)
     .map(([k, s]) => ({ key: sessionRef(k), adapter: s.adapter, agentName: s.agentName, model: s.model || '', lastSeen: s.lastSeen || 0, chain: s.chain || 0, lastAction: s.lastAction === 'roast' ? (s.lastDelivery?.status || 'unconfirmed') : s.lastAction || null,

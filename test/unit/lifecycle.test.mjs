@@ -189,4 +189,13 @@ test('desktop exposes update-state and adapters-changed events and the dashboard
   assert.match(cards, /dtRescanNone/);
   const html = fs.readFileSync(path.join(ROOT, 'dashboard', 'index.html'), 'utf8');
   assert.match(html, /id="update-notice"/);
+
+  const nsis = fs.readFileSync(path.join(ROOT, 'desktop', 'build', 'installer.nsh'), 'utf8');
+  assert.match(nsis, /\/RELAUNCH/);
+  assert.match(nsis, /Exec '"\$INSTDIR\\\$\{APP_EXECUTABLE_FILENAME\}" --updated'/);
+  assert.doesNotMatch(nsis, /ExecShellAsUser/, 'relaunch must inherit the updater environment (tests, custom homes, ports)');
+
+  const e2e = fs.readFileSync(path.join(ROOT, 'desktop', 'test', 'e2e-win-installer.mjs'), 'utf8');
+  assert.match(e2e, /path\.join\(home, '\.cursor', 'hooks\.json'\)/);
+  assert.equal((e2e.match(/FUCKPILOT_CURSOR_DIR:/g) || []).length, 2, 'both E2E environments must isolate Cursor hooks');
 });

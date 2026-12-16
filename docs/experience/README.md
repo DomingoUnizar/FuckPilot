@@ -257,6 +257,39 @@
 - **有效方案和范围**　用 Node 的 `net.isIP` 和 `net.BlockList` 对 URL 与解析结果应用相同的网段规则。只允许明确指定的本机端点使用回环。检查全部候选地址，混入受限地址时整组拒绝。
 - **证据**　`node --test --test-name-pattern=FP-13 test/unit/audit-regressions.test.mjs` 以注入的解析结果检查两个默认 HTTPS 入口，并用本机接收端核对跳转。未在公网执行 DNS 重绑定。
 
+### 自升级重启会换环境：NSIS ExecShellAsUser 丢变量，测试还要隔离 Cursor
+
+- **状态：** 已验证并修复，2026-12-16，Windows，项目自带 7 阶段真实安装包 E2E（`desktop/test/e2e-win-installer.mjs`）。
+- **适用范围：** `desktop/build/installer.nsh` 的 `/RELAUNCH` 自升级，以及任何在宿主机上跑真实安装包、靠 `FUCKPILOT_*`、`CLAUDE_CONFIG_DIR`、`CODEX_HOME`、`FUCKPILOT_GEMINI_DIR`、`FUCKPILOT_CURSOR_DIR` 隔离的验收。
+- **问题：** 真实 `/RELAUNCH` 升级后，被重启的 v2 应用没有监听隔离端口，反而改了宿主的 `~/.fuckpilot/config.json`、提示词、daemon.json 和多个智能体 hooks；另外 E2E 没设 `FUCKPILOT_CURSOR_DIR`、也没把 `~/.cursor/hooks.json` 放进宿主快照，实测安装脚本和 E2E 都能改掉宿主的 Cursor hooks。
+- **根因：** `StdUtils.ExecShellAsUser` 通过外壳以桌面用户启动新进程，使用的是用户默认环境，安装器继承的隔离变量全部丢失；而 `bootstrapDesktop` 每次启动都会按当前环境跑一遍 `install()`，于是落到宿主默认目录并重写 hooks。`FUCKPILOT_CURSOR_DIR` 只在单测 `isolate()` 里设了，E2E 和手动实测都没设。
+- **失败方案：** 只给 updater 的 `spawn` 传 env 就断言重启进程也带着；只快照 `.claude` / `.codex` / `.gemini` 不查 `.cursor`；把 E2E 失败当成单纯的重启失败，没核对宿主文件哈希。
+- **有效方案：** `customInstall` 的 `/RELAUNCH` 改用 NSIS `Exec '"$INSTDIR\${APP_EXECUTABLE_FILENAME}" --updated'`，沿用安装器进程环境（同时让自定义数据目录/端口在真实自升级后也保留）；E2E 两个环境都设 `FUCKPILOT_CURSOR_DIR`，宿主快照加入 `~/.cursor/hooks.json`、`~/.fuckpilot/config.json`、`secrets.json`、`daemon.json` 和 `prompts/破甲提示词.md`；`test/unit/lifecycle.test.mjs` 静态盯住这两点。
+- **证据：** 2026-12-16 本机 `node desktop/test/e2e-win-installer.mjs` 输出 `ALL 7 WINDOWS INSTALLER E2E PHASES PASSED`（Phase 4b 真跑 v1 应用 + 真安装器 `/RELAUNCH` 升级到 v1.2.2-test.1 并以 `--updated` 重启）；跑前 `~/.fuckpilot/config.json` SHA-256 为 `080da21f…`，跑后一致，宿主无新增 hooks 备份。踩坑时的宿主文件已从 `.fuckpilot/backups/` 和哈希校验恢复。
+- **推测：** 别的用 `ExecShellAsUser` 拉起应用的自定义 NSIS 宏也会丢自定义环境；以后写重启逻辑先用 `FUCKPILOT_HOME` + 自定义端口跑一次真实安装器验证。
+
+### 自动接入要记住「用户主动撤下」，而不只是跳过未安装项
+
+- **状态：** 已验证（单测 + 浏览器 + Linux 真实安装包），2026-12-16，FuckPilot 1.2.1，Node v22.23.2 / v22.23.4。
+- **适用范围：** `src/installer.mjs` 的自动 `install()`（桌面每次启动 `bootstrapDesktop` 都会调用）、`desktop/src/main.mjs` 的 60 秒/回前台 `rescanAdapters()`、daemon `POST /api/adapters/rescan`、`src/setup.mjs` 的 `applyQuickSetup()`、`src/doctor.mjs` 的一键修复项。
+- **问题：** 用户点「撤下」后，下一轮桌面启动或后台扫描会因 `detect().present && !isInstalled()` 又把 hook 接回；关闭「自动接入」也没有持久化开关，重新扫描仍会接管新智能体。
+- **根因：** 旧逻辑只看宿主是否安装、hook 是否在，没有区分「从没接过的已装智能体」和「用户明确撤下/暂停的智能体」，也没有全局自动接入偏好。orca 已有 `enabled:false` marker，其他 hook 适配器没有等价记录。
+- **失败方案：** 只在 dashboard 按钮里改 DOM；只给 daemon rescan 加过滤而漏掉桌面启动 `installer.install()` 和快捷设置；把 `config.adapters[id]=false`（暂停监督）当成解除 hook 接入；直接删配置里的 hook 而不做备份记录。
+- **有效方案：** `config.autoWire`（默认 `true`，关闭后只保留现有接入刷新、不新增）+ `config.unwiredAdapters`（用户主动撤下的 id 列表，`normalize` 去重清洗）；`isAdapterOptedOut` / `shouldAutoWireAdapter` 统一判断（含 orca marker、`adapters[id]===false` 暂停项）；桌面自动/手动 rescan 与 daemon rescan、快捷设置、doctor 全部走同一判断，doctor 对主动撤下项不再反复报 `adapter_not_wired`；只有显式「接管」/`install --adapters <id>` 才调用 `recordAdapterWired` 清除撤下记录；升级时已接入的 hook 仍会刷新命令路径。Dashboard「接管状态」增加全局开关与「已撤下 · 不会自动接回」标签，三语 i18n 同步。
+- **证据：** `test/unit/auto-wire-preference.test.mjs`（默认值、启动 `install()` 跳过撤下/暂停项但刷新已有 hook、显式 `--adapters` 覆盖、daemon rescan/`autoWire:false`/state `optedOut`、quick setup 与 doctor 不骚扰）；`test/browser/dashboard-desktop-lifecycle.test.mjs` 8/8 通过（开关持久化、撤下标签、自动接入关闭时重扫提示）；`docs/experience` 记录本轮 Linux 真实 deb 生命周期也复测了安装与卸载后 hooks 清理。
+- **事实 / 推测：** 事实：上述命令在本机 Windows 11 + `d:\KiroProjects\fuckpilot` 跑通，Linux 上同版本源码构建的 deb 也在隔离目录通过 `ci-smoke`。推测：后台 60 秒定时器与窗口焦点触发共用 `rescanAdapters()`，因此无需单独为定时器再写一套状态。
+
+### Linux 安装包生命周期真机验收：deb、AppImage 与 FUSE 限制
+
+- **状态：** 已实测（2026-12-16，Ubuntu 22.04.5 云主机，Node v22.23.4，FuckPilot 1.2.1，真实 electron-builder 产物）。macOS 未在本机实测。
+- **适用范围：** `desktop/electron-builder.yml` 的 Linux `deb` / `AppImage` 目标、`desktop/build/deb-prerm.sh` / `deb-postrm.sh`、`desktop/test/ci-smoke.mjs` 的 `linux-deb` / `linux-appimage` 模式。
+- **问题：** 之前只在 Windows 做过真实安装包端到端验收，Linux 的 deb 升级、卸载保留数据、purge 清理 hook、以及 AppImage 在无 FUSE 权限容器里的可运行性没有实测记录；macOS 也没有可用真机。
+- **根因与限制：** 本机没有 macOS 主机；Ubuntu 云主机容器内 `/dev/fuse` 存在但执行用户无权限打开，AppImage 直接挂载报 `fuse: failed to open /dev/fuse: Permission denied`。另外 `dpkg -i` 首次在精简 Ubuntu 22.04 上报缺 `libnotify4`/`libsecret-1-0`，是 electron-builder deb 的标准依赖，需要 `apt-get -f install -y` 或常规 apt 安装；`dpkg -r` 前若要让维护脚本清理隔离环境，必须同时把 `CLAUDE_CONFIG_DIR`、`CODEX_HOME`、`FUCKPILOT_GEMINI_DIR`、`FUCKPILOT_CURSOR_DIR` 传进 `sudo env`，否则只会清 `FUCKPILOT_HOME`，隔离 hooks 仍留在测试目录（宿主 `~/.claude` 等则不受影响）。
+- **失败方案：** 只跑 Windows E2E 推断 Linux 可用；用 FUSE 直接挂载失败就判定 AppImage 坏了；只看 `dpkg -r` 退出码就断言配置被保留，没检查 `config.json`/`secrets.json`/`roasts.jsonl`；升级测试只换 exe 不重跑真实 `dpkg -i`。
+- **有效方案：** 在 Ubuntu 云主机用当前源码构建 `FuckPilot-1.2.1-amd64.deb` 与 `FuckPilot-1.2.1-x86_64.AppImage`（另构建 `1.2.2-test.1` deb 测升级）；`sudo dpkg -i` 安装 v1.2.1 后用 `dpkg -f install` 补齐依赖；隔离环境跑 `ci-smoke.mjs --mode linux-deb` 通过；真实 `dpkg -i` 升级到 `1.2.2~test.1` 后配置 `fireLevel/persona`、secrets、自定义提示词备份、Codex hooks 字节一致性全部保持；`dpkg -r` 后 `/opt/FuckPilot` 删除、`config.json`/`secrets.json`/`roasts.jsonl`/自定义提示词保留、Claude hooks 恢复到预置 `{"theme":"dark"}`、Codex hooks 删除；`dpkg -P` 后 `FUCKPILOT_HOME` 清空、hooks 保持删除。AppImage 用 `--appimage-extract` 解包后 `squashfs-root/fuckpilot-desktop` 跑 `ci-smoke.mjs --mode linux-appimage` 通过（覆盖首次启动、内置 Node、hook 命令、`--uninstall-cleanup` 保留数据、重装、`--purge`）。
+- **证据：** 2026-12-16 云主机上 `xvfb-run -a node desktop/test/ci-smoke.mjs --app-exec /opt/FuckPilot/fuckpilot-desktop --upgrade-exec /tmp/fp-v2/opt/FuckPilot/fuckpilot-desktop --expected-version 1.2.1 --upgrade-version 1.2.2-test.1 --mode linux-deb --no-sandbox` 输出 `ci-smoke PASSED (linux-deb, v1.2.2-test.1)`；`/tmp/fp-deb-lifecycle.log` 记录四阶段；`APPIMAGE` 提取后输出 `ci-smoke PASSED (linux-appimage, v1.2.1)`；`.github/workflows/release-installers.yml` 已有 macOS 15 / 15-intel 的 `hdiutil attach` + `ci-smoke.mjs --mode mac-dmg` CI 验收，但本轮无 macOS 真机/运行器，macOS 生命周期只能记为未实测。
+- **推测：** CI `ubuntu-24.04` 的 `/dev/fuse` 可用时会走直接挂载分支；若不可用，工作流已有 `--appimage-extract` 回退，和本次容器内路径一致。macOS 真实 DMG 首次启动/升级/卸载需在有 macOS runner 的环境补跑。
+
 ## 当前没做完
 
 这些是界限，不是下一条记录的草稿。有了真机证据再改状态。
