@@ -186,8 +186,40 @@ until credentials exist so a sweep cannot burn retry attempts on an unconfigured
 | Reddit | `REDDIT_CLIENT_ID`, `REDDIT_CLIENT_SECRET` (optional `REDDIT_USER_AGENT`) | Free app at <https://www.reddit.com/prefs/apps>; application-only OAuth `client_credentials` reads public posts. Adapter calls `/search?sort=top&t=year` for backfill and `/search?sort=new&t=month` incrementally; no account password is stored. |
 | X | `X_BEARER_TOKEN` | Six-month history requires full-archive search (`/2/tweets/search/all`), available only with Enterprise/Academic API access; the standard paid Basic tier's recent search covers only 7 days. The adapter reports a clear error if a token lacks full-archive access. |
 | YouTube | `YOUTUBE_API_KEY` | Free key from Google Cloud with YouTube Data API v3 enabled (10,000 units/day). Each backfill task costs 101 units (`search.list` 100 with `order=viewCount` inside the window + one batched `videos.list` for stats/status); incremental runs use 6 queries per run (~606 units). The key is never put into error messages or run logs. |
-| Zhihu | not connected | `/api/v4/search_v3` and `/search` return 403 without a logged-in cookie plus an `x-zse-96` signature; no reliable anonymous unattended path. |
-| Xiaohongshu | not connected | Search API returns `-101` without a logged-in cookie and requires `x-s`/`x-t` signatures; no reliable anonymous unattended path. |
+| Zhihu | `ZHIHU_OPEN_API_SECRET` (planned) | Anonymous web search needs a logged-in cookie and `x-zse-96` signature and is not used. Zhihu Data Open Platform offers an official search API with Bearer access secret and free developer quota (real-name terms apply); an adapter can be added once the user supplies an official access secret. |
+| Xiaohongshu | not connected | The official open platform covers e-commerce/shop-authorized data and does not provide public note search; personal login cookies and unlicensed scrapers are not deployed. |
+
+
+### User-assisted credential onboarding
+
+Run `node scripts/rageradar-preflight.mjs reddit|youtube` locally with the candidate credentials exported in the
+environment before enabling anything. The preflight performs one read-only request through the real adapter and
+prints only counts and a sample URL/date/boolean fields — never a token. Do not commit credentials or paste them
+into issues, logs or chat.
+
+- **Reddit**: Reddit closed new requests for public Data API access on 2026-10-31 and requires approved apps to
+  register by 2027-01-12; the free tier is limited to approved non-commercial apps (about 100 queries/minute per
+  OAuth client). If you already have an approved app (or obtain approval), open <https://www.reddit.com/prefs/apps>,
+  use its client ID and secret as `REDDIT_CLIENT_ID` / `REDDIT_CLIENT_SECRET`, optionally set a descriptive
+  `REDDIT_USER_AGENT` such as `RageRadar/1.0 by u/<your-reddit-name> (+https://fuckpilot.todomingo.company/rage/)`,
+  then run the preflight. No Reddit password or user cookie is used.
+- **YouTube**: In Google Cloud Console create or select a project, enable **YouTube Data API v3** under
+  *APIs & Services → Library*, then *Credentials → Create credentials → API key* and restrict the key to the
+  YouTube Data API v3 (keep it server-side; GitHub Actions has no fixed IP). Add it as `YOUTUBE_API_KEY`, then run
+  the preflight. New Google Cloud projects normally receive 100 `search.list` calls/day plus 10,000 units/day for
+  `videos.list`; check the project's quota page before a large backfill. One preflight search costs one
+  `search.list` call plus one batched `videos.list` call.
+- **X**: X removed the free tier for new developers in February 2026; public search via the official API is
+  pay-per-use (about $0.005 per returned post), while six-month full-archive search is Enterprise/Pro-only.
+  Because the project must not purchase services automatically and automated scraping/mirrors violate X's terms
+  or cannot guarantee original-text verification, the X adapter stays ready and disabled until an eligible
+  credential is explicitly provided. Recent incremental search (7 days) can use the existing adapter if a token
+  with recent-search access is supplied; six-month backfill cannot be honestly delivered without full-archive
+  access. Grok summaries or search-result pages are never used as original evidence.
+- **Zhihu / Xiaohongshu**: unattended collection stays disabled; neither platform offers a reliable anonymous
+  public search API and personal login cookies must not be deployed. Only official partner/developer programme
+  credentials (with written permission for this use) would make an adapter viable; until then there is no
+  compliant unattended source to enable.
 
 After adding the secrets, set the matching `SOURCES.<id>.enabled = true` in `rageradar/config.mjs`, run
 `node scripts/site-sync.mjs ../fuckpilot-site/site`, commit the config (and the synced website copy), then start
