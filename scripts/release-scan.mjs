@@ -28,12 +28,19 @@ const historicalFixtures = new Map([
 
 function historicalFixture(text, index, rule, hit) {
   const start = text.lastIndexOf('\0COMMIT ', index);
-  if (start < 0 || !text.startsWith(fixtureCommit, start + 8)) return false;
+  if (start < 0) return false;
   const header = text.lastIndexOf('\ndiff --git ', index);
   if (header <= start) return false;
   const file = text.slice(header, text.indexOf('\n', header + 1)).split(' b/')[1];
-  if (rule === 'email address') return file === 'test/browser/rage-moments.test.mjs' && hit === ['dev', 'acme-corp.com'].join('@');
-  return rule.startsWith('API key') && historicalFixtures.get(file)?.includes(hit.slice(3));
+  const known = rule === 'email address'
+    ? file === 'test/browser/rage-moments.test.mjs' && hit === ['dev', 'acme-corp.com'].join('@')
+    : rule.startsWith('API key') && historicalFixtures.get(file)?.includes(hit.slice(3));
+  if (!known) return false;
+  if (text.startsWith(fixtureCommit, start + 8)) return true;
+  // A later commit that only deletes the fake fixture line does not add a
+  // secret; additions of the same values stay limited to the original commit.
+  const lineStart = text.lastIndexOf('\n', index) + 1;
+  return text[lineStart] === '-';
 }
 
 const RULES = [
@@ -57,7 +64,7 @@ for (const e of EXTRA) RULES.push([`private string "${e}"`, new RegExp(escapeRe(
 // strings that look like emails but are fine to ship
 // cursoragent@cursor.com and noreply@anthropic.com (Claude co-author trailers) are public automation
 // identities, not personal addresses.
-const OK_EMAIL = /(?:@(?:fuckpilot\.local|example\.com|users\.noreply\.github\.com)$|^i@izs\.me$|^cursoragent@cursor\.com$|^noreply@anthropic\.com$|@2x\.png$)/i;
+const OK_EMAIL = /(?:@(?:fuckpilot\.local|example\.(?:com|org)|users\.noreply\.github\.com)$|^i@izs\.me$|^cursoragent@cursor\.com$|^noreply@anthropic\.com$|@2x\.png$)/i;
 
 function escapeRe(s) {
   return s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
