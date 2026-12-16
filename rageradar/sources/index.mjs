@@ -10,6 +10,10 @@ import * as v2ex from './v2ex.mjs';
 import * as mastodon from './mastodon.mjs';
 import * as devto from './devto.mjs';
 import * as github from './github.mjs';
+import * as bilibili from './bilibili.mjs';
+import * as reddit from './reddit.mjs';
+import * as x from './x.mjs';
+import * as youtube from './youtube.mjs';
 
 export const ADAPTERS = {
   hn,
@@ -20,4 +24,8 @@ export const ADAPTERS = {
   mastodon,
   devto,
   github,
+  bilibili,
+  reddit,
+  x,
+  youtube,
 };

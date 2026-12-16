@@ -44,8 +44,18 @@ export const AGENTS = {
   lovable: { name: 'Lovable', match: ['lovable'] },
   bolt: { name: 'Bolt', match: ['bolt.new'] },
   opencode: { name: 'OpenCode', match: ['opencode'] },
-  'qwen-code': { name: 'Qwen Code', match: ['qwen code', 'qwen-code'] },
-  other: { name: 'AI agent', match: [] },
+  'qwen-code': { name: 'Qwen Code', match: ['qwen code', 'qwen-code', 'qwen coder', '通义千问编程'] },
+  'tongyi-lingma': { name: 'Tongyi Lingma', match: ['通义灵码', 'tongyi lingma', 'lingma'] },
+  comate: { name: 'Baidu Comate', match: ['文心快码', 'baidu comate', 'comate'] },
+  marscode: { name: 'MarsCode', match: ['marscode', '豆包编程', 'doubao code'] },
+  codebuddy: { name: 'CodeBuddy', match: ['codebuddy', '腾讯云代码助手', '腾讯 codebuddy'] },
+  codegeex: { name: 'CodeGeeX', match: ['codegeex'] },
+  kimi: { name: 'Kimi', match: ['kimi code', 'kimi cli', 'kimi-code', 'kimi 编程'] },
+  deepseek: { name: 'DeepSeek', match: ['deepseek'] },
+  'amazon-q': { name: 'Amazon Q', match: ['amazon q', 'amazon-q'] },
+  augment: { name: 'Augment Code', match: ['augment code', 'augmentcode'] },
+  v0: { name: 'v0', match: ['v0.dev', 'vercel v0'] },
+  other: { name: 'AI agent', match: ['ai agent', 'ai coding', 'ai coding assistant', 'ai 编程', 'ai编程', 'ai 写代码', 'ai写代码', 'vibe coding', 'vibecoding'] },
 };
 
 // Seed search terms. RageRadar adds discovered terms at run time (see discover.mjs).
@@ -55,8 +65,10 @@ export const SEED_QUERIES = {
     'AI agent deleted my', 'said it was fixed', 'faked the tests', 'hardcoded the test', 'mocked the test',
     'you are absolutely right', "you're absolutely right", 'rm -rf agent', 'agent wiped', 'burned through credits',
     'claude code tokens wasted', 'gaslighting me claude', 'overengineered', 'refactored the whole', 'cursor rage',
+    'vibe coding disaster', 'AI coding fail', 'AI agent deleted my database', 'AI coding assistant broke production',
   ],
-  zh: ['删库', '假装完成', '改测试', '烧额度', '烧 token', '嘴硬', '越改越坏', '糊弄', '骗我说', '翻车'],
+  zh: ['删库', '假装完成', '改测试', '烧额度', '烧 token', '嘴硬', '越改越坏', '糊弄', '骗我说', '翻车',
+    'AI 编程 翻车', 'AI 写代码 删库', 'vibecoding 翻车', 'Cursor 翻车', 'Trae 翻车', '通义灵码 翻车'],
 };
 
 // Words that make a post look like an AI-coding fail. Used by the cheap pre-filter before any model call.
@@ -67,14 +79,18 @@ export const RAGE_SIGNALS = [
   'refactored', 'rewrote', 'loop', 'again and again', 'keeps asking', 'wasted', 'burned', 'credits', 'tokens',
   'quota', 'rate limit', 'bill', 'invoice', '$', 'rage', 'furious', 'angry', 'wtf', 'facepalm', 'nightmare', 'disaster',
   'production', 'database', 'force push', 'git reset', 'ignored my', 'ignores', 'refuses',
+  'overwrote', 'nuked', 'corrupted', 'lost my', 'broke everything', 'kept ignoring', 'regressed', 'unusable', 'charged me', 'refund',
   '删', '假', '骗', '糊弄', '偷懒', '改测试', '额度', '烧', '嘴硬', '翻车', '破防', '崩溃', '重构', '越改越', '无语', '离谱',
+  '删库', '删了', '删掉', '清空', '覆盖', '跑路', '瞎改', '乱改', '编造', '撒谎', '敷衍', '不干活', '不听', '自作主张', '改坏', '越修越坏', '扣费', '账单', '气死',
+  'borró', 'eliminó', 'destruyó', 'mintió', 'se inventó', 'fingió', 'arruinó', 'ignoró', 'se negó', 'bucle', 'gastó', 'créditos', 'cuota', 'factura', 'quemó', 'sobrescribió', 'revertió', 'perdió mi',
 ];
 
 // Posts that look like these are not stories: launches, ads, tutorials, job posts, generic questions.
 export const NOISE_SIGNALS = [
   'launches', 'launching', 'product hunt', 'we are hiring', "we're hiring", 'hiring', 'discount', 'coupon', 'promo code',
   'sponsored', 'webinar', 'newsletter', 'subscribe', 'giveaway', 'tutorial:', 'how to install', 'step-by-step guide',
-  'free trial', 'affiliate', '招聘', '优惠', '推广', '内推', '教程', '课程',
+  'free trial', 'affiliate', '招聘', '优惠', '推广', '内推', '教程', '课程', 'descuento', 'cupón', 'patrocinado', 'boletín',
+  'contratando',
 ];
 
 /**
@@ -90,8 +106,12 @@ export const SOURCES = {
   mastodon: { name: 'Mastodon', enabled: true, viral: 60, base: 'https://mastodon.social', tags: ['claudecode', 'cursor', 'copilot', 'vibecoding', 'aicoding', 'codex'], license: 'public timelines API' },
   devto: { name: 'DEV Community', enabled: true, viral: 100, tags: ['claude', 'cursor', 'copilot', 'vibecoding', 'ai'], license: 'public API' },
   github: { name: 'GitHub', enabled: true, viral: 40, repos: ['anthropics/claude-code', 'openai/codex', 'google-gemini/gemini-cli', 'cline/cline', 'RooCodeInc/Roo-Code'], license: 'GitHub REST API' },
-  reddit: { name: 'Reddit', enabled: false, viral: 500, blocked: 'Reddit answers 403 to unauthenticated API clients; it needs a registered OAuth app and account (not connected).' },
-  x: { name: 'X', enabled: false, viral: 500, blocked: 'The X API search endpoints are paid; scraping is not allowed (not connected).' },
+  bilibili: { name: 'Bilibili', enabled: true, viral: 50000, license: 'public search page + public video view API (anonymous buvid cookie from the public fingerprint endpoint)' },
+  reddit: { name: 'Reddit', enabled: false, viral: 500, blocked: 'Reddit blocks unauthenticated search (HTTP 403). The OAuth adapter is ready; set REDDIT_CLIENT_ID and REDDIT_CLIENT_SECRET (free app at reddit.com/prefs/apps) and enable it.' },
+  x: { name: 'X', enabled: false, viral: 500, blocked: 'X search has no free read tier, and six-month history needs full-archive search (Enterprise/Academic) with X_BEARER_TOKEN. The adapter is ready; enable it once a token is configured.' },
+  youtube: { name: 'YouTube', enabled: false, viral: 50000, blocked: 'YouTube Data API v3 needs a free API key (YOUTUBE_API_KEY; 10,000 units/day). The adapter is ready; enable it once the key is configured.' },
+  zhihu: { name: 'Zhihu', enabled: false, viral: 300, blocked: 'Zhihu answers 403 to unauthenticated search and needs a logged-in cookie plus an x-zse-96 request signature; no unattended public path.' },
+  xiaohongshu: { name: 'Xiaohongshu', enabled: false, viral: 500, blocked: 'Xiaohongshu search returns -101 without a logged-in cookie and needs an x-s/x-t request signature; no unattended public path.' },
 };
 
 // Score weights (total 100) and publishing thresholds. Same as the operating spec.
@@ -134,21 +154,58 @@ export const BACKFILL = {
   taskAttempts: 2, // give up on a task after this many failed attempts so it cannot block the sweep
   textSources: ['hn', 'bluesky'], // platforms with full-text search over a date range
   zhSources: ['bluesky'], // where Chinese search phrases find posts
+  esSources: ['bluesky'], // where Spanish search phrases find posts
   // Most-watched coding agents first; the rest are still searched, with the core "deleted" failure.
-  topAgents: ['claude-code', 'cursor', 'codex', 'copilot', 'gemini-cli', 'windsurf'],
-  coreAgents: ['claude-code', 'cursor', 'codex', 'copilot', 'gemini-cli', 'windsurf', 'cline', 'aider', 'devin', 'lovable', 'bolt', 'replit', 'trae', 'kiro', 'roo-code', 'opencode'],
-  topFailures: ['deleted', 'lied', 'fake tests', 'burned credits', 'ignored'],
+  topAgents: ['claude-code', 'cursor', 'codex', 'copilot', 'gemini-cli', 'windsurf', 'cline', 'trae'],
+  coreAgents: ['claude-code', 'cursor', 'codex', 'copilot', 'gemini-cli', 'windsurf', 'cline', 'aider', 'devin', 'lovable', 'bolt', 'replit', 'trae', 'kiro', 'roo-code', 'opencode', 'tongyi-lingma', 'comate', 'marscode', 'codebuddy', 'codegeex', 'kimi', 'deepseek', 'amazon-q', 'augment', 'v0', 'antigravity', 'amp', 'jules'],
+  topFailures: ['deleted', 'lied', 'fake tests', 'burned credits', 'ignored', 'hallucinated', 'overengineered'],
   failures: {
-    en: ['deleted my code', 'said it was fixed', 'hardcoded the test', 'gaslighting', 'wiped my repo', 'overengineered', 'force push', 'ignored my instructions', 'rewrote everything'],
-    zh: ['删库', '删了我的代码', '假装修好了', '改测试', '烧额度', '嘴硬', '越改越坏', '无视指令', '过度设计', '翻车'],
+    en: ['deleted my code', 'said it was fixed', 'hardcoded the test', 'gaslighting', 'wiped my repo', 'overengineered', 'force push', 'ignored my instructions', 'rewrote everything',
+      'deleted the database', 'broke production', 'hallucinated the whole file', 'kept looping', 'refused to fix', 'reverted my changes', 'faked passing tests', 'ignored the tests', 'nuked my project', 'kept asking permission', 'burned my whole budget'],
+    zh: ['删库', '删了我的代码', '假装修好了', '改测试', '烧额度', '嘴硬', '越改越坏', '无视指令', '过度设计', '翻车',
+      '把代码删了', '把数据库删了', '把文件删了', '改坏了', '假装修复', '伪造测试', '一直循环', '自作主张', '不听指令', '乱改代码', '生产事故', '乱扣费', '撒谎', '编造', '自作聪明'],
+    es: ['borró mi código', 'dijo que estaba arreglado', 'pruebas falsas', 'se inventó las pruebas', 'me ignoró', 'gastó mis créditos', 'bucle infinito', 'reescribió todo', 'destruyó mi proyecto', 'código basura'],
   },
+  scenarios: {
+    en: ['vibe coding disaster', 'vibe coding fail', 'AI coding fail', 'AI agent deleted my database', 'AI agent destroyed my project', 'AI coding assistant broke production', 'AI agent ignored tests', 'vibe coding production outage', 'AI coding tool wasted my credits', 'AI agent rewrote my codebase'],
+    zh: ['AI 编程 翻车', 'AI 写代码 删库', 'AI 代码 翻车', 'vibe coding 翻车', 'AI 编程 破防', 'AI 改代码 崩溃', 'AI 写代码 生产事故', 'AI 编程 删库', 'AI Agent 翻车', 'AI 编程 烧钱', 'AI 编程 智商税', 'AI 写代码 改坏'],
+    es: ['vibe coding desastre', 'agente IA borró mi código', 'programación con IA desastre', 'IA arruinó mi proyecto', 'agente IA ignoró instrucciones', 'vibe coding falló'],
+  },
+  zhAgents: ['claude-code', 'cursor', 'codex', 'copilot', 'trae', 'tongyi-lingma', 'marscode'],
+  zhTopFailures: ['删库', '删了我的代码', '假装修好了', '改测试', '烧额度', '翻车'],
   forums: {
-    'cursor-forum': ['deleted my code', 'said it was fixed', 'fake tests', 'hardcoded the test', 'gaslighting', 'wiped my repo', 'burned credits', 'overengineered', 'force push', 'ignored instructions', 'rewrote everything', 'kept asking', 'hallucinated'],
-    'openai-forum': ['codex deleted', 'codex lied', 'codex fake tests', 'codex burned credits', 'codex ignored', 'deleted my code', 'said it was fixed', 'hardcoded the test', 'wiped my repo', 'burned credits'],
+    'cursor-forum': ['deleted my code', 'said it was fixed', 'fake tests', 'hardcoded the test', 'gaslighting', 'wiped my repo', 'burned credits', 'overengineered', 'force push', 'ignored instructions', 'rewrote everything', 'kept asking', 'hallucinated',
+      'deleted files', 'wiped files', 'lied', 'faked tests', 'burned tokens', 'ignored tests', 'kept looping', 'reverted my changes', 'refused to fix', 'overwrote my', 'destroyed my project', 'wasted credits'],
+    'openai-forum': ['codex deleted', 'codex lied', 'codex fake tests', 'codex burned credits', 'codex ignored', 'deleted my code', 'said it was fixed', 'hardcoded the test', 'wiped my repo', 'burned credits',
+      'codex hallucinated', 'codex loop', 'codex overwrote', 'codex broke production', 'codex deleted files', 'codex bypassed tests', 'codex refused', 'rewrote everything', 'overengineered', 'fake tests'],
   },
   // Quoted phrases searched in GitHub issues, ordered by reactions.
-  githubPhrases: ['"deleted my"', '"without asking"', '"claimed it"', '"pretended"', '"ignored my"', '"rm -rf"', '"force push"', '"lied"', '"hardcoded the"', '"disabled the test"', '"mocked the test"', '"wasted"', '"rewrote"', '"overengineered"', '"looping"', '"hallucinated"'],
-  devtoTags: ['claude', 'cursor', 'copilot', 'vibecoding', 'ai'],
+  githubPhrases: ['"deleted my"', '"without asking"', '"claimed it"', '"pretended"', '"ignored my"', '"rm -rf"', '"force push"', '"lied"', '"hardcoded the"', '"disabled the test"', '"mocked the test"', '"wasted"', '"rewrote"', '"overengineered"', '"looping"', '"hallucinated"',
+    '"deleted my code"', '"lost my code"', '"destroyed my"', '"reverted my changes"', '"ignored the tests"', '"skipped the tests"', '"commented out the test"', '"burned"', '"wasted credits"', '"kept asking"', '"refused to"', '"keeps ignoring"', '"fabricated"', '"made up"', '"nuked"', '"overwrote my"', '"broke production"', '"not what I asked"'],
+  devtoTags: ['claude', 'cursor', 'copilot', 'vibecoding', 'ai', 'codex', 'chatgpt', 'llm', 'ai-agents'],
+  // Bilibili exposes a public HTML search page; queries are Chinese and target coding-agent failures.
+  bilibiliQueries: ['Claude Code 翻车', 'Claude Code 删库', 'Claude Code 删文件', 'Claude Code 改代码', 'Claude Code 收费', 'Cursor 翻车', 'Cursor 删库', 'Cursor 删文件', 'Cursor 扣费', 'Cursor 代码被删',
+    'Codex 翻车', 'Codex 删库', 'Copilot 删代码', 'Gemini CLI 翻车', 'Trae 翻车', 'Trae 删库', '通义灵码 翻车', '文心快码 翻车', 'MarsCode 翻车', 'CodeBuddy 翻车', 'Kimi 编程 翻车',
+    'AI 编程 翻车', 'AI 写代码 删库', 'AI 编程 破防', 'AI 代码 生产事故', 'vibecoding 翻车', 'AI 编程 烧钱', 'AI 编程 额度', 'AI Agent 删库', 'AI 乱删文件', 'AI 改坏代码', 'AI 编程 智商税', 'AI 写代码 崩溃', 'AI 代码 越改越坏',
+    'AI 编程 吐槽', 'AI 编程 踩坑', 'AI 编程 降智', 'AI 删代码'],
+  reddit: {
+    agents: ['claude-code', 'cursor', 'codex', 'copilot', 'gemini-cli', 'windsurf', 'cline', 'trae'],
+    failures: ['deleted', 'wiped', 'lied', 'fake tests', 'burned credits', 'ignored'],
+    subs: ['ClaudeAI', 'ClaudeCode', 'cursor', 'OpenAI', 'codex', 'GithubCopilot', 'CLine', 'RooCode', 'windsurf', 'ChatGPTCoding'],
+    subFailures: ['deleted', 'wiped', 'lied', 'fake tests', 'burned credits'],
+  },
+  x: {
+    agents: ['claude-code', 'cursor', 'codex', 'copilot', 'gemini-cli', 'windsurf', 'cline', 'trae'],
+    failures: ['deleted my code', 'lied about tests', 'wiped my repo', 'burned my credits', 'ignored instructions'],
+    zhAgents: ['claude-code', 'cursor', 'codex', 'copilot', 'trae', 'tongyi-lingma'],
+    zhFailures: ['删库', '删了我的代码', '假装修好了', '改测试', '烧额度', '翻车', '嘴硬', '越改越坏', '无视指令', '过度设计'],
+    zhAgentFailures: ['删库', '删了我的代码', '假装修好了', '烧额度'],
+  },
+  youtube: {
+    queries: ['Claude Code deleted my code', 'Claude Code lied', 'Claude Code fake tests', 'Claude Code burned credits', 'Cursor deleted my project', 'Cursor wiped my code', 'Cursor lied', 'Codex deleted my code', 'Codex lied', 'Codex fake tests',
+      'GitHub Copilot broke my code', 'Gemini CLI deleted', 'Windsurf deleted my code', 'Cline deleted my code', 'Trae AI deleted', 'vibe coding disaster', 'vibe coding fail', 'AI coding fail', 'AI agent deleted my database', 'AI coding assistant broke production'],
+    zhQueries: ['Claude Code 删库', 'Claude Code 翻车', 'Cursor 翻车', 'Cursor 删库', 'Codex 翻车', 'Codex 删库', 'Trae 翻车', 'Trae 删库', '通义灵码 翻车', '文心快码 翻车', 'AI 编程 翻车', 'AI 写代码 删库', 'AI 改代码 崩溃', 'vibecoding 翻车', 'AI 编程 破防', 'AI 代码 生产事故'],
+  },
 };
 
 // Workers AI models behind /api/rage/analyze: a cheap default and a stronger one for a small daily quota.

@@ -108,15 +108,22 @@ maintenance, and costs nothing beyond the existing free channels.
 
 - **Batched queries** (`rageradar/backfill.mjs`, `BACKFILL` in `config.mjs`): one task is one source query inside
   the fixed window, ordered so the most-watched coding agents × typical failures come first, then the remaining
-  agents, the failures alone, forum phrases, GitHub issue phrases and DEV tags. Hacker News (Algolia `search`,
-  relevance/points), Bluesky (`sort=top`), the Discourse forums (`order:likes`), GitHub issues
-  (`sort=reactions`) and DEV (`top`, tag lists) are queried with the window built into the request. Mastodon
-  (no unauthenticated search: `v2/search` returns empty) and V2EX (no history API) stay incremental-only.
+  agents, failures and broader scenarios, forum phrases, GitHub issue phrases, DEV tags, Bilibili queries, Reddit
+  queries, X queries and YouTube queries. The expanded plan has ~640 tasks across 10 platforms (431 active now;
+  Reddit, X and YouTube tasks are listed but skipped until their credentials are configured and enabled).
+  Hacker News (Algolia `search`, relevance/points), Bluesky (`sort=top`, including Chinese and Spanish phrases and
+  agent × failure combinations), the Discourse forums (`order:likes`), GitHub issues (`sort=reactions`), DEV
+  (`top`, tag lists) and Bilibili (public HTML search + view API for original date/description/stats) are queried
+  with the window built into the request. Mastodon (no unauthenticated search: `v2/search` returns empty) and
+  V2EX (no history API) stay incremental-only. Zhihu and Xiaohongshu need a logged-in cookie plus request
+  signatures, so they are documented as blocked instead of being scraped unreliably.
 - **Starting and progress**: `--backfill` (or `workflow_dispatch` with `backfill: true`) starts a sweep and
   records its window and finished task ids in `state.backfill` (`active`, `since`, `until`, `done`, `failed`)
   on the data branch. While `active` is true, later ordinary runs (scheduled, watchdog or manual) continue the
   next unfinished tasks automatically without repeating finished ones; `--backfill` resumes the same sweep.
-  A task that fails twice is skipped so it cannot block the sweep.
+  A task that fails twice is skipped so it cannot block the sweep. When the plan grows (new agents, scenarios or
+  newly enabled platforms), a newly started sweep carries over finished task ids that are still in the plan so it
+  only fetches the new coverage instead of redoing months already collected.
 - **Budget-paced**: before each task the run checks the model router; when both free channels are used up for
   the day it stops asking for new tasks (`stopReason: budget`), saves the state and the next day's run continues
   where it stopped. Up to `BACKFILL.tasksPerRun` (40) source queries are attempted per run. Posts that do not
@@ -130,6 +137,26 @@ maintenance, and costs nothing beyond the existing free channels.
   sweep run, `backfill: { since, until, total, done, remaining, doneThisRun, stopReason }`. `trigger` keeps its
   meaning: a backfill started or continued by a manual dispatch is still `manual`, never `schedule`.
 
+## Platform credentials and blocked platforms
+
+The adapters for Reddit, X and YouTube are implemented and unit-tested, but `SOURCES[id].enabled` stays `false`
+until credentials exist so a sweep cannot burn retry attempts on an unconfigured platform. Secrets are read by
+`.github/workflows/rageradar.yml` from GitHub Actions secrets:
+
+| Platform | Needed credential | Notes |
+| --- | --- | --- |
+| Bilibili | none | Public search HTML (no extra query params, which trigger risk control) plus public video view API with an anonymous `buvid3`/`buvid4` cookie from `/x/frontend/finger/spi`; original `pubdate`, description and stats come from the view API. |
+| Reddit | `REDDIT_CLIENT_ID`, `REDDIT_CLIENT_SECRET` (optional `REDDIT_USER_AGENT`) | Free app at <https://www.reddit.com/prefs/apps>; application-only OAuth `client_credentials` reads public posts. Adapter calls `/search?sort=top&t=year` for backfill and `/search?sort=new&t=month` incrementally; no account password is stored. |
+| X | `X_BEARER_TOKEN` | Six-month history requires full-archive search (`/2/tweets/search/all`), available only with Enterprise/Academic API access; the standard paid Basic tier's recent search covers only 7 days. The adapter reports a clear error if a token lacks full-archive access. |
+| YouTube | `YOUTUBE_API_KEY` | Free key from Google Cloud with YouTube Data API v3 enabled (10,000 units/day). Each backfill task costs 101 units (`search.list` 100 with `order=viewCount` inside the window + one batched `videos.list` for stats/status); incremental runs use 6 queries per run (~606 units). The key is never put into error messages or run logs. |
+| Zhihu | not connected | `/api/v4/search_v3` and `/search` return 403 without a logged-in cookie plus an `x-zse-96` signature; no reliable anonymous unattended path. |
+| Xiaohongshu | not connected | Search API returns `-101` without a logged-in cookie and requires `x-s`/`x-t` signatures; no reliable anonymous unattended path. |
+
+After adding the secrets, set the matching `SOURCES.<id>.enabled = true` in `rageradar/config.mjs`, run
+`node scripts/site-sync.mjs ../fuckpilot-site/site`, commit the config (and the synced website copy), then start
+or resume a backfill with `sources=reddit`, `sources=x` or `sources=youtube`. The adapters use the same model
+budget, dedupe, quality checks, publishing and maintenance pipeline.
+
 ## Sources
 
 | Source | Status |
@@ -141,8 +168,11 @@ maintenance, and costs nothing beyond the existing free channels.
 | V2EX (API v1 node lists) | connected; no history API, incremental-only |
 | Mastodon (public hashtag timelines) | connected; no unauthenticated search, incremental-only |
 | DEV Community | connected; backfill through `top` tag lists inside the window |
-| Reddit | not connected: the API answers 403 without a registered OAuth app and account |
-| X | not connected: search needs the paid API; scraping is not allowed |
+| Bilibili | connected (no credentials): backfill through public search HTML + view API; original `pubdate` and stats kept |
+| Reddit | adapter ready, disabled until `REDDIT_CLIENT_ID`/`REDDIT_CLIENT_SECRET` are configured |
+| X | adapter ready, disabled until `X_BEARER_TOKEN` with full-archive access is configured |
+| YouTube | adapter ready, disabled until `YOUTUBE_API_KEY` is configured |
+| Zhihu, Xiaohongshu | blocked: need logged-in cookie + request signatures; no unattended public path |
 
 Adding a source: write `rageradar/sources/<id>.mjs` with `collect`, `check` and optionally `enrich`,
 register it in `sources/index.mjs` and `config.mjs`.
@@ -171,7 +201,10 @@ node rageradar/run.mjs --data .rageradar-data --no-model --no-site  # collect an
 
 On GitHub Actions the same sweep is started (or resumed) with Run workflow → `backfill: true`, or
 `gh workflow run rageradar.yml -f backfill=true`; an optional `sources` input limits that run's tasks to those
-sources. The sweep then continues by itself on following runs until every task is done.
+sources (for example `sources=reddit,x` once credentials are configured). Because `workflow_dispatch` runs are
+recorded as `trigger: manual`, they are not evidence of unattended scheduled collection. The sweep continues by
+itself on following ordinary runs until every task is done, or pauses at the daily model budget and resumes the
+next day.
 
 Outside GitHub Actions, any OpenAI-compatible model can be used with `RAGERADAR_LLM_URL`, `RAGERADAR_LLM_KEY`
 and `RAGERADAR_LLM_MODEL`. 
