@@ -32,7 +32,7 @@ saveApiKey('sk-testkeytestkeytestkey');
 const srv = await startServer({ port: 0, quiet: true, enableHotkey: false, manageSignals: false });
 const base = `http://127.0.0.1:${srv.port}`;
 const H = { 'x-fuckpilot-token': srv.token, 'Content-Type': 'application/json', 'x-fuckpilot-locale': 'en' };
-const EXT = { Origin: 'chrome-extension://acceptanceext', 'Content-Type': 'application/json' };
+const EXT = { Origin: 'chrome-extension://cnmmcbncmaamapplnkedpldmdjjkhomf', 'Content-Type': 'application/json' };
 
 const row = (id) => readRecords().find((r) => r.id === id);
 const overrideEntries = (id) => readOverrides().filter((o) => o.id === id);
@@ -247,7 +247,11 @@ test('identity/permission: auth boundaries, extension scope and malformed reques
   assert.equal((await post('/api/web/override', EXT, { recordId: 'acc-perm-preview' })).status, 404);
   assert.equal((await post('/api/web/override', EXT, { recordId: { $ne: '' } })).status, 404);
   assert.equal((await post('/api/web/override', EXT, {})).status, 404);
-  assert.equal((await post('/api/web/override', { Origin: 'moz-extension://acceptance-firefox' }, { recordId: 'acc-perm-other-web', platform: 'claude' })).status, 200);
+  // only the installed extension origin is accepted; other extension origins are rejected
+  assert.equal((await post('/api/web/override', { Origin: 'moz-extension://acceptance-firefox' }, { recordId: 'acc-perm-other-web', platform: 'claude' })).status, 403);
+  assert.equal((await post('/api/web/override', { Origin: 'chrome-extension://aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa' }, { recordId: 'acc-perm-other-web', platform: 'claude' })).status, 403);
+  assert.equal(row('acc-perm-other-web').vetoedAt, undefined, 'foreign extension origins must change nothing');
+  assert.equal((await post('/api/web/override', EXT, { recordId: 'acc-perm-other-web', platform: 'claude' })).status, 200);
   for (const id of ['acc-perm-local', 'acc-perm-web', 'acc-perm-preview']) {
     assert.equal(row(id).vetoedAt, undefined, `${id} must remain untouched by rejected requests`);
   }
@@ -421,18 +425,21 @@ test('restart persistence: vetoes and the audit log survive daemon restart and a
 
   const srv1 = await startServer({ port: 0, quiet: true, enableHotkey: false, manageSignals: false });
   const base1 = `http://127.0.0.1:${srv1.port}`;
-  const w = await fetch(base1 + '/api/web/override', {
-    method: 'POST', headers: EXT, body: JSON.stringify({ recordId: 'acc-persist-web', platform: 'chatgpt' }),
-  });
-  assert.equal(w.status, 200);
-  assert.equal((await w.json()).outcome, 'already_delivered');
-  const f = await fetch(base1 + '/api/override', {
-    method: 'POST', headers: { 'Content-Type': 'application/json', 'x-fuckpilot-token': srv1.token },
-    body: JSON.stringify({ recordId: 'acc-persist-failed' }),
-  });
-  assert.equal(f.status, 200);
-  assert.equal((await f.json()).outcome, 'not_delivered');
-  await srv1.close();
+  try {
+    const w = await fetch(base1 + '/api/web/override', {
+      method: 'POST', headers: EXT, body: JSON.stringify({ recordId: 'acc-persist-web', platform: 'chatgpt' }),
+    });
+    assert.equal(w.status, 200);
+    assert.equal((await w.json()).outcome, 'already_delivered');
+    const f = await fetch(base1 + '/api/override', {
+      method: 'POST', headers: { 'Content-Type': 'application/json', 'x-fuckpilot-token': srv1.token },
+      body: JSON.stringify({ recordId: 'acc-persist-failed' }),
+    });
+    assert.equal(f.status, 200);
+    assert.equal((await f.json()).outcome, 'not_delivered');
+  } finally {
+    await srv1.close();
+  }
 
   // disk state is present and complete
   const logFile = path.join(env.fp, 'data', 'overrides.jsonl');

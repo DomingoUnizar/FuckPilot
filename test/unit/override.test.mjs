@@ -231,7 +231,7 @@ test('HTTP: dashboard veto requires the token; extension veto is limited to web 
   const srv = await startServer({ quiet: true, enableHotkey: false });
   const base = `http://127.0.0.1:${srv.port}`;
   const H = { 'x-fuckpilot-token': srv.token, 'Content-Type': 'application/json', 'x-fuckpilot-locale': 'en' };
-  const EXT = { Origin: 'chrome-extension://abcdefghijklmnop', 'Content-Type': 'application/json' };
+  const EXT = { Origin: 'chrome-extension://cnmmcbncmaamapplnkedpldmdjjkhomf', 'Content-Type': 'application/json' };
   try {
     // seed web records for the extension bridge
     addRoast('ov-web', { adapter: 'chatgpt-web', sessionId: 'conv-1', deliveryStatus: 'confirmed', delivered: true,

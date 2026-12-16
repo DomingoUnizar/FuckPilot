@@ -134,7 +134,7 @@ try {
   assert.equal(readRecords().find((r) => r.id === 'ui-web').vetoSource, 'extension');
 
   const webStatus = await (await fetch(baseUrl + '/api/web/status', {
-    method: 'POST', headers: { Origin: 'chrome-extension://acceptanceext', 'Content-Type': 'application/json' }, body: '{}',
+    method: 'POST', headers: { Origin: `chrome-extension://${extId}`, 'Content-Type': 'application/json' }, body: '{}',
   })).json();
   assert.equal(webStatus.lastRecord.id, 'ui-web');
   assert.equal(webStatus.lastRecord.vetoed, true);
