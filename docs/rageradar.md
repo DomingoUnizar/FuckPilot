@@ -10,7 +10,7 @@ It collects real stories of AI coding agents failing their users, from public co
 | --- | --- | --- |
 | Collector | `rageradar/`, run by `.github/workflows/rageradar.yml` every 3 hours | Collects, filters, analyzes, checks, scores, publishes, renders cards and reports |
 | Watchdog | `.github/workflows/rageradar-watchdog.yml` + `rageradar/watchdog.mjs` | Fires when a 3-hour slot has no run, dispatches the collector once (`reason=watchdog`) and raises an alert issue |
-| Data | `rageradar-data` branch (one commit, replaced each run) | `feed.<lang>.json`, `items/`, `reports/`, `social/`, `cards/`, `runs/` |
+| Data | `rageradar-data` branch (one commit, replaced each run) | `feed.<lang>.json`, `items/`, `reports/`, `social/`, `cards/`, `runs/`, `state.json` (cursors, budget, backfill progress) |
 | API and share pages | `site/functions/` in [DomingoUnizar/fuckpilot-site](https://github.com/DomingoUnizar/fuckpilot-site) (Cloudflare Pages Functions) | Feed + votes + submissions, `/rage/e/<id>` share pages, card images |
 | Votes and submissions | Cloudflare D1 `rageradar` | One vote per visitor and story (salted hash, no IPs stored) |
 | AI analysis | Workers AI (binding `AI`) behind `/api/rage/analyze` | Story analysis for the collector; moderation, scoring and translation of user stories |
@@ -99,17 +99,48 @@ So the collector does not rely on that trigger alone:
   `error`, or `skipped:no-oidc` / `skipped:site-disabled`) is recorded there and summarised in the matching
   `runs/history.json` entry. The workflow prints `trigger` and `maintain` in the step output as well.
 
+## Historical backfill (last six months)
+
+The backfill widens the search to the last 180 days (`BACKFILL.maxAgeDays` in `config.mjs`) to fill the content
+library with the stories that incremental collection missed. It is not a separate pipeline: every post found
+goes through the same pre-filter, history dedupe, daily model budget, fact checks, scoring, publishing and
+maintenance, and costs nothing beyond the existing free channels.
+
+- **Batched queries** (`rageradar/backfill.mjs`, `BACKFILL` in `config.mjs`): one task is one source query inside
+  the fixed window, ordered so the most-watched coding agents × typical failures come first, then the remaining
+  agents, the failures alone, forum phrases, GitHub issue phrases and DEV tags. Hacker News (Algolia `search`,
+  relevance/points), Bluesky (`sort=top`), the Discourse forums (`order:likes`), GitHub issues
+  (`sort=reactions`) and DEV (`top`, tag lists) are queried with the window built into the request. Mastodon
+  (no unauthenticated search: `v2/search` returns empty) and V2EX (no history API) stay incremental-only.
+- **Starting and progress**: `--backfill` (or `workflow_dispatch` with `backfill: true`) starts a sweep and
+  records its window and finished task ids in `state.backfill` (`active`, `since`, `until`, `done`, `failed`)
+  on the data branch. While `active` is true, later ordinary runs (scheduled, watchdog or manual) continue the
+  next unfinished tasks automatically without repeating finished ones; `--backfill` resumes the same sweep.
+  A task that fails twice is skipped so it cannot block the sweep.
+- **Budget-paced**: before each task the run checks the model router; when both free channels are used up for
+  the day it stops asking for new tasks (`stopReason: budget`), saves the state and the next day's run continues
+  where it stopped. Up to `BACKFILL.tasksPerRun` (40) source queries are attempted per run. Posts that do not
+  get a model answer wait in the usual backlog.
+- **Original dates**: `postedAt` is kept as the event's original publishing date in the item record and the
+  feed; `publishedAt` is only the time RageRadar put it on the wall (the feed is ordered by `publishedAt`).
+- **End of the sweep**: when no task is left, `state.backfill.active` becomes false and `completedAt` is set;
+  the next run is incremental again. Incremental cursors are never touched by backfill, so daily collection
+  picks up from the cursor it had when the sweep began and dedupe skips anything already seen.
+- **Logs**: `runs/latest.json` and `runs/history.json` record `mode` (`backfill` or `incremental`) and, for a
+  sweep run, `backfill: { since, until, total, done, remaining, doneThisRun, stopReason }`. `trigger` keeps its
+  meaning: a backfill started or continued by a manual dispatch is still `manual`, never `schedule`.
+
 ## Sources
 
 | Source | Status |
 | --- | --- |
-| Hacker News (Algolia API) | connected |
-| Bluesky (public AppView) | connected |
-| GitHub issues of the agents' repos | connected |
-| Cursor forum, OpenAI community (Discourse JSON) | connected |
-| V2EX (API v1 node lists) | connected |
-| Mastodon (public hashtag timelines) | connected |
-| DEV Community | connected |
+| Hacker News (Algolia API) | connected; backfill through `search` with date window |
+| Bluesky (public AppView) | connected; backfill through `searchPosts` (`sort=top`, `since`/`until`) |
+| GitHub issues of the agents' repos | connected; backfill with `created:` range and `sort=reactions` |
+| Cursor forum, OpenAI community (Discourse JSON) | connected; backfill with `after:`/`before:` and `order:likes` |
+| V2EX (API v1 node lists) | connected; no history API, incremental-only |
+| Mastodon (public hashtag timelines) | connected; no unauthenticated search, incremental-only |
+| DEV Community | connected; backfill through `top` tag lists inside the window |
 | Reddit | not connected: the API answers 403 without a registered OAuth app and account |
 | X | not connected: search needs the paid API; scraping is not allowed |
 
@@ -133,9 +164,14 @@ particular supplier.
 ## Running it by hand
 
 ```sh
-node rageradar/run.mjs --data .rageradar-data --no-site           # full run (needs a model provider, see below)
-node rageradar/run.mjs --data .rageradar-data --no-model --no-site # collect and pre-filter only
+node rageradar/run.mjs --data .rageradar-data --no-site             # full run (needs a model provider, see below)
+node rageradar/run.mjs --data .rageradar-data --no-site --backfill # start or resume the six-month backfill
+node rageradar/run.mjs --data .rageradar-data --no-model --no-site  # collect and pre-filter only
 ```
+
+On GitHub Actions the same sweep is started (or resumed) with Run workflow → `backfill: true`, or
+`gh workflow run rageradar.yml -f backfill=true`; an optional `sources` input limits that run's tasks to those
+sources. The sweep then continues by itself on following runs until every task is done.
 
 Outside GitHub Actions, any OpenAI-compatible model can be used with `RAGERADAR_LLM_URL`, `RAGERADAR_LLM_KEY`
 and `RAGERADAR_LLM_MODEL`. 

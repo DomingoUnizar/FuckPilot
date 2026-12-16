@@ -11,16 +11,27 @@ export function forSite(id) {
 
   async function collect(ctx) {
     const after = (ctx.cursor?.since || new Date(Date.now() - ctx.maxAgeDays * 86400000).toISOString()).slice(0, 10);
+    const bf = ctx.backfill && typeof ctx.backfill === 'object' ? ctx.backfill : null;
+    const sinceMs = bf ? Date.parse(bf.since) : 0;
+    const untilMs = bf ? Date.parse(bf.until) : 0;
+    const queries = bf ? [...(ctx.queries.en || []), ...(ctx.queries.zh || [])].slice(0, 1) : FORUM_QUERIES;
     const items = new Map();
     let newest = ctx.cursor?.since || '';
-    for (const query of FORUM_QUERIES) {
-      const q = ctx.backfill ? `${query} order:likes` : `${query} after:${after} order:latest`;
+    for (const query of queries) {
+      // Backfill: one task query inside the sweep's date window, ordered by likes so the most-discussed topics
+      // come first.
+      const q = bf
+        ? `${query} after:${String(bf.since).slice(0, 10)} before:${String(bf.until).slice(0, 10)} order:likes`
+        : `${query} after:${after} order:latest`;
       const data = await ctx.request(`${base}/search.json?q=${encodeURIComponent(q)}`, { gapMs: GAP });
       const topics = new Map((data?.topics || []).map((topic) => [topic.id, topic]));
       for (const post of data?.posts || []) {
         const topic = topics.get(post.topic_id);
         if (!topic || items.has(topic.id) || topic.archetype !== 'regular') continue;
-        if (topic.created_at > newest) newest = topic.created_at;
+        if (bf) {
+          const at = Date.parse(topic.created_at);
+          if (!Number.isFinite(at) || at < sinceMs || at > untilMs) continue;
+        } else if (topic.created_at > newest) newest = topic.created_at;
         items.set(topic.id, {
           source: id,
           sourceId: String(topic.id),

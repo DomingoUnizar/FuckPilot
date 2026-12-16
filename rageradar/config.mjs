@@ -100,8 +100,6 @@ export const THRESHOLDS = { publish: 80, pool: 60 };
 
 export const LIMITS = {
   maxAgeDays: 45, // ignore posts older than this
-  backfillMaxAgeDays: 730, // one-off backfill runs look further back for the best-known stories
-  backfillPerSource: 150,
   perSourcePerRun: 60, // raw items fetched per source per run
   analyzePerRun: 320, // posts offered to the model per run; batches of up to 128 (see batching.mjs)
   batchSize: 8, // items per model request
@@ -124,6 +122,33 @@ export const LIMITS = {
   hostIntervalMs: 1100, // politeness delay between requests to one host
   sourceFailuresBeforePause: 4, // consecutive failed runs before a source is paused
   sourcePauseRuns: 6,
+};
+
+// Historical backfill: a resumable sweep over the last six months (see backfill.mjs). Tasks are tried in
+// order; one task is one source query. A run stops asking for new tasks as soon as the model budget is used
+// up, and the next run continues from the tasks not marked done yet in state.backfill.
+export const BACKFILL = {
+  maxAgeDays: 180, // "last six months"
+  perTask: 30, // raw posts kept per task
+  tasksPerRun: 40, // source queries attempted per run (each is one or a few polite public requests)
+  taskAttempts: 2, // give up on a task after this many failed attempts so it cannot block the sweep
+  textSources: ['hn', 'bluesky'], // platforms with full-text search over a date range
+  zhSources: ['bluesky'], // where Chinese search phrases find posts
+  // Most-watched coding agents first; the rest are still searched, with the core "deleted" failure.
+  topAgents: ['claude-code', 'cursor', 'codex', 'copilot', 'gemini-cli', 'windsurf'],
+  coreAgents: ['claude-code', 'cursor', 'codex', 'copilot', 'gemini-cli', 'windsurf', 'cline', 'aider', 'devin', 'lovable', 'bolt', 'replit', 'trae', 'kiro', 'roo-code', 'opencode'],
+  topFailures: ['deleted', 'lied', 'fake tests', 'burned credits', 'ignored'],
+  failures: {
+    en: ['deleted my code', 'said it was fixed', 'hardcoded the test', 'gaslighting', 'wiped my repo', 'overengineered', 'force push', 'ignored my instructions', 'rewrote everything'],
+    zh: ['删库', '删了我的代码', '假装修好了', '改测试', '烧额度', '嘴硬', '越改越坏', '无视指令', '过度设计', '翻车'],
+  },
+  forums: {
+    'cursor-forum': ['deleted my code', 'said it was fixed', 'fake tests', 'hardcoded the test', 'gaslighting', 'wiped my repo', 'burned credits', 'overengineered', 'force push', 'ignored instructions', 'rewrote everything', 'kept asking', 'hallucinated'],
+    'openai-forum': ['codex deleted', 'codex lied', 'codex fake tests', 'codex burned credits', 'codex ignored', 'deleted my code', 'said it was fixed', 'hardcoded the test', 'wiped my repo', 'burned credits'],
+  },
+  // Quoted phrases searched in GitHub issues, ordered by reactions.
+  githubPhrases: ['"deleted my"', '"without asking"', '"claimed it"', '"pretended"', '"ignored my"', '"rm -rf"', '"force push"', '"lied"', '"hardcoded the"', '"disabled the test"', '"mocked the test"', '"wasted"', '"rewrote"', '"overengineered"', '"looping"', '"hallucinated"'],
+  devtoTags: ['claude', 'cursor', 'copilot', 'vibecoding', 'ai'],
 };
 
 // Workers AI models behind /api/rage/analyze: a cheap default and a stronger one for a small daily quota.

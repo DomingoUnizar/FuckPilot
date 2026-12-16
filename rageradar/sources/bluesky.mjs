@@ -13,17 +13,24 @@ const postUrl = (post) => `https://bsky.app/profile/${post.author.handle}/post/$
 
 export async function collect(ctx) {
   const since = ctx.cursor?.since || new Date(Date.now() - ctx.maxAgeDays * 86400000).toISOString();
+  const bf = ctx.backfill && typeof ctx.backfill === 'object' ? ctx.backfill : null;
+  const sinceMs = bf ? Date.parse(bf.since) : 0;
+  const untilMs = bf ? Date.parse(bf.until) : 0;
   const items = new Map();
   let newest = since;
-  const queries = [...ctx.queries.en.slice(0, 14), ...ctx.queries.zh.slice(0, 4)];
+  // Backfill tasks carry a single query in en or zh; incremental runs use the discovery queries.
+  const queries = bf ? [...ctx.queries.en, ...ctx.queries.zh].slice(0, 1) : [...ctx.queries.en.slice(0, 14), ...ctx.queries.zh.slice(0, 4)];
   for (const query of queries) {
-    const data = await ctx.request(ctx.backfill
-      ? `${API}/app.bsky.feed.searchPosts?q=${encodeURIComponent(query)}&sort=top&limit=25`
+    const data = await ctx.request(bf
+      ? `${API}/app.bsky.feed.searchPosts?q=${encodeURIComponent(query)}&sort=top&limit=25&since=${encodeURIComponent(bf.since)}&until=${encodeURIComponent(bf.until)}`
       : `${API}/app.bsky.feed.searchPosts?q=${encodeURIComponent(query)}&sort=latest&limit=25&since=${encodeURIComponent(since)}`);
     for (const post of data?.posts || []) {
       if (items.has(post.uri)) continue;
       const record = post.record || {};
-      if (record.createdAt > newest) newest = record.createdAt;
+      if (bf) {
+        const at = Date.parse(record.createdAt || post.indexedAt);
+        if (!Number.isFinite(at) || at < sinceMs || at > untilMs) continue;
+      } else if (record.createdAt > newest) newest = record.createdAt;
       const links = [];
       const external = post.embed?.external?.uri || record.embed?.external?.uri;
       if (external) links.push(external);

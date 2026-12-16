@@ -20,7 +20,7 @@ on:
         required: false
         default: '320'
       backfill:
-        description: 'One-off backfill: all-time best matches instead of the newest posts'
+        description: 'Start or resume the historical backfill (last six months, batched by platform, agent and typical failure)'
         type: boolean
         required: false
         default: false

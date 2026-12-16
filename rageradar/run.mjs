@@ -2,14 +2,16 @@
 // RageRadar: one collection run. Designed to run unattended on a schedule (GitHub Actions, see
 // .github/workflows/rageradar.yml) against a data directory that holds all state and published output.
 //
-//   node rageradar/run.mjs --data <dir> [--sources hn,bluesky] [--no-model] [--cards] [--no-site] [--analyze N]
+//   node rageradar/run.mjs --data <dir> [--sources hn,bluesky] [--no-model] [--cards] [--no-site] [--analyze N] [--backfill]
 //
-// Pipeline: collect (incremental, per source, isolated failures) -> keyword pre-filter -> dedupe ->
-// enrich -> AI analysis (budgeted) -> fact checks (evidence, numbers, privacy, source alive) -> score ->
-// publish / pool / reject -> pool promotion -> re-check published -> discovery -> feeds, reports, cards.
+// Pipeline: collect (incremental per source, isolated failures; or, while a historical backfill sweep is
+// active, the next batch of the backfill plan) -> keyword pre-filter -> dedupe -> enrich -> AI analysis
+// (budgeted) -> fact checks (evidence, numbers, privacy, source alive) -> score -> publish / pool / reject ->
+// pool promotion -> re-check published -> discovery -> feeds, reports, cards.
 import fs from 'node:fs';
 import path from 'node:path';
-import { BRAND, SOURCES, LIMITS, AGENTS, CATEGORIES, THRESHOLDS } from './config.mjs';
+import { BRAND, SOURCES, LIMITS, BACKFILL, AGENTS, CATEGORIES, THRESHOLDS } from './config.mjs';
+import { backfillTasks, backfillWindow } from './backfill.mjs';
 import { ADAPTERS } from './sources/index.mjs';
 import { request, stats as httpStats } from './http.mjs';
 import { prefilter } from './prefilter.mjs';
@@ -205,33 +207,112 @@ export async function run(args, { fetchImpl = globalThis.fetch, adapters = ADAPT
   }
 
   // 2. Collect.
+  //    Incremental: each source once since its cursor. Historical backfill: while a sweep is active (started
+  //    with --backfill, resumed automatically on later runs from state.backfill), the next tasks of the
+  //    backfill plan, one source query per task. Backfill never touches the incremental cursors, so daily
+  //    collection resumes where it left off as soon as the plan is complete. Everything downstream (prefilter,
+  //    history dedupe, model budget, checks, scoring, publishing, maintenance) is shared by both modes.
   const q = discoveryQueries(state.discovery);
-  const maxAge = args.backfill ? LIMITS.backfillMaxAgeDays : LIMITS.maxAgeDays;
   const extra = extraAgents(state.discovery);
   const raws = [];
-  for (const [id, adapter] of Object.entries(adapters)) {
-    if (args.sources && !args.sources.includes(id)) continue;
-    if (!SOURCES[id]?.enabled) continue;
-    const health = state.health[id] || (state.health[id] = { fails: 0, pausedRuns: 0 });
-    if (health.pausedRuns > 0) { health.pausedRuns--; runLog.sources[id] = { skipped: 'paused after repeated failures' }; continue; }
-    const t0 = Date.now();
-    // One failing query or list must not sink the whole source: soft requests return null and are counted.
-    const soft = { ok: 0, failed: 0, last: null };
-    const softRequest = (url, opts) => ctxRequest(url, opts).then((data) => { soft.ok++; return data; }, (error) => { soft.failed++; soft.last = error; return null; });
-    try {
-      // Backfill: the platforms' all-time best matches instead of the newest posts; cursors stay where they are.
-      const { items: got, cursor } = await adapter.collect({ cursor: args.backfill ? null : state.cursors[id], backfill: args.backfill, queries: q, maxAgeDays: maxAge, perSource: args.backfill ? LIMITS.backfillPerSource : LIMITS.perSourcePerRun, request: softRequest, extraTags: hotTags(state.discovery) });
-      if (soft.failed && !soft.ok) throw soft.last;
-      if (!args.backfill) state.cursors[id] = cursor;
-      health.fails = 0;
-      health.lastOk = started.toISOString();
-      raws.push(...got);
-      runLog.sources[id] = { ok: true, fetched: got.length, ms: Date.now() - t0, ...(soft.failed ? { partialErrors: soft.failed, lastError: soft.last.message.slice(0, 160) } : {}) };
-    } catch (error) {
-      health.fails++;
-      health.lastError = `${started.toISOString()} ${error.message}`.slice(0, 300);
-      if (health.fails >= LIMITS.sourceFailuresBeforePause) { health.pausedRuns = LIMITS.sourcePauseRuns; health.fails = 0; }
-      runLog.sources[id] = { ok: false, error: error.message.slice(0, 200), ms: Date.now() - t0 };
+  let maxAge = LIMITS.maxAgeDays;
+  // The day's budget is set up before collection: a backfill stops asking for new source tasks as soon as the
+  // model budget is used up, so nothing is fetched that today cannot be analyzed.
+  const today = isoDay(started);
+  if (state.budget.day !== today || !state.budget.providers) state.budget = { day: today, providers: {} };
+  // Router: free channel first, then Workers AI free plan; both out of budget → analysis pauses until tomorrow.
+  const model = args.model ? createRouter({ providers: providersFor(env, fetchImpl), budget: state.budget, log: (m) => runLog.errors.push(m) }) : null;
+  const resumeBackfill = Boolean(state.backfill?.active) && !args.sources;
+  if (args.backfill || resumeBackfill) {
+    if (!state.backfill?.active) {
+      const win = backfillWindow(started.getTime());
+      state.backfill = { active: true, startedAt: started.toISOString(), since: win.since, until: win.until, done: {}, failed: {} };
+    }
+    const bf = state.backfill;
+    bf.done = bf.done || {};
+    bf.failed = bf.failed || {};
+    const plan = backfillTasks().filter((t) => adapters[t.source] && SOURCES[t.source]?.enabled);
+    const scope = args.sources ? plan.filter((t) => args.sources.includes(t.source)) : plan;
+    const todo = scope.filter((t) => !bf.done[t.id]);
+    const sinceMs = Date.parse(bf.since);
+    const untilMs = Date.parse(bf.until);
+    maxAge = Math.ceil((now() - sinceMs) / 86400000) + 1; // posts at the window's edge stay valid while the sweep runs
+    const bfLog = { since: bf.since, until: bf.until, total: plan.length, done: plan.filter((t) => bf.done[t.id]).length, doneThisRun: 0, fetched: 0, attempted: 0, stopReason: null };
+    for (const task of todo) {
+      if (bfLog.attempted >= BACKFILL.tasksPerRun) { bfLog.stopReason = 'tasks-per-run'; break; }
+      if (!model) { bfLog.stopReason = 'no-model'; break; }
+      if (model.exhausted) { bfLog.stopReason = 'budget'; break; } // paused; continues when the daily budget resets
+      bfLog.attempted++;
+      const adapter = adapters[task.source];
+      const t0 = Date.now();
+      // One failing query must not sink the sweep: failures are counted on the task.
+      const soft = { ok: 0, failed: 0, last: null };
+      const softRequest = (url, opts) => ctxRequest(url, opts).then((data) => { soft.ok++; return data; }, (error) => { soft.failed++; soft.last = error; return null; });
+      const stats = runLog.sources[task.source] || (runLog.sources[task.source] = { ok: false, fetched: 0, ms: 0, tasks: 0, failedTasks: 0 });
+      stats.tasks++;
+      try {
+        const { items: got } = await adapter.collect({
+          cursor: null,
+          backfill: { since: bf.since, until: bf.until },
+          queries: task.lang === 'zh' ? { en: [], zh: [task.query] } : { en: [task.query], zh: [] },
+          maxAgeDays: maxAge,
+          perSource: BACKFILL.perTask,
+          request: softRequest,
+          extraTags: hotTags(state.discovery),
+        });
+        if (soft.failed && !soft.ok) throw soft.last;
+        if (soft.failed) stats.partialErrors = (stats.partialErrors || 0) + soft.failed;
+        const inWindow = got.filter((raw) => { const t = Date.parse(raw.postedAt); return Number.isFinite(t) && t >= sinceMs - 1000 && t <= untilMs + 1000; });
+        raws.push(...inWindow);
+        bf.done[task.id] = new Date(now()).toISOString();
+        bfLog.doneThisRun++;
+        bfLog.fetched += inWindow.length;
+        stats.fetched += inWindow.length;
+      } catch (error) {
+        bf.failed[task.id] = (bf.failed[task.id] || 0) + 1;
+        stats.failedTasks++;
+        // A query that keeps failing is given up on after a couple of attempts so it cannot block the sweep.
+        if (bf.failed[task.id] >= BACKFILL.taskAttempts) bf.done[task.id] = new Date(now()).toISOString();
+        runLog.errors.push(`backfill ${task.source} "${task.query}": ${error.message.slice(0, 160)}`);
+      }
+      stats.ms += Date.now() - t0;
+    }
+    for (const stats of Object.values(runLog.sources)) if (stats.tasks !== undefined) stats.ok = stats.tasks > stats.failedTasks;
+    const left = plan.filter((t) => !bf.done[t.id]);
+    bfLog.done = plan.length - left.length;
+    bfLog.remaining = left.length;
+    if (!left.length) {
+      bf.active = false;
+      bf.completedAt = new Date(now()).toISOString();
+      bfLog.stopReason = 'completed';
+    }
+    runLog.mode = 'backfill';
+    runLog.backfill = bfLog;
+  } else {
+    runLog.mode = 'incremental';
+    for (const [id, adapter] of Object.entries(adapters)) {
+      if (args.sources && !args.sources.includes(id)) continue;
+      if (!SOURCES[id]?.enabled) continue;
+      const health = state.health[id] || (state.health[id] = { fails: 0, pausedRuns: 0 });
+      if (health.pausedRuns > 0) { health.pausedRuns--; runLog.sources[id] = { skipped: 'paused after repeated failures' }; continue; }
+      const t0 = Date.now();
+      // One failing query or list must not sink the whole source: soft requests return null and are counted.
+      const soft = { ok: 0, failed: 0, last: null };
+      const softRequest = (url, opts) => ctxRequest(url, opts).then((data) => { soft.ok++; return data; }, (error) => { soft.failed++; soft.last = error; return null; });
+      try {
+        const { items: got, cursor } = await adapter.collect({ cursor: state.cursors[id], backfill: null, queries: q, maxAgeDays: maxAge, perSource: LIMITS.perSourcePerRun, request: softRequest, extraTags: hotTags(state.discovery) });
+        if (soft.failed && !soft.ok) throw soft.last;
+        state.cursors[id] = cursor;
+        health.fails = 0;
+        health.lastOk = started.toISOString();
+        raws.push(...got);
+        runLog.sources[id] = { ok: true, fetched: got.length, ms: Date.now() - t0, ...(soft.failed ? { partialErrors: soft.failed, lastError: soft.last.message.slice(0, 160) } : {}) };
+      } catch (error) {
+        health.fails++;
+        health.lastError = `${started.toISOString()} ${error.message}`.slice(0, 300);
+        if (health.fails >= LIMITS.sourceFailuresBeforePause) { health.pausedRuns = LIMITS.sourcePauseRuns; health.fails = 0; }
+        runLog.sources[id] = { ok: false, error: error.message.slice(0, 200), ms: Date.now() - t0 };
+      }
     }
   }
   runLog.counts.fetched = raws.length;
@@ -298,11 +379,7 @@ export async function run(args, { fetchImpl = globalThis.fetch, adapters = ADAPT
   // Redact before anything leaves this process or is written to the public data branch.
   for (const c of chosen) if (!c.redacted) { c.raw = redactRaw(c.raw); c.redacted = true; }
 
-  // 5. Analysis with a daily model budget; heuristic fallback keeps the run going.
-  const today = isoDay(started);
-  if (state.budget.day !== today || !state.budget.providers) state.budget = { day: today, providers: {} };
-  // Router: free channel first, then Workers AI free plan; both out of budget → analysis pauses until tomorrow.
-  const model = args.model ? createRouter({ providers: providersFor(env, fetchImpl), budget: state.budget, log: (m) => runLog.errors.push(m) }) : null;
+  // 5. Analysis with the daily model budget set up above; heuristic fallback keeps the run going.
   // One call per batch does screening, ratings, evidence and trilingual copy. The batch size adapts per provider
   // (batching.mjs); posts missing from an answer are retried on their own, never the whole batch again.
   const analyses = new Map();
@@ -556,7 +633,7 @@ export async function run(args, { fetchImpl = globalThis.fetch, adapters = ADAPT
   runLog.feed = { published: live.length, pool: meta.counts.pool, cards: cards.size };
   writeJson(path.join(dir, 'runs', 'latest.json'), runLog);
   const runHistory = readJson(path.join(dir, 'runs', 'history.json'), []);
-  runHistory.unshift({ at: runLog.startedAt, trigger: runLog.trigger, counts: runLog.counts, model: runLog.model, errors: runLog.errors.length, sources: Object.fromEntries(Object.entries(runLog.sources).map(([k, v]) => [k, v.ok === undefined ? 'skipped' : v.ok ? v.fetched : 'failed'])), maintain: maintainSummary(runLog.maintain) });
+  runHistory.unshift({ at: runLog.startedAt, trigger: runLog.trigger, mode: runLog.mode, counts: runLog.counts, model: runLog.model, errors: runLog.errors.length, sources: Object.fromEntries(Object.entries(runLog.sources).map(([k, v]) => [k, v.ok === undefined ? 'skipped' : v.ok ? v.fetched : 'failed'])), ...(runLog.backfill ? { backfill: { done: runLog.backfill.done, total: runLog.backfill.total, remaining: runLog.backfill.remaining, doneThisRun: runLog.backfill.doneThisRun, stopReason: runLog.backfill.stopReason } } : {}), maintain: maintainSummary(runLog.maintain) });
   writeJson(path.join(dir, 'runs', 'history.json'), runHistory.slice(0, 200));
   return runLog;
 }
@@ -565,7 +642,7 @@ const isMain = process.argv[1] && path.resolve(process.argv[1]) === path.resolve
 if (isMain) {
   const args = parseArgs(process.argv.slice(2));
   run(args).then((log) => {
-    console.log(JSON.stringify({ trigger: log.trigger, counts: log.counts, sources: log.sources, model: log.model, feed: log.feed, maintain: log.maintain, errors: log.errors.slice(0, 10) }, null, 1));
+    console.log(JSON.stringify({ trigger: log.trigger, mode: log.mode, backfill: log.backfill || null, counts: log.counts, sources: log.sources, model: log.model, feed: log.feed, maintain: log.maintain, errors: log.errors.slice(0, 10) }, null, 1));
   }).catch((error) => {
     console.error(error);
     process.exitCode = 1;

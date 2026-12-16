@@ -11,14 +11,27 @@ const engagement = (article) => {
 
 export async function collect(ctx) {
   const since = ctx.cursor?.since || new Date(Date.now() - ctx.maxAgeDays * 86400000).toISOString();
+  const bf = ctx.backfill && typeof ctx.backfill === 'object' ? ctx.backfill : null;
+  const sinceMs = bf ? Date.parse(bf.since) : 0;
+  const untilMs = bf ? Date.parse(bf.until) : 0;
+  // A backfill task is one tag; DEV's public API has no full-text search. `top` covers the sweep's window
+  // (capped at the API's 365 days), and posts outside the window are dropped below.
+  const tags = bf ? [...(ctx.queries.en || []), ...(ctx.queries.zh || [])].slice(0, 1) : SOURCES.devto.tags;
+  const topDays = bf ? Math.min(365, Math.max(1, Math.ceil(ctx.maxAgeDays || 180))) : 0;
   const items = new Map();
   let newest = since;
-  for (const tag of SOURCES.devto.tags) {
-    const data = await ctx.request(`${API}/articles?tag=${encodeURIComponent(tag)}&per_page=30${ctx.backfill ? '&top=365' : ''}`, { gapMs: 1500 });
+  for (const tag of tags) {
+    const data = await ctx.request(`${API}/articles?tag=${encodeURIComponent(tag)}&per_page=30${bf ? `&top=${topDays}` : ''}`, { gapMs: 1500 });
     for (const article of Array.isArray(data) ? data : []) {
       const posted = article.published_timestamp || article.published_at;
-      if (!posted || (!ctx.backfill && posted <= since) || items.has(article.id)) continue;
-      if (posted > newest) newest = posted;
+      if (!posted || items.has(article.id)) continue;
+      if (bf) {
+        const at = Date.parse(posted);
+        if (!Number.isFinite(at) || at < sinceMs || at > untilMs) continue;
+      } else {
+        if (posted <= since) continue;
+        if (posted > newest) newest = posted;
+      }
       items.set(article.id, {
         source: 'devto',
         sourceId: String(article.id),

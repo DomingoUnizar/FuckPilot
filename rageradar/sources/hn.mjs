@@ -5,12 +5,14 @@ const API = 'https://hn.algolia.com/api/v1/search_by_date';
 
 export async function collect(ctx) {
   const since = Number(ctx.cursor?.since) || Math.floor(Date.now() / 1000) - ctx.maxAgeDays * 86400;
+  const bf = ctx.backfill && typeof ctx.backfill === 'object' ? ctx.backfill : null;
   const items = new Map();
   let newest = since;
   for (const query of ctx.queries.en) {
-    // backfill: all-time most relevant/popular stories instead of the newest posts
-    const url = ctx.backfill
-      ? `https://hn.algolia.com/api/v1/search?query=${encodeURIComponent(query)}&tags=story&numericFilters=points>20&hitsPerPage=30`
+    // Backfill: the most relevant posts of the query inside the sweep's date window (Algolia `search` ranks by
+    // relevance and points), not the newest ones.
+    const url = bf
+      ? `https://hn.algolia.com/api/v1/search?query=${encodeURIComponent(query)}&tags=(story,comment)&numericFilters=created_at_i>=${Math.floor(Date.parse(bf.since) / 1000)},created_at_i<=${Math.floor(Date.parse(bf.until) / 1000)}&hitsPerPage=30`
       : `${API}?query=${encodeURIComponent(query)}&tags=(story,comment)&numericFilters=created_at_i>${since}&hitsPerPage=20`;
     const data = await ctx.request(url);
     for (const hit of data?.hits || []) {
