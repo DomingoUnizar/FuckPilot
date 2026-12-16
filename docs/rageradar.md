@@ -57,17 +57,22 @@ only after rejecting private-network targets.
 6. **Check facts and source provenance**: the full quote must appear in the post, every number in the title and
    summary must appear in the post, and the live source must still be online. A live `check()` also returns the
    canonical original-post URL, author, original posting time and post text; they must all match the stored
-   record before `checks.provenance` becomes true. A mismatch (wrong/edited author, date, URL or evidence text)
-   rejects the post; an unreachable check leaves it in the pool, never published.
+   record before `checks.provenance` becomes true. A confirmed mismatch (wrong/edited author, date, URL or
+   evidence text) rejects the post; an unreachable check or an incomplete live payload leaves it in the pool,
+   never published.
 7. **Score** (0–100): specificity 30, resonance 25, relevance to what FuckPilot catches 20, entertainment 15,
    community heat 10 (platform engagement plus site votes).
    80+ publishes, 60–79 goes to the candidate pool, below 60 is dropped.
    Dead source, unverified source, unclear permission, privacy risk, untraceable facts or missing translations
    never publish.
 8. **Maintain**: pool items are re-scored with fresh votes and promoted only after the provenance check passes;
-   published items are re-checked and withdrawn when the source is deleted, edited away from the evidence quote,
-   or no longer matches the stored URL/author/time. Published records without provenance (legacy rows) are
-   re-checked first and stay hidden from the website until verified; legacy rows may adopt the live author.
+   published items are re-checked. Only a definitive deletion (HTTP 404/410, removed/deleted status) withdraws
+   immediately; network errors, rate limits (429), 5xx, Discourse 403 challenges and incomplete live payloads
+   never withdraw or clear an already verified record. A live URL/author/date/content conflict hides the record
+   immediately, fires a re-check error entry, and withdraws it only if the same conflict repeats on the next
+   run; the failure counter is cleared after a clean verification. Published records without provenance
+   (legacy rows) are re-checked first and stay hidden from the website until verified; legacy rows may adopt the
+   live author.
 9. **Discover**: search phrases, agent names and hashtags that keep appearing in accepted stories are added to the
    queries, capped, and retired when they stop finding anything.
 10. **Output**: trilingual feeds, one record per event, daily and weekly reports with the Hall of Shame,
@@ -177,7 +182,7 @@ until credentials exist so a sweep cannot burn retry attempts on an unconfigured
 
 | Platform | Needed credential | Notes |
 | --- | --- | --- |
-| Bilibili | none | Public search HTML (no extra query params, which trigger risk control) plus public video view API with an anonymous `buvid3`/`buvid4` cookie from `/x/frontend/finger/spi`; original `pubdate`, description and stats come from the view API. |
+| Bilibili | none | Public search HTML (no extra query params, which trigger risk control) plus public video view API with an anonymous `buvid3`/`buvid4` cookie from `/x/frontend/finger/spi`; original `pubdate`, description and stats come from the view API. Search queries target concrete coding-agent failures/rants/实测失败 across agents; results must mention a coding agent plus a failure/rant signal and are screened for ads, tutorials, news and generic commentary before analysis. Source checks treat removed-state codes as deletion and other errors as transient. |
 | Reddit | `REDDIT_CLIENT_ID`, `REDDIT_CLIENT_SECRET` (optional `REDDIT_USER_AGENT`) | Free app at <https://www.reddit.com/prefs/apps>; application-only OAuth `client_credentials` reads public posts. Adapter calls `/search?sort=top&t=year` for backfill and `/search?sort=new&t=month` incrementally; no account password is stored. |
 | X | `X_BEARER_TOKEN` | Six-month history requires full-archive search (`/2/tweets/search/all`), available only with Enterprise/Academic API access; the standard paid Basic tier's recent search covers only 7 days. The adapter reports a clear error if a token lacks full-archive access. |
 | YouTube | `YOUTUBE_API_KEY` | Free key from Google Cloud with YouTube Data API v3 enabled (10,000 units/day). Each backfill task costs 101 units (`search.list` 100 with `order=viewCount` inside the window + one batched `videos.list` for stats/status); incremental runs use 6 queries per run (~606 units). The key is never put into error messages or run logs. |
