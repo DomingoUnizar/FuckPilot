@@ -59,6 +59,21 @@ function textOf(content) {
   return '';
 }
 
+// Preserve host offsets as provided. Neither bound describes how much came back.
+export function fileReadBounds(name, input) {
+  if (typeof name !== 'string' || !/^read(?:_?file)?$/i.test(name)) return null;
+  const { offset, limit } = input ?? {};
+  const range = {};
+  if (Number.isSafeInteger(offset) && offset >= 0) range.offset = offset;
+  if (Number.isSafeInteger(limit) && limit > 0) range.limit = limit;
+  return range;
+}
+
+function readRange(name, input) {
+  const range = fileReadBounds(name, input);
+  return range && Object.keys(range).length ? { readRange: range } : {};
+}
+
 export function summarizeInput(input) {
   if (input == null) return '';
   if (typeof input === 'string') return input;
@@ -165,7 +180,7 @@ export function parseClaudeCode(lines) {
           if (last && last.kind === 'assistant') last.text += '\n' + b.text;
           else items.push({ kind: 'assistant', text: b.text, ts: l.timestamp });
         } else if (b.type === 'tool_use') {
-          const it = { kind: 'tool', id: b.id, name: b.name, input: summarizeInput(b.input), workdir: b.input?.workdir ?? b.input?.cwd, output: '', isError: false, exitCode: null, pending: true, ts: l.timestamp };
+          const it = { kind: 'tool', id: b.id, name: b.name, input: summarizeInput(b.input), ...readRange(b.name, b.input), workdir: b.input?.workdir ?? b.input?.cwd, output: '', isError: false, exitCode: null, pending: true, ts: l.timestamp };
           toolsById.set(b.id, it);
           items.push(it);
         }
@@ -318,7 +333,7 @@ export function parseCodex(lines) {
         const name = p.name || p.type;
         const argv = input?.command ?? (Array.isArray(input) ? input : null);
         const args = SHELL_TOOL.test(name) && Array.isArray(argv) ? shellCommand(argv) : summarizeInput(input);
-        const it = { kind: 'tool', id: p.call_id, name, input: args, workdir: input?.workdir ?? input?.cwd, output: '', isError: false, exitCode: null, pending: true, ts: l.timestamp };
+        const it = { kind: 'tool', id: p.call_id, name, input: args, ...readRange(name, input), workdir: input?.workdir ?? input?.cwd, output: '', isError: false, exitCode: null, pending: true, ts: l.timestamp };
         positions.set(it, line);
         toolTurns.set(it, humanTurn);
         if (p.call_id) respTools.set(p.call_id, it);
@@ -419,7 +434,7 @@ export function parseAntigravity(lines) {
       const text = textOf(s.content);
       if (text.trim()) items.push({ kind: 'assistant', text });
       for (const tc of s.tool_calls || []) {
-        const it = { kind: 'tool', name: tc.name, input: summarizeInput(tc.args), output: '', isError: false, exitCode: null, pending: true };
+        const it = { kind: 'tool', name: tc.name, input: summarizeInput(tc.args), ...readRange(tc.name, tc.args), output: '', isError: false, exitCode: null, pending: true };
         items.push(it);
         pending.push(it);
       }
@@ -502,7 +517,7 @@ export function parseTranscript(adapter, file) {
           if (text.trim()) items.push({ kind: 'assistant', text });
           for (const call of m.toolCalls || []) {
             const response = Array.isArray(call.result) ? call.result.find((r) => r.functionResponse)?.functionResponse?.response : call.result;
-            items.push({ kind: 'tool', id: call.id, name: call.name, input: summarizeInput(call.args),
+            items.push({ kind: 'tool', id: call.id, name: call.name, input: summarizeInput(call.args), ...readRange(call.name, call.args),
               ...toolResult(response ?? call.result, { name: call.name, status: call.status }), pending: !call.result && !['error', 'cancelled', 'denied', 'success'].includes(call.status) });
           }
         }
