@@ -62,7 +62,7 @@
 3. 版本号与发布说明仍停留在 `1.2.1` + `CHANGELOG.md`「Unreleased」，未打 `v*` 标签、未触发 GitHub release 上传、未正式发版。
 4. 本地封存分支/标签保留不推送；其中 `archive/fulfillment-v3-2026-12-15` 指向的 `6939e52` 会让本地 `release-scan` 报 1 条历史临时路径，干净克隆扫描为 clean。
 5. `showcase/`、`security-audit/`、`site-preview/`、`site-v2/`、`site-v3/` 为本地保留档案（含 72.5 MB 样张、生产审计与历史官网快照），已登记并加入 `.gitignore`，未纳入仓库与发布内容；`test-results/showcase-work/` 脚本仍位于被忽略目录。
-6. PR #13 已本地合并并随 `main` 推送；因 GitHub 不会自动标记该手工合并，已在合并后以评论说明并关闭，保留作者署名。
+6. PR #13 已本地合并为 `913c215` 并随 `main` 推送；GitHub 已自动识别为 `MERGED`（`mergedAt` 2026-12-17T11:11:23Z，`mergeCommit` `913c215`），保留作者署名。
 
 ## 6. 最终复跑记录
 
