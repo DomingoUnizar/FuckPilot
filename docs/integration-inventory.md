@@ -162,5 +162,5 @@
   - 语法 158/158；桌面 `build-assets.mjs`（tracked 无变化）、`stage-core.mjs`、`electron-builder --dir --win`、`ci-smoke PASSED (win32, v1.2.1)`；CLI 隔离 `FUCKPILOT_HOME` 下 `--version` = `1.2.1`。
   - 发布扫描：本地仓库余 1 条（未推送封存标签 `6939e52` 的历史临时路径）；干净单分支克隆 `feat/user-override` `faa475d` 输出 `release scan: clean`（exit 0）。
   - 远端 CI：`Build, Test & Release Installers` run `50036337357`（`faa475d`）**success**（ubuntu-24.04 Node 24 全量单测 + release-scan，以及 win-x64/mac-x64/mac-arm64/linux-x64 构建均成功）。前一轮 run `50036025546` 仅因 PR #13 贡献者 sign-off 邮箱被 release-scan 拦截，已由 `faa475d` 修复。
-  - PR #13：本地合并后随 `main` 推送，GitHub 不自动标记手工合并，已评论说明合并提交 `913c215` 并关闭；PR #12/#15 此前已 merged，无其他开放 PR。
+  - PR #13：本地合并为 `913c215` 并随 `main` 推送，GitHub 自动标记为 `MERGED`（`mergeCommit` `913c215`）；PR #12/#15 此前已 merged，无其他开放 PR。
 - 边界：未打 `v*` 标签、未触发 release 工作流上传安装包、未升级版本号；未重复付费在线 E2E；本轮未重跑 macOS/Linux 本机安装包与完整 7 阶段 NSIS 安装升级 E2E（桌面源码未变，CI 构建作业成功）。
