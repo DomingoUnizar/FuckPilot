@@ -48,7 +48,7 @@ export const PHONE_RE = /(?<!\d)(?:\+?86[-\s]?)?1[3-9]\d{9}(?!\d)|(?<!\d)(?:\+?\
 export const WIN_ABS_PATH_RE = /\b[A-Za-z]:[\\/][^\s"'`,;)\]]+/g;
 export const POSIX_ABS_PATH_RE = /(?:~|\/(?:Users|home|var|etc|opt|srv|root|tmp|mnt|Volumes))\/[^\s"'`,;)\]]+/g;
 // @handles of people (social posts, forum mentions). Not emails: those are handled first.
-export const HANDLE_RE = /(^|[\s(（:：,，])@[A-Za-z0-9_][A-Za-z0-9_.-]{1,40}/g;
+export const HANDLE_RE = /(^|[\s(（\[【:：,，、;；])@[A-Za-z0-9_][A-Za-z0-9_.-]*(?![A-Za-z0-9_./-])/g;
 
 /** Replace secrets in free text. `literals` are exact strings to hide as well (e.g. our own API key). */
 export function redactSecrets(text, literals = []) {
@@ -71,20 +71,25 @@ const PUBLIC_TAGS = {
  * phone numbers, absolute paths and @handles. `keepUrl(url)` may keep specific links (e.g. the source post).
  * Returns the text and how many things were hidden, so callers can treat heavy redaction as a privacy risk.
  */
-export function redactPublic(text, { lang = 'en', keepUrl = () => false, handles = true } = {}) {
+export function redactPublic(text, { lang = 'en', keepUrl = () => false, handles = true, breakdown = null } = {}) {
   const tags = PUBLIC_TAGS[lang] || PUBLIC_TAGS.en;
   const raw = String(text ?? '');
   let count = 0;
   const before = (raw.match(/\[REDACTED\b/g) || []).length;
   let s = redactSecrets(raw);
-  count += Math.max(0, (s.match(/\[REDACTED\b/g) || []).length - before);
-  const sub = (re, tag) => { s = s.replace(re, () => { count++; return tag; }); };
-  s = s.replace(URL_RE, (m) => { if (keepUrl(m)) return m; count++; return tags.url; });
-  sub(EMAIL_RE, tags.email);
-  sub(IPV4_RE, tags.ip);
-  sub(PHONE_RE, tags.phone);
-  sub(WIN_ABS_PATH_RE, tags.path);
-  sub(POSIX_ABS_PATH_RE, tags.path);
-  if (handles) s = s.replace(HANDLE_RE, (m, lead) => { count++; return `${lead}${tags.handle}`; });
+  const record = (key, n = 1) => {
+    count += n;
+    if (breakdown) breakdown[key] = (breakdown[key] || 0) + n;
+    return tags[key];
+  };
+  record('secrets', Math.max(0, (s.match(/\[REDACTED\b/g) || []).length - before));
+  const sub = (re, key) => { s = s.replace(re, () => record(key)); };
+  s = s.replace(URL_RE, (m) => keepUrl(m) ? m : record('url'));
+  sub(EMAIL_RE, 'email');
+  sub(IPV4_RE, 'ip');
+  sub(PHONE_RE, 'phone');
+  sub(WIN_ABS_PATH_RE, 'path');
+  sub(POSIX_ABS_PATH_RE, 'path');
+  if (handles) s = s.replace(HANDLE_RE, (m, lead) => lead + record('handle'));
   return { text: s, redactedCount: count };
 }

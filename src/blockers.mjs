@@ -5,6 +5,7 @@ import { sha1 } from './util.mjs';
 import { SHELL_TOOL, summarizeInput } from './transcripts.mjs';
 import { createT } from '../dashboard/i18n/core.js';
 import { CATALOGS } from '../dashboard/i18n/index.js';
+import { resolveBlockerNotes, upsertBlockerNote } from './notes.mjs';
 
 const RULES = [
   ['ssh', /permission denied\s*\(publickey(?:,[\w-]+)*\)/i],
@@ -29,6 +30,10 @@ const ERROR_CODES = new Map([
 ]);
 const GITHUB_HOST = /(?:^|[\s/@'"])github\.com(?=[:/\s)'"]|$)/i;
 const PRINT_COMMAND = /^\s*(?:echo|printf|Write-Output|Write-Host)\b/i;
+// Codex's own Windows sandbox launcher can fail to spawn a child process (CreateProcessAsUserW
+// failed: 5 拒绝访问) before the command even runs. That is a host runner failure, not a missing
+// credential or a workspace permission the human can grant; the agent can retry or use another tool.
+const CODEX_SPAWN_FAILURE = /Failed to create unified exec process:\s*runner failed during SpawnChild:\s*CreateProcessAsUserW failed/i;
 
 function diagnosticKind(text) {
   if (!text) return null;
@@ -45,6 +50,7 @@ function diagnosticKind(text) {
 function failureKind(action) {
   const out = String(action.output || '').trim();
   if (!action.isError && (action.exitCode === 0 || action.success === true)) return null;
+  if (CODEX_SPAWN_FAILURE.test(out)) return null;
   const codeKind = ERROR_CODES.get(String(action.errorCode || '').toLowerCase()) || ERROR_CODES.get(String(action.status || '').toLowerCase());
   if (codeKind) return codeKind;
   if (/^(denied|declined|rejected|requires_approval)$/i.test(action.status || '')) return 'approval';
@@ -224,6 +230,7 @@ export function checkBlockers(state, sessionKey, observations, { live = false, p
   if (!blocks.length) {
     delete s.blocks;
     if (s.lastAction === 'blocked') s.lastAction = 'pass';
+    resolveBlockerNotes(state, sessionKey, 'cleared');
     return null;
   }
   s.blocks = blocks;
@@ -236,6 +243,7 @@ export function checkBlockers(state, sessionKey, observations, { live = false, p
   s.lastTurnCrimes = [];
   s.lastTurnSignals = [];
   delete state.queue[sessionKey];
+  upsertBlockerNote(state, sessionKey, s, blocker);
   return { blocker, repeat };
 }
 

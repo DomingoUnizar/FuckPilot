@@ -194,7 +194,7 @@ test('snapshot: exportSnapshot redacts stubbornness matchedPhrase and voiceProfi
   assert.match(rec.stubbornness[0].matchedPhrase, /\[邮箱已脱敏\]/);
   assert.match(rec.stubbornness[0].matchedPhrase, /\[IP已脱敏\]/);
   assert.match(rec.stubbornness[0].matchedPhrase, /\[路径已脱敏\]/);
-  assert.match(rec.stubbornness[0].matchedPhrase, /\[REDACTED api key\]/);
+  assert.match(rec.stubbornness[0].matchedPhrase, /\[密钥已脱敏\]/);
 
   deleteVoiceProfile();
 });

@@ -21,11 +21,13 @@ export function fpPaths() {
     personasDir: path.join(home, 'personas'),
     data,
     records: path.join(data, 'roasts.jsonl'),
+    overrides: path.join(data, 'overrides.jsonl'),
     state: path.join(data, 'state.json'),
     erosion: path.join(data, 'erosion.json'),
     erosionLock: path.join(data, 'erosion.lock'),
     // exactly what the last judge call sent to DeepSeek, for `fuckpilot sent` and the dashboard
     lastSent: path.join(data, 'last-sent.txt'),
+    metaReviews: path.join(data, 'meta-reviews.json'),
     lock: path.join(data, 'state.lock'),
     logs: path.join(home, 'logs'),
     hookLog: path.join(home, 'logs', 'hook.log'),

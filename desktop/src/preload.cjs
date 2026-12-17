@@ -15,6 +15,7 @@ contextBridge.exposeInMainWorld('fuckpilotDesktop', {
   isAppImage,
   getInfo: () => ipcRenderer.invoke('fp:get-info'),
   setAutostart: (enabled) => ipcRenderer.invoke('fp:set-autostart', Boolean(enabled)),
+  notifyNote: (payload) => ipcRenderer.invoke('fp:notify-note', payload || {}),
   checkUpdate: () => ipcRenderer.invoke('fp:check-update'),
   downloadUpdate: () => ipcRenderer.invoke('fp:download-update'),
   onUpdateProgress: (cb) => {
@@ -22,6 +23,18 @@ contextBridge.exposeInMainWorld('fuckpilotDesktop', {
     const handler = (_event, payload) => cb(payload);
     ipcRenderer.on('fp:update-progress', handler);
     return () => ipcRenderer.removeListener('fp:update-progress', handler);
+  },
+  onUpdateState: (cb) => {
+    if (typeof cb !== 'function') return () => {};
+    const handler = (_event, payload) => cb(payload);
+    ipcRenderer.on('fp:update-state', handler);
+    return () => ipcRenderer.removeListener('fp:update-state', handler);
+  },
+  onAdaptersChanged: (cb) => {
+    if (typeof cb !== 'function') return () => {};
+    const handler = (_event, payload) => cb(payload);
+    ipcRenderer.on('fp:adapters-changed', handler);
+    return () => ipcRenderer.removeListener('fp:adapters-changed', handler);
   },
   rescanAgents: () => ipcRenderer.invoke('fp:rescan-agents'),
   hideToTray: () => ipcRenderer.invoke('fp:hide-to-tray'),

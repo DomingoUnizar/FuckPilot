@@ -7,7 +7,7 @@ const DEFAULT_ASSETS_DIR = path.resolve(__dirname, '..', 'assets');
 
 function resolveIconPath(assetsDir, enabled, platform = process.platform) {
   if (platform === 'darwin') {
-    return path.join(assetsDir, 'tray-macTemplate.png');
+    return path.join(assetsDir, enabled ? 'tray-macTemplate.png' : 'tray-pausedTemplate.png');
   }
   const suffix = platform === 'win32' ? 'ico' : 'png';
   return path.join(assetsDir, `tray-${enabled ? 'active' : 'paused'}.${suffix}`);

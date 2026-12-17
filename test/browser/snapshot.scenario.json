@@ -2,11 +2,13 @@
   "desktop": [
     { "action": "assertVisible", "selector": "#banner" },
     { "action": "click", "selector": "[data-tab-btn=ecosystem]" },
+    { "action": "click", "selector": ".provider-advanced > summary" },
     { "action": "assertVisible", "selector": "#provider-probe:disabled" },
     { "action": "assertVisible", "selector": "#provider-save:disabled" },
     { "action": "assertText", "selector": ".provider-current", "text": "LM Studio" },
     { "action": "assertText", "selector": ".provider-current", "text": "Ollama" },
     { "action": "click", "selector": ".provider-routing summary" },
+    { "action": "click", "selector": "#eco-adv-lang > summary" },
     { "action": "click", "selector": "#ui-lang-select" },
     { "action": "press", "key": "End" },
     { "action": "press", "key": "Enter" },
@@ -15,6 +17,7 @@
   "mobile": [
     { "action": "assertVisible", "selector": "#banner" },
     { "action": "tap", "selector": "[data-tab-btn=ecosystem]" },
+    { "action": "tap", "selector": ".provider-advanced > summary" },
     { "action": "assertVisible", "selector": "#provider-probe:disabled" },
     { "action": "assertVisible", "selector": "#provider-save:disabled" },
     { "action": "assertText", "selector": ".provider-current", "text": "sample-local" },

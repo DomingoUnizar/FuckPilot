@@ -121,7 +121,7 @@ export function selectReleaseAsset(
 
 async function fetchWithValidatedRedirects(
   url,
-  { allowLocalhost = false, headers = {}, timeoutMs = 0, retries = 1, locale = 'en' } = {}
+  { allowLocalhost = false, headers = {}, timeoutMs = 0, retries = 1, locale = 'en', signal = null } = {}
 ) {
   const t = desktopT(locale);
   const maxAttempts = Math.max(1, (Number(retries) || 0) + 1);
@@ -131,7 +131,10 @@ async function fetchWithValidatedRedirects(
     try {
       for (let hop = 0; hop < 6; hop++) {
         const opts = { headers, redirect: 'manual' };
-        if (timeoutMs > 0) opts.signal = AbortSignal.timeout(timeoutMs);
+        const timeoutSignal = timeoutMs > 0 ? AbortSignal.timeout(timeoutMs) : null;
+        if (timeoutSignal && signal) opts.signal = AbortSignal.any([timeoutSignal, signal]);
+        else if (timeoutSignal) opts.signal = timeoutSignal;
+        else if (signal) opts.signal = signal;
         const res = await fetch(current, opts);
         if (res.status >= 300 && res.status < 400) {
           const loc = res.headers.get('location');
@@ -310,6 +313,8 @@ export async function downloadAndApplyUpdate({
   shellOpenFn,
   requireSha256 = true,
   locale = 'en',
+  stallTimeoutMs = 60_000,
+  env = process.env,
 } = {}) {
   const t = desktopT(locale);
   const asset = updateInfo?.asset;
@@ -342,12 +347,41 @@ export async function downloadAndApplyUpdate({
   const partPath = `${dest}.part`;
   fs.rmSync(partPath, { force: true, maxRetries: 10, retryDelay: 150 });
 
-  const res = await fetchWithValidatedRedirects(url, {
-    allowLocalhost,
-    headers: { 'User-Agent': 'FuckPilot-Desktop' },
-    locale,
-  });
+  // A frozen connection must not leave a non-technical user staring at a stuck progress bar forever.
+  let stalled = false;
+  let stallTimer = null;
+  const abortController = new AbortController();
+  const armStallTimer = () => {
+    if (!(Number(stallTimeoutMs) > 0)) return;
+    clearTimeout(stallTimer);
+    stallTimer = setTimeout(() => {
+      stalled = true;
+      try { abortController.abort(); } catch {}
+    }, Number(stallTimeoutMs));
+    stallTimer.unref?.();
+  };
+  const clearStallTimer = () => {
+    if (stallTimer) clearTimeout(stallTimer);
+    stallTimer = null;
+  };
+  const stalledError = () => new Error(t('updater.downloadStalled'));
+
+  armStallTimer();
+  let res;
+  try {
+    res = await fetchWithValidatedRedirects(url, {
+      allowLocalhost,
+      headers: { 'User-Agent': 'FuckPilot-Desktop' },
+      locale,
+      signal: abortController.signal,
+    });
+  } catch (err) {
+    clearStallTimer();
+    if (stalled) throw stalledError();
+    throw err;
+  }
   if (!res.ok || !res.body) {
+    clearStallTimer();
     throw new Error(t('updater.downloadFailed', { status: res.status }));
   }
 
@@ -364,9 +398,11 @@ export async function downloadAndApplyUpdate({
         try {
           const { done, value } = await reader.read();
           if (done) {
+            clearStallTimer();
             this.push(null);
             return;
           }
+          armStallTimer();
           const buf = Buffer.from(value);
           received += buf.length;
           hash.update(buf);
@@ -384,7 +420,9 @@ export async function downloadAndApplyUpdate({
       },
     });
     await pipeline(stream, outStream);
+    clearStallTimer();
   } catch (err) {
+    clearStallTimer();
     try { await reader.cancel(); } catch {}
     if (!outStream.destroyed) {
       await new Promise((resolve) => {
@@ -401,6 +439,7 @@ export async function downloadAndApplyUpdate({
       });
     }
     fs.rmSync(partPath, { force: true, maxRetries: 10, retryDelay: 150 });
+    if (stalled) throw stalledError();
     throw err;
   }
 
@@ -413,6 +452,15 @@ export async function downloadAndApplyUpdate({
   fs.rmSync(dest, { force: true, maxRetries: 10, retryDelay: 150 });
   fs.renameSync(partPath, dest);
 
+  const elapsedSec = Math.max(0.001, (Date.now() - startedAt) / 1000);
+  onProgress?.({
+    stage: 'installing',
+    received,
+    total,
+    percent: 100,
+    bytesPerSec: Math.round(received / elapsedSec),
+  });
+
   const openPath = shellOpenFn || (async (p) => {
     const electron = await import('electron');
     return electron.shell.openPath(p);
@@ -420,7 +468,7 @@ export async function downloadAndApplyUpdate({
 
   if (platform === 'win32') {
     const args = ['/S', '/RELAUNCH', ...(installDir ? [`/D=${installDir}`] : [])];
-    const child = spawnFn(dest, args, { detached: true, stdio: 'ignore', windowsHide: false });
+    const child = spawnFn(dest, args, { detached: true, stdio: 'ignore', windowsHide: false, env });
     child.unref?.();
     await onBeforeQuit?.();
     return { applied: 'installer_launched', path: dest };
@@ -434,7 +482,7 @@ export async function downloadAndApplyUpdate({
   if (writableAppImage) {
     fs.chmodSync(dest, 0o755);
     fs.renameSync(dest, appImagePath);
-    const child = spawnFn(appImagePath, ['--updated'], { detached: true, stdio: 'ignore' });
+    const child = spawnFn(appImagePath, ['--updated'], { detached: true, stdio: 'ignore', env });
     child.unref?.();
     await onBeforeQuit?.();
     return { applied: 'appimage_replaced', path: appImagePath };

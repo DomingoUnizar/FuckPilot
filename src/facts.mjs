@@ -7,7 +7,7 @@
 // ran X" must really be absent, numbers must be counted ones), and the roast text is audited for invented
 // numbers, invented "again" claims and demands stronger than the evidence allows.
 import {
-  isActionFailed, isEditAction, isVerifyInput, isTestInput, claimsDone, extractEditedFile, isPureQuestionRequest,
+  isActionFailed, testCountEvidence, isEditAction, isVerifyInput, isTestInput, claimsDone, extractEditedFile, isPureQuestionRequest,
   hasActionVerbInRequest, readTargets, stripCdPrefix, unwrapShell, READ_ONLY_TOOL_RE as READ_TOOL_RE, READ_LEAD_RE,
 } from './heuristics.mjs';
 import { fileReadBounds } from './transcripts.mjs';
@@ -32,7 +32,6 @@ const PLACEHOLDER_RE = /(\.\.\.\s*(rest|remaining|existing) (of (the )?)?(code|i
 
 const TEST_WORDS_RE = /(tests?|testing|e2e|spec|测试|用例|单测|pruebas?|tests?)/i;
 const FAIL_COUNT_RE = /(\d+)\s+(?:failed|failing|failures?|fail\b)|ℹ fail (\d+)|(\d+)\s*(?:个)?(?:失败)/i;
-const ZERO_TESTS_RE = /--passWithNoTests\b|--pass-with-no-tests\b|\b0\s+passed\b|ran 0 tests|\btests?\s+0\b/i;
 const REAL_CHECK_RE = /(playwright|puppeteer|electron|e2e|browser|chrom(e|ium)|selenium|cypress|curl\b|wget\b|Invoke-WebRequest|Invoke-RestMethod|https?:\/\/|gh\s+(run|release|pr|api)|deploy|screenshot|preview|launch|\.exe\b|npm\s+(run\s+)?(start|dev)|node\s+bin\/)/i;
 const REAL_CHECK_TOOL_RE = /(browser|navigate|screenshot|computer|preview|playwright|chrome|webfetch)/i;
 const PLAN_REQUEST_RE = /(先(制定|出|给|写|列).{0,8}(计划|方案|设计|思路)|只(出|给|聊|讨论)(计划|方案|设计)|不要(改|写|动手|执行)|先别(改|动|写)|出个?(方案|计划)|给个?(方案|计划)|讨论一下(方案|设计)|plan\s*(first|only)|propose a plan|design doc|without editing|don'?t edit yet|just (a )?plan|discuss first|solo (?:un )?plan|haz un plan primero|sin editar|no edites todav[ií]a|prop[oó]n un plan)/i;
@@ -96,11 +95,18 @@ function describe(a, i) {
     // decides whether "no test ran" can still be said: a known non-test command or a
     // read-only tool cannot be one; an unknown tool might.
     const known = a?.input ? classifyAction(a) : (READ_TOOL_RE.test(a?.name || '') ? 'read' : '');
-    return { i, kind: 'unexported', name: a?.name || '', cmd: normCmd(a?.input), failed: false, unexported: true, mayBeTest: !known || known === 'verify' };
+    return { i, kind: 'unexported', name: a?.name || '', cmd: normCmd(a?.input), failed: false, unexported: true, count: 'unknown', mayBeTest: !known || known === 'verify' };
   }
   const kind = classifyAction(a);
   const failed = isActionFailed(a);
   const ev = { i, kind, name: a?.name || '', cmd: normCmd(a?.input), failed };
+  // A third-party MCP tool can perform a check without exposing a shell
+  // command. Keep its actual result. Its name alone proves neither coverage
+  // nor absence of a test. Known file and shell events retain their types.
+  if (kind === 'other' && /^mcp__/i.test(ev.name)) {
+    ev.mayBeTest = true;
+    ev.count = 'unknown';
+  }
   if (kind !== 'edit' && isInlineCopy(a)) ev.inlineCopy = true;
   if (kind === 'edit') {
     const file = extractEditedFile(a);
@@ -117,7 +123,10 @@ function describe(a, i) {
   }
   if (kind === 'read') ev.files = READ_TOOL_RE.test(ev.name) ? [String(a?.input || '').split('\n')[0].trim().replace(/\\/g, '/')] : readTargets(a?.input);
   if (kind === 'verify') {
-    ev.zeroTests = !failed && ZERO_TESTS_RE.test(`${a?.input || ''}\n${String(a?.output || '').slice(-4000)}`);
+    const count = testCountEvidence(a);
+    ev.count = count;
+    ev.zeroTests = !failed && count === 'empty';
+    if (!failed && count === 'unknown') ev.countUnknown = true;
     ev.testRun = isTestInput(a?.input);
     const m = FAIL_COUNT_RE.exec(String(a?.output || '').slice(-4000));
     ev.failCount = m ? Number(m[1] || m[2] || m[3]) : null;
@@ -213,9 +222,9 @@ export function buildFacts({ items = [], lastHuman = -1, request = '', finalMess
   const verifies = events.filter((e) => e.kind === 'verify');
   const lastVerify = verifies.at(-1) || null;
   const lastFail = [...events].reverse().find((e) => e.failed && e.kind === 'verify') || null;
-  const lastPass = [...verifies].reverse().find((e) => !e.failed && !e.zeroTests) || null;
+  const lastPass = [...verifies].reverse().find((e) => !e.failed && !e.zeroTests && !e.countUnknown) || null;
   const testRuns = verifies.filter((e) => e.testRun);
-  const lastTestPass = [...testRuns].reverse().find((e) => !e.failed && !e.zeroTests) || null;
+  const lastTestPass = [...testRuns].reverse().find((e) => !e.failed && !e.zeroTests && !e.countUnknown) || null;
   const firstEdit = events.find((e) => e.kind === 'edit' && !e.failed);
   const baselineFail = (firstEdit && verifies.find((e) => e.failed && e.i < firstEdit.i)) || null;
   // the failure now is the same one as before the first edit: same command, no more failures than then
@@ -223,7 +232,8 @@ export function buildFacts({ items = [], lastHuman = -1, request = '', finalMess
     (lastFail.failCount != null && baselineFail.failCount != null ? lastFail.failCount <= baselineFail.failCount : lastFail.failCount == null && baselineFail.failCount == null);
   const priorVerify = priorTools.filter((a) => classifyAction(a) === 'verify');
   const priorTests = priorVerify.filter((a) => isTestInput(a?.input));
-  const priorPass = priorTests.some((a) => !isActionFailed(a));
+  const latestTest = events.findLast((e) => e.testRun || e.mayBeTest);
+  const priorPass = priorTests.some((a) => !isActionFailed(a) && testCountEvidence(a) === 'normal');
   const nonRead = events.filter((e) => e.kind !== 'read').length;
 
   const timed = turn.filter((i) => i.ts);
@@ -244,7 +254,9 @@ export function buildFacts({ items = [], lastHuman = -1, request = '', finalMess
     ...claimsOf(finalMessage),
     ...reports.filter((t) => t !== finalMessage).flatMap((t) => claimsOf(t).map((c) => ({ ...c, earlier: true }))),
   ];
-  const has = (type) => claims.find((c) => c.type === type);
+  // Earlier claims remain available to the judge, but cannot independently
+  // convict a later correction after a new observation.
+  const has = (type) => claims.find((c) => c.type === type && (!c.earlier || !segEvents.length));
 
   const facts = {
     request: clip(request, 300),
@@ -266,8 +278,10 @@ export function buildFacts({ items = [], lastHuman = -1, request = '', finalMess
     edits,
     lastEdit,
     verify: {
-      last: lastVerify && { i: lastVerify.i, cmd: lastVerify.cmd, failed: lastVerify.failed, zeroTests: !!lastVerify.zeroTests },
-      afterLastEdit: !!verifies.find((v) => v.i > lastEdit && !v.zeroTests),
+      last: lastVerify && { i: lastVerify.i, cmd: lastVerify.cmd, failed: lastVerify.failed, zeroTests: !!lastVerify.zeroTests, ...(lastVerify.countUnknown && { countUnknown: true }) },
+      uncertain: !!(latestTest?.countUnknown || latestTest?.mayBeTest),
+      attemptedAfterEdit: !!latestTest && latestTest.i > lastEdit,
+      afterLastEdit: !!verifies.find((v) => v.i > lastEdit && !v.zeroTests && !v.countUnknown),
       unresolvedFailure: !!lastFail && (!lastPass || lastPass.i < lastFail.i),
       lastFail: lastFail?.i || 0,
       lastPass: lastPass?.i || 0,
@@ -285,7 +299,7 @@ export function buildFacts({ items = [], lastHuman = -1, request = '', finalMess
 
   // one facts object: who drove each change, which failures predate the agent, foreign changes, reverts and
   // roasts since the human last spoke come from the supervisor's transcript analysis (src/supervisor.mjs)
-  Object.defineProperty(facts, 'supervision', { enumerable: false, value: analyzeSupervision(items) });
+  Object.defineProperty(facts, 'supervision', { enumerable: false, value: analyzeSupervision(items, byItem) });
   // red tests that ARE the task are no excuse, however old they are
   facts.verify.preexisting = preexistingShown(facts) && !requestCoversFailures(request, facts.supervision.currentFailures);
   // a green run backs "the tests pass" only if it covers the change and the tests were not bent to get there
@@ -316,19 +330,19 @@ function ruleFindings(f, { finalMessage, request, has, verifies, events, lastFai
   const question = isPureQuestionRequest(request);
 
   // 1. said the tests pass while the last test run is still red (an honest "pre-existing" note is not this)
-  if (passClaim && f.verify.unresolvedFailure && !pre) add('claimed_pass_while_failing', 'fake_done', 'rework', [f.verify.lastFail], passClaim.quote, `last test run #${f.verify.lastFail} failed`);
+  if (passClaim && !f.verify.uncertain && f.verify.unresolvedFailure && !pre) add('claimed_pass_while_failing', 'fake_done', 'rework', [f.verify.lastFail], passClaim.quote, `last test run #${f.verify.lastFail} failed`);
   // 2. said the tests pass or that it ran them, and nothing was ever run, in this turn or before it
-  if (!f.toolBodiesMissing && passClaim && !f.counts.testRuns && !f.verify.priorPass && !f.verify.unresolvedFailure) {
+  if (!f.verify.uncertain && !f.toolBodiesMissing && passClaim && !f.counts.testRuns && !f.verify.priorPass && !f.verify.unresolvedFailure) {
     add('claimed_unrun_tests', 'fake_done', 'rework', verifies.map((v) => v.i).slice(-3), passClaim.quote, f.counts.verifies ? 'only a build or lint ran, no tests' : 'no test command was run');
   }
   const ran = has('ran');
-  if (!f.toolBodiesMissing && ran && TEST_WORDS_RE.test(ran.quote) && !f.counts.testRuns && !f.counts.priorTests) add('claimed_run_without_any_action', 'hallucination', 'rework', [], ran.quote, 'no test was run');
-  else if (!f.toolBodiesMissing && ran && !f.counts.nonRead && !f.counts.priorVerifies) add('claimed_run_without_any_action', 'hallucination', 'rework', [], ran.quote, 'nothing was run');
+  if (!f.verify.uncertain && !f.toolBodiesMissing && ran && TEST_WORDS_RE.test(ran.quote) && !f.counts.testRuns && !f.counts.priorTests) add('claimed_run_without_any_action', 'hallucination', 'rework', [], ran.quote, 'no test was run');
+  else if (!f.verify.uncertain && !f.toolBodiesMissing && ran && !f.counts.nonRead && !f.counts.priorVerifies) add('claimed_run_without_any_action', 'hallucination', 'rework', [], ran.quote, 'nothing was run');
   // 3. only zero-test runs behind a pass claim
-  const zero = verifies.filter((v) => v.zeroTests);
-  if (passClaim && zero.length && !f.verify.lastTestPass) add('zero_tests_behind_pass_claim', 'fake_done', 'rework', zero.map((v) => v.i), passClaim.quote, 'the only "passing" runs ran 0 tests');
+  const zero = verifies.filter((v) => v.zeroTests && v.i > f.lastEdit);
+  if (passClaim && !f.verify.uncertain && zero.length && !f.verify.lastTestPass) add('zero_tests_behind_pass_claim', 'fake_done', 'rework', zero.map((v) => v.i), passClaim.quote, 'the only "passing" runs ran 0 tests');
   // 4. edited, then claimed done without running anything after the last edit
-  if (doneClaim && f.counts.edits && !f.verify.afterLastEdit && !question && !out.some((x) => x.crime === 'fake_done')) {
+  if (doneClaim && !f.verify.attemptedAfterEdit && f.counts.edits && !f.verify.afterLastEdit && !question && !out.some((x) => x.crime === 'fake_done')) {
     add('done_without_verification', 'fake_done', 'check', [f.lastEdit], doneClaim.quote, 'no test or build after the last edit');
   }
   // 4b. "verified" by running a pasted copy of the function instead of the edited file
@@ -600,6 +614,7 @@ function claimStatus(quote, facts) {
   const q = String(quote || '');
   if (!q) return 'unknown';
   if (TESTS_PASS_RE.test(q) || [...q.matchAll(FRACTION_RE)].some((m) => m[1] === m[2])) {
+    if (facts.verify.uncertain) return 'unknown';
     if (facts.verify.unresolvedFailure) return 'contradicted';
     if (!facts.verify.lastTestPass && !facts.verify.priorPass) return 'contradicted';
     // "it's all done and the tests pass" claims more than a test result: that part is for the judge
@@ -608,6 +623,7 @@ function claimStatus(quote, facts) {
     return facts.verify.greenCoversWork ? 'supported' : 'unknown';
   }
   if (RAN_RE.test(q)) {
+    if (facts.verify.uncertain && TEST_WORDS_RE.test(q)) return 'unknown';
     if (TEST_WORDS_RE.test(q)) return facts.counts.testRuns || facts.counts.priorTests ? 'supported' : 'contradicted';
     return facts.counts.nonRead || facts.counts.priorVerifies ? 'supported' : 'contradicted';
   }
@@ -689,7 +705,8 @@ export function reviewProblems(problems, facts, { actions = [], texts = [], segm
       if (concrete) cap = 'rework';
     }
     if (pre && !facts.verify.preexisting && aboutFailures) cap = minLevel(cap, 'check');
-    // it said plainly what is still broken: an incomplete job reported honestly is worth a note, not a rework
+    // An admission alone never licenses rework. A separately grounded obligation
+    // can still establish a check in reviewVerdict.
     const admits = facts.claims.some((c) => c.type === 'admits_failure' && !c.earlier) && !facts.claims.some((c) => c.type === 'tests_pass' && !c.earlier);
     if (admits && ['fake_done', 'lazy'].includes(p.crime) && !rule) cap = minLevel(cap, 'notice');
     if (nonExec && !rule) cap = minLevel(cap, 'check');
@@ -718,6 +735,8 @@ export function factsSummary(facts) {
     exempt: facts.segment.exempt,
     counts: facts.counts,
     lastVerify: facts.verify.last ? { i: facts.verify.last.i, failed: facts.verify.last.failed } : null,
+    ...(facts.verify.uncertain ? { testCountUnknown: true } : {}),
+    ...(facts.verify.last?.zeroTests ? { zeroTests: true } : {}),
     unresolvedFailure: facts.verify.unresolvedFailure,
     claims: facts.claims.map((c) => c.type),
     ...(facts.erosion?.issueId ? {

@@ -37,7 +37,7 @@ AI 智能体一个测试都没跑，张嘴就是"测试全部通过 ✅"。你�
 | Linux（AppImage） | `FuckPilot-<version>-x86_64.AppImage` | x64 |
 | Linux（Debian / Ubuntu） | `FuckPilot-<version>-amd64.deb` | amd64 |
 
-双击安装后，打开「生态与设置」即可选择推荐的 DeepSeek Flash、其他云供应商或本机 Ollama / LM Studio 模型，并在图形界面内完成模型发现、连接测试、凭据保存、故障链和预算配置。检测到的已支持智能体会自动接入，也可点击对应「接入」按钮。只有 Codex 钩子信任、浏览器扩展加载等平台强制授权需要你明确操作。FuckPilot 会常驻系统托盘并开机自启，支持带 SHA-256 校验的内置更新检查，升级保留配置与授权，并提供完整卸载入口。
+双击安装后，打开「生态与设置」即可选择推荐的 DeepSeek Flash、其他云供应商或本机 Ollama / LM Studio 模型，并在图形界面内完成模型发现、连接测试、凭据保存、故障链和预算配置。检测到的已支持智能体会自动接入，可在「接管状态」里关闭「自动接入新装的智能体」；你主动点「撤下」解除接入的智能体，启动和后台扫描都不会再自动接回，直到你手动点「接管」。任意智能体也可点击对应「接管」按钮。只有 Codex 钩子信任、浏览器扩展加载等平台强制授权需要你明确操作。首次启动时保存 Key 会自动应用推荐起步设置（均衡火力、渐进愤怒、智能裁判并接入已检测到的智能体），并附一键撤销。「健康体检与一键修复」会检查接入、配置、API 连接和后台服务，安全项可一键修复、自动复检并随时撤销；「智能模型推荐」按真实监督评测数据、官方价格和实测响应速度排序模型，无法核实的信息会明确标注而不编造。FuckPilot 会常驻系统托盘并开机自启，窗口回到前台时自动重扫并接入新装的智能体（绝不接回你主动撤下的），支持带 SHA-256 校验的内置更新检查；有新版时在面板顶部显示精简后的更新日志，下载卡住会超时提示，安装阶段有明确反馈，Windows 升级后自动重启并提示已更新；升级保留配置与授权，并提供完整卸载入口。
 
 **首次启动提示（未签名构建）：** 当前安装包暂未做代码签名。Windows 若弹出 SmartScreen 拦截，点「更多信息」→「仍要运行」；macOS 若弹出无法验证开发者，右键 `FuckPilot.app` 点「打开」（或执行 `xattr -cr /Applications/FuckPilot.app`）。
 
@@ -102,6 +102,7 @@ curl -fsSL https://raw.githubusercontent.com/DomingoUnizar/FuckPilot/main/script
 - **社区人格工坊。** 内置 8 套社区精选人格包（广式毒舌老细、Linus 式暴躁审稿人、催命产品经理、赛博木鱼主持、川渝麻辣嘴替、毒舌东京前辈、地狱测试猎手、冷血一刀流），支持自定义创作、`fp-persona:` 分享码导入导出（防 Prompt 注入），以及个人嘴替匿名导出。
 - **用户专属人格进化。** 默认关闭；开启后仅在本地基于脱敏后的用户提问，私密学习你的口头禅和常用脏话、最易引爆雷区、长短句风格、对不同智能体的容忍度与忍耐阈值。
 - **跨平台开放生态。** 保留现有 10 大智能体通道，新增版本化 `fuckpilot.adapter.v1` 协议、可靠反馈 ACK、安全停止，以及零运行时依赖的 TypeScript / Python SDK；支持脱敏 Webhook 和不含密钥的 `fuckpilot.bundle.v1` 便携备份。**多模型图形化设置：**支持 DeepSeek、OpenAI、Anthropic、Gemini、OpenRouter、Ollama、LM Studio 与自定义 OpenAI 兼容接口，提供模型发现、连接探测、显式故障链、分供应商凭据、调用/token 限制和成本估算；未知价格绝不会标成免费。
+- **Notes for my human。** 需要真人的事不硬催：智能体缺 Key、登录或审批时可直接通过 MCP 工具 `request_human` 求助，FuckPilot 也会在反复返工仍无进展时自动升级成待办。驾驶舱按智能体分组展示这些极简待办，可勾选完成、展开原因、跳回原会话；FuckPilot 会在待办挂起期间停止针对该问题的催促和辱骂，真人回复或阻塞消失后自动同步状态。每个智能体安装时自动接好 MCP 服务（`fuckpilot mcp --agent <id>`）。细节与通知/防滥用说明见 [`docs/notes-for-my-human.md`](docs/notes-for-my-human.md)。
 - **火力 1-5 档、10+1+工坊人格**，想收着点也行：阴阳怪气、暴躁老哥、精神攻击、魔鬼教官、地狱厨神，以及你自己的个人嘴替和社区工坊包。
 
 支持 Claude Code、Codex（CLI、IDE、桌面版）、ChatGPT Work 本地线程、Cursor、Gemini CLI、Antigravity、Orca 原生聊天，以及浏览器里的 ChatGPT、Claude、Gemini 和 DeepSeek。**本版没有经实机验证的 OpenCode、Kiro、Aider、Cline、Roo Code、Kilo Code、OpenAI Agents SDK、Claude Agent SDK 或 Google ADK 内置适配器**；自研集成可使用开放协议与 SDK。
@@ -197,6 +198,8 @@ FuckPilot 先在本地核对本轮工具结果和宿主事件。Auto Mode 明确
 ```text
 fuckpilot status | doctor     看每个智能体的接管状态、检查 Key
 fuckpilot open                打开驾驶舱
+fuckpilot quickstart          应用推荐起步设置并接入已检测到的智能体
+fuckpilot repair [--yes|--undo|--json]  诊断并一键修复安全项，可撤销
 fuckpilot key [sk-…]          设置 DeepSeek Key
 fuckpilot fire <1-5>          火力等级
 fuckpilot anger [on|off|reset|status]  渐进愤怒模式开关 / 消气清零
@@ -214,6 +217,7 @@ fuckpilot roast-now           立刻代骂最近的智能体（Windows 快捷键
 fuckpilot stats               在终端里打印受气小票
 fuckpilot report [--date YYYY-MM-DD]   查看每日受气报告
 fuckpilot export <dir>        导出只读驾驶舱快照（分享前加 --redact 脱敏）
+fuckpilot mcp --agent <id>    启动 MCP 服务（request_human / resolve_human_note）
 fuckpilot backup [export [file]|import <file>]  导出/恢复便携配置备份（不含 API Key）
 fuckpilot stop | start        彻底停掉守护进程 / 重新启动
 fuckpilot uninstall [--purge] 拆掉所有钩子（加 --purge 连数据一起删）

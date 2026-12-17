@@ -67,6 +67,7 @@ export function transition(state, id, status, opts = {}) {
   if (!r || r.verdict !== 'roast' || r.source === 'preview' || !transitions[r.deliveryStatus]?.includes(status)) return false;
   const key = recordKey(r);
   if (opts.key && opts.key !== key) return false;
+  if ((r.vetoedAt || r.retractedAt) && ['queued', 'sending'].includes(status)) return false;
   if (status !== 'sending' && opts.attempt && opts.attempt !== r.attempt) return false;
   const session = state.sessions[key] ||= {};
   const now = Date.now();
@@ -125,6 +126,8 @@ export function changeDelivery(id, status, opts) {
 }
 
 export function canRetry(r, now = Date.now()) {
+  // A user-vetoed verdict is never sent again behind the user's back.
+  if (r.vetoedAt) return false;
   // A timeout after submission has unknown outcome. Never replay it.
   return r.deliveryStatus === 'failed' && r.message && r.sessionId &&
     now - r.ts < FEEDBACK_MAX_AGE_MS && ['hook', 'agentapi', 'extension', 'queued', 'orca-agent-send'].includes(r.deliveredVia) &&

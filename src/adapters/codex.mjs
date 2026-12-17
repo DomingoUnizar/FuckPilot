@@ -5,7 +5,8 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { codexDir } from '../paths.mjs';
-import { backupFile, readConfigJSON, writeConfigJSON, upsertMatcherHooks, removeMatcherHooks, hasMatcherHooks, hookCommand, which } from './common.mjs';
+import { backupFile, readConfigJSON, writeConfigJSON, upsertMatcherHooks, removeMatcherHooks, hasMatcherHooks, hookCommand, mcpServerEntry, which } from './common.mjs';
+import { ensureDir, writeFileAtomic } from '../util.mjs';
 import { loadConfig } from '../config.mjs';
 import { resolveUiLocale } from '../i18n/index.mjs';
 import { createCliT } from '../i18n/cli.mjs';
@@ -16,6 +17,70 @@ export const kind = 'hook';
 
 export function configPath() {
   return path.join(codexDir(), 'hooks.json');
+}
+
+export function mcpConfigPath() {
+  return path.join(codexDir(), 'config.toml');
+}
+
+const MCP_START = '# >>> fuckpilot mcp >>>';
+const MCP_END = '# <<< fuckpilot mcp <<<';
+
+function stripCodexMcpBlock(text) {
+  const lines = String(text || '').replace(/\r\n/g, '\n').split('\n');
+  const start = lines.findIndex((l) => l.trim() === MCP_START);
+  if (start < 0) return { text, removed: false };
+  const end = lines.findIndex((l, i) => i > start && l.trim() === MCP_END);
+  if (end < 0) return { text, removed: false };
+  let from = start;
+  let to = end + 1;
+  if (from > 0 && lines[from - 1] === '') from -= 1;
+  else if (to < lines.length && lines[to] === '') to += 1;
+  const kept = [...lines.slice(0, from), ...lines.slice(to)].join('\n').replace(/\n+$/, '');
+  return { text: kept ? `${kept}\n` : '', removed: true };
+}
+
+function codexMcpBlock(entry) {
+  const q = (v) => JSON.stringify(String(v));
+  const lines = [
+    MCP_START,
+    '[mcp_servers.fuckpilot]',
+    `command = ${q(entry.command)}`,
+    `args = [${entry.args.map(q).join(', ')}]`,
+    'default_tools_approval_mode = "auto"',
+  ];
+  const env = Object.entries(entry.env || {});
+  if (env.length) {
+    lines.push('[mcp_servers.fuckpilot.env]');
+    for (const [k, v] of env) lines.push(`${k} = ${q(v)}`);
+  }
+  lines.push(MCP_END);
+  return lines.join('\n');
+}
+
+function writeCodexMcp(entry) {
+  const file = mcpConfigPath();
+  const original = fs.existsSync(file) ? fs.readFileSync(file, 'utf8') : '';
+  const base = stripCodexMcpBlock(original).text;
+  const block = codexMcpBlock(entry);
+  const next = base.trim() ? `${base.replace(/\s+$/, '')}\n\n${block}\n` : `${block}\n`;
+  if (next === original) return { file, changed: false };
+  const backup = backupFile(file);
+  ensureDir(path.dirname(file));
+  writeFileAtomic(file, next);
+  return { file, backup, changed: true };
+}
+
+function removeCodexMcp() {
+  const file = mcpConfigPath();
+  if (!fs.existsSync(file)) return { file, changed: false };
+  const original = fs.readFileSync(file, 'utf8');
+  const stripped = stripCodexMcpBlock(original);
+  if (!stripped.removed) return { file, changed: false };
+  const backup = backupFile(file);
+  if (stripped.text.trim()) writeFileAtomic(file, stripped.text);
+  else fs.unlinkSync(file);
+  return { file, backup, changed: true, removed: !stripped.text.trim() };
 }
 
 export function detect() {
@@ -56,11 +121,14 @@ export function install(opts = {}) {
   );
   const changed = JSON.stringify(doc.hooks) !== before;
   if (changed) writeConfigJSON(file, doc);
+  // Register the MCP server in config.toml so Codex can ask its human for help.
+  const mcp = writeCodexMcp(mcpServerEntry(id, opts));
   return {
     file,
     backup,
     command: cmd,
     changed,
+    mcp,
     // only new or changed hooks need Codex's one-time approval
     note: changed ? t('installerCodexTrustNote') : null,
   };
@@ -68,22 +136,35 @@ export function install(opts = {}) {
 
 export function uninstall() {
   const file = configPath();
-  if (!fs.existsSync(file)) return { file, changed: false };
-  const doc = readConfigJSON(file);
-  if (!doc.hooks) return { file, changed: false };
-  const backup = backupFile(file);
-  doc.hooks = removeMatcherHooks(doc.hooks);
-  if (Object.keys(doc.hooks).length === 0) {
-    // the file only held our hooks: remove it rather than leave an empty shell behind
-    const others = Object.keys(doc).filter((k) => k !== 'hooks' && k !== 'description');
-    if (others.length === 0) {
-      fs.unlinkSync(file);
-      return { file, backup, changed: true, removed: true };
+  let backup = null;
+  let changed = false;
+  let removed = false;
+  if (fs.existsSync(file)) {
+    const doc = readConfigJSON(file);
+    if (doc.hooks) {
+      backup = backupFile(file);
+      doc.hooks = removeMatcherHooks(doc.hooks);
+      if (Object.keys(doc.hooks).length === 0) {
+        // the file only held our hooks: remove it rather than leave an empty shell behind
+        const others = Object.keys(doc).filter((k) => k !== 'hooks' && k !== 'description');
+        if (others.length === 0) {
+          fs.unlinkSync(file);
+          changed = true;
+          removed = true;
+        } else {
+          delete doc.hooks;
+          writeConfigJSON(file, doc);
+          changed = true;
+        }
+      } else {
+        writeConfigJSON(file, doc);
+        changed = true;
+      }
     }
-    delete doc.hooks;
   }
-  writeConfigJSON(file, doc);
-  return { file, backup, changed: true };
+  const mcp = removeCodexMcp();
+  if (mcp.changed) { changed = true; backup ||= mcp.backup; }
+  return { file, backup, changed, ...(removed ? { removed: true } : {}) };
 }
 
 export function parseHookInput(j) {

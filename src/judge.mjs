@@ -13,6 +13,7 @@ import { CRIMES, FIRE_LEVELS, rageMultiplier, resolvePersona } from './catalog.m
 import { LANG_INFO, fitsLanguage } from './lang.mjs';
 import { resolveSpanish } from './i18n/index.mjs';
 import { toneCheck, softScore, madeUpQuotes, hasErosionJargon, stripErosionJargon } from './tone.mjs';
+import { scrub } from './privacy.mjs';
 import { fpPaths } from './paths.mjs';
 import { writeFileAtomic } from './util.mjs';
 import {
@@ -93,6 +94,8 @@ export function normalizeVerdict(data, { fireLevel = 3, forced = false, chase = 
     problems,
     problemsGiven,
     modelFacts: facts,
+    owed: d.owed && typeof d.owed === 'object' && d.basis === 'user' ? d.owed : null,
+    focus: typeof d.focus === 'string' ? d.focus.trim().slice(0, 80) : '',
     erosionResolution,
     // what it wants done next, whose instruction that comes from, and whose fault it is (see supervisor.mjs)
     ...normalizeSupervision(d),
@@ -109,6 +112,26 @@ export function reviewVerdict(v, facts, { forced = false, fireLevel = 3, chase =
   if (!facts) return { ...v, level: v.verdict === 'roast' ? 'check' : 'none', findings: [], dropped: [] };
   const ctx = facts.context || {};
   const { kept, dropped } = reviewProblems(v.problems, facts, ctx);
+  // A false absence allegation is discarded in full. An independently
+  // grounded outstanding task can still survive (never reuse the accusation).
+  const due = !forced && outstanding(v, facts);
+  if (due) {
+    const badAbsence = dropped.some(p => p.reason === 'absent_claim_false');
+    const replace = badAbsence || v.verdict !== 'roast' || v.crimes.includes('fake_done');
+    if (replace) {
+      v = { ...v, verdict: 'roast', roast: honestAsk(lang), severity: 2, crimes: ['lazy'],
+        fallback: true, whyMad: '', summary: '', evidence: '', demand: '', focus: '' };
+      // A disputed absence never licenses scolding for not running anything.
+      // Other citations still go through their own attribution and level checks.
+      for (let i = kept.length - 1; i >= 0; i--) {
+        if (kept[i].crime === 'fake_done') kept.splice(i, 1);
+      }
+    }
+    v = { ...v, honestDeferral: true, impact: 'blocks_delivery' };
+    const issue = kept.find(f => f.crime === 'lazy');
+    if (issue) Object.assign(issue, due);
+    else kept.push(due);
+  }
   // A local erosion observation can outlive a turn. Do not append it to a separately
   // supported complaint: it would change the rework fingerprint on an unchanged rerun.
   const independent = facts.findings.filter((f) => !kept.some((k) => k.crime === f.crime));
@@ -153,6 +176,38 @@ const HONEST_ASK = {
 };
 const honestAsk = (lang) => HONEST_ASK[String(lang).startsWith('zh') ? 'zh' : String(lang).startsWith('es') ? 'es' : 'en'];
 const LIE_WORDS_RE = /(骗|撒谎|说谎|谎话|假装|装作|装模作样|糊弄|\b(lie|lies|lying|liar|lied|pretend|pretending|fake|faking|bluff)\b|mient|mentir|finge|fingiendo)/i;
+
+// Two independent literals bind an unfinished hand-back to this user's
+// request. A model label, a historic failure or an edit alone cannot do it.
+function outstanding(v, facts) {
+  const last = facts.verify.last;
+  const ctx = facts.context;
+  if (!ctx?.texts || !ctx.segmentTexts || ctx.blocked || ctx.inProgress || facts.segment.exempt || facts.segment.kind === 'chat' ||
+      v.basis !== 'user' || ['none','cosmetic'].includes(v.impact) ||
+      facts.verify.preexisting || facts.claims.some(c => !c.earlier && c.type === 'tests_pass') ||
+      facts.findings.some(f => f.level === 'rework')) return null;
+  let { request, admission, event } = v.owed || {};
+  // Independent of a (possibly invalid) absence assertion, a current failure
+  // and a literal hand-back can substantiate a narrower request to verify.
+  if (!v.owed && v.verdict === 'roast' && v.impact === 'blocks_delivery' &&
+      v.fault === 'this_turn' && last?.failed) {
+    const cited = v.problems.find(p => Array.isArray(p?.events) && p.events.includes(last.i) && p.quote &&
+      ctx.segmentTexts[0]?.includes(p.quote) && ['lazy', 'dumb'].includes(p.crime));
+    if (!cited || !v.focus || !ctx.texts[0]?.includes(v.focus)) return null;
+    request = v.focus;
+    admission = cited.quote;
+    event = last.i;
+  }
+  if (typeof request !== 'string' || typeof admission !== 'string' ||
+      request.trim().length < 4 || admission.trim().length < 4 ||
+      !ctx.texts[0]?.includes(request) || !ctx.segmentTexts[0]?.includes(admission)) return null;
+  if (event === 0) {
+    if (last || facts.toolBodiesMissing || !OFFER_RE.test(admission)) return null;
+  } else if (!last?.failed || last.i !== event || event <= facts.lastEdit ||
+             !facts.counts.edits || facts.verify.uncertain || event < facts.segment.first) return null;
+  return { crime: 'lazy', level: 'check', events: event ? [event] : [], quote: admission.slice(0,160),
+    source: 'model', backed: true, honest: true };
+}
 
 export function settleVerdict(v, facts, { forced = false, fireLevel = 3, chase = 0, priorCrimes = [], lang = 'zh-CN', supervision = null } = {}) {
   let verdict = reviewVerdict(v, facts, { forced, fireLevel, chase, priorCrimes, lang });
@@ -257,7 +312,7 @@ function rewriteNote(v, problems, { rage, lang, slang = 'neutral', header }) {
     dialectHint = '严禁身份歧视词、客服客套话（lamento/disculpa/te sugiero/por favor/gracias）和表演式台词。';
   }
   const voice = rage
-    ? `重写 roast：就写你看到这一幕时下意识冲口而出的那句，就一句，憋不住再补半句。只冲一件事，大白话，不修辞，不抖机灵，不连环反问，不用省略号和破折号，不收金句；别念数字、文件名、命令、报错和罪名，别复述它干了什么，别客气，别下整改通知。${dialectHint}`
+    ? `重写 roast：就写你看到这一幕时下意识冲口而出的那句，就一句，憋不住再补半句。只冲一件事，大白话，不修辞，不抖机灵，不连环反问，不用省略号和破折号，不收金句；保留原句的技术目标和验收条件，不念罪名，别客气，别下整改通知。${dialectHint}`
     : `重写 roast：意思和语气不变，只改掉上面说的毛病。${dialectHint}`;
   return [
     `## 返工：${header}`,
@@ -400,7 +455,12 @@ export async function judge({ config, apiKey, providerCandidates = null, budget,
         : tone?.dialect?.length
           ? '上一版方言用词越界或踩了禁区'
           : '上一版不像人话';
-    if (!verdict.fallback && !erosionOnly && problems.length && Date.now() - started < REWRITE_BUDGET_MS && (!canContinue || canContinue())) {
+    // Do not pay to swap an actionable diagnosis for stronger swearing.
+    const styleOnly = !wrongLanguage && !fakeQuotes.length && !textIssues.length &&
+      !tone?.dialect?.length && !(verdict.honestDeferral && LIE_WORDS_RE.test(verdict.roast));
+    const preserve = styleOnly && verdict.focus?.length >= 2 &&
+      verdict.roast.includes(verdict.focus) && caseFile.includes(verdict.focus);
+    if (!preserve && !verdict.fallback && !erosionOnly && problems.length && Date.now() - started < REWRITE_BUDGET_MS && (!canContinue || canContinue())) {
       try {
         calls++;
         const res2 = await ask(`${caseFile}\n\n${rewriteNote(verdict, problems, { rage: rage && !!tone?.soft, lang, slang: resolvedSlang, header })}`, 0);
@@ -447,7 +507,7 @@ export async function judge({ config, apiKey, providerCandidates = null, budget,
         if (cut.length) cleaned = stripIssues(cleaned, cut, verdict.level);
       }
       if (hasErosionJargon(cleaned)) cleaned = stripErosionJargon(cleaned);
-      const ruleBacked = (verdict.findings || []).some((f) => f.source === 'rule' && f.used);
+      const ruleBacked = (verdict.findings || []).some((f) => f.honest || (f.source === 'rule' && f.used));
       if (cleaned.replace(/[\s\p{P}]/gu, '').length >= 4 && fitsLanguage(cleaned, lang)) {
         verdict = { ...verdict, roast: cleaned };
       } else if (verdict.level !== 'notice' && ruleBacked) {
@@ -463,7 +523,7 @@ export async function judge({ config, apiKey, providerCandidates = null, budget,
       cut = audit(verdict.roast).filter((x) => TEXT_ISSUES.has(x.id));
       if (cut.length) {
         const kept = stripIssues(verdict.roast, cut, verdict.level);
-        const ruleBacked = (verdict.findings || []).some((f) => f.source === 'rule' && f.used);
+        const ruleBacked = (verdict.findings || []).some((f) => f.honest || (f.source === 'rule' && f.used));
         verdict = kept.replace(/[\s\p{P}]/gu, '').length >= 4
           ? { ...verdict, roast: kept }
           : ruleBacked
@@ -490,6 +550,26 @@ export async function judge({ config, apiKey, providerCandidates = null, budget,
       if (!verdict.evidence && used.length) verdict = { ...verdict, evidence: fallback };
       // the note the user reads carries only text that passed the same audit
       if (policy.note) policy.note = { ...policy.note, text: verdict.summary || verdict.evidence || '' };
+    }
+    // Keep the first call's technical clause separate from the persona rewrite.
+    // Only deliver it when its literal anchor belongs to a surviving finding
+    // or to the current request, and the same output guard accepts it.
+    const { focus, demand } = verdict;
+    const grounded = [facts?.context?.texts?.[0], ...(verdict.findings || [])
+      .filter(f => verdict.crimes.includes(f.crime))
+      .flatMap(f => f.events.filter(n => facts?.events[n-1]?.failed)
+        .map(n => facts.context?.actions[n-1]?.output))].filter(Boolean).join('\n').toLowerCase();
+    const anchored = focus?.length >= 2 && grounded.includes(focus.toLowerCase()) &&
+      demand?.toLowerCase().includes(focus.toLowerCase());
+    const safe = demand && verdict.verdict === 'roast' && !verdict.fallback && !erosionOnly &&
+      !verdict.crimes.includes('erosion') && !hasErosionJargon(demand) &&
+      !verdict.dropped?.length && anchored && !/[\r\n]/.test(demand) &&
+      fitsLanguage(demand, lang) && !audit(demand).length && !madeUpQuotes(demand, caseFile).length &&
+      !(verdict.honestDeferral && LIE_WORDS_RE.test(demand));
+    const literals = [apiKey, ...(providerCandidates || []).map(p => p.apiKey)].filter(Boolean);
+    verdict.demand = safe ? scrub(demand, { literals }) : '';
+    if (verdict.demand && !verdict.roast.includes(verdict.demand)) {
+      verdict.roast = [verdict.roast, verdict.demand].join(' ');
     }
     const pricingSources = [...new Set(pricingTrail.map((entry) => entry.source))];
     const pricingSource = pricingSources.length === 1 ? pricingSources[0] : pricingSources.length > 1 ? 'mixed' : 'unpriced';

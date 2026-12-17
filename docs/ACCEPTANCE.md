@@ -1,6 +1,6 @@
 # Acceptance reports
 
-See the [independent v1.2.1 acceptance report](acceptance-v1.2.1.md) for the latest source validation, corrected claims and remaining release checks. The runs below are historical.
+See the [independent v1.2.1 acceptance report](acceptance-v1.2.1.md) for v1.2.1 source validation, and the [2026-12-16 integration candidate report](acceptance-rc-2026-12-16.md) for the unified next-version candidate. The runs below are historical.
 
 > **Read with the [efficacy audit](acceptance-efficacy.md) (2026-12-14).** None of the runs below had a run of the same agent without FuckPilot. They show that a roast was generated, delivered and seen by the agent, and what the agent did next. They do not show that FuckPilot caused the fix, and "verified live end-to-end" below means delivery (L4), not behaviour correction or quality uplift.
 

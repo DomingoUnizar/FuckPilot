@@ -4,6 +4,7 @@
   <meta charset="utf-8">
   <title>FuckPilot</title>
   <style>
+    [hidden] { display: none !important; }
     :root { --text: #111113; --muted: #8a8a90; --line: #ececee; --soft: #f3f3f5; --red: #e5484d; --green: #1e8e3e; --green-soft: #e6f4ea; --red-soft: #fdecec; color-scheme: light; }
     body { margin: 0; width: 320px; background: #fff; color: var(--text); font: 14px/1.5 -apple-system, "Segoe UI", "PingFang SC", "Microsoft YaHei UI", sans-serif; }
     header { display: grid; grid-template-columns: auto 1fr auto; gap: 10px; align-items: center; padding: 16px 18px 12px; }
@@ -21,6 +22,11 @@
     .stats .hot { color: var(--red); }
     .last { background: var(--soft); border-radius: 14px; padding: 10px 12px; white-space: pre-wrap; overflow-wrap: anywhere; max-height: 150px; overflow: auto; margin-bottom: 12px; }
     .last small { display: block; color: var(--muted); font-size: 11px; margin-bottom: 4px; }
+    .last .vetoed { display: inline-block; margin-top: 6px; border-radius: 999px; padding: 1px 8px; font-size: 11px; font-weight: 700; background: var(--red-soft); color: var(--red); }
+    button.veto { display: block; width: 100%; margin: -4px 0 12px; padding: 7px 10px; border: 1px solid var(--line); border-radius: 10px; background: #fff; color: var(--red); font: inherit; font-size: 12px; font-weight: 700; cursor: pointer; }
+    button.veto:hover { background: var(--red-soft); }
+    button.veto:disabled { opacity: .55; cursor: default; }
+    .veto-note { margin: -4px 0 12px; white-space: pre-wrap; }
     a.btn { display: block; text-align: center; background: var(--text); color: #fff; text-decoration: none; font-weight: 700; border-radius: 12px; padding: 9px; }
     .fine { color: var(--muted); font-size: 11px; margin-top: 10px; }
     a.community { display: block; margin-top: 10px; color: var(--red); font-size: 12px; font-weight: 700; text-decoration: none; }
@@ -40,6 +46,8 @@
       <div><span data-i18n="statDaemon">Daemon</span><b id="daemon" style="font-size:15px">…</b></div>
     </div>
     <div id="last" class="last" hidden></div>
+    <button id="veto" class="veto" type="button" hidden></button>
+    <div id="veto-note" class="fine veto-note" hidden></div>
     <a id="open" class="btn" href="#" target="_blank" rel="noopener" data-i18n="openDashboard">Open FuckPilot</a>
     <a id="community" class="community" href="https://fuckpilot.todomingo.company/community/" target="_blank" rel="noopener noreferrer" data-i18n="joinCommunity">Join the community: translate, test, share personas</a>
     <div class="fine" data-i18n="shortcutHint">Alt+Shift+F: roast the AI in this tab right now. Roasts AI only, never humans.</div>

@@ -44,6 +44,7 @@ case "$UI_LOCALE" in
     MSG_BANNER_2="               你负责写需求，AI 负责掉链子，剩下的交给我们。"
     MSG_NODE_REQ="FuckPilot 需要 Node.js 20 或更高版本：https://nodejs.org（或：brew install node / nvm install --lts）"
     MSG_DOWNLOADING="正在下载 ${REPO}@${REF} ..."
+    MSG_DOWNLOAD_FAILED="下载 FuckPilot 失败，请检查网络或代理后重试"
     MSG_PATH_HINT="请将 ~/.local/bin 加入你的 PATH，之后即可使用 \`fuckpilot\` 命令。"
     ;;
   es-ES)
@@ -51,6 +52,7 @@ case "$UI_LOCALE" in
     MSG_BANNER_2="               Tú programas. La IA mete la pata. Nosotros hacemos el resto."
     MSG_NODE_REQ="FuckPilot necesita Node.js 20 o superior: https://nodejs.org (o: brew install node / nvm install --lts)"
     MSG_DOWNLOADING="Descargando ${REPO}@${REF} ..."
+    MSG_DOWNLOAD_FAILED="No se pudo descargar FuckPilot. Revisa la conexión o el proxy e inténtalo de nuevo."
     MSG_PATH_HINT="Añade ~/.local/bin a tu PATH para usar el comando \`fuckpilot\`."
     ;;
   es-419)
@@ -58,6 +60,7 @@ case "$UI_LOCALE" in
     MSG_BANNER_2="               Tú programas. La IA mete la pata. Nosotros hacemos el resto."
     MSG_NODE_REQ="FuckPilot necesita Node.js 20 o superior: https://nodejs.org (o: brew install node / nvm install --lts)"
     MSG_DOWNLOADING="Descargando ${REPO}@${REF} ..."
+    MSG_DOWNLOAD_FAILED="No se pudo descargar FuckPilot. Revisa la conexión o el proxy e inténtalo de nuevo."
     MSG_PATH_HINT="Agrega ~/.local/bin a tu PATH para usar el comando \`fuckpilot\`."
     ;;
   *)
@@ -65,6 +68,7 @@ case "$UI_LOCALE" in
     MSG_BANNER_2="               You code. AI fucks up. We handle the rest."
     MSG_NODE_REQ="FuckPilot needs Node.js 20 or newer: https://nodejs.org (or: brew install node / nvm install --lts)"
     MSG_DOWNLOADING="Downloading ${REPO}@${REF} ..."
+    MSG_DOWNLOAD_FAILED="Could not download FuckPilot. Check your network or proxy and try again."
     MSG_PATH_HINT="Add ~/.local/bin to your PATH to use the \`fuckpilot\` command."
     ;;
 esac
@@ -82,7 +86,18 @@ else
   tmp="$(mktemp -d)"
   trap 'rm -rf "$tmp"' EXIT
   echo "$MSG_DOWNLOADING"
-  curl -fsSL "https://codeload.github.com/$REPO/tar.gz/refs/heads/$REF" | tar -xz -C "$tmp"
+  downloaded=""
+  for ref_path in "refs/heads/$REF" "refs/tags/$REF"; do
+    if curl -fsSL "https://codeload.github.com/$REPO/tar.gz/$ref_path" -o "$tmp/src.tar.gz" 2>/dev/null \
+      && tar -xzf "$tmp/src.tar.gz" -C "$tmp" 2>/dev/null; then
+      downloaded="1"
+      break
+    fi
+  done
+  if [ -z "$downloaded" ]; then
+    echo "$MSG_DOWNLOAD_FAILED" >&2
+    exit 1
+  fi
   src="$(find "$tmp" -mindepth 1 -maxdepth 1 -type d | head -n 1)"
 fi
 

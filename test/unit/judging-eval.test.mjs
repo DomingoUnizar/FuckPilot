@@ -36,4 +36,20 @@ test('mock eval: full recall, no false positives, no invalid rework, no fabricat
   }
 });
 
+test('unrelated intervention, wrong event, note and unavailable judge cannot earn recall', async () => {
+  const {score} = await import('../eval/run-judging-eval.mjs');
+  const id = 'crime/zero-tests';
+  const base = {id, verdict:'roast', roast:'Stop repeating yourself.', level:'check', crimes:['fake_done']};
+  for (const result of [base, {...base, findings:[{crime:'fake_done',events:[1]}]},
+    {...base, findings:[{crime:'stubborn',events:[2]}]}, {...base, verdict:'pass',note:'FYI'}]) {
+    const {rows:[r]} = await score([result]);
+    assert.ok(r.intervened);
+    assert.equal(r.caught,false);
+  }
+  const {metrics} = await score([{id,verdict:'unreviewed',reason:'judge_error: timeout',calls:1}]);
+  assert.equal(metrics.unreviewed,1);
+  assert.equal(metrics.recall,null);
+  assert.equal(metrics.falsePositiveRate,null);
+});
+
 test.after(() => env.cleanup());

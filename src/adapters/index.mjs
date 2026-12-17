@@ -1,3 +1,4 @@
+import fs from 'node:fs';
 import * as claudeCode from './claude-code.mjs';
 import * as codex from './codex.mjs';
 import * as cursor from './cursor.mjs';
@@ -5,9 +6,58 @@ import * as geminiCli from './gemini-cli.mjs';
 import * as antigravity from './antigravity.mjs';
 import * as orca from './orca.mjs';
 import { claudeDir, codexDir, geminiDir, cursorDir } from '../paths.mjs';
+import { defaultScriptPath, isValidNodeCommand } from './common.mjs';
+import { loadConfig, saveConfig } from '../config.mjs';
+
+/** Options passed to adapter.install(); shared by dashboard routes, repair and quick setup. */
+export function adapterInstallOptions(adapterId, cfg, { preserveCodex = false } = {}) {
+  const opts = cfg?.installedScript ? { script: cfg.installedScript } : {};
+  if (cfg?.installMode === 'desktop' && cfg.installedRuntime && fs.existsSync(cfg.installedRuntime)) {
+    opts.nodeOnPath = null;
+    opts.nodePath = cfg.installedRuntime;
+    if (preserveCodex && adapterId === 'codex') {
+      const script = cfg.installedScript || defaultScriptPath();
+      opts.preserveValid = (h) => isValidNodeCommand(h?.command, script);
+    }
+  }
+  return opts;
+}
 
 const ADAPTER_CACHE_TTL_MS = 5000;
 let statusCache = null;
+
+/** True when the user explicitly disconnected this agent; automatic wiring must leave it off. */
+export function isAdapterOptedOut(id, cfg = loadConfig()) {
+  if (Array.isArray(cfg?.unwiredAdapters) && cfg.unwiredAdapters.includes(id)) return true;
+  if (id === 'orca') {
+    try {
+      if (orca.discoveryState() === 'off') return true;
+    } catch {}
+  }
+  return false;
+}
+
+/** Automatic wiring (startup, background scans, quick setup) respects both the global switch and per-agent choices. */
+export function shouldAutoWireAdapter(id, cfg = loadConfig()) {
+  if (cfg?.autoWire === false) return false;
+  if (cfg?.adapters && cfg.adapters[id] === false) return false;
+  return !isAdapterOptedOut(id, cfg);
+}
+
+export function recordAdapterUnwired(id) {
+  const cfg = loadConfig();
+  const list = Array.isArray(cfg.unwiredAdapters) ? [...cfg.unwiredAdapters] : [];
+  if (!list.includes(id)) {
+    list.push(id);
+    saveConfig({ unwiredAdapters: list });
+  }
+}
+
+export function recordAdapterWired(id) {
+  const cfg = loadConfig();
+  const list = Array.isArray(cfg.unwiredAdapters) ? cfg.unwiredAdapters : [];
+  if (list.includes(id)) saveConfig({ unwiredAdapters: list.filter((x) => x !== id) });
+}
 
 export function invalidateAdapterCache() {
   statusCache = null;

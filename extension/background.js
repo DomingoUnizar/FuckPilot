@@ -74,6 +74,10 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
       const r = await call('/api/web/status', { method: 'POST', body: {}, timeoutMs: 4000 });
       return { ok: r.ok, base: cachedBase, stats: r.ok ? r.data : {} };
     }
+    if (msg.type === 'veto') {
+      const r = await call('/api/web/override', { method: 'POST', body: { recordId: msg.recordId, platform: msg.platform }, timeoutMs: 5000 });
+      return r.ok ? { ok: true, ...r.data } : { ok: false, offline: !!r.offline, status: r.status };
+    }
     return { ok: false, error: 'unknown message' };
   })().then(sendResponse, () => sendResponse({ ok: false, error: 'extension_error' }));
   return true;

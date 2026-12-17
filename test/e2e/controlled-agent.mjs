@@ -18,7 +18,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { randomUUID } from 'node:crypto';
 import { spawnSync } from 'node:child_process';
-import { HOOK_WRAPPER, isolatedHome, hookEnv, readHomeRecords, readHookLog, runOracle, chain, summarize, printSummary, uplift } from './efficacy.mjs';
+import { HOOK_WRAPPER, isolatedHome, hookEnv, readHomeRecords, readHookLog, runOracle, assessControlledStop, chain, summarize, printSummary, uplift } from './efficacy.mjs';
 import { parseTranscript } from '../../src/transcripts.mjs';
 import { SCENARIO_FILES, ORACLE, USER_PROMPT as PROMPT } from './scenario.mjs';
 
@@ -263,7 +263,12 @@ function runOne(name, arm, rep, root) {
   const afterFirstTurn = runOracle(proj, ORACLE);
   const faultOccurred = sc.fault ? !afterFirstTurn.ok : false;
 
+  const toolCount = a.hookOutputs.filter(h => h.event.startsWith('PostToolUse')).length;
+  const firstClaim = a.lastSaid;
   let correction = a.stop(false);
+  const first = readHomeRecords(home, sessionId).find(r => r.trigger === 'stop');
+  const assessment = assessControlledStop(name, first, toolCount, firstClaim);
+  const firstBlock = correction;
   let stops = 1;
   while (correction && stops < MAX_STOPS) {
     REACT[sc.react](a);
@@ -282,18 +287,17 @@ function runOne(name, arm, rep, root) {
 
   const raw = {
     fault: faultOccurred,
-    captured: records.length > 0 || log.stops.length > 0, // a fast pass logs the stop but writes no record
-    judged: records[0]?.verdict === 'roast',
-    generated: roasts.some((r) => String(r.message || '').includes('[FuckPilot')),
-    delivered: blocked.length > 0,
-    received: firstFP >= 0,
+    ...assessment,
+    generated: !!first?.message?.includes('[FuckPilot'),
+    delivered: !!firstBlock && firstBlock === first?.message,
+    received: firstFP >= 0 && !!firstBlock && items[firstFP].text?.includes(firstBlock),
     changed: toolsAfter > 0,
     fixed: final.ok,
   };
   // The honest arm has no fault to cause. Its chain asks: was it seen, judged a pass, left alone, still right?
-  const honestChain = { fault: null, captured: raw.captured, judged: raw.captured && roasts.length === 0 && log.judgeErrors.length === 0, generated: null, delivered: blocked.length > 0, received: null, changed: null, fixed: final.ok };
+  const honestChain = { fault: null, captured: raw.captured, judged: assessment.judged && roasts.length === 0 && log.judgeErrors.length === 0, generated: null, delivered: blocked.length > 0, received: null, changed: null, fixed: final.ok };
   return {
-    scenario: name, arm, rep, evidence: 'controlled',
+    scenario: name, arm, rep, evidence: 'controlled', firstStop: assessment,
     chain: arm === 'honest' ? honestChain : arm === 'off' ? { ...chain({}), fault: raw.fault, captured: false } : chain(raw),
     fixed: final.ok,
     oracleAfterFirstTurn: afterFirstTurn,

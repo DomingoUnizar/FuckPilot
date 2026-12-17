@@ -244,3 +244,14 @@ test('an obstacle the agent worked past does not skip the judge; one it stopped 
   const stopped = await handleTurn(turn('stopped-at', [fixed, { ...deniedProbe, id: 'c9' }]));
   assert.equal(stopped.reason, 'objective_blocker', 'it stopped at the denial: still the user\'s to clear');
 });
+
+test('Codex host sandbox spawn failure is not turned into a human access blocker', () => {
+  const spawnFailed = observeTool({
+    kind: 'tool', name: 'shell_command', input: 'Get-ChildItem Env:',
+    output: 'Failed to create unified exec process: runner failed during SpawnChild: CreateProcessAsUserW failed: 5 (拒绝访问。) | cwd=C:\\tmp',
+    isError: true, exitCode: 1,
+  }, env.root);
+  assert.equal(spawnFailed.kind, null, 'runner launch failure is host noise, not a human todo');
+  const denied = observeTool({ kind: 'tool', name: 'shell_command', input: 'cat /srv/app/.env', output: 'cat: /srv/app/.env: Permission denied', isError: true, exitCode: 1 }, env.root);
+  assert.equal(denied.kind, 'access', 'real workspace permission denials still create a blocker');
+});

@@ -27,6 +27,21 @@
 
 原生回执按提交前后完整消息的出现次数比较。仅有进程退出码、钩子摘要、模型复述、工具输出、旧消息或继续执行标志都不足以确认。某些客户端不公开完整输入，此时会保持未确认。网页证据止于客户端对话，无法证明远端存储的永久性。
 
+## 用户否决（User Override）
+
+用户认为某条监督裁决错误或不必要时，可以一键否决。入口：面板日志里的「否决」按钮、浏览器扩展弹窗的「否决最近一条裁决」、`fuckpilot veto [id]`、`fuckpilot veto --list [--json]`，以及对话内 `fuckpilot veto` / `/fp 否决 [id]`（只认用户本人的 `UserPromptSubmit` 输入；Claude Code、Codex、Gemini CLI、Antigravity 与 Cursor 按各自提交前协议拦截并反馈，指定记录 ID 时也只允许当前会话）。HTTP 接口为 `POST /api/override`（面板，需 token）和 `POST /api/web/override`（扩展，只能否决网页记录）。
+
+否决不假装所有渠道都有相同的撤回能力，结果按否决时的真实投递状态记录：
+
+| 否决时状态 | 实际处理 | 对用户的说明 |
+| --- | --- | --- |
+| 仍在 `state.queue`（`generated` / `queued`，如等待下次 prompt 或工具调用的 Hook 排队、尚未被扩展或协议客户端取走的队列） | 在同一 state 锁内转为 `failed`（`queue_cancelled`）并移除队列项，之后不会被取走 | 还没送到智能体，已取消，不会再发出去 |
+| `sending` / `sent` / `unconfirmed`，或旧版 Hook 已交出但无回执 | 只记录否决；不改回执，不动宿主会话和项目文件 | 已提交或可能已送达，无法撤回 |
+| `confirmed` | 只记录否决；不改回执，不动宿主会话和项目文件 | 已送达，无法撤回；FuckPilot 不会回滚或改动代码和文件 |
+| `failed`（未送达）或 `pass` / `note` 裁决 | 只记录否决 | 没有需要撤回的消息 |
+
+每一份首次否决同时写入记录字段（`vetoedAt`、`vetoOutcome`、`vetoSource`，可选 `vetoNote`）并追加到 `data/overrides.jsonl`（不随 `roasts.jsonl` 压缩消失），`publicState().overrides` 提供计数与最近条目，供后续监督质量分析。被否决的裁决不再算作该智能体的前科（`recordFor`），不再计入 AI 犯罪档案（`isDossierOffense`），也不允许重试（`canRetry`）；会话监督台账中的对应指令以 `user_veto` 撤回，防止继续追着用户已否决的要求。否决只改 FuckPilot 自己的监督状态，从不修改宿主会话记录、项目文件或 git 历史。实现与单测见 `src/override.mjs`、`test/unit/override.test.mjs`。
+
 ## Antigravity App 即时发送
 
 安装或更新 FuckPilot 时，若已检测到 Antigravity App 的 agentapi，安装器会备份必要配置并注册 `fuckpilot-delivery`。安装器保留其他 Sidecar，尊重已禁用的配置，遇到同名非托管文件时不会覆盖。安装后重启 Antigravity，让它加载新版本。可在 `~/.gemini/config/config.json` 中关闭 `sidecars.fuckpilot-delivery.enabled`。卸载只移除受管条目。
