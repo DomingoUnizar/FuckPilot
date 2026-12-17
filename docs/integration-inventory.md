@@ -1,10 +1,24 @@
 # 下一版本开发成果清单与集成台账
 
 - 维护角色：统一集成负责人
-- 最近核对：2026-12-16 21:45（Europe/Madrid）
-- 原则：保留当前稳定检查点；不干扰正在进行的开发；不删减功能；不创建 PR；不合并 main；不发版。每次合并、验收或确认新会话成果后更新本文件。
+- 最近核对：2026-12-17 12:20（Europe/Madrid）
+- 原则：保留当前稳定检查点；不干扰正在进行的开发；不删减功能；本轮按所有者指示允许提交、推送、合并 `main`，但仍不发版、不打 `v*` 标签、不创建 release。每次合并、验收或确认新会话成果后更新本文件。
 
-## 当前统一集成候选版本（2026-12-16 晚）
+## 当前统一可发布候选（2026-12-17 中午）
+
+- 本轮对全部开发会话、本地/远端分支、worktree、未提交改动、PR、官网仓库、测试、文档与素材做了统一收尾，详见 [`docs/acceptance-rc-2026-12-17.md`](acceptance-rc-2026-12-17.md)。
+
+| 项目 | 状态 |
+|---|---|
+| 分支 | `feat/user-override`（提交至 `faa475d` + 本台账与验收报告提交；已推送 `origin/feat/user-override`，并合并到 `main` 后推送；未打标签、未正式发版） |
+| 本轮新增提交 | `4825657`（`codex/fp-outcomes-reviewed` `100de2a`：结果复核与不透明外部工具边界，`src/judge.mjs` 仅 `basis==='user'` 保留 `owed`、缺失文本段保护；`evidence/facts/heuristics/engine` 同步）、`0193905`（`codex/fp-outcomes-core` `013d492` 的经验条目）、`913c215`（合并 PR #13：窄屏与浅色主题可访问性修复，适配当前布局）、`78aeeb9`（忽略本地档案目录 + CHANGELOG 条目）、`faa475d`（release-scan 允许 PR #13 贡献者公开 sign-off） |
+| 已集成并验收 | 全量单测 **675/675**（0 失败/0 跳过，264.9 秒）；浏览器 **10 组全部通过**（10/10）；桌面 `build-assets`/`stage-core`/`electron-builder --dir --win`/`ci-smoke PASSED (win32, v1.2.1)`；158 个源码模块语法检查通过；干净克隆 `release scan: clean`；远端 CI run `50036337357` success；详见验收报告 |
+| 官网仓库 | `D:\KiroProjects\fuckpilot-site` `main` `b9517a2` 已推送 `origin/main`；共享 `redaction.mjs` 与候选一致，`site-sync --check` 与 `build.mjs`（24 页/3 语言/3 404）通过 |
+| 保留未合并/封存 | `codex/completion-verification`（实验默认关闭）；`efficacy-closure`、`feat/fulfillment-tracking`、`claude/lucid-blackburn-f52d61`、`merge/e3bc089-audit`、`codex/restore-claude-ui`、`codex/fuckpilot-design-lab` 等旧/封存分支与 4 个本地 `archive/*` 标签（不推送）；已纳入的 `fp-compat`/`fp-outcomes*`/`pr-13-local` 保留原分支不删；`origin/rageradar-data` 自动数据分支不并入 |
+| 本地未跟踪档案 | `showcase/`（68 文件 72.5 MB）、`security-audit/`（31 文件 0.6 MB，含生产审计与 JWT 形态证据）、`site-preview/`/`site-v2/`/`site-v3/`（各 102 文件约 2.6–2.7 MB 官网历史快照）全部原样保留本地，加入 `.gitignore`（`78aeeb9`），不提交、不删除、不进发布包 |
+| 发布状态 | 未打 `v*` 标签、未触发 release 上传、未正式发版；版本保持 `1.2.1`，发布说明在 `CHANGELOG.md`「Unreleased」 |
+
+### 上一轮统一集成候选记录（2026-12-16 晚，保留为历史）
 
 - 本轮对全部开发会话、分支、PR、worktree 与未提交改动做了统一集成与整体兼容性验收，详见 [`docs/acceptance-rc-2026-12-16.md`](acceptance-rc-2026-12-16.md)。
 
@@ -125,3 +139,28 @@
   - 发布扫描：本地 `node scripts/release-scan.mjs` 余 4 条（3 条为未跟踪 `security-audit/after/` 本地验收证据中的 JWT 形态字符串；1 条为本地封存分支 `feat/fulfillment-tracking` 提交 `6939e52` 中的 Windows 临时目录路径）；候选单分支干净克隆（移除未推送的本地 `archive/*` 标签）输出 `release scan: clean`。
   - 官网：未改动本地 `D:\KiroProjects\fuckpilot-site`；对 `origin/main` 导出副本同步后 `site-sync --check` 通过、`rageradar-site.test.mjs` 8/8 通过。
 - 未做/边界：未重跑需要真实付费额度的在线 E2E；未实测 macOS DMG / Linux 安装包；未重跑 7 阶段 NSIS 安装升级 E2E；所有者更新本地官网仓库后需重跑 `node scripts/site-sync.mjs D:\KiroProjects\fuckpilot-site\site`。
+
+## 可发布候选收尾登记（2026-12-17）
+
+- 验收对象：`feat/user-override` `faa475d` + 本台账与验收报告提交；完整证据见 [`docs/acceptance-rc-2026-12-17.md`](acceptance-rc-2026-12-17.md)。
+- 新成果整合与去重：
+  - `codex/fp-outcomes-reviewed` `100de2a`（基于 `b4daa7b`）cherry-pick 为 `4825657`。`src/evidence.mjs`、`src/facts.mjs`、`src/heuristics.mjs` 与 `d78e304` 早期补丁的冲突直接采用 `100de2a` 版本（`src/engine.mjs` 自动合并）；`src/judge.mjs` 增加 `owed` 仅 `d.basis === 'user'` 才保留与 `outstanding()` 的 `!ctx?.texts || !ctx.segmentTexts` 保护；`test/eval/judging-cases.mjs` 补 `basis:'user'`；`outcome.test.mjs` 合并 3 个新断言后删除重复追加的测试块，保留 `test.after(() => env.cleanup())`。聚焦测试 `outcome.test.mjs` + `judging-eval.test.mjs` 11/11 通过。
+  - `codex/fp-outcomes-core` `013d492` 的 src 改动与 `100de2a` 一致；其 `docs/experience/README.md` 经验条目（「不能凭 shell 命令计数否定外部验证」）纳入 `0193905`，命令指向 `node --test test/unit/outcome.test.mjs`；`test/unit/turn-evidence.test.mjs` 的 5 项均已被 `outcome.test.mjs` 覆盖（2 项既有 + 3 项 `100de2a` 新增完全重复），未重复引入。
+  - PR #13（`fix/issue-8`，`pr-13-local` `c01daf9`，作者 flaviomartil，基于 `076045b`）通过 `git merge --no-ff --no-commit pr-13-local` 合入为 `913c215`，仅 `dashboard/style.css` 冲突。适配结果：保留当前新布局与深色底色；三主题加 `--red-solid:#c62f36` 供白字/白图标实色底（`.btn.top-roast-btn`、`.btn.danger`、`.moment-aftermath-line.is-relapse .moment-aftermath-dot`、`.community-avatar`、`.nav-badge`、`.notes-notify-open`）；浅色 `--muted:#5c5c64`、`--faint:#6a6a74`、`--red-text:#c62f36`、`--green:#177245`、`--amber:#8a5200`（`--faint` 由 PR 的 #73737d 调整，保证 card/page/soft/side/pill 全部 ≥4.5:1）；深色 `--faint:#8a8a94`、`--red-text:#ff8589`；`.provider-status.warn` 用 `--red-text`；`.stubborn-row` 第三列 84px、长名/hits `overflow-wrap:anywhere`；新增 `@media (max-width:540px)` 收紧侧栏与顶栏（隐藏 `.top-anger-pill`、tabs 换行）并保留 480px 的换行/社区行完整描述（删除 480px 隐藏 `community-row small` 的旧规则）。新增 `test/unit/dashboard-narrow-light.test.mjs` 3/3 通过。
+- 官网仓库 `D:\KiroProjects\fuckpilot-site`：本地 `main` 原在 `2db50e6`、带旧同步残留 `site/lib/rageradar/redaction.mjs`（与旧提交 `9507672/9ad6261` 的 `src/redaction.mjs` 加同步头一致）；还原残留后 `--ff-only` 到 `85b08d4`，在 FuckPilot 目录同步得到 `b9517a2` 并推送 `origin/main`。`site-sync --check` 输出 `website copies are up to date`；官网 `node build.mjs` 输出 `Built v1.2.0 for en, zh, es`、`Verified 24 pages, 3 localized 404s, release v1.2.0, downloads and social cards.`；工作区干净。其他 worktree（`fp-integration-1216` 的 `codex/fp-compat-1216` `d5818dc`、`fp-seo-audit/old-wt` detached `0d8f31a`、`site-wt` `seo/search-visibility-audit` `85b08d4`）及本地分支 `rageradar`/`seo/search-visibility-audit` 均保留；前者已被 `b9517a2` 取代。
+- 分支/worktree/封存登记：
+  - `git fetch origin --prune` 后 `git branch -r --no-merged HEAD` 仅剩 4 个远端分支：`origin/claude/cranky-hermann-d9cdf8`（`fe503d4`，PR #12 squash `4d5e74f` 及后续内容已在 HEAD：`src/mute.mjs` `chat` 作用域恢复提示、`src/i18n/control.mjs` 使用 `{chat}`）、`origin/claude/pause-cancels-queue`（`e93aef0`，`git cherry` 为等价补丁，已由 `fa778e0`/PR #15 合入）、`origin/cursor/fix-installer-schema-fdee`（`6a50c0c`，已覆盖：`desktop/scripts/stage-core.mjs` CORE_ENTRIES 含 `schema`、`src/installer.mjs` APP_ENTRIES 含 `schema` 与 `docs/protocol`、有 `test/unit/stage-core.test.mjs`、`release-scan` OK_EMAIL 含 `cursoragent@cursor.com`）、`origin/rageradar-data`（`b526e6d`，自动数据分支，不并入）。
+  - 本地封存/旧分支保留不删：`codex/completion-verification` `3bbe837`（按 `docs/ACCEPTANCE.md` 实验默认关闭）；`efficacy-closure` `116a610`；`feat/fulfillment-tracking` `6939e52`；`claude/lucid-blackburn-f52d61` `e3bc089`；`merge/e3bc089-audit` `bbff612`（勿合并）；`codex/restore-claude-ui` `a16cf7e`（旧 0.1.0 布局实验）；`codex/fuckpilot-design-lab` `84b016e`（被独立官网仓库取代）；`codex/fp-compat-1216` `e902a8a` 与 `codex/fp-integration-1216` `1f3f479`（已由 `f35e843` 纳入，`e902a8a` 100 个文件在 HEAD 均存在且关键哈希一致）；`codex/fp-outcomes` `b4daa7b`、`codex/fp-outcomes-core` `013d492`、`codex/fp-outcomes-reviewed` `100de2a`、`pr-13-local` `c01daf9` 均已纳入、保留原分支。
+  - 本地封存标签不推送：`archive/efficacy-closure-fulfillment-2026-12-15`（`116a610`）、`archive/fulfillment-tracking-2026-12-15`（`7f03cc1`）、`archive/fulfillment-v3-2026-12-15`（`6939e52`）、`archive/special-case-detection-2026-12-15`（`e3bc089`）。
+  - 未提交 worktree：`fp-comic`（`codex/desktop-comic`）19 文件与 HEAD 一致（仅 `dashboard/art/Archivo-OFL.txt` 尾空格差异），`build-assets.mjs`/`tray.mjs` 同 HEAD，已被 `f35e843` 覆盖；`health-balanced`/`health-fc36` 未提交改动为 `959bdaf` 早期快照，已被 `b4daa7b`/HEAD 取代；`fp-outcomes`、`fp-outcomes-core`、`fp-outcomes-reviewed` 干净；`D:/KiroProjects/fuckpilot-backups/rr-main-push`（detached `2fad311`）与 AppData/Local/Temp 下临时 worktree（`feat/rageradar` `dea4a80` 等）保持原样。
+- 本地素材/档案处置：
+  - `showcase/`（68 文件 72.5 MB：`rage-moments/` 13 文件 14.6 MB + `rage-moments-styles/` 55 文件 58 MB，旧 6 模板 Canvas 样张）、`security-audit/`（31 文件 0.6 MB：`REPORT.md`、`after/`、`baseline/`、`scripts/local-functions.test.mjs`，记录生产公网审计 57/57；`after/acceptance-raw.json` 等 3 文件含 Cloudflare Access 跳转 URL 的 JWT 形态 `meta=eyJ0eX…`）、`site-preview/`、`site-v2/`、`site-v3/`（各 102 文件约 2.6–2.7 MB 官网历史快照；`site-v2`/`site-v3` 与官网历史最佳匹配 `c50443c`，diff 10、missing 0，`site-preview` 最接近 `1614a15`/`c50443c`）全部原样保留本地；`78aeeb9` 将 `showcase/`、`security-audit/`、`site-preview/`、`site-v2/`、`site-v3/` 加入 `.gitignore`，不再出现在 `git status`，不提交、不删除、不进发布包；`test-results/showcase-work/` 脚本仍在被忽略目录。
+  - `docs/rage-moments.md` 只引用 `test/browser/rage-gallery.mjs` 与 `test/browser/rage-system.mjs`，不引用 `capture-showcase*`；台账保留样张脚本位置说明。
+- 验收摘要（详见 [`docs/acceptance-rc-2026-12-17.md`](acceptance-rc-2026-12-17.md)）：
+  - 全量单测 **675/675** 通过（主工作树含 `.git`，`faa475d`，`RAGERADAR_SITE_DIR=D:\KiroProjects\fuckpilot-site\site`，0 失败/0 跳过，264.9 秒）；固定快照 `D:\KiroProjects\fuckpilot-fixed-20261217-rc`（515 文件，清单 SHA-256 `593939f09df2f243c4ff18889474fad518b47e1236eb3d4a42c643fe2ab2c41c`）首轮 674/675，唯一失败因快照无 `.git` 使 `erosion.test.mjs` 仓库分支断言为 `'nogit'`，非代码回归。
+  - 浏览器 **10/10 全部通过**（`FUCKPILOT_QA_OUT` 输出到临时目录，测试后 `git status` 干净）：dashboard-desktop-lifecycle 8/8、dashboard-features 15/15、dashboard-meta-report 7/7、dashboard-providers 通过、dashboard-usability 7/7、extension 7/7、human-notes-notify 通过、human-notes 通过、override-ui 通过、rage-moments 12/12。
+  - 语法 158/158；桌面 `build-assets.mjs`（tracked 无变化）、`stage-core.mjs`、`electron-builder --dir --win`、`ci-smoke PASSED (win32, v1.2.1)`；CLI 隔离 `FUCKPILOT_HOME` 下 `--version` = `1.2.1`。
+  - 发布扫描：本地仓库余 1 条（未推送封存标签 `6939e52` 的历史临时路径）；干净单分支克隆 `feat/user-override` `faa475d` 输出 `release scan: clean`（exit 0）。
+  - 远端 CI：`Build, Test & Release Installers` run `50036337357`（`faa475d`）**success**（ubuntu-24.04 Node 24 全量单测 + release-scan，以及 win-x64/mac-x64/mac-arm64/linux-x64 构建均成功）。前一轮 run `50036025546` 仅因 PR #13 贡献者 sign-off 邮箱被 release-scan 拦截，已由 `faa475d` 修复。
+  - PR #13：本地合并后随 `main` 推送，GitHub 不自动标记手工合并，已评论说明合并提交 `913c215` 并关闭；PR #12/#15 此前已 merged，无其他开放 PR。
+- 边界：未打 `v*` 标签、未触发 release 工作流上传安装包、未升级版本号；未重复付费在线 E2E；本轮未重跑 macOS/Linux 本机安装包与完整 7 阶段 NSIS 安装升级 E2E（桌面源码未变，CI 构建作业成功）。
