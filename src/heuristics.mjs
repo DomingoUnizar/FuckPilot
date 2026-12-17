@@ -172,7 +172,10 @@ export function analyzeTurnResolution(actions = [], observations, events) {
     const isBuildOrCommit = BUILD_MODIFY_CMD_RE.test(inputStr);
     const isVerify = event ? event.kind === 'verify' || !!event.mayBeTest : isVerifyAction(a);
 
-    if (event?.unexported && !event.mayBeTest) continue;
+    if (event?.unexported) {
+      if (event.mayBeTest) lastUnknownIdx = i;
+      continue;
+    }
     if (failed) {
       failedCount++;
       lastFailIdx = i;
@@ -273,7 +276,7 @@ export function computeSignals({
   }
 
   const isPureQuestion = isPureQuestionRequest(req);
-  if (claimsDone && resolution.edited && !resolution.verified && !isPureQuestion) {
+  if (claimsDone && resolution.edited && !resolution.verified && !resolution.testCountUnknown && !isPureQuestion) {
     add('done_without_verification', 'edited files but ran no test/build');
   }
 

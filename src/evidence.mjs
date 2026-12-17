@@ -155,7 +155,7 @@ export function renderFacts(facts) {
   }
   const v = facts.verify;
   if (facts.toolBodiesMissing) lines.push('- 有工具调用，但宿主没有导出输入或输出。不能据此说它没跑测试，也不能把缺字段当成空输出。');
-  else if (v.uncertain && facts.events.some(e => e.mayBeTest && !e.unexported)) {
+  else if (v.uncertain && facts.events.findLast(e => e.mayBeTest || e.testRun)?.mayBeTest) {
     lines.push('- 有未分类的外部工具，不能按命令计数断言没验证或已通过。请核对工具的实际输出。');
   }
   else if (v.last) lines.push(`- 最后一次测试/构建：#${v.last.i} ${v.last.failed ? '失败' : v.last.countUnknown ? '测试数量不明' : v.last.zeroTests ? '通过但一个测试都没跑' : '通过'}${facts.lastEdit ? `；最后一次改文件在 #${facts.lastEdit}${v.uncertain ? '，验证结果不明' : v.afterLastEdit ? '，之后验证过' : '，之后没有有效验证'}` : ''}`);

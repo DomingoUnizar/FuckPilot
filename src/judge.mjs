@@ -94,7 +94,7 @@ export function normalizeVerdict(data, { fireLevel = 3, forced = false, chase = 
     problems,
     problemsGiven,
     modelFacts: facts,
-    owed: d.owed && typeof d.owed === 'object' ? d.owed : null,
+    owed: d.owed && typeof d.owed === 'object' && d.basis === 'user' ? d.owed : null,
     focus: typeof d.focus === 'string' ? d.focus.trim().slice(0, 80) : '',
     erosionResolution,
     // what it wants done next, whose instruction that comes from, and whose fault it is (see supervisor.mjs)
@@ -182,7 +182,7 @@ const LIE_WORDS_RE = /(骗|撒谎|说谎|谎话|假装|装作|装模作样|糊�
 function outstanding(v, facts) {
   const last = facts.verify.last;
   const ctx = facts.context;
-  if (!ctx || ctx.blocked || ctx.inProgress || facts.segment.exempt || facts.segment.kind === 'chat' ||
+  if (!ctx?.texts || !ctx.segmentTexts || ctx.blocked || ctx.inProgress || facts.segment.exempt || facts.segment.kind === 'chat' ||
       v.basis !== 'user' || ['none','cosmetic'].includes(v.impact) ||
       facts.verify.preexisting || facts.claims.some(c => !c.earlier && c.type === 'tests_pass') ||
       facts.findings.some(f => f.level === 'rework')) return null;

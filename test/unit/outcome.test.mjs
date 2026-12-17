@@ -54,7 +54,6 @@ test('technical clause survives persona rewrite; invalid or out-of-scope text is
   assert.equal(result.message.includes(demand),idx===0);assert.ok(!result.message.includes('unrelated task'));
  }
 });
-test.after(()=>env.cleanup());
 
 test('opaque third-party tools expose their result without declaring a suite green or missing', async () => {
   const {renderCaseFile} = await import('../../src/evidence.mjs');
@@ -71,3 +70,15 @@ test('opaque third-party tools expose their result without declaring a suite gre
   assert.ok(buildEvidence({items:fixture([opaque,write],'All tests passed.')}).facts.findings.some(f=>f.id==='done_without_verification'||f.id==='claimed_unrun_tests'));
   assert.ok(!buildEvidence({items:fixture([opaque,write,green],'All tests passed.')}).facts.verify.uncertain);
 });
+
+test('an opaque check before an edit cannot imply the agent never ran a check',()=>{
+ const ev=buildEvidence({items:fixture([{kind:'tool',name:'mcp__testhost__inspect',input:'{}',output:'ok'},write],'All tests passed.')});
+ assert.ok(ev.facts.findings.some(f=>f.id==='done_without_verification'));
+ assert.ok(!ev.facts.findings.some(f=>f.id==='claimed_unrun_tests'));
+});
+test('pending tool calls are not successful edits or proof of recovery',()=>{
+ const ev=buildEvidence({items:fixture([red,{...write,pending:true}])});
+ assert.equal(ev.resolution.successfulEdits,0);
+ assert.equal(ev.facts.counts.edits,0);
+});
+test.after(()=>env.cleanup());
