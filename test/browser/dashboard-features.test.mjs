@@ -31,6 +31,8 @@ function seedRoast({ id, ts, adapter, agentName, model, roast, severity = 3, stu
     verdict: 'roast',
     delivered: true,
     deliveredVia: 'hook',
+    deliveryStatus: 'confirmed',
+    deliveredAt: ts,
     severity,
     crimes: ['fake_done'],
     stubbornness,
@@ -175,7 +177,7 @@ try {
     for (const sel of ['#main-card', '#anger-card', '#board-card', '#log-card']) {
       assert.equal(await page.locator(sel).isVisible(), true, `expected ${sel} visible on overview tab`);
     }
-    for (const sel of ['#voice-card', '#workshop-card', '#stubborn-card', '#report-card', '#share-card', '#pet-card', '#tts-card', '#agents-card', '#ammo-card', '#ecosystem-card']) {
+    for (const sel of ['#voice-card', '#workshop-card', '#stubborn-card', '#report-card', '#share-card', '#pet-card', '#tts-card', '#health-card', '#agents-card', '#ammo-card', '#ecosystem-card']) {
       assert.equal(await page.locator(sel).isVisible(), false, `expected ${sel} hidden on overview tab`);
     }
     assert.equal(await page.locator('#top-anger').textContent(), '愤怒 45%');
@@ -205,8 +207,8 @@ try {
       ['voice', ['#voice-card', '#workshop-card', '#stubborn-card'], ['#main-card', '#report-card', '#pet-card', '#ecosystem-card']],
       ['moments', ['#report-card', '#share-card'], ['#main-card', '#voice-card', '#pet-card', '#ecosystem-card']],
       ['companion', ['#pet-card', '#tts-card'], ['#main-card', '#voice-card', '#report-card', '#ecosystem-card']],
-      ['ecosystem', ['#agents-card', '#ammo-card', '#ecosystem-card'], ['#main-card', '#voice-card', '#report-card', '#pet-card']],
-      ['all', ['#main-card', '#anger-card', '#board-card', '#log-card', '#voice-card', '#workshop-card', '#stubborn-card', '#report-card', '#share-card', '#pet-card', '#tts-card', '#agents-card', '#ammo-card', '#ecosystem-card'], []],
+      ['ecosystem', ['#health-card', '#agents-card', '#ammo-card', '#ecosystem-card'], ['#main-card', '#voice-card', '#report-card', '#pet-card']],
+      ['all', ['#main-card', '#anger-card', '#board-card', '#log-card', '#voice-card', '#workshop-card', '#stubborn-card', '#report-card', '#share-card', '#pet-card', '#tts-card', '#health-card', '#agents-card', '#ammo-card', '#ecosystem-card'], []],
     ];
     for (const [tab, visibleList, hiddenList] of tabExpectations) {
       await page.locator(`[data-tab-btn="${tab}"]`).click();
@@ -236,10 +238,10 @@ try {
     assert.equal(await page.locator('#voice-card').isVisible(), true);
 
     await page.locator('[data-tab-btn="overview"]').click();
-    await page.locator('.log-share-btn[data-share-record="cw_1"]').click();
+    await page.locator('.log-share-btn[data-share-record="cw_4"]').click();
     assert.equal(await page.locator('[data-tab-btn="moments"]').getAttribute('aria-selected'), 'true', 'log share button must jump to moments tab');
     assert.equal(await page.locator('#share-card').isVisible(), true);
-    assert.match((await page.locator('#share-index').textContent()) || '', /^2 \/ 12$/);
+    await page.waitForFunction(() => document.querySelector('#share-index')?.textContent?.trim() === '5 / 14');
 
     await page.locator('[data-tab-btn="overview"]').click();
   });
@@ -442,7 +444,7 @@ try {
     await page.locator('[data-tab-btn="overview"]').click();
     await page.locator('.log-share-btn[data-share-record="ag_0"]').click();
     await page.waitForFunction(() => document.querySelector('[data-tab-btn="moments"]')?.getAttribute('aria-selected') === 'true');
-    await page.waitForFunction(() => document.querySelector('#share-index')?.textContent?.trim() === '1 / 13');
+    await page.waitForFunction(() => document.querySelector('#share-index')?.textContent?.trim() === '13 / 14');
 
     const [download] = await Promise.all([
       page.waitForEvent('download'),
@@ -478,7 +480,7 @@ try {
     await page.locator('[data-share-filter="stubborn"]').click();
     await page.waitForFunction(() => document.querySelector('#share-index')?.textContent?.trim() === '1 / 1');
     await page.locator('[data-share-filter="all"]').click();
-    await page.waitForFunction(() => document.querySelector('#share-index')?.textContent?.includes('/ 13'));
+    await page.waitForFunction(() => document.querySelector('#share-index')?.textContent?.includes('/ 14'));
 
     const [mdDl] = await Promise.all([
       page.waitForEvent('download'),
@@ -563,6 +565,10 @@ try {
 
     await ttsEn.click();
     await page.waitForFunction(() => document.querySelector('#tts-enabled')?.getAttribute('aria-checked') === 'true');
+    // Advanced voice settings start folded: basic controls are visible, advanced ones need the summary opened.
+    assert.equal(await page.locator('#tts-sfw-bleep').isVisible(), false, 'advanced TTS controls start folded');
+    await page.locator('.tts-adv summary').click();
+    assert.equal(await page.locator('#tts-sfw-bleep').isVisible(), true);
     await ttsBleep.click();
     await page.waitForFunction(() => document.querySelector('#tts-sfw-bleep')?.getAttribute('aria-checked') === 'true');
     await ttsQuiet.click();
@@ -591,6 +597,14 @@ try {
   await step('Ecosystem card: Doctor check, Backup export (key-free), and Webhook add/test/delete', async () => {
     await page.locator('[data-tab-btn="ecosystem"]').click();
     assert.equal(await page.locator('#agents li').count(), 10, 'expected 10 adapters in #agents');
+    // Language, webhook, backup and API sections are folded as advanced settings by default.
+    for (const sel of ['#eco-adv-lang', '#eco-adv-webhook', '#eco-adv-backup', '#eco-adv-api']) {
+      assert.equal(await page.locator(`${sel} > summary`).isVisible(), true, `expected ${sel} summary visible`);
+      assert.equal(await page.locator(sel).evaluate((el) => el.open), false, `expected ${sel} folded by default`);
+    }
+    assert.equal(await page.locator('#wh-name').isVisible(), false, 'webhook form starts folded');
+    await page.locator('#eco-adv-webhook > summary').click();
+    await page.waitForFunction(() => document.querySelector('#eco-adv-webhook')?.open === true);
 
     const whPayloads = [];
     const whSrv = http.createServer((req, res) => {
@@ -623,7 +637,11 @@ try {
       const docText = await page.locator('#eco-doctor-result').textContent();
       assert.match(docText || '', /\/ 10/);
       assert.match(docText || '', /通过|PASS/);
+      await page.waitForSelector('#repair-box:not([hidden])');
+      assert.match((await page.locator('#repair-box').textContent()) || '', /可自动修复|需手动处理|需确认/, 'repair plan should list issues for the current environment');
 
+      await page.locator('#eco-adv-backup > summary').click();
+      await page.waitForFunction(() => document.querySelector('#eco-adv-backup')?.open === true);
       const [bundleDl] = await Promise.all([
         page.waitForEvent('download'),
         page.locator('#backup-export').click(),
@@ -680,7 +698,7 @@ try {
     assert.equal(await page.locator('#tts-test').textContent(), 'Test Voice');
     assert.equal(await page.locator('#tts-stop').textContent(), 'Stop');
     assert.equal(await page.locator('#stubborn-title').textContent(), 'Stubborn Excuse Detector');
-    assert.equal(await page.locator('#share-title').textContent(), 'Social Share Cards');
+    assert.equal(await page.locator('#share-title').textContent(), 'Rage Moments');
     assert.equal(await page.locator('#share-export-md').textContent(), 'Export Bundle (.md)');
     assert.equal(await page.locator('#share-pin').textContent(), 'Pin');
     assert.equal(await page.locator('#ecosystem-title').textContent(), 'Cross-Platform Ecosystem');

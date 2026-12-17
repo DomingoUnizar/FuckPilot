@@ -9,7 +9,7 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const DESKTOP_DIR = path.resolve(__dirname, '..');
 const REPO_ROOT = path.resolve(DESKTOP_DIR, '..');
 const FAVICON_SVG = path.join(REPO_ROOT, 'dashboard', 'favicon.svg');
-const LOGO_SVG = path.join(REPO_ROOT, 'dashboard', 'logo.svg');
+const SMALL_SVG = path.join(REPO_ROOT, 'dashboard', 'art', 'small.svg');
 const BUILD_DIR = path.join(DESKTOP_DIR, 'build');
 const ICONS_DIR = path.join(BUILD_DIR, 'icons');
 const ASSETS_DIR = path.join(DESKTOP_DIR, 'assets');
@@ -84,16 +84,12 @@ async function renderSvg(page, svgMarkup, size) {
   return page.screenshot({ type: 'png', omitBackground: true });
 }
 
-function recolorLogo(svgMarkup, color) {
-  return svgMarkup.replace(/#E5484D/gi, color);
-}
-
 async function main() {
   fs.mkdirSync(ICONS_DIR, { recursive: true });
   fs.mkdirSync(ASSETS_DIR, { recursive: true });
 
   const faviconSvg = fs.readFileSync(FAVICON_SVG, 'utf8');
-  const logoSvg = fs.readFileSync(LOGO_SVG, 'utf8');
+  const smallSvg = fs.readFileSync(SMALL_SVG, 'utf8');
 
   const browser = await chromium.launch({ headless: true });
   try {
@@ -102,7 +98,7 @@ async function main() {
     const renderedApp = new Map();
     const allAppSizes = [...new Set([...APP_ICON_SIZES, ...ICO_SIZES, ...ICNS_ENTRIES.map((e) => e.size)])].sort((a, b) => a - b);
     for (const size of allAppSizes) {
-      renderedApp.set(size, await renderSvg(page, faviconSvg, size));
+      renderedApp.set(size, await renderSvg(page, size <= 32 ? smallSvg : faviconSvg, size));
     }
 
     for (const size of APP_ICON_SIZES) {
@@ -115,26 +111,16 @@ async function main() {
     const icnsBuf = buildIcns(ICNS_ENTRIES.map(({ type, size }) => ({ type, buffer: renderedApp.get(size) })));
     fs.writeFileSync(path.join(BUILD_DIR, 'icon.icns'), icnsBuf);
 
-    const traySpecs = [
-      { name: 'active', color: '#E5484D', ico: true },
-      { name: 'paused', color: '#8A8A90', ico: true },
-    ];
-    for (const spec of traySpecs) {
-      const svg = recolorLogo(logoSvg, spec.color);
+    for (const name of ['active', 'paused']) {
+      const svg = fs.readFileSync(path.join(ASSETS_DIR, `tray-${name}.svg`), 'utf8');
       const trayBySize = new Map();
       for (const size of TRAY_ICO_SIZES) {
         trayBySize.set(size, await renderSvg(page, svg, size));
       }
-      fs.writeFileSync(path.join(ASSETS_DIR, `tray-${spec.name}.png`), trayBySize.get(32));
-      if (spec.ico) {
-        const tIco = buildIco(TRAY_ICO_SIZES.map((size) => ({ size, buffer: trayBySize.get(size) })));
-        fs.writeFileSync(path.join(ASSETS_DIR, `tray-${spec.name}.ico`), tIco);
-      }
+      fs.writeFileSync(path.join(ASSETS_DIR, `tray-${name}.png`), trayBySize.get(32));
+      const tIco = buildIco(TRAY_ICO_SIZES.map((size) => ({ size, buffer: trayBySize.get(size) })));
+      fs.writeFileSync(path.join(ASSETS_DIR, `tray-${name}.ico`), tIco);
     }
-
-    const macSvg = recolorLogo(logoSvg, '#000000');
-    fs.writeFileSync(path.join(ASSETS_DIR, 'tray-macTemplate.png'), await renderSvg(page, macSvg, 16));
-    fs.writeFileSync(path.join(ASSETS_DIR, 'tray-macTemplate@2x.png'), await renderSvg(page, macSvg, 32));
 
     console.log('Built desktop assets:', {
       iconsDir: ICONS_DIR,

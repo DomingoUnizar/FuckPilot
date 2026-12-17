@@ -12,6 +12,10 @@ if (cmd === 'antigravity-sidecar') {
   // hot path: keep imports minimal
   const { runHook } = await import('../src/hooks.mjs');
   await runHook(rest[0]);
+} else if (cmd === 'mcp') {
+  // stdio MCP server for agents that want to ask their human for help
+  const { runMcpServer } = await import('../src/mcp.mjs');
+  await runMcpServer(rest);
 } else {
   await main(cmd, rest);
 }
@@ -383,6 +387,92 @@ async function main(cmd, args) {
         if (issue.severity === 'error') console.log(`  ❌ [${issue.code}] ${issue.message}`);
       }
       if (!report.ok) process.exitCode = 1;
+      if (report.issues.length) console.log(`  · ${t('doctorRepairHint', { count: report.issues.length })}`);
+      break;
+    }
+    case 'repair': {
+      const { planRepairs, applyRepairs, rollbackRepair, publicRepairItem } = await import('../src/repair.mjs');
+      const jsonOut = flag(args, 'json');
+      const remote = !flag(args, 'no-remote');
+      if (flag(args, 'undo')) {
+        const undoId = opt(args, 'undo') || null;
+        const r = await rollbackRepair({ journalId: undoId, verifyRemote: remote });
+        if (jsonOut) {
+          console.log(JSON.stringify(r, null, 2));
+          process.exitCode = r.ok ? 0 : 1;
+          break;
+        }
+        console.log(`${r.ok ? '✅' : '⚠️'} ${r.message}`);
+        if (r.verification) {
+          console.log(r.verification.ok ? t('repairCliVerifiedOk') : t('repairCliVerifiedFail', { count: r.verification.issues.length }));
+        }
+        process.exitCode = r.ok ? 0 : 1;
+        break;
+      }
+      const plan = await planRepairs({ verifyRemote: remote });
+      if (jsonOut) {
+        console.log(JSON.stringify({ ...plan, doctor: undefined, items: plan.items.map(publicRepairItem) }, null, 2));
+        break;
+      }
+      console.log(`🔧 ${plan.summary}`);
+      for (const item of plan.items) {
+        const badge = item.fixable ? (item.requiresConfirm ? '⚠️ ' : '🛠️ ') : '•';
+        console.log(`  ${badge} ${item.title}`);
+        if (item.detail) console.log(`      ${item.detail}`);
+        for (const line of item.impact || []) console.log(`      → ${line}`);
+        if (item.riskNote) console.log(`      ⚠ ${item.riskNote}`);
+      }
+      const fixable = plan.items.filter((i) => i.fixable);
+      if (!fixable.length) break;
+      const risky = fixable.filter((i) => i.requiresConfirm);
+      let confirm = flag(args, 'yes');
+      let ids = fixable.map((i) => i.id);
+      if (risky.length && !confirm) {
+        if (process.stdin.isTTY) {
+          console.log(t('repairCliConfirmRisk'));
+          for (const r of risky) console.log(`  ⚠ ${r.title}: ${r.riskNote}`);
+          const ok = yes(await ask(t('repairCliConfirmPrompt')), false);
+          if (ok) confirm = true;
+          else {
+            ids = fixable.filter((i) => !i.requiresConfirm).map((i) => i.id);
+            console.log(t('repairCliSkippedRisky', { count: risky.length }));
+          }
+        } else {
+          ids = fixable.filter((i) => !i.requiresConfirm).map((i) => i.id);
+          console.log(t('repairCliSkippedRisky', { count: risky.length }));
+        }
+        if (!ids.length) break;
+      }
+      const r = await applyRepairs({ ids, confirm, verifyRemote: remote });
+      if (!r.ok && r.code === 'confirmation_required') {
+        console.log(r.message);
+        break;
+      }
+      for (const x of r.results) console.log(`  ${x.ok ? '✅' : '❌'} ${x.title} — ${x.message}`);
+      console.log(r.message);
+      if (r.verification) {
+        console.log(r.verification.ok ? t('repairCliVerifiedOk') : t('repairCliVerifiedFail', { count: r.verification.issues.length }));
+      }
+      if (r.rollbackAvailable) console.log(`  ↩︎ ${t('repairCliUndoHint', { id: r.journalId })}`);
+      if (!r.verification?.ok) process.exitCode = 1;
+      break;
+    }
+    case 'quickstart': {
+      const { applyQuickSetup } = await import('../src/setup.mjs');
+      const r = await applyQuickSetup({ locale, verifyRemote: !flag(args, 'no-remote') });
+      if (flag(args, 'json')) {
+        console.log(JSON.stringify({
+          ok: r.ok, applied: r.applied, journalId: r.journalId, rollbackAvailable: r.rollbackAvailable,
+          doctorOk: r.verification?.ok, issues: r.verification?.issues?.length ?? 0, message: r.message,
+        }, null, 2));
+        if (!r.ok) process.exitCode = 1;
+        break;
+      }
+      console.log(`🚀 ${t('quickstartCliPreset')}`);
+      for (const a of r.applied.wired) console.log(`  ✅ ${a.name}`);
+      console.log(`${r.verification.ok ? '✅' : '⚠️'} ${r.message}`);
+      if (r.journalId) console.log(`  ↩︎ ${t('repairCliUndoHint', { id: r.journalId })}`);
+      if (!r.ok) process.exitCode = 1;
       break;
     }
     case 'stats': {
@@ -743,13 +833,14 @@ async function main(cmd, args) {
       break;
     }
     case 'moments': {
-      const { readRecords, readState, isConfirmed } = await import('../src/store.mjs');
+      const { readRecords, readState, isCountedRoast } = await import('../src/store.mjs');
       const { buildShareCards, renderMomentsMarkdown } = await import('../src/share.mjs');
       const rawLimit = Number(opt(args, 'limit'));
       const limit = Number.isFinite(rawLimit) && rawLimit > 0 ? Math.min(100, Math.round(rawLimit)) : 5;
       const rawFilter = opt(args, 'filter') || 'all';
       const filter = ['all', 'pinned', 'stubborn'].includes(rawFilter) ? rawFilter : 'all';
-      const cards = buildShareCards(readRecords().filter(isConfirmed), { limit, pinnedIds: readState().pinnedMoments, filter });
+      const records = readRecords();
+      const cards = buildShareCards(records.filter(isCountedRoast), { limit, pinnedIds: readState().pinnedMoments, filter, contextRecords: records });
       if (flag(args, 'md')) {
         console.log(renderMomentsMarkdown(cards, { lang: t('momentsMarkdownLang') }).trimEnd());
         break;
@@ -763,6 +854,86 @@ async function main(cmd, args) {
         console.log(`${c.tag} · ${c.agentName}${pinMark}  (${loc(c.wastedLabel)})`);
         if (c.agentQuote) console.log(`  AI: ${c.agentQuote}`);
         console.log(`  🔥 ${c.roast}`);
+      }
+      break;
+    }
+    case 'dossier': {
+      const fs = await import('node:fs');
+      const path = await import('node:path');
+      const { dossierSummary, findDossierSubject } = await import('../src/dossier.mjs');
+      const badgeKey = { clean: 'dossierBadgeClean', first: 'dossierBadgeFirst', record: 'dossierBadgeRecord', habitual: 'dossierBadgeHabitual' };
+      const catKeys = {
+        fake_done: 'dossierCatFakeDone',
+        scope_cut: 'dossierCatScopeCut',
+        manual_handoff: 'dossierCatManualHandoff',
+        futile_retry: 'dossierCatFutileRetry',
+        architecture_rot: 'dossierCatArchitectureRot',
+      };
+      const catLabel = (id) => t(catKeys[id] || 'dossierTopNone');
+      const positional = [];
+      for (let i = 0; i < args.length; i++) {
+        const a = args[i];
+        if (a === '--export') { i++; continue; }
+        if (a.startsWith('--')) continue;
+        positional.push(a);
+      }
+      const query = positional.join(' ').trim();
+      const wantJson = flag(args, 'json');
+      const exportFile = opt(args, 'export');
+      const dossier = dossierSummary();
+      const subject = query ? findDossierSubject(dossier, query) : null;
+      if (query && !subject) {
+        if (wantJson) console.log(JSON.stringify({ ok: false, error: 'dossier_subject_not_found', query }));
+        else console.log(t('dossierNotFound', { query }));
+        process.exitCode = 1;
+        break;
+      }
+      const scoped = subject ? { ...dossier, subjects: [subject] } : dossier;
+      if (exportFile) {
+        const out = path.resolve(exportFile);
+        fs.mkdirSync(path.dirname(out), { recursive: true });
+        fs.writeFileSync(out, JSON.stringify(scoped, null, 2));
+        console.log(t('dossierExported', { file: out }));
+      }
+      if (wantJson) {
+        console.log(JSON.stringify(scoped, null, 2));
+      } else if (!subject) {
+        if (!dossier.subjects.length) {
+          console.log(t('dossierNone'));
+        } else {
+          console.log(t('dossierHeader', { subjects: formatNumber(dossier.subjects.length, locale), offenses: formatNumber(dossier.totalOffenses, locale) }));
+          for (const s of dossier.subjects) {
+            const topRow = s.topCategory ? s.categories.find((c) => c.id === s.topCategory) : null;
+            const top = topRow ? `${catLabel(topRow.id)} ${topRow.score}` : t('dossierTopNone');
+            console.log(t('dossierSubjectRow', {
+              badge: t(badgeKey[s.status]),
+              subject: s.key,
+              offenses: formatNumber(s.offenses, locale),
+              top,
+            }));
+          }
+          console.log(t('dossierDisclaimer'));
+        }
+      } else {
+        console.log(t('dossierDetailTitle', { subject: subject.key }));
+        const last = subject.lastAt ? formatDate(subject.lastAt, locale, { year: 'numeric', month: 'short', day: 'numeric' }) : '—';
+        console.log(t('dossierMeta', {
+          badge: t(badgeKey[subject.status]),
+          offenses: formatNumber(subject.offenses, locale),
+          sessions: formatNumber(subject.sessions, locale),
+          last,
+        }));
+        for (const row of subject.categories) {
+          const filled = Math.round(row.score / 10);
+          const bar = '█'.repeat(filled) + '░'.repeat(10 - filled);
+          console.log(t('dossierCategoryRow', {
+            label: catLabel(row.id),
+            bar,
+            score: formatNumber(row.score, locale),
+            count: formatNumber(row.count, locale),
+          }));
+        }
+        console.log(t('dossierDisclaimer'));
       }
       break;
     }
@@ -1050,6 +1221,24 @@ async function main(cmd, args) {
         console.log('fuckpilot backup [export [file]|import <file>]');
         process.exitCode = 1;
       }
+      break;
+    }
+    case 'veto': {
+      const { vetoVerdict, findLatestRecord, vetoMessage, readOverrides } = await import('../src/override.mjs');
+      if (flag(args, 'list')) {
+        const items = readOverrides({ limit: 50 }).reverse();
+        if (flag(args, 'json')) console.log(JSON.stringify(items, null, 2));
+        else if (!items.length) console.log(t('vetoListEmpty'));
+        else for (const o of items) console.log(`${new Date(o.vetoedAt).toISOString()}  ${o.record?.adapter || '?'}  ${o.outcome}  ${o.source || ''}  ${o.id}`);
+        break;
+      }
+      const explicit = opt(args, 'record') || args.find((a) => !a.startsWith('--') && a !== 'last');
+      const target = explicit ? { id: explicit } : findLatestRecord();
+      const result = target
+        ? vetoVerdict({ recordId: target.id, source: 'cli', note: opt(args, 'note') || '' })
+        : { ok: false, code: 'record_not_found' };
+      console.log(vetoMessage(result, locale));
+      if (!result.ok) process.exitCode = 1;
       break;
     }
     case 'roast-now': {

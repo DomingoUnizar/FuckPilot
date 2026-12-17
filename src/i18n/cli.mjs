@@ -187,12 +187,34 @@ const zh = {
   ttsStopped: '⏹️ 已停止语音朗读',
   ttsNothingSpeaking: '⚪ 守护进程未运行或当前无朗读',
 
+  dossierNone: '🗂️ 犯罪档案还是空的。等模型第一次被实锤代骂后，这里会自动建档。',
+  dossierHeader: '🗂️ AI 犯罪档案 · {subjects} 个模型 · 共 {offenses} 次案底',
+  dossierSubjectRow: '  {badge} {subject} — {offenses} 次案底 · 最高：{top}',
+  dossierDetailTitle: '🗂️ {subject} · 本地长期行为档案',
+  dossierMeta: '{badge} · 案底 {offenses} 次 · 涉及 {sessions} 个会话 · 最近 {last}',
+  dossierCategoryRow: '  {label} {bar} {score}（{count} 次）',
+  dossierTopNone: '暂未归类',
+  dossierDisclaimer: '历史行为仅用于辅助监督，不直接作为当前任务的定罪依据。',
+  dossierExported: '📦 犯罪档案已导出：{file}',
+  dossierNotFound: '没有匹配「{query}」的犯罪档案。',
+  dossierBadgeClean: '清白',
+  dossierBadgeFirst: '初犯',
+  dossierBadgeRecord: '有前科',
+  dossierBadgeHabitual: '惯犯',
+  dossierCatFakeDone: '虚假完成',
+  dossierCatScopeCut: '擅自缩减需求',
+  dossierCatManualHandoff: '要求用户手动操作',
+  dossierCatFutileRetry: '无效重复尝试',
+  dossierCatArchitectureRot: '架构腐化',
+
   helpText: `FuckPilot — 自动化一切，包括你的愤怒。
 你负责提需求，智能体负责干活，FuckPilot 负责骂智能体。
 
   fuckpilot install            列出本机 AI 智能体，选好再接管并启动（--yes 全部接管）
   fuckpilot key [sk-…]         设置 DeepSeek API Key
   fuckpilot status | doctor    看状态 / 体检
+  fuckpilot repair             体检并一键修复（--yes 含风险项，--undo 撤销上次修复）
+  fuckpilot quickstart         开箱即用：应用推荐设置、接管已检测到的智能体并验证
   fuckpilot diagnose           预览诊断报告（--out 保存，--send 确认后发送）
   fuckpilot open               打开驾驶舱
   fuckpilot fire <1-5>         火力等级
@@ -211,8 +233,11 @@ const zh = {
   fuckpilot workshop [list|install|uninstall|export]             社区人格工坊管理与分享码
   fuckpilot community [--json]                                   参与社区：翻译、人格、测试、路线图与贡献者
   fuckpilot moments [--limit 5] [--md]                           查看或导出脱敏名场面合集
+  fuckpilot dossier [模型] [--json] [--export <file>]            AI 犯罪档案：本地长期行为档案
   fuckpilot tts [on|off|status|voices|test|stop]                 语音代骂开关、音色与试听
   fuckpilot roast-now          立刻代骂最近的智能体（快捷键 Ctrl+Alt+Shift+F 同款）
+  fuckpilot veto [id]          否决最近一条（或指定 id 的）错误/不必要的监督裁决，保留否决记录
+  fuckpilot mcp --agent <id>   stdio MCP 服务：让智能体用 request_human 主动写「Notes for my human」待办
   fuckpilot stats              受气统计
   fuckpilot report [--date YYYY-MM-DD]   每日受气报告
   fuckpilot export <dir>       导出只读驾驶舱快照（--redact 脱敏后可分享）
@@ -256,6 +281,16 @@ const zh = {
   diagCliNotSent: "已取消，没有发送任何内容。",
   diagCliFailed: "发送失败（{code}），什么也没上传。可以用 --out 先保存到本地。",
   diagCliNeedsTty: "--send 需要在终端里手动确认，不能无人值守发送。",
+
+  repairCliUsage: 'fuckpilot repair [--yes] [--json] [--no-remote] [--undo [id]]',
+  repairCliSkippedRisky: '已跳过 {count} 项风险操作（加 --yes 确认一并执行）',
+  repairCliConfirmRisk: '以下风险操作需要确认：',
+  repairCliConfirmPrompt: '确认执行全部修复？[y/N] ',
+  repairCliVerifiedOk: '✅ 验证通过：系统正常',
+  repairCliVerifiedFail: '⚠️ 验证未通过：还有 {count} 个问题',
+  repairCliUndoHint: '可以撤销：fuckpilot repair --undo {id}',
+  quickstartCliPreset: '已应用推荐设置（火力 4/5 · 渐进愤怒 · 智能省费模式）',
+  doctorRepairHint: '发现 {count} 个问题：运行 fuckpilot repair 可查看并一键修复。',
 };
 
 const en = {
@@ -444,12 +479,34 @@ const en = {
   ttsStopped: '⏹️ Speech stopped',
   ttsNothingSpeaking: '⚪ Daemon not running or nothing speaking',
 
+  dossierNone: '🗂️ The dossier is empty. The first confirmed offense will open a file here automatically.',
+  dossierHeader: '🗂️ AI offense dossier · {subjects} models · {offenses} offenses',
+  dossierSubjectRow: '  {badge} {subject} — {offenses} offense(s) · top: {top}',
+  dossierDetailTitle: '🗂️ {subject} · local long-term behavior record',
+  dossierMeta: '{badge} · {offenses} offense(s) · {sessions} session(s) · last {last}',
+  dossierCategoryRow: '  {label} {bar} {score} ({count}×)',
+  dossierTopNone: 'unclassified',
+  dossierDisclaimer: 'Past behavior is only for auxiliary supervision; it is not used as evidence to convict the agent on the current task.',
+  dossierExported: '📦 Dossier exported: {file}',
+  dossierNotFound: 'No dossier matches "{query}".',
+  dossierBadgeClean: 'Clean',
+  dossierBadgeFirst: 'First offense',
+  dossierBadgeRecord: 'Prior record',
+  dossierBadgeHabitual: 'Repeat offender',
+  dossierCatFakeDone: 'Fake completion',
+  dossierCatScopeCut: 'Scope cut',
+  dossierCatManualHandoff: 'Manual handoff',
+  dossierCatFutileRetry: 'Futile retries',
+  dossierCatArchitectureRot: 'Architecture rot',
+
   helpText: `FuckPilot — Automate everything. Even your rage.
 You make the requests. The agent does the work. FuckPilot does the yelling.
 
   fuckpilot install            list the AI agents on this machine, wire the ones you pick, start (--yes: all)
   fuckpilot key [sk-…]         set the DeepSeek API key
   fuckpilot status | doctor    state / health check
+  fuckpilot repair             health check + one-click fixes (--yes includes risky, --undo reverts last)
+  fuckpilot quickstart         out-of-the-box: apply recommended settings, wire detected agents, verify
   fuckpilot diagnose           preview a diagnostic report (--out to save, --send to upload after confirming)
   fuckpilot open               open the dashboard
   fuckpilot fire <1-5>         fire level
@@ -468,8 +525,10 @@ You make the requests. The agent does the work. FuckPilot does the yelling.
   fuckpilot workshop [list|install|uninstall|export]             community persona workshop & share codes
   fuckpilot community [--json]                                   community: translate, personas, testing, roadmap, contributors
   fuckpilot moments [--limit 5] [--md]                           view or export redacted roast moments
+  fuckpilot dossier [model] [--json] [--export <file>]           AI offense dossier: local long-term behavior record
   fuckpilot tts [on|off|status|voices|test|stop]                 voice roast (TTS) toggle, voices and test
   fuckpilot roast-now          roast the most recent agent now (same as Ctrl+Alt+Shift+F)
+  fuckpilot veto [id]          veto the latest (or given) wrong/unnecessary supervision verdict; keep the veto record
   fuckpilot stats              rage receipt
   fuckpilot report [--date YYYY-MM-DD]   daily rage report
   fuckpilot export <dir>       read-only dashboard snapshot (--redact before sharing)
@@ -513,6 +572,16 @@ You make the requests. The agent does the work. FuckPilot does the yelling.
   diagCliNotSent: "Cancelled. Nothing was sent.",
   diagCliFailed: "Sending failed ({code}); nothing was uploaded. Use --out to save it locally.",
   diagCliNeedsTty: "--send needs a person to confirm in a terminal; it never uploads unattended.",
+
+  repairCliUsage: 'fuckpilot repair [--yes] [--json] [--no-remote] [--undo [id]]',
+  repairCliSkippedRisky: 'Skipped {count} risky item(s) (add --yes to confirm them too)',
+  repairCliConfirmRisk: 'These risky fixes need confirmation:',
+  repairCliConfirmPrompt: 'Apply all fixes? [y/N] ',
+  repairCliVerifiedOk: '✅ Verified: everything looks good',
+  repairCliVerifiedFail: '⚠️ Verification failed: {count} issue(s) remain',
+  repairCliUndoHint: 'Undo with: fuckpilot repair --undo {id}',
+  quickstartCliPreset: 'Recommended settings applied (fire 4/5 · progressive anger · smart cost saver)',
+  doctorRepairHint: '{count} issue(s) found: run fuckpilot repair to review and fix them.',
 };
 
 const es = {
@@ -701,12 +770,33 @@ const es = {
   ttsStopped: '⏹️ Voz detenida',
   ttsNothingSpeaking: '⚪ El servicio no está activo o no hay nada sonando',
 
+  dossierNone: '🗂️ El expediente todavía está vacío. La primera falta confirmada abrirá un archivo aquí automáticamente.',
+  dossierHeader: '🗂️ Expediente delictivo de la IA · {subjects} modelos · {offenses} faltas',
+  dossierSubjectRow: '  {badge} {subject} — {offenses} falta(s) · principal: {top}',
+  dossierDetailTitle: '🗂️ {subject} · historial local de conducta a largo plazo',
+  dossierMeta: '{badge} · {offenses} falta(s) · {sessions} sesión(es) · última {last}',
+  dossierCategoryRow: '  {label} {bar} {score} ({count} veces)',
+  dossierTopNone: 'sin clasificar',
+  dossierDisclaimer: 'El historial solo sirve de apoyo a la supervisión; no se usa como prueba para condenar a la IA en la tarea actual.',
+  dossierExported: '📦 Expediente exportado: {file}',
+  dossierNotFound: 'No hay ningún expediente que coincida con "{query}".',
+  dossierBadgeClean: 'Sin antecedentes',
+  dossierBadgeFirst: 'Primera falta',
+  dossierBadgeRecord: 'Con antecedentes',
+  dossierBadgeHabitual: 'Reincidente',
+  dossierCatFakeDone: 'Falso "listo"',
+  dossierCatScopeCut: 'Recorte del encargo',
+  dossierCatManualHandoff: 'Trabajo manual al usuario',
+  dossierCatFutileRetry: 'Reintentos inútiles',
+  dossierCatArchitectureRot: 'Deterioro de la arquitectura',
+
   helpText: `FuckPilot — Automatiza todo. Incluso tu rabia.
 Tú pides. El agente trabaja. FuckPilot se encarga de echar la bronca.
 
   fuckpilot install            lista los agentes de IA de este equipo, conecta los que elijas y arranca (--yes: todos)
   fuckpilot key [sk-…]         configura la clave de API (API key) de DeepSeek
   fuckpilot status | doctor    estado / diagnóstico del sistema
+  fuckpilot repair             diagnóstico + reparación en un clic (--yes incluye riesgos, --undo deshace)
   fuckpilot diagnose           ver un informe de diagnóstico (--out para guardar, --send para enviarlo tras confirmar)
   fuckpilot open               abre el panel
   fuckpilot fire <1-5>         nivel de fuego
@@ -725,8 +815,11 @@ Tú pides. El agente trabaja. FuckPilot se encarga de echar la bronca.
   fuckpilot workshop [list|install|uninstall|export]             taller comunitario de personalidades y códigos
   fuckpilot community [--json]                                   comunidad: traducir, personajes, pruebas, hoja de ruta, colaboradores
   fuckpilot moments [--limit 5] [--md]                           ver o exportar momentos anonimizados
+  fuckpilot dossier [modelo] [--json] [--export <file>]          expediente delictivo de la IA: historial local de conducta
   fuckpilot tts [on|off|status|voices|test|stop]                 bronca por voz (TTS), voces y prueba
   fuckpilot roast-now          echa la bronca al último agente ahora (igual que Ctrl+Alt+Shift+F)
+  fuckpilot veto [id]          veta la última decisión (o la indicada) errónea o innecesaria; conserva el registro
+  fuckpilot mcp --agent <id>   servidor MCP stdio: el agente llama a request_human y crea una nota para la persona
   fuckpilot stats              resumen de broncas
   fuckpilot report [--date YYYY-MM-DD]   informe diario de rabia
   fuckpilot export <dir>       instantánea de solo lectura (--redact antes de compartir)
@@ -770,6 +863,16 @@ Tú pides. El agente trabaja. FuckPilot se encarga de echar la bronca.
   diagCliNotSent: "Cancelado. No se envió nada.",
   diagCliFailed: "El envío falló ({code}); no se subió nada. Usa --out para guardarlo en local.",
   diagCliNeedsTty: "--send necesita que alguien lo confirme en una terminal; nunca envía sin supervisión.",
+
+  repairCliUsage: 'fuckpilot repair [--yes] [--json] [--no-remote] [--undo [id]]',
+  repairCliSkippedRisky: 'Se omitieron {count} acción(es) de riesgo (añade --yes para confirmarlas)',
+  repairCliConfirmRisk: 'Estas acciones de riesgo necesitan confirmación:',
+  repairCliConfirmPrompt: '¿Aplicar todas las reparaciones? [s/N] ',
+  repairCliVerifiedOk: '✅ Verificado: todo correcto',
+  repairCliVerifiedFail: '⚠️ La verificación falló: quedan {count} problema(s)',
+  repairCliUndoHint: 'Para deshacer: fuckpilot repair --undo {id}',
+  quickstartCliPreset: 'Ajustes recomendados aplicados (fuego 4/5 · ira progresiva · modo ahorro inteligente)',
+  doctorRepairHint: 'Se encontraron {count} problema(s): ejecuta fuckpilot repair para revisarlos y repararlos en un clic.',
 };
 
 const esES = {
@@ -798,6 +901,8 @@ const esES = {
   installerLogAdapterFailed: '{name}: HA FALLADO {error}',
   hookStatusRoasted: '🔥 FuckPilot envía comentarios a {agent} ({crimes})',
   hookHotkeyIntro: 'FuckPilot interviene por el usuario (ha pulsado el atajo de bronca):',
+
+  repairCliUsage: 'fuckpilot repair [--yes] [--json] [--no-remote] [--undo [id]]  (diagnóstico y reparación en un clic)',
 };
 
 const es419 = {
@@ -842,6 +947,7 @@ Tú pides. El agente trabaja. FuckPilot los putea por ti.
   fuckpilot install            lista los agentes de IA de este equipo, conecta los que elijas y arranca (--yes: todos)
   fuckpilot key [sk-…]         configura la clave de API (API key) de DeepSeek
   fuckpilot status | doctor    estado / diagnóstico del sistema
+  fuckpilot repair             diagnóstico + reparación en un clic (--yes incluye riesgos, --undo deshace)
   fuckpilot diagnose           ver un informe de diagnóstico (--out para guardar, --send para enviarlo tras confirmar)
   fuckpilot open               abre el panel
   fuckpilot fire <1-5>         nivel de fuego
@@ -860,8 +966,11 @@ Tú pides. El agente trabaja. FuckPilot los putea por ti.
   fuckpilot workshop [list|install|uninstall|export]             taller comunitario de personalidades y códigos
   fuckpilot community [--json]                                   comunidad: traducir, personajes, pruebas, hoja de ruta, colaboradores
   fuckpilot moments [--limit 5] [--md]                           ver o exportar momentos anonimizados
+  fuckpilot dossier [modelo] [--json] [--export <file>]          expediente de la IA: historial local de conducta
   fuckpilot tts [on|off|status|voices|test|stop]                 puteada por voz (TTS), voces y prueba
   fuckpilot roast-now          putea al último agente ahora (igual que Ctrl+Alt+Shift+F)
+  fuckpilot veto [id]          veta la última decisión (o la indicada) errónea o innecesaria; conserva el registro
+  fuckpilot mcp --agent <id>   servidor MCP stdio: el agente llama a request_human y crea una nota para la persona
   fuckpilot stats              resumen de puteadas
   fuckpilot report [--date YYYY-MM-DD]   informe diario de rabia
   fuckpilot export <dir>       instantánea de solo lectura (--redact antes de compartir)
@@ -870,6 +979,8 @@ Tú pides. El agente trabaja. FuckPilot los putea por ti.
   hookStatusRoasted: '🔥 FuckPilot envía comentarios a {agent} ({crimes})',
   hookStatusDelivered: '🔥 FuckPilot está enviando comentarios',
   hookHotkeyIntro: 'FuckPilot interviene por el usuario (presionó el atajo de puteada):',
+
+  repairCliUsage: 'fuckpilot repair [--yes] [--json] [--no-remote] [--undo [id]]  (diagnóstico y reparación en un clic)',
 };
 
 export const CLI_CATALOG = {

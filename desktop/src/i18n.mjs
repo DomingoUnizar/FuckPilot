@@ -74,6 +74,10 @@ export const DESKTOP_CATALOG = {
     'notify.updateDownloadingBody': '正在下载 v{v}…',
     'notify.updateErrorTitle': 'FuckPilot 更新失败',
     'notify.updateErrorBody': '更新检查或下载失败：{error}',
+    'notify.updatedTitle': 'FuckPilot 已更新',
+    'notify.updatedBody': '已升级到 v{v}，原来的配置和历史记录都已保留。',
+    'notify.agentsWiredTitle': '已自动接入新的智能体',
+    'notify.agentsWiredBody': '检测到并接入了：{agents}',
     'notify.daemonErrorTitle': 'FuckPilot 后台服务异常',
     'notify.daemonErrorBody': '本地服务启动或运行失败：{error}',
 
@@ -84,6 +88,7 @@ export const DESKTOP_CATALOG = {
     'updater.sha256Mismatch': 'SHA-256 校验不匹配：期望 {expected}，实际 {actual}',
     'updater.checkFailed': '检查更新失败：HTTP {status}',
     'updater.tooManyRedirects': '获取更新时重定向次数过多',
+    'updater.downloadStalled': '下载卡住了（长时间没有收到数据），请检查网络后重试',
 
     'bootstrap.runtimeMissing': '未找到内置 Node 运行时（{paths}）。请先运行 "node desktop/scripts/fetch-runtime.mjs"。',
     'bootstrap.setupFailedTitle': 'FuckPilot 初始化失败',
@@ -160,6 +165,10 @@ export const DESKTOP_CATALOG = {
     'notify.updateDownloadingBody': 'Downloading v{v}…',
     'notify.updateErrorTitle': 'FuckPilot Update Error',
     'notify.updateErrorBody': 'Update failed: {error}',
+    'notify.updatedTitle': 'FuckPilot Updated',
+    'notify.updatedBody': 'Upgraded to v{v}. Your settings and history are intact.',
+    'notify.agentsWiredTitle': 'New Agent Connected',
+    'notify.agentsWiredBody': 'Detected and connected: {agents}',
     'notify.daemonErrorTitle': 'FuckPilot Daemon Error',
     'notify.daemonErrorBody': 'Local daemon failed: {error}',
 
@@ -170,6 +179,7 @@ export const DESKTOP_CATALOG = {
     'updater.sha256Mismatch': 'SHA-256 mismatch: expected {expected}, got {actual}',
     'updater.checkFailed': 'HTTP {status} checking updates',
     'updater.tooManyRedirects': 'Too many redirects while fetching update',
+    'updater.downloadStalled': 'Download stalled (no data received). Check your network and try again.',
 
     'bootstrap.runtimeMissing': 'Bundled Node runtime not found ({paths}). Run "node desktop/scripts/fetch-runtime.mjs" first.',
     'bootstrap.setupFailedTitle': 'FuckPilot Setup Failed',
@@ -246,6 +256,10 @@ export const DESKTOP_CATALOG = {
     'notify.updateDownloadingBody': 'Descargando v{v}…',
     'notify.updateErrorTitle': 'Error de actualización de FuckPilot',
     'notify.updateErrorBody': 'Falló la actualización: {error}',
+    'notify.updatedTitle': 'FuckPilot actualizado',
+    'notify.updatedBody': 'Actualizado a v{v}. Tu configuración e historial siguen intactos.',
+    'notify.agentsWiredTitle': 'Nuevo agente conectado',
+    'notify.agentsWiredBody': 'Detectado y conectado: {agents}',
     'notify.daemonErrorTitle': 'Error del servicio de FuckPilot',
     'notify.daemonErrorBody': 'El servicio local falló: {error}',
 
@@ -256,6 +270,7 @@ export const DESKTOP_CATALOG = {
     'updater.sha256Mismatch': 'La suma SHA-256 no coincide: se esperaba {expected}, se obtuvo {actual}',
     'updater.checkFailed': 'Error HTTP {status} al buscar actualizaciones',
     'updater.tooManyRedirects': 'Demasiadas redirecciones al obtener la actualización',
+    'updater.downloadStalled': 'La descarga se quedó bloqueada (sin datos). Revisa la conexión e inténtalo de nuevo.',
 
     'bootstrap.runtimeMissing': 'No se encontró el entorno Node integrado ({paths}). Ejecuta primero "node desktop/scripts/fetch-runtime.mjs".',
     'bootstrap.setupFailedTitle': 'Error de configuración de FuckPilot',
@@ -300,6 +315,7 @@ export const DESKTOP_CATALOG = {
     'notify.daemonErrorBody': 'El servicio local ha petado: {error}',
     'notify.updateErrorBody': 'La actualización ha petado: {error}',
     'updater.downloadFailed': 'La descarga ha fallado: HTTP {status}',
+    'updater.downloadStalled': 'La descarga se ha quedado colgada (sin datos). Comprueba la conexión e inténtalo otra vez.',
     'bootstrap.runtimeMissing': 'No se ha encontrado el entorno Node integrado ({paths}). Ejecuta primero "node desktop/scripts/fetch-runtime.mjs".',
     'bootstrap.setupFailedBody': 'La configuración en este ordenador ha petado: {error}',
   },

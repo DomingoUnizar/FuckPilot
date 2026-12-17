@@ -156,7 +156,7 @@ maintenance, and costs nothing beyond the existing free channels.
 - **Batched queries** (`rageradar/backfill.mjs`, `BACKFILL` in `config.mjs`): one task is one source query inside
   the fixed window, ordered so the most-watched coding agents × typical failures come first, then the remaining
   agents, failures and broader scenarios, forum phrases, GitHub issue phrases, DEV tags, Bilibili queries, Reddit
-  queries, X queries and YouTube queries. The expanded plan has 665 tasks across 10 platforms (457 active now;
+queries, X queries and YouTube queries. The expanded plan has 665 tasks across 10 platforms (457 active now;
   Reddit 98, X 74 and YouTube 36 are listed but skipped until their credentials are configured and enabled).
   Hacker News (Algolia `search`, relevance/points), Bluesky (`sort=top`, including Chinese and Spanish phrases and
   agent × failure combinations), the Discourse forums (`order:likes`), GitHub issues (`sort=reactions`), DEV

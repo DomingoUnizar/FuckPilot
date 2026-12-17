@@ -299,7 +299,7 @@ export function stubbornStats(records = []) {
   let totalHits = 0;
 
   for (const r of records || []) {
-    if (!r || r.source === 'preview' || !Array.isArray(r.stubbornness)) continue;
+    if (!r || r.source === 'preview' || r.vetoedAt || r.retractedAt || !Array.isArray(r.stubbornness)) continue;
     for (const item of r.stubbornness) {
       const id = typeof item === 'string' ? item : item?.id;
       if (!id || !(id in byPattern)) continue;

@@ -53,6 +53,10 @@ export const DEFAULT_CONFIG = {
     'gemini-web': true,
     'deepseek-web': true,
   },
+  // Background/startup wiring of detected agents. false keeps existing wires but never adds new ones.
+  autoWire: true,
+  // Agents the user explicitly disconnected; automatic wiring must never reconnect them.
+  unwiredAdapters: [],
   webhooks: [],
   // global hotkey (Windows) to roast the most recent agent right now; four keys so it never steals an IDE shortcut
   hotkey: { enabled: true, combo: 'Ctrl+Alt+Shift+F' },
@@ -74,6 +78,7 @@ export const DEFAULT_CONFIG = {
   desktopPetPosition: null,
   desktopWindowBounds: null,
   shareTheme: 'dark',
+  metaAuditor: { provider: '', model: '' },
   tts: {
     enabled: false,
     engine: 'system',
@@ -276,6 +281,10 @@ export function sanitizeConfig(c) {
   out.baseUrl = out.providers[out.provider].baseUrl;
   out.adapters = { ...d.adapters, ...(c.adapters || {}) };
   for (const k of Object.keys(out.adapters)) out.adapters[k] = out.adapters[k] !== false;
+  out.autoWire = c.autoWire !== false;
+  out.unwiredAdapters = Array.isArray(c.unwiredAdapters)
+    ? [...new Set(c.unwiredAdapters.filter((id) => typeof id === 'string').map((id) => id.trim()).filter(Boolean))].slice(0, 64)
+    : [];
   out.hotkey = { ...d.hotkey, ...(c.hotkey || {}) };
   const rawUi = c.uiLanguage === 'es' ? 'es-ES' : c.uiLanguage;
   out.uiLanguage = ['auto', 'zh', 'en', 'es-ES', 'es-419'].includes(rawUi) ? rawUi : 'auto';
@@ -293,6 +302,10 @@ export function sanitizeConfig(c) {
   out.desktopPetPosition = sanitizePosition(c.desktopPetPosition);
   out.desktopWindowBounds = sanitizeWindowBounds(c.desktopWindowBounds);
   out.shareTheme = SHARE_THEMES[c.shareTheme] ? c.shareTheme : d.shareTheme;
+  out.metaAuditor = {
+    provider: isProviderId(c.metaAuditor?.provider) ? c.metaAuditor.provider : '',
+    model: typeof c.metaAuditor?.model === 'string' ? c.metaAuditor.model.trim().slice(0, 200) : '',
+  };
   out.webhooks = sanitizeWebhooks(c.webhooks);
   out.tts = sanitizeTts(c.tts, d.tts);
   if (!FIRE_LEVELS[out.fireLevel]) out.fireLevel = d.fireLevel;

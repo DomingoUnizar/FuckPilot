@@ -131,6 +131,39 @@ export function defaultScriptPath() {
   return path.join(fpPaths().app, 'bin', 'fuckpilot.mjs');
 }
 
+/** Config entry for `fuckpilot mcp --agent <id>` used by JSON-based MCP clients. */
+export function mcpServerEntry(adapterId, opts = {}) {
+  const script = portableCommandPath(opts.script || defaultScriptPath()).replace(/\\/g, '/');
+  const nodeOnPath = opts.nodeOnPath !== undefined ? opts.nodeOnPath : whichNode();
+  const nodePath = opts.nodePath || process.execPath;
+  const sameNode = sameExecutablePath(nodeOnPath, nodePath);
+  const command = sameNode || (nodeOnPath && opts.allowAnyNode) ? 'node' : nodePath.replace(/\\/g, '/');
+  return { type: 'stdio', command, args: [script, 'mcp', '--agent', adapterId], env: {} };
+}
+
+/** Add/update mcpServers.fuckpilot in a JSON config without touching other servers. */
+export function upsertJsonMcpServer(file, key, entry) {
+  const doc = fs.existsSync(file) ? readConfigJSON(file) : {};
+  const current = doc.mcpServers && typeof doc.mcpServers === 'object' && !Array.isArray(doc.mcpServers) ? doc.mcpServers : {};
+  if (JSON.stringify(current[key]) === JSON.stringify(entry)) return { file, changed: false };
+  const backup = backupFile(file);
+  doc.mcpServers = { ...current, [key]: entry };
+  writeConfigJSON(file, doc);
+  return { file, backup, changed: true };
+}
+
+export function removeJsonMcpServer(file, key) {
+  if (!fs.existsSync(file)) return { file, changed: false };
+  const doc = readConfigJSON(file);
+  if (!doc.mcpServers || typeof doc.mcpServers !== 'object' || !Object.hasOwn(doc.mcpServers, key)) return { file, changed: false };
+  const backup = backupFile(file);
+  delete doc.mcpServers[key];
+  if (Object.keys(doc.mcpServers).length === 0) delete doc.mcpServers;
+  if (Object.keys(doc).length === 0) fs.unlinkSync(file);
+  else writeConfigJSON(file, doc);
+  return { file, backup, changed: true };
+}
+
 /**
  * Claude Code and Codex share the same hooks layout:
  *   hooks: { Event: [ { matcher?, hooks: [ { type, command, timeout, ... } ] } ] }

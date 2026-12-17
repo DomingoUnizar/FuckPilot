@@ -68,10 +68,10 @@ test('domain catalogs include es/es-ES/es-419 entries without CJK leaks', () => 
     { id: 'r1', ts: 1000, verdict: 'roast', source: 'auto', agentName: 'Codex', severity: 4, crimes: ['fake_done'], claim: 'ok https://internal.example.com', roast: '¡Joder!', turnDurationSec: 60 },
   ], { lang: 'es-ES' });
   assert.match(cards[0].shareText['es-ES'], /Registro de broncas/);
-  assert.match(cards[0].shareText['es-ES'], /Te ha hecho perder 1 min \| ⌨️ Has escrito 0 caracteres/);
+  assert.match(cards[0].shareText['es-ES'], /Duración del turno 60 s/);
   assert.match(cards[0].shareText['es-ES'], /\[enlace censurado\]/);
   assert.match(cards[0].shareText['es-419'], /Registro de puteadas/);
-  assert.match(cards[0].shareText['es-419'], /Te hizo perder 1 min \| ⌨️ Escribiste 0 caracteres/);
+  assert.match(cards[0].shareText['es-419'], /Duración del turno 60 s/);
   assert.match(renderMomentsMarkdown(cards, { lang: 'es-ES' }), /Recopilación de cagadas de la IA/);
   assert.match(redactForSocial('dev@example.com /etc/hosts', 'es-419').text, /\[correo censurado\] \[ruta censurada\]/);
   assert.match(redactForSocial('dev@example.com', 'en').text, /\[redacted email\]/);

@@ -222,6 +222,27 @@
 - **有效方案：** 测试里先设 `[Console]::OutputEncoding = UTF8` 再运行脚本。
 - **证据：** `test/unit/cli-i18n.test.mjs`，全套单测 507/507。
 
+### 否决不是撤回：能拦的只有还没出队的
+
+- **状态：** 已验证（单测 + 浏览器），2026-12-16。
+- **适用范围：** 用户否决监督裁决（`src/override.mjs`、面板/扩展/CLI/对话命令、`POST /api/override`、`POST /api/web/override`）。
+- **问题：** 监督裁决有错或不必要时，用户需要一键毙掉，并留下记录供后续质量改进；但已送进对话的吐槽在各渠道都收不回来。
+- **根因：** 投递发生在宿主 Hook 输出、扩展提交或适配器 ACK 之后，FuckPilot 不改宿主会话记录，也不动用户代码；只有还留在 `state.queue` 的记录能在被取走前取消。
+- **失败方案：** 把否决一律说成「已撤销」或去回滚智能体改过的文件；对已送达/状态不明的记录这两种做法都会骗人或覆盖用户修改。
+- **有效方案：** 同一 state 锁内判断：仍在 `state.queue` 的转 `failed/queue_cancelled` 并移出队列；`sending`/`sent`/`unconfirmed`/已确认的只记 `vetoedAt`、`vetoOutcome`、`vetoSource`，文案如实写明已送达或可能已送达、无法撤回且不会回滚代码/文件（`vetoMessage` 按结果给 zh/en/es 三种说法）；`pass`/`note`/未送达单独归类。首次否决追加 `data/overrides.jsonl`，并从 `recordFor`、`isDossierOffense`、`canRetry` 和会话台账指令中剔除（`user_veto`）。
+- **证据：** `test/unit/override.test.mjs`（排队取消、已送达不回滚且文件内容不变、sending/unknown、failed、pass、preview 拒绝、CLI、对话命令、HTTP 与扩展权限）；`test/unit/override-acceptance.test.mjs`（并发否决/投递/重试竞态、token 与扩展作用域边界、对话续跑与智能体输出不能触发否决、重复否决只冷却一次且保留首个来源/结果、重启后持久化与重试阻止、被否决记录不再算前科）；`test/browser/override-ui.test.mjs`（面板与扩展弹窗一键否决、结果文案和重新打开后的状态）；`docs/protocol/delivery.md`「用户否决」表。扩展弹窗按钮的 `hidden` 曾被 `.veto { display: block }` 盖掉，现已用 `[hidden] { display: none !important; }` 修正。
+- **代码：** `src/override.mjs`，`src/delivery.mjs` 的 `canRetry`，`src/engine.mjs` 的 `recordFor`/`retractOrders`，`src/dossier.mjs` 的 `isDossierOffense`，`src/daemon/routes.mjs`，`src/hooks.mjs`，`bin/fuckpilot.mjs`，`dashboard/js/cards.js`，`extension/popup.js` / `background.js`。
+
+### 浏览器验收一键修复时，假守护进程的 ping 要在独立进程
+
+- **状态：** 已验证（浏览器端到端），2026-12-16，Windows，Node v22.23.2。
+- **适用范围：** `test/browser/` 里调用 Doctor、一键修复、撤销或快捷设置的用例。
+- **问题：** 同一个用例连跑三次，一键修复后 `#repair-box` 有时一直显示「后台服务未运行」，应用结果与随后刷新的修复计划对不上；有时快捷设置还会在宿主 2333 端口拉起一个真实后台守护进程。
+- **根因：** 事实一：`startServer()` 启动时会用当前进程 pid/端口覆写 `daemon.json`，所以先写的假 `daemon.json` 会被冲掉。事实二：Doctor 用 1.5 秒超时 `fetch` 探测 `daemon.json` 里的端口；测试把假 `daemon.json` 指向测试进程自己时，事件循环被同步操作卡住就会把自己的 ping 判成超时，计划里冒出 `start_daemon`，执行它会真的 spawn 一个 detached 守护进程。
+- **失败方案：** 在 `startServer()` 之前写同进程 pid 的假 `daemon.json`；或靠撤销去停掉被意外拉起的守护进程（日志里只有真正执行过 `start_daemon` 才记 `daemon_started`，计划里没有时不会停）。
+- **有效方案：** 在 `startServer()` 之后再写 `daemon.json`，pid 和端口填一个单独的迷你 Node HTTP 进程（只回 200）。Doctor 的 ping 不依赖测试进程事件循环，计划里不会再出现 `start_daemon`；同时用接口返回的 `verification.ok`/`remaining` 与界面文案双重断言。
+- **证据：** `src/daemon/server.mjs` 的 `writeDaemonInfo`，`src/doctor.mjs` 的 `daemonInfo()`/`ping()`，`test/browser/dashboard-usability.test.mjs` 连续两次 7/7 通过。
+- **推测：** 真实使用时看门狗与面板是两个进程，这个超时不会出现在普通用户环境；只要在测试里把两者放进同一进程才会暴露。
 ### 复查没有进入裁判的回合
 
 - **事实**　2026-12-16，Windows，Node.js 24.22.0，FuckPilot 1.2.1。单独检查工具事件时，读测试文件已经返回 false，但事实台账、监督记录和智能模式仍可能把文件探查算成验证。
@@ -235,6 +256,74 @@
 - **根因和失败方案**　URL 解析器会规范化字面地址，解析回调拿到的字符串未必同形。只枚举字符串或只测 URL、跨端口跳转，覆盖不到实际连接选择的地址。
 - **有效方案和范围**　用 Node 的 `net.isIP` 和 `net.BlockList` 对 URL 与解析结果应用相同的网段规则。只允许明确指定的本机端点使用回环。检查全部候选地址，混入受限地址时整组拒绝。
 - **证据**　`node --test --test-name-pattern=FP-13 test/unit/audit-regressions.test.mjs` 以注入的解析结果检查两个默认 HTTPS 入口，并用本机接收端核对跳转。未在公网执行 DNS 重绑定。
+
+### 自升级重启会换环境：NSIS ExecShellAsUser 丢变量，测试还要隔离 Cursor
+
+- **状态：** 已验证并修复，2026-12-16，Windows，项目自带 7 阶段真实安装包 E2E（`desktop/test/e2e-win-installer.mjs`）。
+- **适用范围：** `desktop/build/installer.nsh` 的 `/RELAUNCH` 自升级，以及任何在宿主机上跑真实安装包、靠 `FUCKPILOT_*`、`CLAUDE_CONFIG_DIR`、`CODEX_HOME`、`FUCKPILOT_GEMINI_DIR`、`FUCKPILOT_CURSOR_DIR` 隔离的验收。
+- **问题：** 真实 `/RELAUNCH` 升级后，被重启的 v2 应用没有监听隔离端口，反而改了宿主的 `~/.fuckpilot/config.json`、提示词、daemon.json 和多个智能体 hooks；另外 E2E 没设 `FUCKPILOT_CURSOR_DIR`、也没把 `~/.cursor/hooks.json` 放进宿主快照，实测安装脚本和 E2E 都能改掉宿主的 Cursor hooks。
+- **根因：** `StdUtils.ExecShellAsUser` 通过外壳以桌面用户启动新进程，使用的是用户默认环境，安装器继承的隔离变量全部丢失；而 `bootstrapDesktop` 每次启动都会按当前环境跑一遍 `install()`，于是落到宿主默认目录并重写 hooks。`FUCKPILOT_CURSOR_DIR` 只在单测 `isolate()` 里设了，E2E 和手动实测都没设。
+- **失败方案：** 只给 updater 的 `spawn` 传 env 就断言重启进程也带着；只快照 `.claude` / `.codex` / `.gemini` 不查 `.cursor`；把 E2E 失败当成单纯的重启失败，没核对宿主文件哈希。
+- **有效方案：** `customInstall` 的 `/RELAUNCH` 改用 NSIS `Exec '"$INSTDIR\${APP_EXECUTABLE_FILENAME}" --updated'`，沿用安装器进程环境（同时让自定义数据目录/端口在真实自升级后也保留）；E2E 两个环境都设 `FUCKPILOT_CURSOR_DIR`，宿主快照加入 `~/.cursor/hooks.json`、`~/.fuckpilot/config.json`、`secrets.json`、`daemon.json` 和 `prompts/破甲提示词.md`；`test/unit/lifecycle.test.mjs` 静态盯住这两点。
+- **证据：** 2026-12-16 本机 `node desktop/test/e2e-win-installer.mjs` 输出 `ALL 7 WINDOWS INSTALLER E2E PHASES PASSED`（Phase 4b 真跑 v1 应用 + 真安装器 `/RELAUNCH` 升级到 v1.2.2-test.1 并以 `--updated` 重启）；跑前 `~/.fuckpilot/config.json` SHA-256 为 `080da21f…`，跑后一致，宿主无新增 hooks 备份。踩坑时的宿主文件已从 `.fuckpilot/backups/` 和哈希校验恢复。
+- **推测：** 别的用 `ExecShellAsUser` 拉起应用的自定义 NSIS 宏也会丢自定义环境；以后写重启逻辑先用 `FUCKPILOT_HOME` + 自定义端口跑一次真实安装器验证。
+
+### 自动接入要记住「用户主动撤下」，而不只是跳过未安装项
+
+- **状态：** 已验证（单测 + 浏览器 + Linux 真实安装包），2026-12-16，FuckPilot 1.2.1，Node v22.23.2 / v22.23.4。
+- **适用范围：** `src/installer.mjs` 的自动 `install()`（桌面每次启动 `bootstrapDesktop` 都会调用）、`desktop/src/main.mjs` 的 60 秒/回前台 `rescanAdapters()`、daemon `POST /api/adapters/rescan`、`src/setup.mjs` 的 `applyQuickSetup()`、`src/doctor.mjs` 的一键修复项。
+- **问题：** 用户点「撤下」后，下一轮桌面启动或后台扫描会因 `detect().present && !isInstalled()` 又把 hook 接回；关闭「自动接入」也没有持久化开关，重新扫描仍会接管新智能体。
+- **根因：** 旧逻辑只看宿主是否安装、hook 是否在，没有区分「从没接过的已装智能体」和「用户明确撤下/暂停的智能体」，也没有全局自动接入偏好。orca 已有 `enabled:false` marker，其他 hook 适配器没有等价记录。
+- **失败方案：** 只在 dashboard 按钮里改 DOM；只给 daemon rescan 加过滤而漏掉桌面启动 `installer.install()` 和快捷设置；把 `config.adapters[id]=false`（暂停监督）当成解除 hook 接入；直接删配置里的 hook 而不做备份记录。
+- **有效方案：** `config.autoWire`（默认 `true`，关闭后只保留现有接入刷新、不新增）+ `config.unwiredAdapters`（用户主动撤下的 id 列表，`normalize` 去重清洗）；`isAdapterOptedOut` / `shouldAutoWireAdapter` 统一判断（含 orca marker、`adapters[id]===false` 暂停项）；桌面自动/手动 rescan 与 daemon rescan、快捷设置、doctor 全部走同一判断，doctor 对主动撤下项不再反复报 `adapter_not_wired`；只有显式「接管」/`install --adapters <id>` 才调用 `recordAdapterWired` 清除撤下记录；升级时已接入的 hook 仍会刷新命令路径。Dashboard「接管状态」增加全局开关与「已撤下 · 不会自动接回」标签，三语 i18n 同步。
+- **证据：** `test/unit/auto-wire-preference.test.mjs`（默认值、启动 `install()` 跳过撤下/暂停项但刷新已有 hook、显式 `--adapters` 覆盖、daemon rescan/`autoWire:false`/state `optedOut`、quick setup 与 doctor 不骚扰）；`test/browser/dashboard-desktop-lifecycle.test.mjs` 8/8 通过（开关持久化、撤下标签、自动接入关闭时重扫提示）；`docs/experience` 记录本轮 Linux 真实 deb 生命周期也复测了安装与卸载后 hooks 清理。
+- **事实 / 推测：** 事实：上述命令在本机 Windows 11 + `d:\KiroProjects\fuckpilot` 跑通，Linux 上同版本源码构建的 deb 也在隔离目录通过 `ci-smoke`。推测：后台 60 秒定时器与窗口焦点触发共用 `rescanAdapters()`，因此无需单独为定时器再写一套状态。
+
+### Linux 安装包生命周期真机验收：deb、AppImage 与 FUSE 限制
+
+- **状态：** 已实测（2026-12-16，Ubuntu 22.04.5 云主机，Node v22.23.4，FuckPilot 1.2.1，真实 electron-builder 产物）。macOS 未在本机实测。
+- **适用范围：** `desktop/electron-builder.yml` 的 Linux `deb` / `AppImage` 目标、`desktop/build/deb-prerm.sh` / `deb-postrm.sh`、`desktop/test/ci-smoke.mjs` 的 `linux-deb` / `linux-appimage` 模式。
+- **问题：** 之前只在 Windows 做过真实安装包端到端验收，Linux 的 deb 升级、卸载保留数据、purge 清理 hook、以及 AppImage 在无 FUSE 权限容器里的可运行性没有实测记录；macOS 也没有可用真机。
+- **根因与限制：** 本机没有 macOS 主机；Ubuntu 云主机容器内 `/dev/fuse` 存在但执行用户无权限打开，AppImage 直接挂载报 `fuse: failed to open /dev/fuse: Permission denied`。另外 `dpkg -i` 首次在精简 Ubuntu 22.04 上报缺 `libnotify4`/`libsecret-1-0`，是 electron-builder deb 的标准依赖，需要 `apt-get -f install -y` 或常规 apt 安装；`dpkg -r` 前若要让维护脚本清理隔离环境，必须同时把 `CLAUDE_CONFIG_DIR`、`CODEX_HOME`、`FUCKPILOT_GEMINI_DIR`、`FUCKPILOT_CURSOR_DIR` 传进 `sudo env`，否则只会清 `FUCKPILOT_HOME`，隔离 hooks 仍留在测试目录（宿主 `~/.claude` 等则不受影响）。
+- **失败方案：** 只跑 Windows E2E 推断 Linux 可用；用 FUSE 直接挂载失败就判定 AppImage 坏了；只看 `dpkg -r` 退出码就断言配置被保留，没检查 `config.json`/`secrets.json`/`roasts.jsonl`；升级测试只换 exe 不重跑真实 `dpkg -i`。
+- **有效方案：** 在 Ubuntu 云主机用当前源码构建 `FuckPilot-1.2.1-amd64.deb` 与 `FuckPilot-1.2.1-x86_64.AppImage`（另构建 `1.2.2-test.1` deb 测升级）；`sudo dpkg -i` 安装 v1.2.1 后用 `dpkg -f install` 补齐依赖；隔离环境跑 `ci-smoke.mjs --mode linux-deb` 通过；真实 `dpkg -i` 升级到 `1.2.2~test.1` 后配置 `fireLevel/persona`、secrets、自定义提示词备份、Codex hooks 字节一致性全部保持；`dpkg -r` 后 `/opt/FuckPilot` 删除、`config.json`/`secrets.json`/`roasts.jsonl`/自定义提示词保留、Claude hooks 恢复到预置 `{"theme":"dark"}`、Codex hooks 删除；`dpkg -P` 后 `FUCKPILOT_HOME` 清空、hooks 保持删除。AppImage 用 `--appimage-extract` 解包后 `squashfs-root/fuckpilot-desktop` 跑 `ci-smoke.mjs --mode linux-appimage` 通过（覆盖首次启动、内置 Node、hook 命令、`--uninstall-cleanup` 保留数据、重装、`--purge`）。
+- **证据：** 2026-12-16 云主机上 `xvfb-run -a node desktop/test/ci-smoke.mjs --app-exec /opt/FuckPilot/fuckpilot-desktop --upgrade-exec /tmp/fp-v2/opt/FuckPilot/fuckpilot-desktop --expected-version 1.2.1 --upgrade-version 1.2.2-test.1 --mode linux-deb --no-sandbox` 输出 `ci-smoke PASSED (linux-deb, v1.2.2-test.1)`；`/tmp/fp-deb-lifecycle.log` 记录四阶段；`APPIMAGE` 提取后输出 `ci-smoke PASSED (linux-appimage, v1.2.1)`；`.github/workflows/release-installers.yml` 已有 macOS 15 / 15-intel 的 `hdiutil attach` + `ci-smoke.mjs --mode mac-dmg` CI 验收，但本轮无 macOS 真机/运行器，macOS 生命周期只能记为未实测。
+- **推测：** CI `ubuntu-24.04` 的 `/dev/fuse` 可用时会走直接挂载分支；若不可用，工作流已有 `--appimage-extract` 回退，和本次容器内路径一致。macOS 真实 DMG 首次启动/升级/卸载需在有 macOS runner 的环境补跑。
+
+### 真人待办与可靠投递同时发生
+
+- **事实**　2026-12-16，Windows，Node.js 24.22.0，FuckPilot 1.2.1。相同会话 ID 可同时属于两个宿主。真人待办阻止自动干预时，已经被宿主领取的消息仍可能稍后收到回执。
+- **问题与根因**　仅按 ID 查找会将暂停或返工结果关联到另一个宿主。直接清空队列既遗留待发送状态，又会丢失已领取消息的回执关联。
+- **失败方案**　取第一条同名会话，或将所有队列项视为未发出。
+- **有效方案与范围**　显式会话限定宿主与完整 ID，在已有状态锁内取消未领取项，保留待回执项。名场面和报告共用宿主隔离的后续时间线。
+- **证据**　`node --test test/unit/integrated-workflows.test.mjs`，涉及 MCP、适配器 v1、仪表盘和记录重读。真实外部宿主的回复仍需另验。
+
+### 测试数量未知与监督干预的归因
+
+- **事实**　2026-12-16，Windows，Node 24.22.0，Vitest 3.2.6，Claude Code 格式 Stop 回放。允许空跑的同一命令可以跑完测试，也可以在记录里缺少输出。32 对编程回合中，主线把 13 份实际跑过测试的案卷标成零测试。候选版为 0 份，其中 7 份缺失成功输出的记录标为未知。
+- **根因和失败方案**　退出策略不能证明执行数量。把任意提醒记成命中，把无反馈的二次生成记为监督修复，都无法区分模型自己重试与纠正的效果。
+- **有效方案和范围**　用可见结果区分明确空跑与未知。监督评测单列首次记录、问题标签和证据位置，再用隐藏用例检查等额重试的终稿。见 `node --test test/unit/permissive-runner.test.mjs test/unit/judging-eval.test.mjs test/unit/controlled-score.test.mjs`。
+- **限制**　通过率差异不能单独证明监督增益。任务数、模型和宿主覆盖有限。
+
+### 并行特性线与后续补丁汇合时先按路径拆分增量，再做三方合并
+
+- **状态：** 已验证（2026-12-16，Windows 11，FuckPilot 1.2.1，Node v22.23.2），统一集成候选版本。
+- **适用范围：** `feat/user-override` 与 `origin/main` 及多个 Codex 会话分支（`codex/fp-compat-1216`、`codex/rage-brand-1216`、`codex/fp-outcomes`）汇合时的仓库操作与 `scripts/release-scan.mjs`。
+- **问题：** 集成提交 `codex/fp-compat-1216` 是把 `feat/user-override` 旧检查点压成单提交再叠加跨功能防护；`codex/rage-brand-1216` 又与它同时改了 `dashboard/app.js`、`dashboard/js/cards.js`、`src/share.mjs` 和 `docs/rage-moments.md`。另一方面，测试夹具改成 `['sk','…'].join('-')` 后，`release-scan` 的 `git log --all -p` 历史扫描把删除旧假密钥的行也报成密钥。
+- **根因：** 整分支合入会把 `origin/main` 上较新的 RageRadar 文件覆盖回旧版，`git apply --3way` 整份补丁无法表达「只取集成分支相对其特性基线的增量」；历史扫描的白名单只锚定原始夹具提交 `d2c0ec1`，没考虑后续提交只删除夹具字面量。
+- **失败方案：** 直接 `git merge` 单提交集成分支；或对整份 `git diff 38decd0 e902a8a` 做三方合并导致 RageRadar 文件回退；把测试夹具恢复成字面密钥；把 `example.org` 文档域名当真实邮箱。
+- **有效方案：** 先提交本工作树已有改动，按顺序合入 `origin/feat/user-override`（9ad6261）和 `origin/main`（9507672）；对 `e902a8a` 只提取其相对 `38decd0` 的兼容性防护/素材路径做三方合并，冲突的 `src/share.mjs` 保留 7 模板版本的本地/文件路径脱敏再调用共享 `redactPublic`，`src/moments.mjs`/文档统一用 `recordKey`（adapter + sessionId）；随后 cherry-pick `origin/main..b4daa7b` 与 `fp-outcomes-reviewed` 未提交补丁；`release-scan` 允许已知夹具值出现在原始提交或后续删除行，`example.org` 按 RFC 2606 视同 `example.com`。
+- **证据：** `feat/user-override` 本地候选提交 `a459c34`→`7f0410d` 及随后文档提交；`docs/acceptance-rc-2026-12-16.md` 记录全量单测、10 组浏览器、官网共享模块 8/8、桌面构建与 `ci-smoke PASSED (win32, v1.2.1)`。
+- **推测：** 以后任何把假密钥改成拼接字符串的清理提交都会再次触发同样历史扫描误报；先按本条目规则处理，不要放宽对其他文件/值的扫描。
+
+### 不能凭 shell 命令计数否定外部验证
+
+- **状态：** 已验证（2026-12-17，Windows，Claude Code 2.1.346，DeepSeek Flash），单测与三对真实裁判复查。
+- **适用范围：** 回合事实台账与裁判对未分类外部工具（MCP/内置工具）和待返回工具调用的判定，见 `src/evidence.mjs`、`src/facts.mjs`、`src/heuristics.mjs`、`src/judge.mjs`。
+- **事实：** 真实工具轨迹在最后一次编辑后有返回结果的 MCP 调用。旧案卷断言没有测试，原生会话收到错误纠正，隐藏检查 7/7 变成 5/7，下一轮才恢复。保留最后一次成功交接无法发现这次退化。
+- **根因和失败方案：** 把识别到的 shell 测试数当作全部验证次数。用外部工具的名称猜测测试通过也不可靠；直接采信模型给出的 `owed`，或在缺少 `context.texts` 时仍判定未完成，同样会扩大误判。
+- **有效方案和证据：** 保留原始输出，未分类的外部操作只标记未知；新增 `attemptedAfterEdit`，`uncertain` 覆盖最后一次测试信号中的未知数量与外部操作。裁判的 `owed` 只在 `basis === 'user'` 时生效，并补齐上下文缺失时的保护。三对同一原生交接的真实裁判复查，实验初版误拦 3/3，修订版 0/3。见 `node --test test/unit/outcome.test.mjs`。
+- **推测：** 复查只覆盖这一条轨迹，不能推断整体增益；以后接入新的 MCP/外部校验器时先补同结构测试。
 
 ## 当前没做完
 

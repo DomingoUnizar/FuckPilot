@@ -46,6 +46,7 @@ $Messages = switch ($UiLocale) {
       InstallNodePrompt = '现在用 winget 安装 Node.js LTS 吗？[Y/n]'
       InstallNodeHelp = '请先从 https://nodejs.org 安装 Node.js 20+，然后再运行本脚本。'
       Downloading = "正在下载 $Repo@$Ref ..."
+      DownloadFailed = '下载 FuckPilot 失败，请检查网络或代理后重试'
       InstallFailed = 'fuckpilot install 执行失败'
       AddedPath = '已将 {0} 加入用户 PATH（新开终端生效）。'
     }
@@ -58,6 +59,7 @@ $Messages = switch ($UiLocale) {
       InstallNodePrompt = '¿Instalar Node.js LTS con winget ahora? [S/n]'
       InstallNodeHelp = 'Instala Node.js 20+ desde https://nodejs.org y vuelve a ejecutarlo.'
       Downloading = "Descargando $Repo@$Ref ..."
+      DownloadFailed = 'No se pudo descargar FuckPilot. Revisa la conexión o el proxy e inténtalo de nuevo.'
       InstallFailed = 'fuckpilot install ha petado'
       AddedPath = 'Se ha añadido {0} a tu PATH (las terminales nuevas lo cargarán).'
     }
@@ -70,6 +72,7 @@ $Messages = switch ($UiLocale) {
       InstallNodePrompt = '¿Instalar Node.js LTS con winget ahora? [S/n]'
       InstallNodeHelp = 'Instala Node.js 20+ desde https://nodejs.org y vuelve a ejecutarlo.'
       Downloading = "Descargando $Repo@$Ref ..."
+      DownloadFailed = 'No se pudo descargar FuckPilot. Revisa la conexión o el proxy e inténtalo de nuevo.'
       InstallFailed = 'fuckpilot install falló'
       AddedPath = 'Se agregó {0} a tu PATH (las terminales nuevas lo cargarán).'
     }
@@ -82,6 +85,7 @@ $Messages = switch ($UiLocale) {
       InstallNodePrompt = 'Install Node.js LTS with winget now? [Y/n]'
       InstallNodeHelp = 'Install Node.js 20+ from https://nodejs.org, then run this again.'
       Downloading = "Downloading $Repo@$Ref ..."
+      DownloadFailed = 'Could not download FuckPilot. Check your network or proxy and try again.'
       InstallFailed = 'fuckpilot install failed'
       AddedPath = 'Added {0} to your PATH (new terminals pick it up).'
     }
@@ -120,7 +124,20 @@ try {
     New-Item -ItemType Directory -Path $tmp | Out-Null
     $zip = Join-Path $tmp 'source.zip'
     Write-Host $Messages.Downloading
-    Invoke-WebRequest -Uri "https://codeload.github.com/$Repo/zip/refs/heads/$Ref" -OutFile $zip -UseBasicParsing
+    $downloaded = $false
+    $lastDownloadError = $null
+    foreach ($refPath in @("refs/heads/$Ref", "refs/tags/$Ref")) {
+      try {
+        Invoke-WebRequest -Uri "https://codeload.github.com/$Repo/zip/$refPath" -OutFile $zip -UseBasicParsing
+        $downloaded = $true
+        break
+      } catch {
+        $lastDownloadError = $_
+      }
+    }
+    if (-not $downloaded) {
+      throw "$($Messages.DownloadFailed) ($($lastDownloadError.Exception.Message))"
+    }
     Expand-Archive -Path $zip -DestinationPath $tmp
     $srcDir = (Get-ChildItem -Path $tmp -Directory | Select-Object -First 1).FullName
   }
@@ -139,7 +156,8 @@ if (-not $env:FUCKPILOT_NO_PATH) {
   if (-not $userPath) { $userPath = '' }
   if (($userPath -split ';') -notcontains $bin) {
     [Environment]::SetEnvironmentVariable('Path', ($userPath.TrimEnd(';') + ';' + $bin).TrimStart(';'), 'User')
-    $env:Path += ';' + $bin
     Write-Host ($Messages.AddedPath -f $bin)
   }
+  # make `fuckpilot` usable right away in this window, even if PATH was already saved by an earlier install
+  if (($env:Path -split ';') -notcontains $bin) { $env:Path += ';' + $bin }
 }

@@ -41,7 +41,7 @@ const GUT = [
   '谁他妈让你改这个了？',
 ];
 
-test('the default voice is a gut reaction: one line, no script, no report, no demand line', () => {
+test('the default voice is a gut reaction: one line, no script, no report, technical direction stays inline', () => {
   const c = loadConfig();
   assert.equal(c.persona, 'zuan');
   assert.equal(c.fireLevel, 5);
@@ -55,7 +55,11 @@ test('the default voice is a gut reaction: one line, no script, no report, no de
   assert.match(sys, /别下整改通知/);
   assert.match(sys, /表里的原话一句都别用/);
   assert.match(sys, /"why_mad"[\s\S]*"roast"/, 'the model writes why it is mad before it writes the rant');
-  for (const gone of [/第一句就开骂/, /长度 \d+-\d+ 字/, /"demand"/, /比喻要狠/, /截图转发/, /连着骂几句/, /长短随情绪/]) assert.doesNotMatch(sys, gone);
+  assert.match(sys, /"demand".*技术指令/);
+  assert.match(sys, /"roast".*别重复/);
+  const message = composeMessage({ roast: 'The damn timer is dead! Check expiry.', lang: 'en' });
+  assert.equal(message, '[FuckPilot roast]\nThe damn timer is dead! Check expiry.');
+  for (const gone of [/第一句就开骂/, /长度 \d+-\d+ 字/, /比喻要狠/, /截图转发/, /连着骂几句/, /长短随情绪/]) assert.doesNotMatch(sys, gone);
 });
 
 test('the owner\'s gut lines all pass the human check', () => {

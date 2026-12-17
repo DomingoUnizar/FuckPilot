@@ -26,6 +26,33 @@ export function sanitizePricing(value) {
   return { inputPerMillion: input, outputPerMillion: output };
 }
 
+/** Catalog list price for a model when one is known in code; null when the price is unknown. */
+export function modelPriceInfo({ provider, model, profile = null } = {}) {
+  const id = String(model || '').replace(/^models\//, '').trim();
+  if (!id || !provider) return null;
+  if (provider === 'ollama' || provider === 'lmstudio') {
+    return { inputPerMillion: 0, outputPerMillion: 0, free: true, source: 'local' };
+  }
+  const custom = sanitizePricing(profile?.pricing);
+  if (custom) return { ...custom, free: false, source: 'profile' };
+  if (provider === 'deepseek' && id === 'deepseek-flash') {
+    // src/deepseek.mjs FLASH_PEAK: cache miss input $0.30 / 1M, output $1.20 / 1M at peak;
+    // off-peak is half price. Source: api-docs.deepseek.com/quick_start/pricing.
+    return {
+      inputPerMillion: 0.3,
+      outputPerMillion: 1.2,
+      cacheHitPerMillion: 0.006,
+      free: false,
+      source: 'catalog',
+      tariff: 'deepseek_flash_peak',
+    };
+  }
+  const table = DEFAULT_MODEL_PRICES[provider];
+  const builtin = table && Object.hasOwn(table, id) ? table[id] : null;
+  if (!builtin) return null;
+  return { inputPerMillion: builtin.input, outputPerMillion: builtin.output, free: false, source: 'catalog' };
+}
+
 export function priceUsage({ provider, model, usage, profile, reportedCostUSD, date = new Date() }) {
   if (provider === 'deepseek') return { costUSD: estimateCostUSD(usage, date), costEstimated: true, pricingSource: 'deepseek_tariff' };
   const reported = reportedCostUSD === null || reportedCostUSD === undefined || reportedCostUSD === '' ? NaN : Number(reportedCostUSD);

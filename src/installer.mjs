@@ -7,7 +7,7 @@ import crypto from 'node:crypto';
 import { spawn, execFileSync } from 'node:child_process';
 import { fpPaths, PACKAGE_ROOT, BUNDLED_PROMPT } from './paths.mjs';
 import { ensureDir, readJSON, writeJSONAtomic, isPidAlive, appendLog, sleepSync } from './util.mjs';
-import { HOOK_ADAPTERS } from './adapters/index.mjs';
+import { HOOK_ADAPTERS, shouldAutoWireAdapter, recordAdapterWired } from './adapters/index.mjs';
 import { isValidNodeCommand } from './adapters/common.mjs';
 import { saveConfig, saveApiKey, loadConfig } from './config.mjs';
 import { resolveUiLocale } from './i18n/index.mjs';
@@ -354,8 +354,17 @@ export async function install({
   if (!fs.existsSync(p.config)) saveConfig({});
   if (apiKey) saveApiKey(apiKey, 'deepseek');
 
+  const explicitAdapters = Array.isArray(adapters) ? adapters : null;
+  const wireCfg = loadConfig();
   for (const a of Object.values(HOOK_ADAPTERS)) {
-    const wanted = adapters ? adapters.includes(a.id) : a.detect().present;
+    let alreadyInstalled = false;
+    try { alreadyInstalled = a.isInstalled(); } catch {}
+    const detected = explicitAdapters ? explicitAdapters.includes(a.id) : Boolean(a.detect().present);
+    // Automatic wiring respects "autoWire off", paused agents and agents the user explicitly disconnected.
+    // Already wired agents are still refreshed, so updates never break working hooks.
+    const wanted = explicitAdapters
+      ? detected
+      : detected && (alreadyInstalled || shouldAutoWireAdapter(a.id, wireCfg));
     if (!wanted) {
       summary.adapters.push({ id: a.id, name: a.name, installed: false, skipped: t('installerAdapterSkipped') });
       continue;
@@ -370,6 +379,8 @@ export async function install({
         }
       }
       const r = a.install(adapterOpts);
+      // An explicit Wire choice (install --adapters / Wire button) overrides a previous disconnect.
+      if (explicitAdapters && explicitAdapters.includes(a.id)) recordAdapterWired(a.id);
       const note = a.id === 'codex' && r.note ? t('installerCodexTrustNote') : r.note;
       summary.adapters.push({ id: a.id, name: a.name, installed: true, file: r.file, backup: r.backup, note });
       if (note) summary.notes.push(note);

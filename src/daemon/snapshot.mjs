@@ -2,16 +2,19 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fpPaths, DASHBOARD_DIR, EXTENSION_DIR } from '../paths.mjs';
 import { loadConfig, getApiKey, getTtsApiKey, maskKey, detectKeys, providerStatuses, availableProviders } from '../config.mjs';
-import { readState, readRecords, getRecordsRevision, computeStats, computeDailyReport, isConfirmed, confirmationTime } from '../store.mjs';
+import { readState, readRecords, getRecordsRevision, computeStats, isConfirmed, isCountedRoast, confirmationTime } from '../store.mjs';
 import { deliveryStatus, diagnostic, canRetry, recordKey } from '../delivery.mjs';
 import { targetOptions } from './targets.mjs';
-import { adapterStatus } from '../adapters/index.mjs';
+import { adapterStatus, isAdapterOptedOut } from '../adapters/index.mjs';
 import { FIRE_LEVELS, LANGUAGES, CRIMES, allPersonas } from '../catalog.mjs';
 import { ANGER_STAGES, currentAngerSummary } from '../anger.mjs';
 import { loadVoiceProfile, TRIGGER_LABELS } from '../voice.mjs';
 import { STUBBORN_PATTERNS, stubbornStats } from '../stubborn.mjs';
-import { SHARE_THEMES, buildShareCards, redactForSocial } from '../share.mjs';
+import { SHARE_THEMES, buildShareCards, redactForSocial, buildMetaShareCard } from '../share.mjs';
+import { buildMetaTargets, readMetaHistory, redactMetaReview, META_PUBLIC_HISTORY } from '../meta.mjs';
+import { buildReport } from '../report.mjs';
 import { WORKSHOP_CATALOG, listInstalledPersonas } from '../workshop.mjs';
+import { secretLiterals } from '../private-values.mjs';
 import { scrub } from '../privacy.mjs';
 import { localDate } from '../util.mjs';
 import { SLOGANS } from '../brand.mjs';
@@ -20,6 +23,8 @@ import { localize, resolveUiLocale } from '../i18n/index.mjs';
 import { serverT } from '../i18n/server.mjs';
 import { activeJudgeQuota, judgeQuotaKey } from '../guard.mjs';
 import { publicMuteSummary, sessionRef } from '../mute.mjs';
+import { dossierSummary, DOSSIER_CATEGORIES } from '../dossier.mjs';
+import { overrideSummary } from '../override.mjs';
 
 export const VERSION = JSON.parse(fs.readFileSync(new URL('../../package.json', import.meta.url), 'utf8')).version;
 
@@ -27,7 +32,7 @@ let statsMemo = null;
 let shareCardsMemo = null;
 
 function catalog() {
-  return { personas: allPersonas(), fireLevels: FIRE_LEVELS, languages: LANGUAGES, crimes: CRIMES, shareThemes: SHARE_THEMES };
+  return { personas: allPersonas(), fireLevels: FIRE_LEVELS, languages: LANGUAGES, crimes: CRIMES, shareThemes: SHARE_THEMES, dossierCategories: DOSSIER_CATEGORIES };
 }
 
 export function angerSnapshot(config = loadConfig(), state = readState(), voiceProfile = loadVoiceProfile()) {
@@ -46,7 +51,7 @@ export function petSnapshot(config, state, records, anger, latestSession, { loca
   const watchingAgent = anger?.activeSession?.agentName || latestSession?.agentName || '';
   const watchingAdapter = anger?.activeSession?.adapter || latestSession?.adapter || '';
   const today = localDate();
-  const confirmed = (records || []).filter(isConfirmed);
+  const confirmed = (records || []).filter(isCountedRoast);
   const todayRoasts = confirmed.filter(r => localDate(confirmationTime(r)) === today).length;
 
   const activeLastSeen = Number(anger?.activeSession?.lastSeen || latestSession?.lastSeen || 0);
@@ -151,7 +156,7 @@ export function publicState({ ttsStatus = null, locale = null } = {}) {
     statsMemo = {
       key: statsKey,
       stats: computeStats(records),
-      dailyReport: computeDailyReport(records),
+      dailyReport: buildReport(records, { period: 'day', now: Date.now() }),
       stubbornStats: stubbornStats(records),
     };
   }
@@ -160,7 +165,7 @@ export function publicState({ ttsStatus = null, locale = null } = {}) {
   if (!shareCardsMemo || shareCardsMemo.key !== shareKey) {
     shareCardsMemo = {
       key: shareKey,
-      cards: buildShareCards(records.filter(isConfirmed), { limit: 12, pinnedIds: pinnedMoments }),
+      cards: buildShareCards(records.filter(isCountedRoast), { limit: 12, pinnedIds: pinnedMoments, contextRecords: records }),
     };
   }
 
@@ -174,7 +179,9 @@ export function publicState({ ttsStatus = null, locale = null } = {}) {
   const sysTts = detectSystemTts();
   const today = state.daily[todayDate] || { calls: 0, costUSD: 0, roasts: 0, passes: 0, inputTokens: 0, outputTokens: 0 };
   const webSeen = state.counters.webSeen || {};
-  const adapters = adapterStatus().map((a) => (a.kind === 'browser' ? { ...a, lastSeen: webSeen[a.id] || 0, installed: !!webSeen[a.id] } : a));
+  const adapters = adapterStatus().map((a) => (a.kind === 'browser'
+    ? { ...a, lastSeen: webSeen[a.id] || 0, installed: !!webSeen[a.id] }
+    : { ...a, optedOut: isAdapterOptedOut(a.id, config) }));
   const anger = angerSnapshot(config, state, voiceProfile);
   const sessions = Object.entries(state.sessions)
     .map(([k, s]) => ({ key: sessionRef(k), adapter: s.adapter, agentName: s.agentName, model: s.model || '', lastSeen: s.lastSeen || 0, chain: s.chain || 0, lastAction: s.lastAction === 'roast' ? (s.lastDelivery?.status || 'unconfirmed') : s.lastAction || null,
@@ -191,6 +198,7 @@ export function publicState({ ttsStatus = null, locale = null } = {}) {
   if (latestConfirmed && !recentRecords.includes(latestConfirmed)) recentRecords.push(latestConfirmed);
   const recent = recentRecords.map(r => {
     const { sessionId, cwd, receipt, attempt, deliveryError, diagnostic: detail, providerAttempts, ...row } = r;
+    row.sessionRef = sessionRef(recordKey(r));
     if (r.verdict !== 'roast') return row;
     row.deliveryStatus = deliveryStatus(r);
     row.delivered = isConfirmed(r);
@@ -212,6 +220,31 @@ export function publicState({ ttsStatus = null, locale = null } = {}) {
   });
   const { webSeen: ignored, lastError, ...counters } = state.counters;
   if (lastError) counters.lastError = { at: Number(lastError.at), code: 'judge_error', status: Number(lastError.status) || 0 };
+  const humanNotes = (Array.isArray(state.humanNotes) ? state.humanNotes : []).map((n) => ({
+    id: n.id,
+    status: n.status,
+    mode: n.mode,
+    kind: n.kind,
+    rule: n.rule || '',
+    policy: n.policy || '',
+    agentName: n.agentName || '',
+    adapter: n.adapter || '',
+    model: n.model || '',
+    title: n.title || '',
+    detail: n.detail || '',
+    summary: n.summary || '',
+    operation: n.operation || '',
+    blockerKind: n.blockerKind || '',
+    roasts: Number.isFinite(Number(n.roasts)) ? Number(n.roasts) : null,
+    occurrences: n.occurrences || 1,
+    createdAt: n.createdAt || 0,
+    updatedAt: n.updatedAt || n.createdAt || 0,
+    resolvedAt: n.resolvedAt || null,
+    resolvedBy: n.resolvedBy || '',
+    resolution: n.resolution || '',
+    sessionRef: n.sessionKey ? sessionRef(n.sessionKey) : '',
+    sessionProject: n.sessionKey && state.sessions?.[n.sessionKey]?.cwd ? path.basename(state.sessions[n.sessionKey].cwd) : '',
+  })).sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
   return {
     version: VERSION,
     installMode: config.installMode || 'cli',
@@ -225,6 +258,14 @@ export function publicState({ ttsStatus = null, locale = null } = {}) {
     modelProviders,
     stats: statsMemo.stats,
     dailyReport: statsMemo.dailyReport,
+    // AI 监督 AI 监督 AI: manual meta-supervision targets + saved verdict history
+    meta: {
+      auditor: config.metaAuditor,
+      targets: buildMetaTargets(records, { limit: 30, confirmed: (r) => isConfirmed(r) }),
+      history: readMetaHistory().slice(0, META_PUBLIC_HISTORY).map((review) => ({ ...review, shareCard: buildMetaShareCard(review) })),
+    },
+    // local long-term behavior record per agent + model: read-only, never sent to the judge
+    dossier: dossierSummary(),
     anger,
     pet: petSnapshot(config, state, records, anger, sessions[0], { locale: loc }),
     tts: {
@@ -237,6 +278,7 @@ export function publicState({ ttsStatus = null, locale = null } = {}) {
       patterns: STUBBORN_PATTERNS,
       stats: statsMemo.stubbornStats,
     },
+    recordsRevision: rev,
     shareCards: shareCardsMemo.cards,
     pinnedMoments,
     workshop: {
@@ -252,6 +294,8 @@ export function publicState({ ttsStatus = null, locale = null } = {}) {
     pauses: publicMuteSummary(config, state),
     judgeBlocker: route ? activeJudgeQuota(state, judgeQuotaKey(route, route.apiKey)) : null,
     recent,
+    humanNotes,
+    overrides: overrideSummary(),
     quickTargets: targetOptions(state),
     counters,
     catalog: catalog(),
@@ -279,7 +323,7 @@ export function exportSnapshot(outDir, { redact = false, dashboardDir = DASHBOAR
     delete st.config.installedRuntime;
     delete st.config.desktopExecutable;
     delete st.counters.lastError;
-    st.recent = st.recent.map(({ request, claim, evidence, cwd, sessionId, ...r }) => ({
+    st.recent = st.recent.map(({ request, claim, evidence, cwd, sessionId, sessionRef: ignoredRef, ...r }) => ({
       ...r,
       request: '',
       claim: '',
@@ -289,13 +333,48 @@ export function exportSnapshot(outDir, { redact = false, dashboardDir = DASHBOAR
       whyMad: r.whyMad ? scrubSnapshotText(r.whyMad) : r.whyMad,
       summary: r.summary ? scrubSnapshotText(r.summary) : r.summary,
       message: r.message ? scrubSnapshotText(r.message) : r.message,
+      vetoNote: undefined,
+      findings: Array.isArray(r.findings) ? r.findings.map(({ quote, detail, ...finding }) => finding) : undefined,
       stubbornness: scrubStubbornnessList(r.stubbornness),
     }));
-    if (Array.isArray(st.shareCards)) {
-      st.shareCards = st.shareCards.map((c) => ({
-        ...c,
-        stubbornness: scrubStubbornnessList(c.stubbornness),
+    if (Array.isArray(st.humanNotes)) {
+      st.humanNotes = st.humanNotes.map(({ sessionRef: ignoredRef, sessionProject: ignoredProject, ...n }) => ({
+        ...n,
+        resolution: n.resolution ? scrubSnapshotText(n.resolution) : '',
+        title: n.title ? scrubSnapshotText(n.title) : n.title,
+        detail: n.detail ? scrubSnapshotText(n.detail) : n.detail,
+        summary: n.summary ? scrubSnapshotText(n.summary) : n.summary,
+        operation: n.operation ? scrubSnapshotText(n.operation) : n.operation,
       }));
+    }
+    if (Array.isArray(st.shareCards)) {
+      st.shareCards = st.shareCards.map((c) => {
+        const next = { ...c, stubbornness: scrubStubbornnessList(c.stubbornness) };
+        if (typeof next.agentQuote === 'string' && next.agentQuote) next.agentQuote = scrubSnapshotText(next.agentQuote);
+        if (typeof next.roast === 'string' && next.roast) next.roast = scrubSnapshotText(next.roast);
+        if (typeof next.evidence === 'string' && next.evidence) next.evidence = scrubSnapshotText(next.evidence);
+        if (next.localized && typeof next.localized === 'object') {
+          next.localized = Object.fromEntries(Object.entries(next.localized).map(([loc, fields]) => [
+            loc,
+            fields && typeof fields === 'object'
+              ? Object.fromEntries(Object.entries(fields).map(([k, v]) => [k, typeof v === 'string' ? scrubSnapshotText(v) : v]))
+              : fields,
+          ]));
+        }
+        if (next.aftermath && typeof next.aftermath.quote === 'string' && next.aftermath.quote) {
+          next.aftermath = { ...next.aftermath, quote: scrubSnapshotText(next.aftermath.quote) };
+        }
+        if (next.headline && typeof next.headline === 'object') {
+          next.headline = Object.fromEntries(Object.entries(next.headline).map(([k, v]) => [k, typeof v === 'string' ? scrubSnapshotText(v) : v]));
+        }
+        if (next.shareText && typeof next.shareText === 'object') {
+          next.shareText = Object.fromEntries(Object.entries(next.shareText).map(([k, v]) => [k, typeof v === 'string' ? scrubSnapshotText(v) : v]));
+        }
+        if (next.ragePost && typeof next.ragePost === 'object') {
+          next.ragePost = Object.fromEntries(Object.entries(next.ragePost).map(([k, v]) => [k, typeof v === 'string' ? scrubSnapshotText(v) : v]));
+        }
+        return next;
+      });
     }
     if (st.stats) {
       st.stats = {
@@ -310,6 +389,51 @@ export function exportSnapshot(outDir, { redact = false, dashboardDir = DASHBOAR
       st.dailyReport = {
         ...st.dailyReport,
         bestRoast: { ...st.dailyReport.bestRoast, roast: scrubSnapshotText(st.dailyReport.bestRoast.roast) },
+      };
+    }
+    if (st.dailyReport) {
+      st.dailyReport = {
+        ...st.dailyReport,
+        ...(st.dailyReport.topAgent ? { topAgent: { ...st.dailyReport.topAgent, quote: st.dailyReport.topAgent.quote ? scrubSnapshotText(st.dailyReport.topAgent.quote) : '' } } : {}),
+        ...(st.dailyReport.bestRework ? { bestRework: { ...st.dailyReport.bestRework, roast: st.dailyReport.bestRework.roast ? scrubSnapshotText(st.dailyReport.bestRework.roast) : '' } } : {}),
+      };
+    }
+    if (st.dailyReport?.rework?.best) st.dailyReport.rework = { ...st.dailyReport.rework, best: st.dailyReport.bestRework };
+    if (st.meta) {
+      st.meta = {
+        ...st.meta,
+        targets: (st.meta.targets || []).map((t) => ({
+          ...t,
+          request: '', claim: '', evidence: '', project: '',
+          roast: t.roast ? scrubSnapshotText(t.roast) : '',
+          whyMad: t.whyMad ? scrubSnapshotText(t.whyMad) : '',
+          summary: t.summary ? scrubSnapshotText(t.summary) : '',
+        })),
+        history: (st.meta.history || []).map((r) => {
+          const scrubbed = redactMetaReview(r, scrubSnapshotText);
+          if (!r.shareCard) return scrubbed;
+          const s = scrubSnapshotText;
+          const c = r.shareCard;
+          return {
+            ...scrubbed,
+            shareCard: {
+              ...c,
+              headline: s(c.headline),
+              roast: s(c.roast),
+              rewrite: s(c.rewrite),
+              shareLine: s(c.shareLine),
+              problems: (c.problems || []).map((p) => ({ ...p, title: s(p.title), quote: s(p.quote), detail: s(p.detail) })),
+              shareText: Object.fromEntries(Object.entries(c.shareText || {}).map(([k, v]) => [k, s(v)])),
+              target: c.target ? {
+                ...c.target,
+                roast: s(c.target.roast),
+                claim: s(c.target.claim),
+                model: s(c.target.model),
+                judgeModelLabel: s(c.target.judgeModelLabel),
+              } : c.target,
+            },
+          };
+        }),
       };
     }
     if (st.pet?.line) {
@@ -331,6 +455,12 @@ export function exportSnapshot(outDir, { redact = false, dashboardDir = DASHBOAR
     st.voiceProfile = null;
     st.adapters = st.adapters.map(({ configPath, ...a }) => ({ ...a, configPath: '' }));
   }
-  fs.writeFileSync(path.join(outDir, 'state.json'), JSON.stringify(st, null, 2));
+  const literals = redact ? secretLiterals() : [];
+  const mask = (_, value) => {
+    if (typeof value !== 'string') return value;
+    for (const literal of literals) value = value.replaceAll(literal, '[REDACTED]');
+    return value;
+  };
+  fs.writeFileSync(path.join(outDir, 'state.json'), JSON.stringify(st, redact ? mask : null, 2));
   return { dir: outDir, records: st.recent.length };
 }

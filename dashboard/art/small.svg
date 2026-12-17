@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24"><title>FuckPilot · app-small</title>
+<rect width="24" height="24" fill="#101010" rx="4"/><g transform="translate(1 1) scale(0.915) "><g fill="#ff4433" stroke="#101010" stroke-width="1.25" stroke-linejoin="round">
+<path d="M3 9L2 2L8 5H16L22 2L21 9L22 16Q12 28 2 16Z"/>
+<path d="M3 8Q1 3 8 4Q13 4 11 9Q4 13 3 8ZM21 8Q23 3 16 4Q11 4 13 9Q20 13 21 8Z" fill="#101010" stroke="#f3efe6"/>
+<path d="M5 11L11 14Q6 18 5 11ZM19 11L13 14Q18 18 19 11Z" fill="#f3efe6"/>
+<path d="M9 19L12 17L15 19" fill="none" stroke-width="2"/>
+</g></g>
+</svg>

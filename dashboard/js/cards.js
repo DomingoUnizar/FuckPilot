@@ -1,3 +1,6 @@
+import { socialCaption } from './moment-ink.js';
+import { extractMomentContent, locFieldFromCard } from './moment-kit.js';
+import { siteRageUrl } from './community-data.js';
 import { MASCOT_MOODS, renderMascotSvg } from './mascot.js';
 import {
   ANGER_STAGES_FALLBACK,
@@ -6,6 +9,9 @@ import {
   pickBrowserVoice,
   hasSpanishBrowserVoice,
 } from './i18n.js';
+import {
+  reportPeriod, reportKicker, reportHeadline, reportTopAgentLabelKey, reportQuip, reportPassRateText, reportRankText, reportSummaryLines, reportRangeLabel, reportShareText,
+} from './report-view.js';
 import {
   SHARE_CANVAS_THEMES,
   shareThemeLabel,
@@ -17,6 +23,10 @@ import {
   copyCanvasPng,
   copyTextToClipboard,
 } from './canvas.js';
+import {
+  MOMENT_CONCRETE_TEMPLATES, MOMENT_TEMPLATES, MOMENT_RATIOS, momentTemplateKey, momentRatioKey,
+  resolveMomentStyle, randomMomentStyleChoice,
+} from './moment-styles.js';
 
 export function localDateStr(ts = Date.now()) {
   const d = new Date(ts || Date.now());
@@ -39,7 +49,65 @@ function formatSpeed(bps) {
   return `${Math.round(n)} B/s`;
 }
 
-// ---------- desktop onboarding & app card ----------
+// Turn a GitHub release body into a few readable lines for non-technical users:
+// drop markdown syntax instead of showing raw "##" / "**" / link brackets.
+export function formatReleaseNotes(raw, { maxLines = 4, maxChars = 320 } = {}) {
+  const text = String(raw || '')
+    .replace(/\r\n?/g, '\n')
+    .replace(/<!--[\s\S]*?-->/g, '')
+    .replace(/```[\s\S]*?```/g, ' ')
+    .replace(/!\[[^\]]*]\([^)]*\)/g, '')
+    .replace(/\[([^\]]+)]\([^)]*\)/g, '$1')
+    .replace(/^\s{0,3}#{1,6}\s+/gm, '')
+    .replace(/^\s{0,3}>\s?/gm, '')
+    .replace(/^\s{0,3}[-*+]\s+/gm, '• ')
+    .replace(/(\*\*|__)(.+?)\1/g, '$2')
+    .replace(/`([^`]+)`/g, '$1')
+    .split('\n')
+    .map((line) => line.replace(/\s+$/g, ''))
+    .filter((line) => line.trim().length > 0)
+    .slice(0, maxLines);
+  let out = text.join('\n');
+  if (out.length > maxChars) out = out.slice(0, maxChars - 1).trimEnd() + '…';
+  return out;
+}
+
+function updateDismissedVersion() {
+  try { return localStorage.getItem('fp-update-dismissed') || ''; } catch { return ''; }
+}
+
+export function renderDesktopUpdateNotice(ctx) {
+  const { store, i18n, DESKTOP, LIVE, $, isTabVisible, navigateTo } = ctx;
+  const { t, esc } = i18n;
+  const el = $('#update-notice');
+  if (!el) return;
+  const latest = store.updateStatus?.status === 'available' ? store.updateStatus.latestVersion || '' : '';
+  // dataset.available tracks whether the notice should exist at all; tab visibility is applied by
+  // applyTabVisibility() so switching tabs shows it immediately without waiting for a state refresh.
+  const available = Boolean(DESKTOP && LIVE && store.state && latest && store.updateDismissedVersion !== latest);
+  const show = available && isTabVisible('overview');
+  el.dataset.available = available ? '1' : '0';
+  el.hidden = !show;
+  if (!available) return;
+  el.innerHTML = `
+    <div class="update-notice-body">
+      <div>
+        <strong id="update-notice-title">${esc(t('dtUpdateNoticeTitle', { v: latest }))}</strong>
+        <p class="sub" style="margin:2px 0 0">${esc(t('dtUpdateNoticeBody'))}</p>
+      </div>
+      <div class="update-notice-actions">
+        <button id="dt-update-view" class="btn small" type="button">${esc(t('dtUpdateNoticeGo'))}</button>
+        <button id="dt-update-later" class="btn small ghost" type="button">${esc(t('dtUpdateNoticeLater'))}</button>
+      </div>
+    </div>`;
+  $('#dt-update-view').onclick = () => navigateTo('ecosystem', '#desktop-app');
+  $('#dt-update-later').onclick = () => {
+    store.updateDismissedVersion = latest;
+    try { localStorage.setItem('fp-update-dismissed', latest); } catch {}
+    renderDesktopUpdateNotice(ctx);
+  };
+}
+
 export function isOnboardingAvailable(ctx) {
   const { store, LIVE, DESKTOP } = ctx;
   const s = store.state;
@@ -113,6 +181,7 @@ export function renderDesktopOnboarding(ctx) {
             <button id="dt-go-agents" class="btn small ghost" type="button">${esc(t('dtManageAgents'))}</button>
           </span>
         </div>
+        ${wired.length ? '' : `<p class="fine onboard-hint">${esc(t('dtNoAgentsHint'))}</p>`}
         ${codexWired ? `<label class="desktop-check-label"><input id="dt-codex-ack" type="checkbox" ${state.config.codexTrustAcknowledged ? 'checked' : ''}><span>${esc(t('dtCodexAck'))}</span></label>` : ''}
       </li>
       <li class="${step3Done ? 'is-done' : ''}">
@@ -130,14 +199,35 @@ export function renderDesktopOnboarding(ctx) {
         </div>
       </li>
     </ol>
+    <div class="onboard-quick">
+      <button id="dt-quick-setup" class="btn small" type="button" ${store.quickSetupBusy ? 'disabled' : ''}>${esc(store.quickSetupBusy ? t('quickSetupRunning') : t('quickSetupRunBtn'))}</button>
+      <span class="fine">${esc(t('quickSetupHint'))}</span>
+    </div>
+    <div id="dt-quick-result" class="quick-result" hidden></div>
     <button id="dt-start-bg" class="btn" type="button">${esc(t('dtStartBg'))}</button>
     </details>`;
   el.querySelector('.onboard-details').addEventListener('toggle', (e) => { store.onboardingOpen = e.target.open; });
 
+  const dtQuick = $('#dt-quick-setup');
+  if (dtQuick) dtQuick.onclick = () => runQuickSetup(ctx);
+  paintQuickResult(ctx, $('#dt-quick-result'), store.quickResult);
+
   $('#dt-rescan').onclick = async () => {
     const b = $('#dt-rescan');
+    const { toast } = ctx;
     b.disabled = true;
-    try { await desktop.rescanAgents(); } finally { await load(); }
+    try {
+      const r = await desktop.rescanAgents();
+      const wiredNow = r?.wired || [];
+      if (typeof toast === 'function') {
+        if (r?.autoWire === false) toast(t('dtRescanAutoOff'), 'info');
+        else if (wiredNow.length) toast(t('dtRescanWired', { names: wiredNow.join(' · ') }), 'ok');
+        else toast(t('dtRescanNone'), 'info');
+      }
+    } finally {
+      b.disabled = false;
+      await load();
+    }
   };
   const goKey = $('#dt-go-key');
   if (goKey) goKey.onclick = () => navigateTo('ecosystem', '#provider-id', { focus: true });
@@ -187,6 +277,7 @@ export function renderDesktopApp(ctx) {
 
   const pct = store.updateProgress?.percent ?? 0;
   const speed = formatSpeed(store.updateProgress?.bytesPerSec);
+  const installing = store.updateProgress?.stage === 'installing';
 
   el.innerHTML = `
     <div class="card-head">
@@ -203,9 +294,12 @@ export function renderDesktopApp(ctx) {
         <button id="dt-check-update" class="btn small ghost" type="button" ${store.updateChecking || store.updateDownloading ? 'disabled' : ''}>${esc(store.updateChecking ? t('dtChecking') : t('dtCheckUpdate'))}</button>
       </div>
       ${updateLine ? `<div>${esc(updateLine)}</div>` : ''}
-      ${store.updateStatus?.status === 'available' && store.updateStatus.notes ? `<div class="sub" style="margin:0">${esc(String(store.updateStatus.notes).slice(0, 300))}</div>` : ''}
-      ${store.updateDownloading ? `<div class="sub" style="margin:0">${esc(t('dtDownloading'))} ${pct ? esc(i18n.formatPercent(pct)) : ''}${speed ? ` · ${esc(speed)}` : ''}</div><div class="gauge"><i style="width:${pct}%"></i></div>` : ''}
-      ${store.updateStatus?.status === 'available' ? `<div><button id="dt-download-update" class="btn small" type="button" ${store.updateDownloading ? 'disabled' : ''}>${esc(t('dtDownloadUpdate'))}</button></div>` : ''}
+      ${store.updateStatus?.status === 'available' && store.updateStatus.notes ? `<div class="sub release-notes">${esc(formatReleaseNotes(store.updateStatus.notes))}</div>` : ''}
+      ${store.updateDownloading ? (installing
+        ? `<div class="sub" style="margin:0">${esc(t('dtInstalling'))}</div>`
+        : `<div class="sub" style="margin:0">${esc(t('dtDownloading'))} ${pct ? esc(i18n.formatPercent(pct)) : ''}${speed ? ` · ${esc(speed)}` : ''}</div><div class="gauge"><i style="width:${pct}%"></i></div>`) : ''}
+      ${store.updateNotice ? `<div class="sub update-result" role="status">${esc(store.updateNotice)}</div>` : ''}
+      ${store.updateStatus?.status === 'available' && !store.updateNotice ? `<div><button id="dt-download-update" class="btn small" type="button" ${store.updateDownloading ? 'disabled' : ''}>${esc(t('dtDownloadUpdate'))}</button></div>` : ''}
     </div>
     <div class="desktop-actions">
       <button id="dt-open-data" class="btn small ghost" type="button">${esc(t('dtOpenData'))}</button>
@@ -237,21 +331,31 @@ export function renderDesktopApp(ctx) {
   };
   $('#dt-check-update').onclick = async () => {
     store.updateChecking = true;
+    store.updateNotice = null;
+    store.updateProgress = null;
     renderDesktopApp(ctx);
     try { store.updateStatus = await desktop.checkUpdate(); } finally { store.updateChecking = false; renderDesktopApp(ctx); }
   };
   const dlBtn = $('#dt-download-update');
   if (dlBtn) dlBtn.onclick = async () => {
     store.updateDownloading = true;
+    store.updateNotice = null;
     store.updateProgress = { percent: 0 };
     renderDesktopApp(ctx);
     try {
       const r = await desktop.downloadUpdate();
-      if (!r?.ok && r?.error) store.updateStatus = { ...store.updateStatus, status: 'error', error: r.error };
+      if (r?.ok) {
+        if (r.applied === 'opened_dmg') store.updateNotice = t('dtUpdateDmgOpened');
+        else if (r.applied === 'opened_deb') store.updateNotice = t('dtUpdateDebOpened', { command: r.command || '' });
+        else if (r.applied === 'appimage_replaced' || r.applied === 'installer_launched') store.updateNotice = t('dtUpdateRestarting');
+      } else if (r?.error) {
+        store.updateStatus = { ...store.updateStatus, status: 'error', error: r.error };
+      }
     } catch (err) {
       store.updateStatus = { ...store.updateStatus, status: 'error', error: err.message };
     } finally {
       store.updateDownloading = false;
+      renderDesktopUpdateNotice(ctx);
       renderDesktopApp(ctx);
     }
   };
@@ -409,7 +513,7 @@ export function renderMain(ctx, flash) {
       err.textContent = '';
       try {
         const r = await api('/api/key/use-detected', { source: b.dataset.useKey });
-        if (r.ok) { toast(t('keyOk'), 'ok'); await load(); }
+        if (r.ok) { toast(t('keyOk'), 'ok'); await load(); await runQuickSetup(ctx); }
         else err.textContent = { invalid_key: t('errInvalid'), no_balance: t('errBalance'), rate_limited: t('errRate') }[r.reason] || t('errNetwork');
       } catch { err.textContent = t('errNetwork'); } finally { b.disabled = false; }
     };
@@ -435,6 +539,7 @@ export function renderMain(ctx, flash) {
   if (flash) { box.classList.remove('flash'); void box.offsetWidth; box.classList.add('flash'); }
   const tb = $('#try');
   if (tb) tb.onclick = () => tryOne(ctx);
+  paintQuickResult(ctx, $('#quick-result'), store.quickResult);
 }
 
 // ---------- anger meter card ----------
@@ -1056,21 +1161,59 @@ export function renderWorkshop(ctx) {
   }
 }
 
-// ---------- daily report card ----------
+// ---------- AI 受气报告 (day / week / month / year Wrapped) ----------
+const REPORT_PERIODS = ['day', 'week', 'month', 'year'];
+
 export function currentReport(store) {
   const state = store.state;
   const todayStr = state?.dailyReport?.date || localDateStr(state?.now);
-  if (store.reportCache && store.reportDate && store.reportDate !== todayStr && store.reportCache.date === store.reportDate) return store.reportCache;
-  if (state?.dailyReport) return state.dailyReport;
+  const period = REPORT_PERIODS.includes(store.reportPeriod) ? store.reportPeriod : 'day';
+  const anchor = store.reportDate || todayStr;
+  const cache = store.reportCache;
+  if (period === 'day') {
+    if (cache && (cache.period || 'day') === 'day' && cache.date === anchor && anchor !== todayStr) return cache;
+    if (anchor === todayStr && state?.dailyReport) return state.dailyReport;
+    if (cache && (cache.period || 'day') === 'day' && cache.date === anchor) return cache;
+    return state?.dailyReport || {
+      date: todayStr,
+      period: 'day',
+      periodKey: todayStr,
+      anchor: todayStr,
+      range: { start: todayStr, end: todayStr, key: todayStr },
+      roasts: state?.stats?.today?.roasts || 0,
+      delivered: state?.stats?.today?.delivered || 0,
+      passes: 0,
+      judged: state?.stats?.today?.judged || 0,
+      generated: 0,
+      charsSaved: state?.stats?.today?.charsSaved || 0,
+      minutesSaved: 0,
+      fakeDoneCaught: 0,
+      agents: [],
+      availableDates: [todayStr],
+    };
+  }
+  if (cache && cache.period === period && cache.date === anchor) return cache;
   return {
-    date: todayStr,
-    roasts: state?.stats?.today?.roasts || 0,
-    delivered: state?.stats?.today?.delivered || 0,
+    date: anchor,
+    anchor,
+    period,
+    periodKey: '',
+    range: { start: anchor, end: anchor, key: '' },
+    roasts: 0,
+    delivered: 0,
     passes: 0,
-    judged: state?.stats?.today?.judged || 0,
-    charsSaved: state?.stats?.today?.charsSaved || 0,
+    judged: 0,
+    generated: 0,
+    charsSaved: 0,
     minutesSaved: 0,
+    fakeDoneCaught: 0,
     agents: [],
+    bestRoast: null,
+    topAgent: null,
+    bestRework: null,
+    rework: { total: 0, recovered: 0, passRate: null, best: null },
+    rank: { level: 0 },
+    available: [{ anchor, key: period, start: anchor, end: anchor }],
     availableDates: [todayStr],
   };
 }
@@ -1081,28 +1224,63 @@ function formatReportDate(i18n, ymd) {
   return i18n.formatDate(new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]), 12, 0, 0), { dateStyle: 'medium' });
 }
 
+function reportOptionLabel(i18n, period, item, todayStr) {
+  const { t } = i18n;
+  const start = item.start || item.anchor || item.date || '';
+  const end = item.end || start;
+  const parse = (ymd) => {
+    const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(ymd || ''));
+    return m ? new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]), 12, 0, 0) : new Date(ymd);
+  };
+  if (period === 'day') {
+    const label = formatReportDate(i18n, start);
+    return start === todayStr ? `${label} · ${t('reportToday')}` : label;
+  }
+  if (period === 'week') {
+    const fmt = (ymd) => i18n.formatDate(parse(ymd), { month: 'short', day: 'numeric' });
+    return `${fmt(start)} – ${fmt(end)} · ${String(start).slice(0, 4)}`;
+  }
+  if (period === 'month') return i18n.formatDate(parse(start), { year: 'numeric', month: 'long' });
+  return `${String(start).slice(0, 4)} · ${t('reportPeriodYear')}`;
+}
+
 export function renderReport(ctx) {
   const { store, i18n, LIVE, $ } = ctx;
-  const { t, esc, formatNumber } = i18n;
+  const { t, esc, formatNumber, formatDate } = i18n;
   const report = currentReport(store);
+  const period = reportPeriod(report);
   const todayStr = store.state?.dailyReport?.date || localDateStr(store.state?.now);
-  const dates = store.state?.dailyReport?.availableDates?.length ? store.state.dailyReport.availableDates : [report.date];
-  const opts = dates.includes(report.date) ? dates : [report.date, ...dates];
+  for (const btn of document.querySelectorAll('[data-report-period]')) {
+    btn.setAttribute('aria-pressed', String(btn.dataset.reportPeriod === period));
+    btn.disabled = !LIVE;
+  }
 
+  let options;
+  if (period === 'day') {
+    const dates = store.state?.dailyReport?.availableDates?.length ? store.state.dailyReport.availableDates : [report.date];
+    const today = store.state?.dailyReport?.date || todayStr;
+    options = [...new Set([report.date, today, ...dates])]
+      .filter(Boolean)
+      .map((d) => ({ value: d, label: reportOptionLabel(i18n, 'day', { start: d }, today) }));
+  } else {
+    const list = Array.isArray(report.available) && report.available.length
+      ? [...report.available]
+      : [{ anchor: report.anchor || report.date, start: report.range?.start || report.date, end: report.range?.end || report.date }];
+    const currentAnchor = report.anchor || report.date;
+    if (!list.some((x) => x.anchor === currentAnchor)) list.unshift({ anchor: currentAnchor, start: report.range?.start, end: report.range?.end });
+    options = list.map((x) => ({ value: x.anchor, label: reportOptionLabel(i18n, period, x, todayStr) }));
+  }
   const sel = $('#report-date');
   sel.setAttribute('aria-label', t('reportTitle'));
-  sel.innerHTML = opts
-    .map((d) => {
-      const label = formatReportDate(i18n, d);
-      return `<option value="${esc(d)}" ${d === report.date ? 'selected' : ''}>${esc(d === todayStr ? `${label} · ${t('reportToday')}` : label)}</option>`;
-    })
+  sel.innerHTML = options
+    .map((o) => `<option value="${esc(o.value)}" ${o.value === (report.date || report.anchor) ? 'selected' : ''}>${esc(o.label)}</option>`)
     .join('');
   sel.disabled = !LIVE;
 
-  const isToday = report.date === todayStr;
-  const displayDate = formatReportDate(i18n, report.date);
-  const heading = isToday ? t('reportHeadingToday') : t('reportHeadingDate', { d: displayDate });
-  const sub = report.roasts > 0 ? `${displayDate} · ${t('reportRealStats')}` : `${displayDate} · ${t('reportEmptySub')}`;
+  const kicker = reportKicker(t, report);
+  const headline = reportHeadline(t, report);
+  const rangeText = reportRangeLabel(report, { formatDate });
+  const sub = `${rangeText} · ${t('reportAutoStats')}`;
   const agents = Array.isArray(report.agents) ? report.agents : [];
   const maxRoasts = Math.max(1, ...agents.map((a) => Number(a.roasts) || 0));
   const barsHtml = agents.length
@@ -1115,54 +1293,109 @@ export function renderReport(ctx) {
           <span class="report-bar-count">${esc(formatNumber(count))}</span>
         </div>`;
       }).join('')
-    : `<p class="report-empty">${esc(t('reportEmptyAgents'))}</p>`;
+    : `<p class="report-empty">${esc(t(period === 'day' ? 'reportEmptyAgents' : 'reportTopAgentEmpty'))}</p>`;
+
+  const topAgent = report.topAgent || null;
+  const topAgentHtml = topAgent
+    ? `<div class="wrapped-agent-row"><b class="wrapped-agent">${esc(topAgent.name)}</b><span class="wrapped-crown" aria-hidden="true">👑</span></div>
+       <p class="wrapped-quip">${esc(reportQuip(t, report))}</p>
+       <p class="wrapped-agent-sub">${esc(t('reportTopAgentSub', { r: formatNumber(topAgent.roasts || 0), p: formatNumber(topAgent.pressure || 0) }))}</p>`
+    : `<p class="wrapped-empty">${esc(t('reportTopAgentEmpty'))}</p>`;
+
+  const best = report.bestRework || null;
+  const bestHtml = best
+    ? `<p class="wrapped-rework-quote">${esc(`${best.agentName}：「${best.roast}」`)}</p>
+       <span class="wrapped-rework-outcome ${best.recovered ? 'is-ok' : 'is-warn'}">${esc(best.recovered ? t('reportBestReworkRecovered', { n: formatNumber(Math.max(1, best.turnsToPass || 1)) }) : t('reportBestReworkUnresolved'))}</span>`
+    : `<p class="wrapped-empty">${esc(t('reportBestReworkEmpty'))}</p>`;
+
+  const summaryLines = reportSummaryLines(t, report, { num: formatNumber, formatDate });
+  const rateText = reportPassRateText(t, report);
+  const hasRate = report?.rework?.passRate !== null && report?.rework?.passRate !== undefined && Number.isFinite(Number(report.rework.passRate));
+  const rankText = reportRankText(report);
+  const minutes = Math.round((Number(report.minutesSaved) || 0) * 10) / 10;
 
   $('#report-surface').innerHTML = `
-    <div class="report-surface-head">
-      <h3 class="report-surface-title">${esc(heading)}</h3>
-      <p class="report-surface-sub">${esc(sub)}</p>
+    <div class="wrapped-head">
+      <span class="wrapped-kicker">${esc(kicker)}</span>
+      <h3 class="report-surface-title wrapped-headline">${esc(headline)}</h3>
+      <p class="report-surface-sub wrapped-sub">${esc(sub)}</p>
     </div>
-    <div class="report-hero">
-      <div class="report-stat">
-        <span class="report-stat-label">${esc(t('reportRoastsLabel'))}</span>
-        <b id="report-roasts-val" class="report-stat-value hot">${esc(t('reportRoastsVal', { n: formatNumber(report.roasts) }))}</b>
+    <div class="wrapped-grid">
+      <div class="wrapped-stat">
+        <b id="report-roasts-val" class="wrapped-stat-val is-hot">${esc(t('reportRoastsVal', { n: formatNumber(report.roasts) }))}</b>
+        <span class="wrapped-stat-label">${esc(t('reportStatRoasts'))}</span>
       </div>
-      <div class="report-stat">
-        <span class="report-stat-label">${esc(t('reportCharsLabel'))}</span>
-        <b id="report-chars-val" class="report-stat-value">${esc(t('reportCharsVal', { c: formatNumber(report.charsSaved) }))}</b>
+      <div class="wrapped-stat">
+        <b id="report-fake-val" class="wrapped-stat-val is-gold">${esc(formatNumber(report.fakeDoneCaught || 0))}</b>
+        <span class="wrapped-stat-label">${esc(t('reportStatFakeDone'))}</span>
       </div>
+      <div class="wrapped-stat">
+        <b id="report-rate-val" class="wrapped-stat-val${hasRate ? '' : ' is-muted'}">${esc(rateText)}</b>
+        <span class="wrapped-stat-label">${esc(t('reportStatPassRate'))}</span>
+      </div>
+      <div class="wrapped-stat">
+        <b id="report-rank-val" class="wrapped-stat-val is-hot">${esc(rankText)}</b>
+        <span class="wrapped-stat-label">${esc(t('reportStatRank'))}</span>
+      </div>
+    </div>
+    <p class="wrapped-chars" id="report-chars-val">${esc(t('reportCharsLine', { c: formatNumber(report.charsSaved), m: formatNumber(minutes) }))}</p>
+    <hr class="report-divider">
+    <div class="wrapped-section">
+      <span class="wrapped-label">${esc(t(reportTopAgentLabelKey(report)))}</span>
+      ${topAgentHtml}
+    </div>
+    <div class="wrapped-section">
+      <span class="wrapped-label">${esc(t('reportBestReworkLabel'))}</span>
+      ${bestHtml}
+    </div>
+    <div class="wrapped-section wrapped-summary">
+      <span class="wrapped-label">${esc(t('reportSummaryTitle'))}</span>
+      <ul id="report-summary" class="wrapped-summary-list">${summaryLines.map((l) => `<li>${esc(l)}</li>`).join('')}</ul>
     </div>
     <hr class="report-divider">
-    <div class="report-section-title">${esc(isToday ? t('reportBoardToday') : t('reportBoardDate'))}</div>
+    <div class="report-section-title">${esc(period === 'day' ? t('reportBoardToday') : t('reportBoardTitle'))}</div>
     <div class="report-bars">${barsHtml}</div>
-    <p class="report-footer">${esc(t('reportFooter'))}</p>`;
+    <p class="report-footer">${esc(t(period === 'day' ? 'reportFooter' : 'reportFooterLong'))} · fuckpilot.todomingo.company</p>`;
+}
+
+function reportCanvas(ctx) {
+  const { store, i18n } = ctx;
+  const report = currentReport(store);
+  return renderDailyReportCanvas(report, {
+    state: store.state,
+    t: i18n.t,
+    num: i18n.num,
+    formatDate: i18n.formatDate,
+    localDateStr,
+    censor: store.censor,
+  });
 }
 
 export function saveReportImage(ctx) {
-  const { store, i18n } = ctx;
+  const { store } = ctx;
   const report = currentReport(store);
-  const canvas = renderDailyReportCanvas(report, {
-    state: store.state,
-    t: i18n.t,
-    num: i18n.num,
-    formatDate: i18n.formatDate,
-    localDateStr,
-  });
-  downloadCanvasPng(canvas, `fuckpilot-daily-report-${report.date}.png`);
+  const period = reportPeriod(report);
+  const key = report.periodKey || report.date;
+  const name = period === 'day'
+    ? `fuckpilot-daily-report-${report.date}.png`
+    : period === 'year'
+      ? `fuckpilot-wrapped-${key}.png`
+      : `fuckpilot-${period}-report-${key}.png`;
+  downloadCanvasPng(reportCanvas(ctx), name);
 }
 
 export async function copyReportImage(ctx) {
+  const { i18n, toast } = ctx;
+  const ok = await copyCanvasPng(reportCanvas(ctx));
+  toast(i18n.t(ok ? 'reportCopied' : 'reportCopyFail'), ok ? 'ok' : 'err');
+}
+
+export async function copyReportText(ctx) {
   const { store, i18n, toast } = ctx;
   const report = currentReport(store);
-  const canvas = renderDailyReportCanvas(report, {
-    state: store.state,
-    t: i18n.t,
-    num: i18n.num,
-    formatDate: i18n.formatDate,
-    localDateStr,
-  });
-  const ok = await copyCanvasPng(canvas);
-  toast(i18n.t(ok ? 'reportCopied' : 'reportCopyFail'), ok ? 'ok' : 'err');
+  const text = reportShareText(i18n.t, report, { num: i18n.num, formatDate: i18n.formatDate });
+  const ok = await copyTextToClipboard(text);
+  toast(i18n.t(ok ? 'reportCopiedText' : 'shareCopyTextFail'), ok ? 'ok' : 'err');
 }
 
 // ---------- floating pet card ----------
@@ -1545,24 +1778,80 @@ export function renderStubborn(ctx) {
     }).join('')}`;
 }
 
-// ---------- social share cards ----------
+// ---------- AI 名场面 (Rage Moments) share cards ----------
+const MOMENT_TYPE_LABEL_KEYS = {
+  fake_done: 'shareTypeFakeDone',
+  stubborn: 'shareTypeStubborn',
+  facepalm: 'shareTypeFacepalm',
+  admit: 'shareTypeAdmit',
+  rework: 'shareTypeRework',
+};
+const MOMENT_REDACT_PAIRS = [
+  ['secrets', 'shareRedactSecret'],
+  ['path', 'shareRedactPath'],
+  ['email', 'shareRedactEmail'],
+  ['url', 'shareRedactUrl'],
+  ['ip', 'shareRedactIp'],
+  ['phone', 'shareRedactPhone'],
+  ['handle', 'shareRedactHandle'],
+  ['project', 'shareRedactProject'],
+];
+
+let momentsLoadPromise = null;
+
 export function activeShareTheme(store) {
   const th = store.shareThemeOverride || store.state?.config?.shareTheme || 'dark';
   return SHARE_CANVAS_THEMES[th] ? th : 'dark';
 }
 
+export function activeShareTemplate(store) {
+  const tpl = store.shareTemplate || 'duel';
+  return MOMENT_TEMPLATES.includes(tpl) ? tpl : 'duel';
+}
+
+export function activeShareRatio(store) {
+  const ratio = store.shareRatio || 'auto';
+  return MOMENT_RATIOS.includes(ratio) ? ratio : 'auto';
+}
+
+export function momentMatchesFilterClient(card, filter) {
+  if (!card) return false;
+  const f = String(filter || 'all');
+  if (f === 'all') return true;
+  if (f === 'pinned') return Boolean(card.pinned);
+  if (f === 'stubborn') {
+    return Boolean(card.hasStubborn)
+      || card.momentType === 'stubborn'
+      || (Array.isArray(card.stubbornness) && card.stubbornness.length > 0)
+      || (Array.isArray(card.types) && card.types.includes('stubborn'));
+  }
+  if (f === 'fake_done' || f === 'facepalm') {
+    return card.momentType === f || (Array.isArray(card.types) && card.types.includes(f));
+  }
+  if (f === 'admit' || f === 'rework') {
+    return (Array.isArray(card.types) && card.types.includes(f))
+      || Boolean(card.aftermath && (f === 'admit' ? card.aftermath.admitted : card.aftermath.recovered));
+  }
+  return true;
+}
+
+function allMomentCards(store) {
+  const base = Array.isArray(store.momentsAll)
+    ? [...store.momentsAll]
+    : (Array.isArray(store.state?.shareCards) ? [...store.state.shareCards] : []);
+  if (store.selectedShareCardCache && !base.some((c) => c.id === store.selectedShareCardCache.id)) {
+    base.unshift(store.selectedShareCardCache);
+  }
+  return base;
+}
+
 export function shareCardsList(store) {
-  if (store.shareFilter !== 'all') {
-    if (Array.isArray(store.shareFilteredCache)) return store.shareFilteredCache;
-    const base = Array.isArray(store.state?.shareCards) ? store.state.shareCards : [];
-    if (store.shareFilter === 'pinned') return base.filter((c) => c.pinned);
-    if (store.shareFilter === 'stubborn') return base.filter((c) => c.hasStubborn || (Array.isArray(c.stubbornness) && c.stubbornness.length > 0));
+  const filter = store.shareFilter || 'all';
+  const list = allMomentCards(store).filter((c) => momentMatchesFilterClient(c, filter));
+  if (!list.length) {
+    if (filter !== 'all') return [];
+    return [DEMO_SHARE_CARD];
   }
-  const list = Array.isArray(store.state?.shareCards) ? [...store.state.shareCards] : [];
-  if (store.selectedShareCardCache && !list.some((c) => c.id === store.selectedShareCardCache.id)) {
-    list.unshift(store.selectedShareCardCache);
-  }
-  if (!list.length) return [DEMO_SHARE_CARD];
   return list;
 }
 
@@ -1574,120 +1863,603 @@ export function activeShareCard(store) {
   return { card: list[idx], idx, total: list.length };
 }
 
+// Loads the full moment wall once (limit 60) from the local daemon so filters and navigation
+// work offline without extra polling. Re-fetches only when a newer roast appears.
+export function ensureMomentsLoaded(ctx) {
+  const { store, LIVE, api } = ctx;
+  if (!LIVE || !store.state || momentsLoadPromise) return momentsLoadPromise;
+  const stateCards = Array.isArray(store.state.shareCards) ? store.state.shareCards : [];
+  if (!stateCards.length) return null;
+  const revision = store.state.recordsRevision;
+  const stateSig = stateCards.map((c) => c.id).join('|');
+  const loaded = Array.isArray(store.momentsAll);
+  const loadedSig = loaded ? store.momentsAll.slice(0, stateCards.length).map((c) => c.id).join('|') : '';
+  if (loaded && loadedSig === stateSig && store.momentsAll.length >= stateCards.length) return null;
+  if (!loaded && store.momentsLoadRetryAt && Date.now() < store.momentsLoadRetryAt) return null;
+  momentsLoadPromise = api('/api/share-cards?limit=60')
+    .then((r) => {
+      if (r?.ok && Array.isArray(r.cards)) {
+        if (store.state?.recordsRevision !== revision) return;
+        store.momentsAll = r.cards;
+        store.momentCounts = r.counts || null;
+        store.momentsLoadRetryAt = 0;
+        if (store.state) renderShare(ctx);
+      }
+    })
+    .catch(() => { store.momentsLoadRetryAt = Date.now() + 15000; })
+    .finally(() => {
+      momentsLoadPromise = null;
+      if (store.state && store.state.recordsRevision !== revision) ensureMomentsLoaded(ctx);
+    });
+  return momentsLoadPromise;
+}
+
+function momentLocField(card, field, pick, fallback = '') {
+  return locFieldFromCard(card || {}, field, pick, fallback);
+}
+
+function momentHeadline(card, pick, t) {
+  const h = card?.headline;
+  if (typeof h === 'string' && h) return h;
+  if (h && typeof h === 'object') {
+    const v = pick(h);
+    if (v) return v;
+  }
+  if (card?.aftermath?.recovered) return t('shareHeadlineRework');
+  if (card?.aftermath?.admitted) return t('shareHeadlineAdmit');
+  const key = {
+    fake_done: 'shareHeadlineFakeDone',
+    stubborn: 'shareHeadlineStubborn',
+    facepalm: 'shareHeadlineFacepalm',
+    admit: 'shareHeadlineAdmit',
+    rework: 'shareHeadlineRework',
+  }[card?.momentType] || 'shareHeadlineDefault';
+  return t(key);
+}
+
+function momentTypes(card) {
+  const raw = Array.isArray(card?.types) && card.types.length ? card.types : [card?.momentType || 'facepalm'];
+  return [...new Set(raw.filter((x) => MOMENT_TYPE_LABEL_KEYS[x]))];
+}
+
+function momentBurst(card, t) {
+  const type = card?.momentType || 'facepalm';
+  if (type === 'fake_done') return t('shareBurstFakeDone');
+  if (type === 'stubborn') return t('shareBurstStubborn');
+  if (type === 'facepalm') return t('shareBurstFacepalm');
+  return t(MOMENT_TYPE_LABEL_KEYS[type] || 'shareBurstFacepalm');
+}
+
+function momentTileHtml(card, { active, t, esc, pick, num }) {
+  const pinned = Boolean(card.pinned);
+  const types = momentTypes(card);
+  const type = MOMENT_TYPE_LABEL_KEYS[card?.momentType] ? card.momentType : (types[0] || 'facepalm');
+  const burst = momentBurst(card, t).split('\n').map(esc).join('<br>');
+  const headline = momentHeadline(card, pick, t);
+  const drama = Number.isFinite(Number(card.drama)) ? Number(card.drama) : 0;
+  const tag = String(card.tag || (card.serial ? `#${String(card.serial).padStart(4, '0')}` : '')).trim();
+  const pinLabel = pinned ? t('sharePinned') : t('sharePin');
+  const pinBtn = card.id && !card.isDemo
+    ? `<button type="button" class="moment-tile-pin" data-moment-pin="${esc(card.id)}" aria-pressed="${pinned}" aria-label="${esc(pinLabel)}" title="${esc(pinLabel)}">★</button>`
+    : '';
+  const primaryKey = card?.aftermath?.recovered
+    ? 'rework'
+    : (card?.aftermath?.admitted ? 'admit' : (types[0] || 'facepalm'));
+  const typeText = t(MOMENT_TYPE_LABEL_KEYS[primaryKey] || MOMENT_TYPE_LABEL_KEYS.facepalm);
+  return `<div class="moment-tile type-${esc(type)}${active ? ' is-active' : ''}${pinned ? ' is-pinned' : ''}" role="option" tabindex="0" aria-selected="${active}" data-moment-id="${esc(card.id || '')}">
+    <div class="moment-tile-top">
+      <span class="moment-tile-tag">${esc(tag)}</span>
+      <span class="moment-tile-drama">💥 ${esc(num(drama))}</span>
+      ${pinBtn}
+    </div>
+    <div class="moment-tile-burst">${burst}</div>
+    <div class="moment-tile-head">${esc(headline)}</div>
+    <div class="moment-tile-meta">
+      <span class="moment-tile-agent">${esc(card.agentName || 'AI')}</span>
+      <span class="moment-tile-types">${esc(typeText)}</span>
+    </div>
+  </div>`;
+}
+
+function momentRedactionSummary(card, t, num) {
+  const redaction = card?.redaction || null;
+  const total = Number(redaction?.total ?? card?.redactedCount ?? 0) || 0;
+  const breakdown = redaction?.breakdown;
+  const parts = [];
+  if (breakdown && typeof breakdown === 'object') {
+    for (const [key, labelKey] of MOMENT_REDACT_PAIRS) {
+      const n = Number(breakdown[key]) || 0;
+      if (n > 0) parts.push(`${t(labelKey)} ×${num(n)}`);
+    }
+  }
+  let main;
+  if (total > 0) {
+    main = parts.length
+      ? t('sharePrivacyRedacted', { n: num(total), detail: parts.join(' · ') })
+      : t('sharePrivacyRedactedGeneric', { n: num(total) });
+  } else {
+    main = t('sharePrivacyNone');
+  }
+  return { total, main };
+}
+
+function sharePreviewSig(ctx, card, theme) {
+  const { store, i18n } = ctx;
+  const { pick } = i18n;
+  const quote = momentLocField(card, 'agentQuote', pick, card.agentQuote || '');
+  const roast = momentLocField(card, 'roast', pick, card.roast || '');
+  const evidence = momentLocField(card, 'evidence', pick, typeof card.evidence === 'string' ? card.evidence : '');
+  const admitQuote = momentLocField(card, 'admitQuote', pick, card.aftermath?.quote || '');
+  const redaction = momentRedactionSummary(card, i18n.t, i18n.num);
+  return [
+    card.id || '', card.serial || 0, card.ts || 0, card.recordedNote, card.agentName, theme, store.lang || '', store.censor ? '1' : '0',
+    card.pinned ? '1' : '0', card.isDemo ? 'd' : '', Number(card.drama) || 0, redaction.total,
+    quote, roast, evidence, admitQuote,
+    activeShareTemplate(store), activeShareRatio(store), Number(store.shareVariant) || 0,
+    Number(card.severity) || 0, Number(card.wastedMinutes) || 0,
+    card.aftermath?.admitted ? 1 : 0, card.aftermath?.recovered ? 1 : 0, card.aftermath?.relapse ? 1 : 0,
+    card.aftermath?.turnsToPass, card.aftermath?.relapseCount, card.tag, card.momentType || '', Array.isArray(card.types) ? card.types.join('+') : '',
+  ].join('|');
+}
+
+function momentCanvasFor(ctx, card, theme, { fresh = false } = {}) {
+  const { store, i18n } = ctx;
+  const sig = sharePreviewSig(ctx, card, theme);
+  if (!fresh && store.sharePreviewCanvas && store.sharePreviewSig === sig) return store.sharePreviewCanvas;
+  const canvas = renderShareCardCanvas(card, theme, {
+    censor: store.censor,
+    t: i18n.t,
+    pick: i18n.pick,
+    num: i18n.num,
+    template: activeShareTemplate(store),
+    ratio: activeShareRatio(store),
+    variantSeed: Number(store.shareVariant) || 0,
+  });
+  store.sharePreviewSig = sig;
+  store.sharePreviewCanvas = canvas;
+  return canvas;
+}
+
 export function renderShare(ctx) {
   const { store, i18n, LIVE, $ } = ctx;
-  const { t, esc, pick, bleep, formatNumber } = i18n;
+  const { t, esc, pick, bleep, formatNumber, num } = i18n;
   const theme = activeShareTheme(store);
+  const filter = store.shareFilter || 'all';
+
   for (const btn of document.querySelectorAll('[data-share-filter]')) {
-    btn.setAttribute('aria-pressed', String(btn.dataset.shareFilter === store.shareFilter));
+    btn.setAttribute('aria-pressed', String(btn.dataset.shareFilter === filter));
   }
   for (const btn of document.querySelectorAll('[data-share-theme]')) {
     btn.setAttribute('aria-checked', String(btn.dataset.shareTheme === theme));
     btn.title = shareThemeLabel(btn.dataset.shareTheme, store.lang);
   }
+  const templateSel = activeShareTemplate(store);
+  const ratioSel = activeShareRatio(store);
+  for (const btn of document.querySelectorAll('[data-share-template]')) {
+    btn.setAttribute('aria-checked', String(btn.dataset.shareTemplate === templateSel));
+  }
+  for (const btn of document.querySelectorAll('[data-share-ratio]')) {
+    btn.setAttribute('aria-checked', String(btn.dataset.shareRatio === ratioSel));
+  }
+  const rageLink = $('#share-rage-link');
+  if (rageLink) rageLink.href = siteRageUrl(store.lang);
 
   const previewEl = $('#share-preview');
   if (previewEl) previewEl.className = `share-surface theme-${theme}`;
 
+  const list = shareCardsList(store);
   const { card, idx, total } = activeShareCard(store);
-  $('#share-index').textContent = total ? `${formatNumber(idx + 1)} / ${formatNumber(total)}` : `${formatNumber(0)} / ${formatNumber(0)}`;
-  $('#share-prev').disabled = total <= 1;
-  $('#share-next').disabled = total <= 1;
+
+  // ---- style selector state ----
+  const cardStyle = resolveMomentStyle(card || {}, { template: templateSel, ratio: ratioSel });
+  const themesEl = $('#share-themes');
+  if (themesEl) {
+    themesEl.style.display = cardStyle.template === 'duel' ? '' : 'none';
+    themesEl.setAttribute('aria-hidden', String(cardStyle.template !== 'duel'));
+  }
+  const variantBtn = $('#share-next-variant');
+  if (variantBtn) {
+    variantBtn.style.display = '';
+    variantBtn.disabled = !card;
+  }
+  const hintEl = $('#share-style-hint');
+  if (hintEl) {
+    if (!card) hintEl.textContent = '';
+    else if (store.shareStyleNotice && store.shareStyleNotice.key) {
+      const n = store.shareStyleNotice;
+      hintEl.textContent = t(n.key, {
+        name: t(n.nameKey || momentTemplateKey(cardStyle.template)),
+        ratio: n.ratio || cardStyle.ratio,
+      });
+    } else if (templateSel === 'auto') {
+      hintEl.textContent = t('shareStyleAutoHint', {
+        name: t(momentTemplateKey(cardStyle.template)),
+        reason: t(cardStyle.recommended.reasonKey),
+        ratio: cardStyle.ratio,
+      });
+    } else {
+      hintEl.textContent = t('shareStyleManualHint', {
+        name: t(momentTemplateKey(cardStyle.template)),
+        ratio: cardStyle.ratio,
+        rec: t(momentTemplateKey(cardStyle.recommended.template)),
+      });
+    }
+  }
+
+  const allCount = allMomentCards(store).filter((c) => !c.isDemo).length;
+  const countEl = $('#share-count');
+  if (countEl) countEl.textContent = t('shareCount', { n: num(allCount) });
+
+  const indexEl = $('#share-index');
+  if (indexEl) {
+    const indexText = total ? `${formatNumber(idx + 1)} / ${formatNumber(total)}` : `${formatNumber(0)} / ${formatNumber(0)}`;
+    if (indexEl.textContent !== indexText) indexEl.textContent = indexText;
+  }
+  const prevBtn = $('#share-prev');
+  const nextBtn = $('#share-next');
+  if (prevBtn) prevBtn.disabled = total <= 1;
+  if (nextBtn) nextBtn.disabled = total <= 1;
 
   const pinBtn = $('#share-pin');
   const hasCard = Boolean(card);
-  $('#share-save').disabled = !hasCard;
-  $('#share-copy-img').disabled = !hasCard;
-  $('#share-copy-text').disabled = !hasCard;
+  for (const sel of ['#share-zoom','#share-next-style','#share-random-style','#share-save', '#share-copy-img', '#share-copy-text', '#share-copy-short', '#share-native', '#share-to-rage']) {
+    const b = $(sel);
+    if (b) b.disabled = !hasCard;
+  }
+  const auditBtn = $('#share-audit');
+  if (auditBtn) auditBtn.disabled = !LIVE || !hasCard || Boolean(card?.isDemo) || !card?.id;
   if (pinBtn) {
     const pinned = Boolean(card?.pinned);
-    pinBtn.textContent = pinned ? t('sharePinned') : t('sharePin');
+    const pinText = pinned ? t('sharePinned') : t('sharePin');
+    if (pinBtn.textContent !== pinText) pinBtn.textContent = pinText;
     pinBtn.setAttribute('aria-pressed', String(pinned));
     pinBtn.disabled = !LIVE || !hasCard || Boolean(card?.isDemo) || !card?.id;
   }
 
+  // ---- moment wall ----
+  const wallEl = $('#moment-wall');
+  if (wallEl) {
+    const selectedId = card?.id || '';
+    const wallSig = [
+      store.lang || '', filter, selectedId,
+      list.map((c) => `${c.id || ''}:${c.pinned ? 1 : 0}:${c.momentType || ''}:${Number(c.drama) || 0}:${Array.isArray(c.types) ? c.types.join('+') : ''}`).join(','),
+    ].join('|');
+    if (store.shareWallSig !== wallSig) {
+      const prevSelected = String(store.shareWallSig || '').split('|')[2] || '';
+      const prevScroll = wallEl.scrollLeft;
+      if (!list.length) {
+        wallEl.innerHTML = `<p class="sub moment-wall-empty">${esc(t('shareWallEmpty'))}</p>`;
+      } else {
+        wallEl.innerHTML = list.map((c) => momentTileHtml(c, {
+          active: c.id === selectedId,
+          t, esc, pick, num,
+        })).join('');
+      }
+      wallEl.scrollLeft = prevScroll;
+      store.shareWallSig = wallSig;
+      if (prevSelected && selectedId && prevSelected !== selectedId) {
+        const activeTile = [...wallEl.children].find((el) => el.dataset && el.dataset.momentId === selectedId);
+        if (activeTile) {
+          const left = activeTile.offsetLeft;
+          const right = left + activeTile.offsetWidth;
+          if (left < wallEl.scrollLeft) wallEl.scrollLeft = Math.max(0, left - 12);
+          else if (right > wallEl.scrollLeft + wallEl.clientWidth) wallEl.scrollLeft = right - wallEl.clientWidth + 12;
+        }
+      }
+    }
+  }
+
+  const privacyEl = $('#moment-privacy');
+  const caseEl = $('#moment-casefile');
+
   if (!card) {
-    previewEl.innerHTML = `<p class="sub" style="margin:0;color:var(--muted)">${esc(t('shareNoFiltered'))}</p>`;
+    if ($('#share-lightbox')?.open) $('#share-lightbox').close();
+    if (privacyEl) privacyEl.innerHTML = '';
+    if (caseEl) caseEl.innerHTML = '';
+    store.sharePreviewSig = '';
+    store.sharePreviewCanvas = null;
+    if (previewEl) previewEl.innerHTML = `<p class="share-empty">${esc(t('shareNoFiltered'))}</p>`;
+    if (LIVE && ctx.isTabVisible?.('moments')) ensureMomentsLoaded(ctx);
     return;
   }
 
-  const wasted = card.wastedLabel ? pick(card.wastedLabel) : t('shareWastedMinutes', { n: formatNumber(card.wastedMinutes || 1) });
-  const quoteText = card.agentQuote || t('shareNoQuote');
-  const brandPrefix = theme === 'terminal' ? '> FuckPilot' : 'FuckPilot';
+  // ---- privacy check panel ----
+  const redaction = momentRedactionSummary(card, t, num);
+  if (privacyEl) {
+    privacyEl.innerHTML = `
+      <div class="moment-panel-head">
+        <span class="moment-panel-title">${esc(t('sharePrivacyTitle'))}</span>
+        <span class="moment-privacy-state ${redaction.total > 0 ? 'is-redacted' : 'is-clean'}">${esc(redaction.total > 0 ? `${t('shareCanvasRedacted')} ×${num(redaction.total)}` : '✓')}</span>
+      </div>
+      <p class="moment-privacy-text">${esc(redaction.main)}</p>
+      <p class="moment-privacy-note">${esc(t('shareNoFabricationNote'))}</p>`;
+  }
 
-  previewEl.innerHTML = `
-    <div class="share-top">
-      <div class="share-brand">
-        <img class="share-flame" src="logo.svg" alt="">
-        <div class="share-brand-text">
-          <span class="share-brand-name">${esc(brandPrefix)}</span>
-          <span class="share-brand-sub">${esc(t('shareMoment', { tag: card.tag || '#0001' }))}</span>
-        </div>
+  // ---- case file panel ----
+  const quote = momentLocField(card, 'agentQuote', pick, card.agentQuote || '');
+  const roast = momentLocField(card, 'roast', pick, card.roast || '');
+  const evidence = momentLocField(card, 'evidence', pick, typeof card.evidence === 'string' ? card.evidence : '');
+  const admitQuote = momentLocField(card, 'admitQuote', pick, card.aftermath?.quote || '');
+  const wasted = card.wastedLabel ? pick(card.wastedLabel) : t('shareWastedMinutes', { n: formatNumber(card.wastedMinutes || 1) });
+  const rows = [];
+  const row = (labelKey, valueHtml) => (valueHtml
+    ? `<div class="moment-case-row"><span class="moment-case-label">${esc(t(labelKey))}</span><div class="moment-case-value">${valueHtml}</div></div>`
+    : '');
+  rows.push(row(card.recordedNote ? 'shareCaseEvidence' : 'shareCaseAiSaid',
+    quote ? '<p class="moment-quote">' + (card.recordedNote ? esc(quote) : '“' + esc(quote) + '”') + '</p>' : ''));
+  rows.push(row('shareCaseEvidence', evidence ? `<p class="moment-evidence">${esc(evidence)}</p>` : ''));
+  rows.push(row('shareCaseRoast', roast ? `<p class="moment-roast">${bleep(roast)}</p>` : ''));
+
+  const af = card.aftermath || {};
+  const afLines = [];
+  if (af.relapse) afLines.push(`<div class="moment-aftermath-line is-relapse"><span class="moment-aftermath-dot">!</span><span>${esc(t('shareAftermathRelapse'))}${Number(af.relapseCount) > 1 ? ` ×${num(af.relapseCount)}` : ''}</span></div>`);
+  if (af.admitted) afLines.push(`<div class="moment-aftermath-line is-admit"><span class="moment-aftermath-dot">✓</span><span>${esc(t('shareAftermathAdmit'))}</span></div>`);
+  if (af.recovered) {
+    const turns = Math.max(1, Number(af.turnsToPass) || 1);
+    afLines.push(`<div class="moment-aftermath-line is-rework"><span class="moment-aftermath-dot">✓</span><span>${esc(t(turns === 1 ? 'shareAftermathReworkOne' : 'shareAftermathRework', { n: num(turns) }))}</span></div>`);
+  }
+  if (afLines.length) {
+    const admitLine = af.admitted && admitQuote ? `<p class="moment-quote moment-admit-quote">“${esc(admitQuote)}”</p>` : '';
+    rows.push(`<div class="moment-case-row"><span class="moment-case-label">${esc(t('shareCaseAftermath'))}</span><div class="moment-case-value moment-aftermath">${afLines.join('')}${admitLine}</div></div>`);
+  }
+  rows.push(row('shareCaseStats', `<p class="moment-case-stats">${esc(t('shareCaseStatsVal', { m: wasted, s: num(Number(card.severity) || 0), d: num(Number(card.drama) || 0) }))}</p>`));
+
+  if (caseEl) {
+    const typeChips = momentTypes(card)
+      .map((x) => `<span class="moment-type-chip type-${esc(x)}">${esc(t(MOMENT_TYPE_LABEL_KEYS[x]))}</span>`)
+      .join('');
+    caseEl.innerHTML = `
+      <div class="moment-panel-head">
+        <span class="moment-panel-title">${esc(t('shareCaseTitle'))}</span>
       </div>
-      <div class="share-pills">
-        ${card.pinned ? `<span class="share-pin-pill">★ ${esc(t('sharePinnedPill'))}</span>` : ''}
-        ${card.isDemo ? `<span class="share-demo-pill">${esc(t('shareDemoPill'))}</span>` : ''}
-        <span class="share-redacted-pill">${esc(t('shareRedactedPill'))}</span>
+      <div class="moment-case-meta">
+        <span class="moment-case-tag">${esc(card.tag || '#0001')}</span>
+        ${typeChips}
+        <span class="moment-case-agent">${esc(card.agentName || 'AI')}</span>
       </div>
-    </div>
-    <div class="share-box share-agent-box">
-      <span class="share-box-who">${esc(card.agentName || 'AI')}</span>
-      <p class="share-box-text">${esc(quoteText)}</p>
-    </div>
-    <div class="share-box share-roast-box">
-      <span class="share-box-who">${esc(theme === 'terminal' ? '$ fuckpilot --roast' : 'FuckPilot')}</span>
-      <p class="share-box-text">${bleep(card.roast || '')}</p>
-    </div>
-    <div class="share-metrics">
-      <div class="share-metric">
-        <span class="share-metric-label">${esc(t('shareWastedLabel'))}</span>
-        <span class="share-metric-val hot">${esc(wasted)}</span>
-      </div>
-      <div class="share-metric">
-        <span class="share-metric-label">${esc(t('shareTypedLabel'))}</span>
-        <span class="share-metric-val">${esc(t('shareTypedVal'))}</span>
-      </div>
-    </div>
-    <div class="share-footer">
-      <span>${esc(t('shareFooterSlogan'))}</span>
-      <span>github.com/DomingoUnizar/FuckPilot</span>
-    </div>`;
+      <div class="moment-case-rows">${rows.join('')}</div>`;
+  }
+
+  // ---- poster preview (canvas, 2x) ----
+  if (previewEl) {
+    const canvas = momentCanvasFor(ctx, card, theme);
+    if (hintEl) hintEl.textContent += ' · ' + t('shareComposition', {n:canvas.dataset.composition}) + ' · ' + canvas.width + ' × ' + canvas.height;
+    const view = $('#share-lightbox');
+    if (view?.open) {
+      const enlarged = view.querySelector('canvas');
+      if (!enlarged.width || !previewEl.contains(canvas)) {
+        enlarged.width = canvas.width;
+        enlarged.height = canvas.height;
+        enlarged.getContext('2d').drawImage(canvas,0,0);
+        enlarged.classList.remove('full-size');
+        enlarged.parentElement.scrollTo(0,0);
+      }
+      $('#share-lightbox-info').textContent = [card.tag, t(momentTemplateKey(cardStyle.template)), cardStyle.ratio,
+        t('shareComposition', {n:canvas.dataset.composition}), canvas.width+' × '+canvas.height].join(' · ');
+    }
+    if (!previewEl.contains(canvas)) {
+      previewEl.innerHTML = '';
+      if (card.pinned || card.isDemo) {
+        const bar = document.createElement('div');
+        bar.className = 'share-preview-bar';
+        bar.innerHTML = `${card.pinned ? `<span class="share-pin-pill">★ ${esc(t('sharePinnedPill'))}</span>` : ''}${card.isDemo ? `<span class="share-demo-pill">${esc(t('shareDemoPill'))}</span>` : ''}`;
+        previewEl.appendChild(bar);
+      }
+      canvas.classList.add('moment-canvas');
+      canvas.setAttribute('role', 'img');
+      canvas.setAttribute('aria-label', `${t('shareTitle')} ${card.tag || ''} ${momentHeadline(card, pick, t)}`.trim());
+      previewEl.appendChild(canvas);
+    }
+  }
+
+  if (LIVE && ctx.isTabVisible?.('moments')) ensureMomentsLoaded(ctx);
+}
+
+export function selectMoment(ctx, id) {
+  const { store } = ctx;
+  if (!id) return;
+  store.selectedShareCardId = id;
+  store.shareStyleNotice = null;
+  renderShare(ctx);
+}
+
+export function setShareTemplate(ctx, template) {
+  const { store } = ctx;
+  if (!MOMENT_TEMPLATES.includes(template)) return;
+  store.shareTemplate = template;
+  store.shareVariant = 0;
+  store.shareStyleNotice = null;
+  renderShare(ctx);
+}
+
+export function setShareRatio(ctx, ratio) {
+  const { store } = ctx;
+  if (!MOMENT_RATIOS.includes(ratio)) return;
+  store.shareRatio = ratio;
+  store.shareStyleNotice = null;
+  renderShare(ctx);
+}
+
+export function nextShareStyle(ctx) {
+  const {store}=ctx;
+  const {card}=activeShareCard(store);
+  if(!card) return;
+  const current=resolveMomentStyle(card,{template:activeShareTemplate(store)}).template;
+  const styles=MOMENT_CONCRETE_TEMPLATES;
+  setShareTemplate(ctx, styles[(styles.indexOf(current)+1)%styles.length]);
+}
+
+export function randomizeShareStyle(ctx) {
+  const { store } = ctx;
+  const { card } = activeShareCard(store);
+  const cur = resolveMomentStyle(card || {}, {
+    template: activeShareTemplate(store),
+    ratio: activeShareRatio(store),
+  }).template;
+  const pick = randomMomentStyleChoice(cur);
+  store.shareTemplate = pick.template;
+  store.shareRatio = pick.ratio;
+  store.shareVariant = pick.variantSeed;
+  store.shareStyleNotice = {
+    key: 'shareStyleRandomOk',
+    nameKey: momentTemplateKey(pick.template),
+    ratio: pick.ratio,
+  };
+  renderShare(ctx);
+}
+
+export function cycleShareVariant(ctx) {
+  const { store } = ctx;
+  const { card } = activeShareCard(store);
+  const sel = resolveMomentStyle(card || {}, {
+    template: activeShareTemplate(store),
+    ratio: activeShareRatio(store),
+  });
+  if (!card) return;
+  store.shareVariant = ((Number(store.shareVariant) || 0) + 1) % 3;
+  store.shareStyleNotice = {
+    key: 'shareStyleVariantOk',
+    nameKey: momentTemplateKey(sel.template),
+  };
+  renderShare(ctx);
+}
+
+export async function toggleMomentPin(ctx, recordId) {
+  const { store, api, i18n, toast, LIVE, load } = ctx;
+  if (!LIVE || !store.state || !recordId) return;
+  if (store.momentPinBusy) return;
+  const pools = [store.momentsAll, store.state?.shareCards].filter((p) => Array.isArray(p));
+  let card = null;
+  for (const pool of pools) {
+    const hit = pool.find((c) => c && c.id === recordId);
+    if (hit) { card = hit; break; }
+  }
+  if (!card && store.selectedShareCardCache?.id === recordId) card = store.selectedShareCardCache;
+  if (!card || card.isDemo) return;
+  const nextPinned = !card.pinned;
+  const applyLocal = (val) => {
+    for (const pool of [store.momentsAll, store.state?.shareCards]) {
+      if (!Array.isArray(pool)) continue;
+      for (const c of pool) if (c && c.id === recordId) c.pinned = val;
+    }
+    if (store.selectedShareCardCache && store.selectedShareCardCache.id === recordId) store.selectedShareCardCache.pinned = val;
+  };
+  store.momentPinBusy = true;
+  applyLocal(nextPinned);
+  renderShare(ctx);
+  try {
+    await api('/api/share-cards/pin', { recordId, pinned: nextPinned });
+    toast(i18n.t(nextPinned ? 'sharePinOk' : 'shareUnpinOk'), nextPinned ? 'ok' : 'info');
+    await load();
+  } catch (err) {
+    applyLocal(!nextPinned);
+    toast(err?.message || i18n.t('requestFailed'), 'err');
+    renderShare(ctx);
+  } finally {
+    store.momentPinBusy = false;
+  }
+}
+
+export function handleMomentWallClick(ctx, event) {
+  const target = event.target instanceof Element ? event.target : null;
+  if (!target) return;
+  const pinHit = target.closest('[data-moment-pin]');
+  if (pinHit) {
+    event.preventDefault();
+    event.stopPropagation();
+    toggleMomentPin(ctx, pinHit.dataset.momentPin);
+    return;
+  }
+  const tile = target.closest('.moment-tile[data-moment-id]');
+  if (tile) selectMoment(ctx, tile.dataset.momentId);
+}
+
+export function handleMomentWallKeydown(ctx, event) {
+  if (event.key !== 'Enter' && event.key !== ' ') return;
+  const target = event.target instanceof Element ? event.target : null;
+  const tile = target?.closest?.('.moment-tile[data-moment-id]');
+  if (!tile || target.closest('[data-moment-pin]')) return;
+  event.preventDefault();
+  selectMoment(ctx, tile.dataset.momentId);
+}
+
+function shareDownloadName(store, card, ext = 'png') {
+  const base = `fuckpilot-moment-${String(card.serial || 'demo').padStart(4, '0')}`;
+  const templateSel = activeShareTemplate(store);
+  const ratioSel = activeShareRatio(store);
+  if (templateSel === 'duel' && ratioSel === 'auto') return `${base}.${ext}`;
+  const resolved = resolveMomentStyle(card, { template: templateSel, ratio: ratioSel });
+  return `${base}-${resolved.template}-${resolved.ratio.replace(':', 'x')}.${ext}`;
 }
 
 export function saveShareImage(ctx) {
-  const { store, i18n } = ctx;
+  const { store } = ctx;
   const { card } = activeShareCard(store);
   if (!card) return;
-  const canvas = renderShareCardCanvas(card, activeShareTheme(store), {
-    censor: store.censor,
-    t: i18n.t,
-    pick: i18n.pick,
-    num: i18n.num,
-  });
-  downloadCanvasPng(canvas, `fuckpilot-moment-${String(card.serial || 'demo').padStart(4, '0')}.png`);
+  const canvas = momentCanvasFor(ctx, card, activeShareTheme(store));
+  downloadCanvasPng(canvas, shareDownloadName(store, card, 'png'));
 }
 
 export async function copyShareImage(ctx) {
   const { store, i18n, toast } = ctx;
   const { card } = activeShareCard(store);
   if (!card) return;
-  const canvas = renderShareCardCanvas(card, activeShareTheme(store), {
-    censor: store.censor,
-    t: i18n.t,
-    pick: i18n.pick,
-    num: i18n.num,
-  });
+  const canvas = momentCanvasFor(ctx, card, activeShareTheme(store));
   const ok = await copyCanvasPng(canvas);
   toast(i18n.t(ok ? 'shareCopiedImg' : 'shareCopyImgFail'), ok ? 'ok' : 'err');
 }
 
-export async function copyShareText(ctx) {
+export async function copyShareText(ctx, short = false) {
+  const { store, i18n, toast } = ctx;
+  const { card } = activeShareCard(store);
+  if (!card) return;
+  const text = short ? socialCaption(extractMomentContent(card, {
+    censor: store.censor, t: i18n.t, pick: i18n.pick, num: i18n.num,
+  })) : i18n.pick(card.shareText);
+  const ok = await copyTextToClipboard(text);
+  toast(i18n.t(ok ? 'shareCopiedText' : 'shareCopyTextFail'), ok ? 'ok' : 'err');
+}
+
+export async function shareNative(ctx) {
   const { store, i18n, toast } = ctx;
   const { card } = activeShareCard(store);
   if (!card) return;
   const text = i18n.pick(card.shareText);
+  const payload = { title: `${i18n.t('shareTitle')} ${card.tag || ''}`.trim(), text };
+  try {
+    const canvas = momentCanvasFor(ctx, card, activeShareTheme(store));
+    const blob = await new Promise((resolve) => {
+      if (typeof canvas.toBlob !== 'function') return resolve(null);
+      canvas.toBlob(resolve, 'image/png');
+    });
+    if (blob && typeof File === 'function') {
+      const file = new File([blob], shareDownloadName(store, card, 'png'), { type: 'image/png' });
+      if (navigator.canShare && navigator.canShare({ files: [file] })) payload.files = [file];
+    }
+  } catch {}
+  if (typeof navigator !== 'undefined' && typeof navigator.share === 'function') {
+    try {
+      await navigator.share(payload);
+      toast(i18n.t('shareNativeOk'), 'ok');
+      return;
+    } catch (err) {
+      if (err && err.name === 'AbortError') return;
+    }
+  }
   const ok = await copyTextToClipboard(text);
-  toast(i18n.t(ok ? 'shareCopiedText' : 'shareCopyTextFail'), ok ? 'ok' : 'err');
+  toast(i18n.t(ok ? 'shareNativeCopied' : 'shareCopyTextFail'), ok ? 'ok' : 'err');
+}
+
+export async function shareToRage(ctx) {
+  const { store, i18n, toast } = ctx;
+  const { card } = activeShareCard(store);
+  if (!card) return;
+  const text = i18n.pick(card.ragePost) || i18n.pick(card.shareText);
+  const ok = await copyTextToClipboard(text);
+  try {
+    window.open(siteRageUrl(store.lang, 'submit'), '_blank', 'noopener,noreferrer');
+  } catch {}
+  toast(i18n.t(ok ? 'shareToRageCopied' : 'shareToRageFail'), ok ? 'ok' : 'err');
 }
 
 export async function exportShareMarkdown(ctx) {
@@ -1701,7 +2473,7 @@ export async function exportShareMarkdown(ctx) {
     mdText = await res.text();
   } else {
     mdText = shareCardsList(store)
-      .map((c) => `## ${c.tag || '#0001'} · ${c.agentName}\n- AI: ${c.agentQuote || ''}\n- FuckPilot: ${c.roast || ''}\n`)
+      .map((c) => `## ${c.tag || '#0001'} · ${c.agentName}\n- ${i18n.pick(c.headline) || ''}\n- AI: ${c.agentQuote || ''}\n- FuckPilot: ${c.roast || ''}\n`)
       .join('\n');
   }
   downloadBlob(new Blob([mdText], { type: 'text/markdown;charset=utf-8' }), 'fuckpilot-moments.md');
@@ -1711,8 +2483,10 @@ export async function exportShareMarkdown(ctx) {
 export async function openShareForRecord(ctx, recordId) {
   const { store, api, navigateTo, LIVE } = ctx;
   if (!recordId) return;
-  const list = store.state?.shareCards || [];
-  let found = list.find((c) => c.id === recordId) || null;
+  const pools = [store.momentsAll, store.state?.shareCards].filter((p) => Array.isArray(p));
+  const hit = pools.map((p) => p.find((c) => c.id === recordId)).find(Boolean) || null;
+  let found = hit;
+  if (!found && store.selectedShareCardCache?.id === recordId) found = store.selectedShareCardCache;
   if (!found && LIVE) {
     try {
       const r = await api(`/api/share-cards?id=${encodeURIComponent(recordId)}`);
@@ -1724,8 +2498,8 @@ export async function openShareForRecord(ctx, recordId) {
   }
   if (found) store.selectedShareCardId = found.id;
   if (store.shareFilter !== 'all') store.shareFilter = 'all';
-  renderShare(ctx);
   navigateTo('moments', '#share-card');
+  renderShare(ctx);
 }
 
 // ---------- leaderboard ----------
@@ -1753,6 +2527,67 @@ export function renderBoard(ctx) {
     .join('');
 }
 
+// ---------- AI offense dossier (local long-term behavior record) ----------
+const DOSSIER_BADGE_KEYS = {
+  clean: 'dossierBadgeClean',
+  first: 'dossierBadgeFirst',
+  record: 'dossierBadgeRecord',
+  habitual: 'dossierBadgeHabitual',
+};
+const DOSSIER_CATEGORY_IDS = ['fake_done', 'scope_cut', 'manual_handoff', 'futile_retry', 'architecture_rot'];
+
+export function renderDossier(ctx) {
+  const { store, i18n, $ } = ctx;
+  const { t, esc, formatNumber } = i18n;
+  const list = $('#dossier-list');
+  if (!list) return;
+  const dossier = store.state?.dossier || { subjects: [] };
+  const subjects = Array.isArray(dossier.subjects) ? dossier.subjects : [];
+  const countEl = $('#dossier-count');
+  if (countEl) countEl.textContent = t('dossierCount', { n: formatNumber(subjects.length) });
+  if (!subjects.length) {
+    list.innerHTML = `<p class="empty">${esc(t('dossierEmpty'))}</p>`;
+    return;
+  }
+  const MAX_SUBJECTS = 6;
+  list.innerHTML = subjects.slice(0, MAX_SUBJECTS).map((s) => {
+    const status = Object.hasOwn(DOSSIER_BADGE_KEYS, s.status) ? s.status : 'record';
+    const rowsById = Object.fromEntries((s.categories || []).map((row) => [row.id, row]));
+    const bars = DOSSIER_CATEGORY_IDS.map((id) => {
+      const row = rowsById[id] || { score: 0, count: 0 };
+      const score = Math.max(0, Math.min(100, Math.round(Number(row.score) || 0)));
+      const label = t(`dossierCat_${id}`);
+      return `<div class="dossier-row">
+        <div class="dossier-row-head"><span class="dossier-cat">${esc(label)}</span><span class="dossier-score">${esc(formatNumber(score))}</span></div>
+        <div class="dossier-bar" role="img" aria-label="${esc(`${label} ${score}`)}"><i style="width:${score}%"></i></div>
+      </div>`;
+    }).join('');
+    const last = s.lastAt ? i18n.formatDate(s.lastAt, { year: 'numeric', month: 'short', day: 'numeric' }) : '—';
+    const meta = t('dossierMeta', {
+      offenses: formatNumber(s.offenses),
+      sessions: formatNumber(s.sessions),
+      last,
+    });
+    const subtitle = s.model ? `${s.model} · ${t('dossierSubtitle')}` : t('dossierSubtitle');
+    return `<article class="dossier-item">
+      <header class="dossier-head">
+        <div class="dossier-id">
+          <span class="dossier-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M6 3.5h9L19.5 8v12.5h-13z"/><path d="M15 3.5V8h4.5M9 12h6M9 15.5h6"/></svg></span>
+          <div class="dossier-titles">
+            <h3 class="dossier-name">${esc(s.agent || s.key)}</h3>
+            <p class="dossier-sub">${esc(subtitle)}</p>
+          </div>
+        </div>
+        <span class="dossier-badge is-${esc(status)}">${esc(t(DOSSIER_BADGE_KEYS[status]))}</span>
+      </header>
+      <div class="dossier-bars">${bars}</div>
+      <p class="dossier-meta">${esc(meta)}</p>
+    </article>`;
+  }).join('') + (subjects.length > MAX_SUBJECTS
+    ? `<p class="fine dossier-more">${esc(t('dossierMore', { n: formatNumber(subjects.length - MAX_SUBJECTS) }))}</p>`
+    : '');
+}
+
 export function shareBoardImage(ctx) {
   const { store, i18n, slogans } = ctx;
   const canvas = renderBoardShareCanvas(store.state, {
@@ -1766,16 +2601,38 @@ export function shareBoardImage(ctx) {
 
 // ---------- log ----------
 export function renderLog(ctx) {
-  const { store, i18n, $ } = ctx;
+  const { store, i18n, api, load, toast, LIVE, $ } = ctx;
   const { t, esc, pick, bleep, ago, crimeName, agentLabel, formatNumber, formatUSD } = i18n;
+  const outcomeKey = (outcome) => ({
+    cancelled_before_delivery: 'vetoOutcomeCancelled',
+    already_delivered: 'vetoOutcomeDelivered',
+    delivery_unknown: 'vetoOutcomeUnknown',
+    not_delivered: 'vetoOutcomeNotDelivered',
+    no_delivery: 'vetoOutcomeNoDelivery',
+  }[outcome] || 'vetoOutcomeNoDelivery');
   const state = store.state;
+  const focus = store.sessionFocus && store.sessionFocus.ref ? store.sessionFocus : null;
+  const focusEl = $('#log-focus');
+  if (focusEl) {
+    if (focus) {
+      const label = [focus.agentName, focus.project].filter(Boolean).join(' · ');
+      focusEl.innerHTML = `<span class="log-focus-text">${esc(t('noteSessionFocus'))}${label ? ` · <b>${esc(label)}</b>` : ''}</span><button type="button" class="link-btn log-focus-clear">${esc(t('noteSessionClear'))}</button>`;
+      focusEl.hidden = false;
+      const clearBtn = focusEl.querySelector('.log-focus-clear');
+      if (clearBtn) clearBtn.onclick = () => { store.sessionFocus = null; store.shown = 30; renderLog(ctx); };
+    } else {
+      focusEl.innerHTML = '';
+      focusEl.hidden = true;
+    }
+  }
   const agents = [...new Set(state.recent.map((r) => r.agentName || r.adapter))];
   const chips = [['all', t('all')], ['roast', t('onlyRoasts')], ['pass', t('onlyPasses')], ...agents.map((a) => [`agent:${a}`, a])];
   $('#filters').innerHTML = chips.map(([k, label]) => `<button type="button" data-filter="${esc(k)}" aria-pressed="${store.filter === k}">${esc(label)}</button>`).join('');
   for (const b of document.querySelectorAll('[data-filter]')) {
-    b.onclick = () => { store.filter = b.dataset.filter; store.shown = 30; renderLog(ctx); };
+    b.onclick = () => { store.filter = b.dataset.filter; store.sessionFocus = null; store.shown = 30; renderLog(ctx); };
   }
-  const rows = state.recent.filter((r) => store.filter === 'all' || r.verdict === store.filter || (store.filter.startsWith('agent:') && (r.agentName || r.adapter) === store.filter.slice(6)));
+  const scoped = focus ? state.recent.filter((r) => r.sessionRef === focus.ref) : state.recent;
+  const rows = scoped.filter((r) => store.filter === 'all' || r.verdict === store.filter || (store.filter.startsWith('agent:') && (r.agentName || r.adapter) === store.filter.slice(6)));
   const log = $('#log');
   if (!rows.length) {
     log.innerHTML = `<li class="empty">${esc(t('logEmpty'))}</li>`;
@@ -1790,10 +2647,15 @@ export function renderLog(ctx) {
       const stubbornTags = Array.isArray(r.stubbornness) && r.stubbornness.length
         ? r.stubbornness.map((s) => `<span class="tag stubborn">${esc(stubbornPatternLabel(i18n, state, s))}</span>`).join('')
         : '';
-      const shareBtn = r.deliveryStatus === 'confirmed' ? `<button type="button" class="log-share-btn" data-share-record="${esc(r.id)}">${esc(t('logShareBtn'))}</button>` : '';
+      const vetoed = !!(r.vetoedAt || r.retractedAt);
+      const shareBtn = r.deliveryStatus === 'confirmed' && !vetoed && !r.retractedAt ? `<button type="button" class="log-share-btn" data-share-record="${esc(r.id)}">${esc(t('logShareBtn'))}</button>` : '';
+      const vetoOutcomeText = vetoed ? t(outcomeKey(r.vetoOutcome)) : '';
+      const vetoTag = vetoed ? `<span class="tag vetoed" title="${esc(vetoOutcomeText)}">${esc(t('vetoedTag'))}</span>` : '';
+      const vetoBtn = !vetoed && LIVE ? `<button type="button" class="log-veto-btn" data-veto-record="${esc(r.id)}" title="${esc(t('vetoBtnTitle'))}">${esc(t('vetoBtn'))}</button>` : '';
+      const vetoDetail = vetoed ? `<dt>${esc(t('vetoedTag'))}</dt><dd>${esc(vetoOutcomeText)}</dd>` : '';
       const delivery = roast ? deliveryLabel(t, r) : '';
       return `<li class="${roast ? '' : 'pass-row'}"><details><summary>
-          <span class="meta"><b>${esc(r.agentName || r.adapter)}</b><span>${esc(ago(r.ts))}</span>${roast ? `<span class="tag grey">${esc(delivery)}</span>` : ''}${tags}${stubbornTags}${r.chase ? `<span class="tag grey">#${r.chase}</span>` : ''}${shareBtn}</span>
+          <span class="meta"><b>${esc(r.agentName || r.adapter)}</b><span>${esc(ago(r.ts))}</span>${roast ? `<span class="tag grey">${esc(delivery)}</span>` : ''}${tags}${stubbornTags}${r.chase ? `<span class="tag grey">#${r.chase}</span>` : ''}${vetoTag}${shareBtn}${vetoBtn}</span>
           <span class="snippet">${roast ? (r.delivered ? bleep(r.roast) : '') : esc(r.summary || r.evidence || '')}</span></summary>
         <dl class="detail">
           <dt>${esc(t('request'))}</dt><dd>${esc(r.request || '—')}</dd>
@@ -1803,6 +2665,7 @@ export function renderLog(ctx) {
           ${r.signals?.length ? `<dt>${esc(t('signals'))}</dt><dd>${esc(r.signals.join(', '))}</dd>` : ''}
           <dt>${esc(t('severity'))}</dt><dd>${r.severity ?? 0}/5 · ${esc(t('fire'))} ${r.fireLevel}/5 · ${esc(pick(state.catalog.personas[r.persona]?.name) || '')}</dd>
           ${roast ? `<dt>${esc(t('delivery'))}</dt><dd>${esc(delivery)}${retryButton(ctx, r)}${diagnostics(ctx, r)}</dd>` : ''}
+          ${vetoDetail}
           <dt>${esc(t('cost'))}</dt><dd>${esc(formatUSD(r.costUSD || 0))} · ${r.latencyMs ? `${esc(formatNumber(r.latencyMs / 1000, { minimumFractionDigits: 1, maximumFractionDigits: 1 }))}s` : '—'} · ${esc(agentLabel(r))}</dd>
         </dl></details></li>`;
     })
@@ -1814,6 +2677,26 @@ export function renderLog(ctx) {
       openShareForRecord(ctx, b.dataset.shareRecord);
     };
   }
+  for (const b of log.querySelectorAll('[data-veto-record]')) {
+    b.onclick = async (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      b.disabled = true;
+      try {
+        const vetoId = b.dataset.vetoRecord;
+        const res = await api('/api/override', { recordId: vetoId });
+        const outcomeText = t(outcomeKey(res.outcome));
+        const kind = res.outcome === 'already_delivered' || res.outcome === 'delivery_unknown' ? 'info' : 'ok';
+        toast(res.alreadyVetoed ? `${t('vetoAlready')} ${outcomeText}` : outcomeText, kind);
+        if (store.selectedShareCardId === vetoId) store.selectedShareCardId = null;
+        if (store.metaTargetId === vetoId) store.metaTargetId = '';
+        await load();
+      } catch {
+        toast(t('vetoFailed'), 'err');
+        b.disabled = false;
+      }
+    };
+  }
   const more = $('#more');
   more.hidden = rows.length <= store.shown;
   more.textContent = t('more');
@@ -1822,15 +2705,32 @@ export function renderLog(ctx) {
 
 // ---------- agents ----------
 export function renderAgents(ctx) {
-  const { store, i18n, api, load, LIVE, $ } = ctx;
+  const { store, i18n, api, load, save, toast, LIVE, $ } = ctx;
   const { t, esc, ago } = i18n;
   const state = store.state;
+  const autoWire = state.config?.autoWire !== false;
+  const aw = $('#auto-wire');
+  if (aw) {
+    aw.setAttribute('aria-checked', autoWire ? 'true' : 'false');
+    aw.setAttribute('aria-label', t('autoWireTitle'));
+    aw.disabled = !LIVE;
+    aw.onclick = async () => {
+      const next = aw.getAttribute('aria-checked') !== 'true';
+      aw.setAttribute('aria-checked', next ? 'true' : 'false');
+      try {
+        await save({ autoWire: next });
+        toast(t(next ? 'autoWireOnToast' : 'autoWireOffToast'), 'ok');
+      } catch {
+        aw.setAttribute('aria-checked', next ? 'false' : 'true');
+      }
+    };
+  }
   const items = state.adapters.map((a) => {
     if (a.kind === 'browser') {
       const on = a.lastSeen && Date.now() - a.lastSeen < 7 * 86400e3;
       return `<li><div><div class="nm">${esc(a.name)} <span class="tag ${on ? 'pass' : 'grey'}">${esc(on ? t('online') : t('offline'))}</span></div><div class="path">${esc((a.hosts || []).join(' · '))}${on ? ` · ${esc(ago(a.lastSeen))}` : ''}</div></div><span></span></li>`;
     }
-    const tag = a.installed ? `<span class="tag pass">${esc(t('wired'))}</span>` : a.present ? `<span class="tag">${esc(t('notWired'))}</span>` : `<span class="tag grey">${esc(t('notFound'))}</span>`;
+    const tag = a.installed ? `<span class="tag pass">${esc(t('wired'))}</span>` : a.present ? `<span class="tag">${esc(a.optedOut ? t('notWiredKept') : t('notWired'))}</span>` : `<span class="tag grey">${esc(t('notFound'))}</span>`;
     const btn = LIVE && (a.present || a.installed) ? `<button type="button" class="btn small ${a.installed ? 'ghost' : ''}" data-adapter="${a.id}" data-op="${a.installed ? 'uninstall' : 'install'}">${esc(a.installed ? t('unwire') : t('wire'))}</button>` : '<span></span>';
     const note = a.id === 'codex' && a.installed ? `<div class="note">${esc(t('codexTrust'))}</div>` : '';
     return `<li><div><div class="nm">${esc(a.name)} ${tag}</div><div class="path">${esc(a.configPath || '')}</div>${note}</div>${btn}</li>`;
@@ -2033,20 +2933,264 @@ export function renderEcosystem(ctx) {
 
   const snippetEl = $('#eco-api-snippet');
   if (snippetEl) snippetEl.textContent = ecoApiSnippet(LIVE);
+}
 
+// ---------- health check, one-click repair & quick setup ----------
+
+function repairItemChecked(store, item) {
+  if (!item || !item.fixable) return false;
+  if (item.requiresConfirm) return Array.isArray(store.repairCheckedRisky) && store.repairCheckedRisky.includes(item.id);
+  return !(Array.isArray(store.repairUnchecked) && store.repairUnchecked.includes(item.id));
+}
+
+export function selectedRepairIds(store) {
+  const plan = store.repairPlan;
+  if (!plan || !Array.isArray(plan.items)) return [];
+  return plan.items.filter((item) => repairItemChecked(store, item)).map((item) => item.id);
+}
+
+export function toggleRepairItem(ctx, id, checked, risky) {
+  const { store } = ctx;
+  if (risky) {
+    const list = Array.isArray(store.repairCheckedRisky) ? store.repairCheckedRisky : [];
+    store.repairCheckedRisky = checked ? [...new Set([...list, id])] : list.filter((x) => x !== id);
+  } else {
+    const list = Array.isArray(store.repairUnchecked) ? store.repairUnchecked : [];
+    store.repairUnchecked = checked ? list.filter((x) => x !== id) : [...new Set([...list, id])];
+  }
+  renderHealth(ctx);
+}
+
+function repairItemsHtml(ctx, items) {
+  const { store, i18n } = ctx;
+  const { t, esc } = i18n;
+  return items.map((item) => {
+    const checked = repairItemChecked(store, item);
+    const badge = !item.fixable
+      ? `<span class="tag grey">${esc(t('repairBadgeManual'))}</span>`
+      : item.requiresConfirm
+        ? `<span class="tag">${esc(t('repairBadgeRisk'))}</span>`
+        : `<span class="tag pass">${esc(t('repairBadgeSafe'))}</span>`;
+    const impact = item.impact
+      ? `<p class="repair-impact"><span class="repair-label">${esc(t('repairImpactLabel'))}</span> ${esc(item.impact)}</p>`
+      : '';
+    const risk = item.riskNote
+      ? `<p class="repair-risk"><b>${esc(t('repairRiskLabel'))}:</b> ${esc(item.riskNote)}</p>`
+      : '';
+    let control;
+    if (item.fixable) {
+      const inputId = `repair-chk-${esc(item.id)}`;
+      const label = item.requiresConfirm
+        ? `<label class="repair-check repair-check-risk" for="${inputId}"><input id="${inputId}" type="checkbox" data-repair-id="${esc(item.id)}" data-repair-risky="1" ${checked ? 'checked' : ''} ${store.repairBusy ? 'disabled' : ''}><span>${esc(t('repairConfirmCheck'))}</span></label>`
+        : `<label class="repair-check" for="${inputId}"><input id="${inputId}" type="checkbox" data-repair-id="${esc(item.id)}" ${checked ? 'checked' : ''} ${store.repairBusy ? 'disabled' : ''}><span>${esc(t('repairSelectCheck'))}</span></label>`;
+      control = `<p class="repair-detail">${esc(item.detail || '')}</p>${impact}${risk}${label}`;
+    } else {
+      control = `<p class="repair-detail">${esc(item.detail || '')}</p>`;
+    }
+    return `<li class="repair-item ${item.fixable ? '' : 'is-manual'} ${item.requiresConfirm ? 'is-risky' : ''}">
+      <div class="repair-item-head"><b>${esc(item.title || '')}</b>${badge}</div>
+      ${control}
+    </li>`;
+  }).join('');
+}
+
+function paintQuickResult(ctx, el, result) {
+  if (!el) return;
+  if (!result) {
+    el.hidden = true;
+    el.innerHTML = '';
+    return;
+  }
+  const { i18n } = ctx;
+  const { t, esc } = i18n;
+  const wired = (result.applied?.wired || []).map((a) => a.name).filter(Boolean).join(' · ');
+  const highlights = (result.applied?.highlights || []).map((h) => `<li>${esc(t(`quickHighlight_${h}`))}</li>`).join('');
+  const issues = result.verification?.issues?.length || 0;
+  const tone = result.ready ? 'is-ok' : result.ok ? 'is-warn' : 'is-bad';
+  el.hidden = false;
+  el.innerHTML = `<div class="quick-result-inner ${tone}">
+    <div class="quick-result-head">
+      <b>${esc(t('quickSetupTitle'))}</b>
+      <span class="tag ${result.ready ? 'pass' : 'grey'}">${esc(result.ready ? t('quickSetupTagOk') : t('quickSetupTagIssues', { n: issues }))}</span>
+    </div>
+    <p class="quick-result-msg">${esc(result.message || '')}</p>
+    ${highlights ? `<ul class="quick-highlights">${highlights}</ul>` : ''}
+    <p class="fine">${esc(wired ? t('quickSetupWiredLabel', { names: wired }) : t('quickSetupNoneWired'))}</p>
+    <div class="quick-result-actions">
+      <button type="button" class="btn small ghost" data-quick-undo="${esc(result.journalId || '')}" ${result.rollbackAvailable ? '' : 'disabled'}>${esc(t('quickSetupUndo'))}</button>
+      <span class="fine">${esc(t('quickSetupUndoHint'))}</span>
+    </div>
+  </div>`;
+  for (const b of el.querySelectorAll('[data-quick-undo]')) b.onclick = () => undoQuickSetup(ctx, b.dataset.quickUndo);
+}
+
+export async function runQuickSetup(ctx) {
+  const { store, i18n, api, load, toast, LIVE } = ctx;
+  if (!LIVE || store.quickSetupBusy) return null;
+  store.quickSetupBusy = true;
+  renderHealth(ctx);
+  try {
+    const result = await api('/api/quick-setup', { verifyRemote: false });
+    if (result && result.ok !== undefined) {
+      store.quickResult = result;
+      await load();
+      if (store.repairPlan) await fetchRepairPlan(ctx, { remote: false }).catch(() => {});
+      toast(result.message || i18n.t('quickSetupTitle'), result.ready ? 'ok' : 'info');
+      return result;
+    }
+    toast(i18n.t('quickSetupFailed'), 'err');
+  } catch (err) {
+    toast(err.message || i18n.t('quickSetupFailed'), 'err');
+  } finally {
+    store.quickSetupBusy = false;
+    renderHealth(ctx);
+  }
+  return null;
+}
+
+export async function undoQuickSetup(ctx, journalId) {
+  const { store, i18n, api, load, toast, LIVE } = ctx;
+  if (!LIVE || store.quickSetupBusy) return;
+  try {
+    const r = await api('/api/repair/rollback', { ...(journalId ? { journalId } : {}), verifyRemote: false });
+    if (r.ok) {
+      store.quickResult = null;
+      toast(r.message || i18n.t('repairRolledBack'), 'ok');
+    } else {
+      toast(r.message || i18n.t('repairNoRollback'), 'err');
+    }
+    await load();
+    if (store.repairPlan) await fetchRepairPlan(ctx, { remote: false }).catch(() => {});
+  } catch (err) {
+    toast(err.message || i18n.t('repairRollbackFailed'), 'err');
+  }
+  renderHealth(ctx);
+}
+
+async function fetchRepairPlan(ctx, { remote = false } = {}) {
+  const { store, api } = ctx;
+  const plan = await api(`/api/repair/plan?remote=${remote ? 1 : 0}`);
+  store.repairPlan = plan;
+  store.ecoDoctorReport = plan.doctor || null;
+  return plan;
+}
+
+export async function runHealthCheck(ctx) {
+  const { store, i18n, api, toast, LIVE } = ctx;
+  if (!LIVE || store.ecoDoctorBusy || store.repairBusy) return;
+  store.ecoDoctorBusy = true;
+  store.repairResult = null;
+  store.repairUnchecked = [];
+  store.repairCheckedRisky = [];
+  renderHealth(ctx);
+  try {
+    await fetchRepairPlan(ctx, { remote: true });
+  } catch (err) {
+    toast(err.message || i18n.t('requestFailed'), 'err');
+  } finally {
+    store.ecoDoctorBusy = false;
+    renderHealth(ctx);
+  }
+}
+
+export async function applySelectedRepairs(ctx) {
+  const { store, i18n, api, load, toast, LIVE } = ctx;
+  if (!LIVE || store.repairBusy || store.repairRollbackBusy) return;
+  const ids = selectedRepairIds(store);
+  if (!ids.length) return;
+  const items = store.repairPlan?.items || [];
+  const confirm = ids.some((id) => items.find((item) => item.id === id)?.requiresConfirm === true);
+  store.repairBusy = true;
+  renderHealth(ctx);
+  try {
+    const result = await api('/api/repair/apply', { ids, confirm, verifyRemote: false });
+    store.repairResult = result;
+    if (result.code === 'confirmation_required') {
+      toast(result.message || i18n.t('repairConfirmRequired'), 'err');
+      return;
+    }
+    store.repairUnchecked = [];
+    store.repairCheckedRisky = [];
+    await fetchRepairPlan(ctx, { remote: false });
+    await load();
+    const okCount = (result.results || []).filter((r) => r.ok).length;
+    toast(result.message || i18n.t('repairApplied', { count: okCount }), result.ok ? 'ok' : 'err');
+  } catch (err) {
+    toast(err.message || i18n.t('repairApplyFailed'), 'err');
+  } finally {
+    store.repairBusy = false;
+    renderHealth(ctx);
+  }
+}
+
+export async function rollbackRepairJournal(ctx, journalId) {
+  const { store, i18n, api, load, toast, LIVE } = ctx;
+  if (!LIVE || store.repairBusy || store.repairRollbackBusy) return;
+  store.repairRollbackBusy = true;
+  renderHealth(ctx);
+  try {
+    const result = await api('/api/repair/rollback', { ...(journalId ? { journalId } : {}), verifyRemote: false });
+    if (result.ok) {
+      store.repairResult = null;
+      await fetchRepairPlan(ctx, { remote: false });
+    }
+    await load();
+    toast(result.message || i18n.t(result.ok ? 'repairRolledBack' : 'repairNoRollback'), result.ok ? 'ok' : 'err');
+  } catch (err) {
+    toast(err.message || i18n.t('repairRollbackFailed'), 'err');
+  } finally {
+    store.repairRollbackBusy = false;
+    renderHealth(ctx);
+  }
+}
+
+export function renderHealth(ctx) {
+  const { store, i18n, $ } = ctx;
+  const { t, esc, formatNumber } = i18n;
+  const state = store.state;
+  const card = $('#health-card');
+  if (!card || !state) return;
+  const ro = !ctx.LIVE;
+  const plan = store.repairPlan;
+  const docReport = store.ecoDoctorReport || plan?.doctor || null;
+  const busy = Boolean(store.repairBusy || store.repairRollbackBusy);
+
+  const pill = $('#health-pill');
+  if (pill) {
+    if (store.ecoDoctorBusy) {
+      pill.className = 'pill';
+      pill.textContent = t('repairChecking');
+    } else if (busy) {
+      pill.className = 'pill';
+      pill.textContent = t('repairWorking');
+    } else if (docReport) {
+      const pending = plan && Array.isArray(plan.items) ? plan.items.length : (docReport.issues?.length || 0);
+      pill.className = `pill ${pending ? 'warn' : 'on'}`;
+      pill.textContent = pending ? t('healthPillIssues', { n: pending }) : t('healthPillOk');
+    } else {
+      pill.className = 'pill';
+      pill.textContent = t('healthPillIdle');
+    }
+  }
   const docBtn = $('#eco-doctor-btn');
   if (docBtn) {
-    docBtn.disabled = ro || store.ecoDoctorBusy;
+    docBtn.disabled = ro || store.ecoDoctorBusy || store.repairBusy;
     docBtn.textContent = store.ecoDoctorBusy ? t('ecoDoctorRunning') : t('ecoDoctorBtn');
   }
+  const quickBtn = $('#quick-setup-btn');
+  if (quickBtn) {
+    quickBtn.disabled = ro || store.quickSetupBusy;
+    quickBtn.textContent = store.quickSetupBusy ? t('quickSetupRunning') : t('quickSetupRunBtn');
+  }
+  paintQuickResult(ctx, $('#health-quick-result'), store.quickResult);
 
   const docBox = $('#eco-doctor-result');
   if (docBox) {
-    if (!store.ecoDoctorReport) {
+    if (!docReport) {
       docBox.hidden = true;
       docBox.innerHTML = '';
     } else {
-      const r = store.ecoDoctorReport;
+      const r = docReport;
       const wiredCount = (r.adapters || []).filter((a) => a.installed).length;
       const totalAdapters = (r.adapters || []).length;
       const issueHtml = Array.isArray(r.issues) && r.issues.length
@@ -2069,4 +3213,50 @@ export function renderEcosystem(ctx) {
         ${issueHtml}`;
     }
   }
+
+  const box = $('#repair-box');
+  if (!box) return;
+  if (!plan) {
+    box.hidden = true;
+    box.innerHTML = '';
+    return;
+  }
+  const items = Array.isArray(plan.items) ? plan.items : [];
+  const res = store.repairResult;
+  const selected = selectedRepairIds(store);
+  const last = plan.lastRepair || null;
+  let html = '';
+  if (res) {
+    const ver = res.verification || null;
+    const afterIssues = ver?.issues?.length ?? 0;
+    const results = Array.isArray(res.results) ? res.results : [];
+    html += `<div class="repair-result ${res.ok ? 'is-ok' : 'is-bad'}" role="status">
+      <div class="repair-result-head">
+        <b>${esc(t('repairSuccessTitle'))}</b>
+        <span class="tag ${ver?.ok ? 'pass' : 'grey'}">${esc(ver?.ok ? t('repairVerifiedOk') : t('repairVerifiedRemaining', { n: afterIssues }))}</span>
+      </div>
+      <p class="fine">${esc(res.message || '')}</p>
+      ${results.length ? `<ul class="repair-results">${results.map((r) => `<li class="${r.ok ? 'ok' : 'fail'}"><span aria-hidden="true">${r.ok ? '✓' : '✗'}</span><span>${esc(r.title || r.id || '')} — ${esc(r.message || '')}</span></li>`).join('')}</ul>` : ''}
+    </div>`;
+  }
+  html += `<div class="repair-head"><b>${esc(t('repairTitle'))}</b><span class="fine">${esc(plan.summary || '')}</span></div>`;
+  if (items.length) {
+    html += `<ul class="repair-items">${repairItemsHtml(ctx, items)}</ul>
+      <div class="repair-actions">
+        <button id="repair-apply" class="btn small" type="button" ${ro || busy || !selected.length ? 'disabled' : ''}>${esc(store.repairBusy ? t('repairWorking') : t('repairApplyBtn', { n: selected.length }))}</button>
+        <button id="repair-recheck" class="btn small ghost" type="button" ${ro || busy ? 'disabled' : ''}>${esc(t('repairRecheckBtn'))}</button>
+      </div>
+      <p class="fine">${esc(t('repairBackupNote'))}</p>`;
+  } else {
+    html += `<p class="repair-clean" role="status">✓ ${esc(plan.summary || t('repairPlanClean'))}</p>`;
+  }
+  const rollbackJournal = res?.rollbackAvailable && res?.journalId ? res.journalId : (last?.canRollback ? last.id : '');
+  if (rollbackJournal) {
+    html += `<div class="repair-actions repair-actions-undo">
+      <button id="repair-rollback" class="btn small ghost" type="button" data-journal-id="${esc(rollbackJournal)}" ${ro || busy ? 'disabled' : ''}>${esc(store.repairRollbackBusy ? t('repairWorking') : (res?.journalId ? t('repairRollbackThisBtn') : t('repairRollbackLastBtn')))}</button>
+      <span class="fine">${esc(t('repairRollbackHint'))}</span>
+    </div>`;
+  }
+  box.hidden = false;
+  box.innerHTML = html;
 }

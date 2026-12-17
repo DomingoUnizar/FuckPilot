@@ -23,6 +23,8 @@ import { FP_MARK, summarizeInput, toolResult } from './transcripts.mjs';
 import { blockedResult, checkBlockers, observeTool, resetBlockers } from './blockers.mjs';
 import { strictHoldMessage } from './review.mjs';
 import { parseControlCommand, setMute, sessionMuted, muteMessage, claimFirstNotice, firstNoticeLine } from './mute.mjs';
+import { parseVetoCommand, vetoVerdict, findLatestRecord, vetoMessage } from './override.mjs';
+import { onHumanPrompt } from './notes.mjs';
 
 const WATCHDOG_MS = 110000;
 const FAILURE_RE = /(\bFAIL(ED)?\b|\d+ failed|Error:|Traceback \(most recent call last\)|SyntaxError|TypeError|ReferenceError|Cannot find module|ModuleNotFoundError|command not found|is not recognized as|[Ee]xit code:? [1-9]|npm ERR!|error TS\d+|panicked at|BUILD FAILED)/;
@@ -72,6 +74,10 @@ function controlReply(adapter, evt, sessionKey, control, log) {
   setMute({ ...control, adapterId: adapter.id, sessionKey });
   log(`user ${control.action} (${control.scope}) from chat`);
   const message = muteMessage({ ...control, adapterId: adapter.id, sessionKey, lang: control.lang });
+  return commandReply(adapter, evt, message);
+}
+
+function commandReply(adapter, evt, message) {
   // Claude Code and Codex drop a blocked prompt before the model sees it and show the reason to the user
   if (adapter.id === 'claude-code' || adapter.id === 'codex') return JSON.stringify({ decision: 'block', reason: message });
   if (adapter.id === 'cursor') return JSON.stringify({ continue: false, user_message: message });
@@ -81,6 +87,14 @@ function controlReply(adapter, evt, sessionKey, control, log) {
     return JSON.stringify({ decision: 'deny', reason: message, systemMessage: message });
   }
   return neutral(adapter.id, evt.hookEvent);
+}
+
+/** The user typed "fuckpilot veto" / "/fp 否决": veto the latest (or named) verdict in this session. */
+function vetoReply(adapter, evt, sessionKey, cmd, log) {
+  const target = cmd.recordId ? { id: cmd.recordId } : findLatestRecord({ sessionKey });
+  const result = target ? vetoVerdict({ recordId: target.id, source: 'chat', sessionKey }) : { ok: false, code: 'record_not_found' };
+  log(`user veto from chat: ${result.ok ? result.outcome : result.code}`);
+  return commandReply(adapter, evt, vetoMessage(result));
 }
 
 function keepDaemonAlive(log) {
@@ -205,6 +219,8 @@ async function dispatch(adapter, evt, log) {
   // only the user's own prompt is read as a command, never the agent's output
   const legacyStop = adapter.id === 'antigravity' && evt.hookEvent === 'Stop';
   if ((evt.hookEvent === 'UserPromptSubmit' || legacyStop) && !evt.continuation) {
+    const veto = !legacyStop && parseVetoCommand(evt.lastUserInput);
+    if (veto) return vetoReply(adapter, evt, sessionKey, veto, log);
     const control = parseControlCommand(evt.lastUserInput);
     if (control) return controlReply(adapter, evt, sessionKey, control, log);
   }
@@ -337,6 +353,7 @@ function touch(sessionKey, evt, extra = {}, newPrompt = false) {
           s.blockPrompt = sha1(evt.lastUserInput);
           s.pendingPrompt = s.blockPrompt;
         }
+        onHumanPrompt(state, sessionKey);
       }
       s.lastSeen = Date.now();
       s.adapter = evt.adapter;

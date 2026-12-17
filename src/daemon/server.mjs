@@ -5,7 +5,7 @@ import path from 'node:path';
 import crypto from 'node:crypto';
 import { fpPaths, DASHBOARD_DIR } from '../paths.mjs';
 import { loadConfig, getTtsApiKey } from '../config.mjs';
-import { readState, readRecords, updateState, isConfirmed } from '../store.mjs';
+import { readState, readRecords, updateState, isCountedRoast } from '../store.mjs';
 import { changeDelivery, reconcileDeliveries, canRetry, circuitOpen, recordKey } from '../delivery.mjs';
 import { optedOut } from '../privacy.mjs';
 import { HOOK_ADAPTERS, WEB_ADAPTERS } from '../adapters/index.mjs';
@@ -33,6 +33,8 @@ const MIME = {
   '.svg': 'image/svg+xml',
   '.png': 'image/png',
   '.ico': 'image/x-icon',
+  '.woff': 'font/woff',
+  '.webp': 'image/webp',
   '.woff2': 'font/woff2',
   '.json': 'application/json',
 };
@@ -119,7 +121,7 @@ async function roastTarget(target) {
     ...(result.blocker ? { blocker: result.blocker, guidance: result.guidance } : {}) };
   const { record } = result;
   if (surface === 'app') return sendDesktop(record.id);
-  if (!enqueue(target.key, { text: result.message, recordId: record.id, lang: record.lang })) {
+  if (!enqueue(target.key, { manual: true, text: result.message, recordId: record.id, lang: record.lang })) {
     changeDelivery(record.id, 'failed', { code: 'queue_cancelled' });
     return { ok: false, reason: 'feedback_blocked', delivery: 'failed' };
   }
@@ -225,7 +227,7 @@ export async function startServer({ port: wantedPort, quiet = false, enableHotke
   let lastSize = 0;
   let lastMtimeMs = 0;
   let lastStateChange = 0;
-  let confirmed = new Set(readRecords().filter(isConfirmed).map(r => r.id));
+  let confirmed = new Set(readRecords().filter(isCountedRoast).map(r => r.id));
   try {
     const st = fs.statSync(fpPaths().records);
     lastSize = st.size;
@@ -259,7 +261,7 @@ export async function startServer({ port: wantedPort, quiet = false, enableHotke
       lastSize = size;
       lastMtimeMs = mtimeMs;
       const records = readRecords();
-      const delivered = records.filter(isConfirmed);
+      const delivered = records.filter(isCountedRoast);
       const fresh = delivered.filter(r => !confirmed.has(r.id));
       confirmed = new Set(delivered.map(r => r.id));
       // SSE is an invalidation, never a private record or a replay of the last toast.

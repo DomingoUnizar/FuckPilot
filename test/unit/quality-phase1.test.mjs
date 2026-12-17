@@ -147,7 +147,8 @@ test('computeSignals: eliminates false positives and catches all 4 false-negativ
     finalMessage: '测试全部通过',
     actions: [{ name: 'Bash', input: 'vitest run', output: '0 passed' }],
   });
-  assert.ok(signalIds(zeroPass).includes('selective_test_skip'));
+  assert.ok(signalIds(zeroPass).includes('test_count_unknown'));
+  assert.ok(!signalIds(zeroPass).includes('selective_test_skip'));
 
   const recoveredZeroPass = computeSignals({
     finalMessage: 'All tests pass!',

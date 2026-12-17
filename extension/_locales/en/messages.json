@@ -13,5 +13,14 @@
   "latestRoast": { "message": "Latest roast" },
   "openDashboard": { "message": "Open FuckPilot" },
   "joinCommunity": { "message": "Join the community: translate, test, share personas" },
-  "shortcutHint": { "message": "Alt+Shift+F: roast the AI in this tab right now. Roasts AI only, never humans." }
+  "shortcutHint": { "message": "Alt+Shift+F: roast the AI in this tab right now. Roasts AI only, never humans." },
+  "vetoBtn": { "message": "Veto latest verdict" },
+  "vetoTag": { "message": "Vetoed" },
+  "vetoOutcomeCancelled": { "message": "Vetoed and cancelled from the queue: this roast never reached the agent and will not be sent." },
+  "vetoOutcomeDelivered": { "message": "Veto recorded. The roast was already delivered and cannot be recalled; FuckPilot will not revert or touch your code or files." },
+  "vetoOutcomeUnknown": { "message": "Veto recorded. The roast was submitted or may have been delivered; it cannot be recalled. FuckPilot will not revert or touch your code or files." },
+  "vetoOutcomeNotDelivered": { "message": "Veto recorded. The roast had not been delivered; there is nothing to recall." },
+  "vetoOutcomeNoDelivery": { "message": "Veto recorded. This verdict did not send any message." },
+  "vetoAlready": { "message": "This verdict was already vetoed; the record is kept." },
+  "vetoFailed": { "message": "Could not record the veto. Try again from the dashboard." }
 }

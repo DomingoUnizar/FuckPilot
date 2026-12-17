@@ -168,8 +168,12 @@ test('nothing outside the confirmed send paths can reach the upload code', () =>
   const walk = (dir) => {
     for (const e of fs.readdirSync(dir, { withFileTypes: true })) {
       const p = path.join(dir, e.name);
-      if (e.isDirectory()) walk(p);
-      else if (/\.(mjs|js)$/.test(e.name)) files.push(p);
+      const relPath = path.relative(ROOT, p).replace(/\\/g, '/');
+      if (e.isDirectory()) {
+        // Generated packaging copies duplicate source files; they are not source entry points.
+        if (relPath === 'desktop/stage' || relPath === 'desktop/dist' || e.name === 'node_modules') continue;
+        walk(p);
+      } else if (/\.(mjs|js)$/.test(e.name)) files.push(p);
     }
   };
   for (const d of ['src', 'bin', 'dashboard', 'extension', 'desktop', 'sdk']) if (fs.existsSync(path.join(ROOT, d))) walk(path.join(ROOT, d));

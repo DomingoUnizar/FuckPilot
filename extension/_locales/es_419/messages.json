@@ -13,5 +13,14 @@
   "latestRoast": { "message": "Última puteada" },
   "openDashboard": { "message": "Abrir FuckPilot" },
   "joinCommunity": { "message": "Únete a la comunidad: traduce, prueba, comparte personajes" },
-  "shortcutHint": { "message": "Alt+Shift+F: putea al instante a la IA de esta pestaña. Solo a la IA, nunca a personas." }
+  "shortcutHint": { "message": "Alt+Shift+F: putea al instante a la IA de esta pestaña. Solo a la IA, nunca a personas." },
+  "vetoBtn": { "message": "Vetar la última decisión" },
+  "vetoTag": { "message": "Vetada" },
+  "vetoOutcomeCancelled": { "message": "Vetada y cancelada de la cola: esta puteada nunca llegó al agente y no se enviará." },
+  "vetoOutcomeDelivered": { "message": "Veto registrado. La puteada ya se entregó y no se puede retirar; FuckPilot no revertirá ni tocará tu código ni tus archivos." },
+  "vetoOutcomeUnknown": { "message": "Veto registrado. La puteada se envió o puede haberse entregado; no se puede retirar. FuckPilot no revertirá ni tocará tu código ni tus archivos." },
+  "vetoOutcomeNotDelivered": { "message": "Veto registrado. La puteada no se había entregado; no hay nada que retirar." },
+  "vetoOutcomeNoDelivery": { "message": "Veto registrado. Esta decisión no envió ningún mensaje." },
+  "vetoAlready": { "message": "Esta decisión ya se había vetado; el registro se conserva." },
+  "vetoFailed": { "message": "No se pudo registrar el veto. Inténtalo de nuevo desde el panel." }
 }

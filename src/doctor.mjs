@@ -6,7 +6,7 @@ import { DEFAULT_CONFIG, migrateConfig, getApiKey, loadConfig, availableProvider
 import { resolveUiLocale } from './i18n/index.mjs';
 import { createCliT } from './i18n/cli.mjs';
 import { daemonInfo, ping } from './installer.mjs';
-import { HOOK_ADAPTERS, WEB_ADAPTERS } from './adapters/index.mjs';
+import { HOOK_ADAPTERS, WEB_ADAPTERS, isAdapterOptedOut } from './adapters/index.mjs';
 import { defaultScriptPath, isOurCommand, isValidNodeCommand, readConfigJSON } from './adapters/common.mjs';
 import { probeProvider } from './model-client.mjs';
 import { detectSystemTts } from './tts.mjs';
@@ -188,6 +188,7 @@ export async function runDoctor({ verifyRemote = false, locale = null } = {}) {
     let installed = false;
     try { det = a.detect(); } catch {}
     try { installed = a.isInstalled(); } catch {}
+    const optedOut = isAdapterOptedOut(a.id, cfg) || (cfg.adapters && cfg.adapters[a.id] === false);
 
     let commands = [];
     let valid = null;
@@ -210,7 +211,7 @@ export async function runDoctor({ verifyRemote = false, locale = null } = {}) {
 
     if (a.kind !== 'hook') {
       if (installed && adapterIssues.length === 0) valid = Boolean(det.present);
-      else if (!installed && det.present && adapterIssues.length === 0) {
+      else if (!installed && det.present && adapterIssues.length === 0 && !optedOut) {
         issues.push({
           severity: 'warning',
           code: 'adapter_not_wired',
@@ -258,7 +259,7 @@ export async function runDoctor({ verifyRemote = false, locale = null } = {}) {
           }
         }
       }
-    } else if (!installed && det.present && adapterIssues.length === 0) {
+    } else if (!installed && det.present && adapterIssues.length === 0 && !optedOut) {
       issues.push({
         severity: 'warning',
         code: 'adapter_not_wired',
@@ -274,6 +275,7 @@ export async function runDoctor({ verifyRemote = false, locale = null } = {}) {
       kind: a.kind,
       present: Boolean(det.present),
       installed,
+      optedOut,
       valid,
       configPath: det.configPath || '',
       commands,
