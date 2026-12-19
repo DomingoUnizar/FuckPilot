@@ -1,0 +1,14 @@
+{
+ "id": "2026-12-17",
+ "kind": "daily",
+ "count": 1,
+ "top": [
+  "rr-5176dc7a39"
+ ],
+ "categories": {
+  "destructive": 1
+ },
+ "agents": {
+  "claude-code": 1
+ }
+}

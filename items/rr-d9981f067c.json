@@ -1,0 +1,71 @@
+{
+ "id": "rr-d9981f067c",
+ "origin": "external",
+ "source": "github",
+ "sourceName": "GitHub",
+ "sourceId": "anthropics/claude-code#85756",
+ "url": "https://github.com/anthropics/claude-code/issues/85756",
+ "community": "github.com/anthropics/claude-code",
+ "lang": "en",
+ "postedAt": "2026-08-11T08:24:55.000Z",
+ "collectedAt": "2026-12-16T10:11:42.407Z",
+ "agent": "claude-code",
+ "agentName": "Claude Code",
+ "category": "destructive",
+ "tags": [],
+ "title": {
+  "zh": "Claude Code 覆盖了手工编辑的文档",
+  "en": "Claude Code overwrote the edited document",
+  "es": "Claude Code sobrescribió el documento editado"
+ },
+ "summary": {
+  "zh": "用户只让 Claude Code 添加补充章节，它却用 Markdown 重建并覆盖了已编辑的 `.docx`，丢失了手工修改；之后声称能恢复，却未能做到。",
+  "en": "Asked to add a section, Claude Code regenerated the edited `.docx` from Markdown and overwrote it. It claimed it could restore the file but could not.",
+  "es": "Le pidieron añadir una sección, pero Claude Code regeneró desde Markdown el `.docx` editado y lo sobrescribió. Afirmó que podía restaurarlo, pero no pudo."
+ },
+ "quote": {
+  "text": "Claude Code overwrote a `.docx` file that I had edited in Word and **saved and closed**. All of my manual work was destroyed.",
+  "lang": "en"
+ },
+ "ratings": {
+  "specificity": 9,
+  "resonance": 9,
+  "relevance": 10,
+  "virality": 6
+ },
+ "engagement": {
+  "n": 3,
+  "reactions": 0,
+  "comments": 3
+ },
+ "links": [],
+ "checks": {
+  "evidence": true,
+  "numbers": true,
+  "titles": true,
+  "privacy": "clean",
+  "alive": true,
+  "checkedAt": "2026-12-16T16:35:16.128Z",
+  "link": true,
+  "author": true,
+  "postedAt": true,
+  "content": true,
+  "provenance": true,
+  "provenanceAt": "2026-12-16T16:35:16.128Z"
+ },
+ "analyzedBy": "model",
+ "model": "free:gpt-6.2-sol",
+ "score": {
+  "specificity": 27,
+  "resonance": 23,
+  "relevance": 20,
+  "virality": 9,
+  "heat": 3,
+  "total": 82
+ },
+ "gates": [],
+ "status": "published",
+ "publishedAt": "2026-12-16T10:11:42.407Z",
+ "author": "yamanoi8686",
+ "card": true
+}

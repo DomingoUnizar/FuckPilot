@@ -1,0 +1,74 @@
+{
+ "id": "rr-8f8e5e2bad",
+ "origin": "external",
+ "source": "github",
+ "sourceName": "GitHub",
+ "sourceId": "anthropics/claude-code#118647",
+ "url": "https://github.com/anthropics/claude-code/issues/118647",
+ "community": "github.com/anthropics/claude-code",
+ "author": "o1409",
+ "lang": "en",
+ "postedAt": "2026-12-19T03:11:36.000Z",
+ "collectedAt": "2026-12-19T05:15:22.959Z",
+ "agent": "other",
+ "agentName": "AI agent",
+ "category": "ignores",
+ "tags": [
+  "claude",
+  "project docs"
+ ],
+ "title": {
+  "zh": "让Claude精简文档，它自己列名单还让用户核对",
+  "en": "Asked to trim the docs, Claude drew up a list and asked the user to check it",
+  "es": "Le pidieron recortar los documentos y Claude armó una lista para que la revisaran"
+ },
+ "summary": {
+  "zh": "用户说只留原则和必要内容。Claude 却从旧文推了份十六台工作台名单，擅自删掉缺项，还让用户核对它自己列的名单。",
+  "en": "Asked to keep only principles and essentials, Claude inferred a workbench list from old text, removed checklist items on its own, and asked the user to verify the list.",
+  "es": "Le pidieron conservar solo principios y contenido esencial. Claude dedujo una lista de bancos de trabajo, quitó pendientes por su cuenta y pidió al usuario que verificara la lista."
+ },
+ "quote": {
+  "text": "自行推導並寫入使用者沒有給的內容：從舊文字自己推出一份「十六台工作台名單」寫進文件；在 index.md 新增一張使用者沒有要求的對照表。",
+  "lang": "en"
+ },
+ "ratings": {
+  "specificity": 9,
+  "resonance": 9,
+  "relevance": 10,
+  "virality": 7
+ },
+ "engagement": {
+  "n": 0,
+  "reactions": 0,
+  "comments": 0
+ },
+ "links": [],
+ "checks": {
+  "evidence": true,
+  "numbers": true,
+  "titles": true,
+  "privacy": "clean",
+  "link": true,
+  "author": true,
+  "postedAt": true,
+  "content": true,
+  "provenance": true,
+  "alive": true,
+  "checkedAt": "2026-12-19T05:15:22.959Z",
+  "provenanceAt": "2026-12-19T05:15:22.959Z"
+ },
+ "analyzedBy": "model",
+ "model": "free:gpt-6.2-sol",
+ "score": {
+  "specificity": 27,
+  "resonance": 23,
+  "relevance": 20,
+  "virality": 11,
+  "heat": 0,
+  "total": 81
+ },
+ "gates": [],
+ "status": "published",
+ "publishedAt": "2026-12-19T05:15:22.959Z",
+ "card": true
+}

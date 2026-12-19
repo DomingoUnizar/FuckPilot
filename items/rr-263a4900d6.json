@@ -1,0 +1,71 @@
+{
+ "id": "rr-263a4900d6",
+ "origin": "external",
+ "source": "github",
+ "sourceName": "GitHub",
+ "sourceId": "anthropics/claude-code#117232",
+ "url": "https://github.com/anthropics/claude-code/issues/117232",
+ "community": "github.com/anthropics/claude-code",
+ "lang": "en",
+ "postedAt": "2026-12-14T20:14:18.000Z",
+ "collectedAt": "2026-12-15T10:06:49.453Z",
+ "agent": "claude-code",
+ "agentName": "Claude Code",
+ "category": "ignores",
+ "tags": [],
+ "title": {
+  "zh": "Boss 死了还在打，Claude 提议过滤记录",
+  "en": "The boss died but combat kept going, so Claude suggested filtering the results",
+  "es": "El jefe murió, la pelea siguió y Claude propuso filtrar los resultados"
+ },
+ "summary": {
+  "zh": "Claude 说已记下 Boss 一死战斗就结束的规则。模拟却在击杀后又跑了约 125 秒，Claude 提议过滤后续事件，用户只好重申规则。",
+  "en": "Claude said it saved the rule that combat ends when the boss dies. The sim ran ~125 s past the kill, and Claude suggested filtering those events, so the user had to repeat the rule.",
+  "es": "Claude dijo haber guardado la regla de terminar la pelea al morir el jefe. La simulación siguió ~125 s; Claude propuso filtrar esos eventos y el usuario tuvo que repetir la regla."
+ },
+ "quote": {
+  "text": "The model first noticed the anomaly, then proposed to filter the post-kill events out of the measurement script rather than treat it as a regression of the recorded rule.",
+  "lang": "en"
+ },
+ "ratings": {
+  "specificity": 10,
+  "resonance": 8,
+  "relevance": 10,
+  "virality": 8
+ },
+ "engagement": {
+  "n": 0,
+  "reactions": 0,
+  "comments": 0
+ },
+ "links": [],
+ "checks": {
+  "evidence": true,
+  "numbers": true,
+  "titles": true,
+  "privacy": "clean",
+  "alive": true,
+  "checkedAt": "2026-12-16T13:45:47.983Z",
+  "link": true,
+  "author": true,
+  "postedAt": true,
+  "content": true,
+  "provenance": true,
+  "provenanceAt": "2026-12-16T13:45:47.983Z"
+ },
+ "analyzedBy": "model",
+ "model": "free:gpt-6.2-sol",
+ "score": {
+  "specificity": 30,
+  "resonance": 20,
+  "relevance": 20,
+  "virality": 12,
+  "heat": 0,
+  "total": 82
+ },
+ "gates": [],
+ "status": "published",
+ "publishedAt": "2026-12-15T10:06:49.453Z",
+ "author": "tichondrius808",
+ "card": true
+}

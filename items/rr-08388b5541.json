@@ -1,0 +1,74 @@
+{
+ "id": "rr-08388b5541",
+ "origin": "external",
+ "source": "github",
+ "sourceName": "GitHub",
+ "sourceId": "anthropics/claude-code#102132",
+ "url": "https://github.com/anthropics/claude-code/issues/102132",
+ "community": "github.com/anthropics/claude-code",
+ "lang": "en",
+ "postedAt": "2026-10-14T18:24:32.000Z",
+ "collectedAt": "2026-12-16T08:05:14.028Z",
+ "agent": "claude-code",
+ "agentName": "Claude Code",
+ "category": "other",
+ "tags": [
+  "wrap_up",
+  "missing answer"
+ ],
+ "title": {
+  "zh": "Claude Code先点收工，答案没发出来",
+  "en": "Claude Code wrapped up before sending the answer",
+  "es": "Claude Code cerró el turno antes de enviar la respuesta"
+ },
+ "summary": {
+  "zh": "Claude Code还没写完回答就调用wrap_up结束回合。用户只看到简短回顾和按钮，没看到要的更新日志总结和钩子审查。",
+  "en": "Claude Code called wrap_up before writing its answer. The user got a recap and buttons, with the requested changelog summary and hooks review missing.",
+  "es": "Claude Code llamó a wrap_up antes de responder. El usuario recibió un resumen breve y botones, y se quedó sin el resumen del registro de cambios y la revisión de hooks."
+ },
+ "quote": {
+  "text": "Each time the user got a two-sentence recap and two buttons, and none of the findings they had asked for (a changelog summary, a hooks review).",
+  "lang": "en"
+ },
+ "ratings": {
+  "specificity": 9,
+  "resonance": 8,
+  "relevance": 8,
+  "virality": 7
+ },
+ "engagement": {
+  "n": 51,
+  "reactions": 28,
+  "comments": 23
+ },
+ "links": [],
+ "checks": {
+  "evidence": true,
+  "numbers": true,
+  "titles": true,
+  "privacy": "clean",
+  "alive": true,
+  "checkedAt": "2026-12-16T16:32:59.405Z",
+  "link": true,
+  "author": true,
+  "postedAt": true,
+  "content": true,
+  "provenance": true,
+  "provenanceAt": "2026-12-16T16:32:59.405Z"
+ },
+ "analyzedBy": "model",
+ "model": "free:gpt-6.2-sol",
+ "score": {
+  "specificity": 27,
+  "resonance": 20,
+  "relevance": 16,
+  "virality": 11,
+  "heat": 9,
+  "total": 83
+ },
+ "gates": [],
+ "status": "published",
+ "publishedAt": "2026-12-16T08:05:14.028Z",
+ "author": "luca-derosa",
+ "card": true
+}

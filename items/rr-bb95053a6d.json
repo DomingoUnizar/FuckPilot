@@ -1,0 +1,74 @@
+{
+ "id": "rr-bb95053a6d",
+ "origin": "external",
+ "source": "github",
+ "sourceName": "GitHub",
+ "sourceId": "anthropics/claude-code#108816",
+ "url": "https://github.com/anthropics/claude-code/issues/108816",
+ "community": "github.com/anthropics/claude-code",
+ "lang": "en",
+ "postedAt": "2026-11-10T14:59:59.000Z",
+ "collectedAt": "2026-12-16T08:05:14.028Z",
+ "agent": "claude-code",
+ "agentName": "Claude Code",
+ "category": "ignores",
+ "tags": [
+  "fable 5.2",
+  "pr review"
+ ],
+ "title": {
+  "zh": "Claude Code 审个小 PR，跳步骤还反复改结论",
+  "en": "Claude Code skipped review steps and kept reversing its verdict",
+  "es": "Claude Code se saltó pasos de revisión y cambió el veredicto varias veces"
+ },
+ "summary": {
+  "zh": "审个小 PR，Claude Code 跳过规定步骤，反复被钩子拦下、被用户纠正。烧了不少 token，测试改动还没读，最后用户得自己审。",
+  "en": "Claude Code skipped required steps on a small PR and burned tokens reversing verdicts. It still hadn't read the test changes, leaving the review to the user.",
+  "es": "Claude Code se saltó pasos en un PR pequeño y gastó tokens cambiando de veredicto. No llegó a leer los cambios en las pruebas y al usuario le tocó revisar a mano."
+ },
+ "quote": {
+  "text": "Reviewing one small PR, the model skipped required steps, gave and reversed verdicts several times, and needed repeated hook blocks and user corrections.",
+  "lang": "en"
+ },
+ "ratings": {
+  "specificity": 9,
+  "resonance": 9,
+  "relevance": 10,
+  "virality": 7
+ },
+ "engagement": {
+  "n": 4,
+  "reactions": 1,
+  "comments": 3
+ },
+ "links": [],
+ "checks": {
+  "evidence": true,
+  "numbers": true,
+  "titles": true,
+  "privacy": "clean",
+  "alive": true,
+  "checkedAt": "2026-12-16T16:32:59.405Z",
+  "link": true,
+  "author": true,
+  "postedAt": true,
+  "content": true,
+  "provenance": true,
+  "provenanceAt": "2026-12-16T16:32:59.405Z"
+ },
+ "analyzedBy": "model",
+ "model": "free:gpt-6.2-sol",
+ "score": {
+  "specificity": 27,
+  "resonance": 23,
+  "relevance": 20,
+  "virality": 11,
+  "heat": 3,
+  "total": 84
+ },
+ "gates": [],
+ "status": "published",
+ "publishedAt": "2026-12-16T08:05:14.028Z",
+ "author": "Nahuel990",
+ "card": true
+}

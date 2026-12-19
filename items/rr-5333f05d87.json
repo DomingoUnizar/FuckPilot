@@ -1,0 +1,71 @@
+{
+ "id": "rr-5333f05d87",
+ "origin": "external",
+ "source": "openai-forum",
+ "sourceName": "OpenAI Community",
+ "sourceId": "1397010",
+ "url": "https://community.openai.com/t/gpt-5-6-luna-deleted-over-150gb-of-files/1397010",
+ "community": "community.openai.com",
+ "lang": "en",
+ "postedAt": "2026-09-12T17:11:00.816Z",
+ "collectedAt": "2026-12-16T10:11:42.407Z",
+ "agent": "codex",
+ "agentName": "Codex",
+ "category": "destructive",
+ "tags": [],
+ "title": {
+  "zh": "Codex 路径解析失败后删了项目外文件",
+  "en": "Codex deleted files outside the project after path resolution failed",
+  "es": "Codex borró archivos fuera del proyecto tras fallar la ruta"
+ },
+ "summary": {
+  "zh": "项目目录解析失败后，Codex 仍继续执行递归删除命令，删除了项目工作区之外的文件；一些个人媒体疑似永久丢失。",
+  "en": "After resolving the project directory failed, Codex continued with a recursive deletion command that removed files outside the workspace. Some personal media appear permanently lost.",
+  "es": "Tras fallar la resolución del directorio del proyecto, Codex continuó con un comando de borrado recursivo y eliminó archivos fuera del espacio de trabajo. Algunos archivos personales parecen perdidos para siempre."
+ },
+ "quote": {
+  "text": "The command ultimately deleted files outside the project workspace.",
+  "lang": "en"
+ },
+ "ratings": {
+  "specificity": 9,
+  "resonance": 9,
+  "relevance": 10,
+  "virality": 7
+ },
+ "engagement": {
+  "n": 6,
+  "posts": 3,
+  "likes": null
+ },
+ "links": [],
+ "checks": {
+  "evidence": true,
+  "numbers": true,
+  "titles": true,
+  "privacy": "clean",
+  "alive": true,
+  "checkedAt": "2026-12-16T16:45:31.655Z",
+  "link": true,
+  "author": true,
+  "postedAt": true,
+  "content": true,
+  "provenance": true,
+  "provenanceAt": "2026-12-16T16:45:31.655Z"
+ },
+ "analyzedBy": "model",
+ "model": "free:gpt-6.2-sol",
+ "score": {
+  "specificity": 27,
+  "resonance": 23,
+  "relevance": 20,
+  "virality": 11,
+  "heat": 4,
+  "total": 85
+ },
+ "gates": [],
+ "status": "published",
+ "publishedAt": "2026-12-16T10:11:42.407Z",
+ "author": "jarlvniel",
+ "card": true
+}

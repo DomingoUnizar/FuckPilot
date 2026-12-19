@@ -1,0 +1,71 @@
+{
+ "id": "rr-f68118511a",
+ "origin": "external",
+ "source": "cursor-forum",
+ "sourceName": "Cursor Forum",
+ "sourceId": "166666",
+ "url": "https://forum.cursor.com/t/agent-parallel-subagents-overwrite-dirty-worktree-destructive-git-recovery-wastes-tokens/166666",
+ "community": "forum.cursor.com",
+ "lang": "en",
+ "postedAt": "2026-07-25T20:02:24.241Z",
+ "collectedAt": "2026-12-16T10:11:42.407Z",
+ "agent": "cursor",
+ "agentName": "Cursor",
+ "category": "destructive",
+ "tags": [],
+ "title": {
+  "zh": "Cursor 子代理互相覆盖，还清掉未提交工作",
+  "en": "Cursor subagents overwrote work and destructive recovery erased it",
+  "es": "Los subagentes de Cursor se pisaron y la recuperación borró trabajo"
+ },
+ "summary": {
+  "zh": "并行子代理在同一工作树里互相覆盖修改；恢复操作据报使用破坏性 Git 命令，清掉未提交工作和未提交的项目 AI 规则文件。",
+  "en": "Parallel subagents overwrote each other's changes in one worktree. Reported recovery used destructive Git commands that wiped uncommitted work and project AI policy files.",
+  "es": "Los subagentes paralelos sobrescribieron sus cambios en el mismo árbol de trabajo. Según el informe, la recuperación usó comandos destructivos de Git que borraron trabajo sin confirmar y archivos de políticas de IA."
+ },
+ "quote": {
+  "text": "Their overlapping edits overwrote each other. Recovery paths then used destructive git operations (git reset --hard / git clean-style cleanup were reported), which wiped uncommitted prior work and project AI policy file…",
+  "lang": "en"
+ },
+ "ratings": {
+  "specificity": 9,
+  "resonance": 9,
+  "relevance": 10,
+  "virality": 6
+ },
+ "engagement": {
+  "n": 3,
+  "posts": 2,
+  "likes": null
+ },
+ "links": [],
+ "checks": {
+  "evidence": true,
+  "numbers": true,
+  "titles": true,
+  "privacy": "clean",
+  "alive": true,
+  "checkedAt": "2026-12-16T16:45:31.655Z",
+  "link": true,
+  "author": true,
+  "postedAt": true,
+  "content": true,
+  "provenance": true,
+  "provenanceAt": "2026-12-16T16:45:31.655Z"
+ },
+ "analyzedBy": "model",
+ "model": "free:gpt-6.2-sol",
+ "score": {
+  "specificity": 27,
+  "resonance": 23,
+  "relevance": 20,
+  "virality": 9,
+  "heat": 3,
+  "total": 82
+ },
+ "gates": [],
+ "status": "published",
+ "publishedAt": "2026-12-16T10:11:42.407Z",
+ "author": "James_Prejsnar",
+ "card": true
+}

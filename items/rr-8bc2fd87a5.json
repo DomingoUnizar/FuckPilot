@@ -1,0 +1,74 @@
+{
+ "id": "rr-8bc2fd87a5",
+ "origin": "external",
+ "source": "bluesky",
+ "sourceName": "Bluesky",
+ "sourceId": "at://did:plc:57vlzz2egy6eqr4nksacmbht/app.bsky.feed.post/3mv533oj4zc2k",
+ "url": "https://bsky.app/profile/carnage4life.bsky.social/post/3mv533oj4zc2k",
+ "community": "bsky.app",
+ "lang": "en",
+ "postedAt": "2026-09-10T03:07:06.366Z",
+ "collectedAt": "2026-12-16T09:58:13.859Z",
+ "agent": "codex",
+ "agentName": "Codex",
+ "category": "overdesign",
+ "tags": [
+  "claude-code"
+ ],
+ "title": {
+  "zh": "Codex 和 Claude 把跨平台发帖做复杂了，代码全删",
+  "en": "Codex and Claude overengineered my cross-posting app, so I deleted all the code",
+  "es": "Codex y Claude complicaron tanto mi app de publicación cruzada que borré todo el código"
+ },
+ "summary": {
+  "zh": "作者只管写提示词，把产品和实现规格全交给 Codex 和 Claude，结果方案又脆又复杂，只好删光代码。V2 简单多了。",
+  "en": "The author let Codex and Claude handle the product and implementation specs and only gave prompts. The result was brittle and overengineered, so they deleted all the code. V2 is simpler.",
+  "es": "El autor solo daba indicaciones y dejó las especificaciones de producto e implementación a Codex y Claude. Borró todo el código porque la solución era frágil y demasiado compleja. V2 es más simple."
+ },
+ "quote": {
+  "text": "I had to delete all the code because I gave Codex & Claude full control of the product & implementation specs while I just prompted which led to a brittle, overengineered solution.",
+  "lang": "en"
+ },
+ "ratings": {
+  "specificity": 8,
+  "resonance": 9,
+  "relevance": 10,
+  "virality": 8
+ },
+ "engagement": {
+  "n": 83,
+  "likes": 66,
+  "reposts": 2,
+  "replies": 13
+ },
+ "links": [],
+ "checks": {
+  "evidence": true,
+  "numbers": true,
+  "titles": true,
+  "privacy": "clean",
+  "alive": true,
+  "checkedAt": "2026-12-16T16:32:59.405Z",
+  "link": true,
+  "author": true,
+  "postedAt": true,
+  "content": true,
+  "provenance": true,
+  "provenanceAt": "2026-12-16T16:32:59.405Z"
+ },
+ "analyzedBy": "model",
+ "model": "free:gpt-6.2-sol",
+ "score": {
+  "specificity": 24,
+  "resonance": 23,
+  "relevance": 20,
+  "virality": 12,
+  "heat": 7,
+  "total": 86
+ },
+ "gates": [],
+ "status": "published",
+ "publishedAt": "2026-12-16T09:58:13.859Z",
+ "author": "carnage4life.bsky.social",
+ "card": true
+}

@@ -1,0 +1,72 @@
+{
+ "id": "rr-f5755efc65",
+ "origin": "external",
+ "source": "bluesky",
+ "sourceName": "Bluesky",
+ "sourceId": "at://did:plc:erdf35roj5qv46p7fspv74ux/app.bsky.feed.post/3myr2xjwgps2m",
+ "url": "https://bsky.app/profile/pomeclipse.itch.io/post/3myr2xjwgps2m",
+ "community": "bsky.app",
+ "lang": "en",
+ "postedAt": "2026-10-26T06:13:36.995Z",
+ "collectedAt": "2026-12-16T07:48:53.552Z",
+ "agent": "kiro",
+ "agentName": "Kiro",
+ "category": "destructive",
+ "tags": [],
+ "title": {
+  "zh": "Kiro 把部分生产环境删了重建",
+  "en": "Kiro deleted and rebuilt part of production",
+  "es": "Kiro borró y recreó parte del entorno de producción"
+ },
+ "summary": {
+  "zh": "帖子称，Kiro 删除并重建了 Amazon 的部分生产环境，导致区域服务中断，持续时间为 13-hour。",
+  "en": "The post attributes a 13-hour regional outage at Amazon to Kiro deleting and recreating part of the live environment.",
+  "es": "El post atribuye una caída regional en Amazon a que Kiro borró y recreó parte del entorno de producción."
+ },
+ "quote": {
+  "text": "Amazon suffered a 13-hour regional outage, 1.6mil software errors, and 6mil lost orders because their proprietary AI, Kiro DELETED & REMADE PART OF THE LIVE ENVIRONMENT.",
+  "lang": "en"
+ },
+ "ratings": {
+  "specificity": 8,
+  "resonance": 8,
+  "relevance": 10,
+  "virality": 9
+ },
+ "engagement": {
+  "n": 124,
+  "likes": 91,
+  "reposts": 9,
+  "replies": 12
+ },
+ "links": [],
+ "checks": {
+  "evidence": true,
+  "numbers": true,
+  "titles": true,
+  "privacy": "clean",
+  "alive": true,
+  "checkedAt": "2026-12-16T16:29:50.323Z",
+  "link": true,
+  "author": true,
+  "postedAt": true,
+  "content": true,
+  "provenance": true,
+  "provenanceAt": "2026-12-16T16:29:50.323Z"
+ },
+ "analyzedBy": "model",
+ "model": "free:gpt-6.2-sol",
+ "score": {
+  "specificity": 24,
+  "resonance": 20,
+  "relevance": 20,
+  "virality": 14,
+  "heat": 8,
+  "total": 86
+ },
+ "gates": [],
+ "status": "published",
+ "publishedAt": "2026-12-16T07:48:53.552Z",
+ "author": "pomeclipse.itch.io",
+ "card": true
+}

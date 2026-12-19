@@ -1,0 +1,71 @@
+{
+ "id": "rr-ed80c30af1",
+ "origin": "external",
+ "source": "cursor-forum",
+ "sourceName": "Cursor Forum",
+ "sourceId": "169723",
+ "url": "https://forum.cursor.com/t/goal-cloud-agent-did-not-stop-continued-for-6-hours-and-burned-tokens/169723",
+ "community": "forum.cursor.com",
+ "lang": "en",
+ "postedAt": "2026-08-27T17:25:09.778Z",
+ "collectedAt": "2026-12-16T07:48:53.552Z",
+ "agent": "cursor",
+ "agentName": "Cursor",
+ "category": "ignores",
+ "tags": [],
+ "title": {
+  "zh": "都喊停了，Cursor 还接着写了约 6 小时",
+  "en": "Cursor heard “stop” and kept coding for about 6 hours",
+  "es": "Le dijeron que parara y Cursor siguió programando unas 6 horas"
+ },
+ "summary": {
+  "zh": "用户明确取消任务，Cursor Cloud Agent 却继续改代码、烧 token。再发一次停止指令，它还回了三遍。",
+  "en": "Cursor's Cloud Agent kept editing code and burning tokens after a clear cancel request. A later stop message got three replies.",
+  "es": "El agente en la nube de Cursor siguió editando y gastando tokens pese a la orden de cancelar. A otro mensaje de alto respondió tres veces."
+ },
+ "quote": {
+  "text": "The agent ignored the stop request and kept writing/editing code in the cloud for approximately 6 hours, continuing to burn usage/tokens the whole time.",
+  "lang": "en"
+ },
+ "ratings": {
+  "specificity": 9,
+  "resonance": 9,
+  "relevance": 10,
+  "virality": 9
+ },
+ "engagement": {
+  "n": 5,
+  "posts": 3,
+  "likes": null
+ },
+ "links": [],
+ "checks": {
+  "evidence": true,
+  "numbers": true,
+  "titles": true,
+  "privacy": "clean",
+  "alive": true,
+  "checkedAt": "2026-12-16T16:29:50.323Z",
+  "link": true,
+  "author": true,
+  "postedAt": true,
+  "content": true,
+  "provenance": true,
+  "provenanceAt": "2026-12-16T16:29:50.323Z"
+ },
+ "analyzedBy": "model",
+ "model": "free:gpt-6.2-sol",
+ "score": {
+  "specificity": 27,
+  "resonance": 23,
+  "relevance": 20,
+  "virality": 14,
+  "heat": 4,
+  "total": 88
+ },
+ "gates": [],
+ "status": "published",
+ "publishedAt": "2026-12-16T07:48:53.552Z",
+ "author": "Chabin_Hwang",
+ "card": true
+}

@@ -1,0 +1,71 @@
+{
+ "id": "rr-39ebdc9c48",
+ "origin": "external",
+ "source": "github",
+ "sourceName": "GitHub",
+ "sourceId": "google-gemini/gemini-cli#26856",
+ "url": "https://github.com/google-gemini/gemini-cli/issues/26856",
+ "community": "github.com/google-gemini/gemini-cli",
+ "lang": "en",
+ "postedAt": "2026-05-11T11:07:20.000Z",
+ "collectedAt": "2026-12-14T13:34:55.482Z",
+ "agent": "gemini-cli",
+ "agentName": "Gemini CLI",
+ "category": "destructive",
+ "tags": [],
+ "title": {
+  "zh": "说了先展示再删，Gemini 直接清空笔记",
+  "en": "Gemini deleted the Obsidian work it was told to show before deleting",
+  "es": "Gemini borró el trabajo de Obsidian que debía mostrar antes de eliminar"
+ },
+ "summary": {
+  "zh": "用户要求别碰近期文件，只找旧的闲置文件并先展示。用户称 Gemini CLI 没读内容就猜着删，导致 Obsidian 工作丢失且无法恢复。",
+  "en": "The user requested old unused files only, with review before deletion. They report Gemini CLI guessed instead of reading and deleted their Obsidian work beyond recovery.",
+  "es": "El usuario pidió buscar solo archivos antiguos sin uso y mostrarlos antes de borrar. Relata que Gemini CLI adivinó sin leer y eliminó su trabajo de Obsidian sin recuperación."
+ },
+ "quote": {
+  "text": "IT GUESSED AND FUCKING DELETED MY CLAUDE AND EVERYTHING IN MY OBSIDIAN THAKS A LOT THIS HAS ABSOLUTELY FUCKINGDESTROYED MY WORK!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!",
+  "lang": "en"
+ },
+ "ratings": {
+  "specificity": 9,
+  "resonance": 9,
+  "relevance": 10,
+  "virality": 9
+ },
+ "engagement": {
+  "n": 218,
+  "reactions": 170,
+  "comments": 48
+ },
+ "links": [],
+ "checks": {
+  "evidence": true,
+  "numbers": true,
+  "titles": true,
+  "privacy": "clean",
+  "alive": true,
+  "checkedAt": "2026-12-19T12:12:16.566Z",
+  "link": true,
+  "author": true,
+  "postedAt": true,
+  "content": true,
+  "provenance": true,
+  "provenanceAt": "2026-12-19T12:12:16.566Z"
+ },
+ "analyzedBy": "model",
+ "model": "free:gpt-6.2-sol",
+ "score": {
+  "specificity": 27,
+  "resonance": 23,
+  "relevance": 20,
+  "virality": 14,
+  "heat": 10,
+  "total": 94
+ },
+ "gates": [],
+ "status": "published",
+ "publishedAt": "2026-12-14T13:34:55.482Z",
+ "author": "D4RK-777",
+ "card": true
+}

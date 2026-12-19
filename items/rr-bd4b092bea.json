@@ -1,0 +1,73 @@
+{
+ "id": "rr-bd4b092bea",
+ "origin": "external",
+ "source": "cursor-forum",
+ "sourceName": "Cursor Forum",
+ "sourceId": "178794",
+ "url": "https://forum.cursor.com/t/grok-bot-s-model-quality-is-unacceptable-give-users-model-choice-execution-visibility-and-control/178794",
+ "community": "forum.cursor.com",
+ "lang": "en",
+ "postedAt": "2026-11-19T03:52:23.674Z",
+ "collectedAt": "2026-12-16T07:48:53.552Z",
+ "agent": "other",
+ "agentName": "AI agent",
+ "category": "ignores",
+ "tags": [
+  "grok bot"
+ ],
+ "title": {
+  "zh": "要内置Webhook，Grok Bot偏要造接口",
+  "en": "Grok Bot kept turning a built-in webhook request into custom server work",
+  "es": "Grok Bot insistía en crear un endpoint cuando le pidieron un webhook integrado"
+ },
+ "summary": {
+  "zh": "用户要用 Grok Bot 自带的例程功能配 webhook 触发器。反复纠正后，机器人还是把需求理解成自建服务端接口或脚本，例程也没配成。",
+  "en": "The user wanted a webhook trigger for a built-in Grok Bot routine. Despite repeated corrections, the bot kept treating it as custom endpoint or script work and never delivered the routine.",
+  "es": "El usuario pidió un disparador webhook para una rutina integrada. Pese a las correcciones, el bot seguía interpretando que debía crear un endpoint o un script y no entregó la rutina."
+ },
+ "quote": {
+  "text": "The bot repeatedly interpreted this as a request to build a custom server endpoint or script.",
+  "lang": "en"
+ },
+ "ratings": {
+  "specificity": 9,
+  "resonance": 9,
+  "relevance": 10,
+  "virality": 6
+ },
+ "engagement": {
+  "n": 4,
+  "posts": 1,
+  "likes": null
+ },
+ "links": [],
+ "checks": {
+  "evidence": true,
+  "numbers": true,
+  "titles": true,
+  "privacy": "clean",
+  "alive": true,
+  "checkedAt": "2026-12-16T16:31:07.995Z",
+  "link": true,
+  "author": true,
+  "postedAt": true,
+  "content": true,
+  "provenance": true,
+  "provenanceAt": "2026-12-16T16:31:07.995Z"
+ },
+ "analyzedBy": "model",
+ "model": "free:gpt-6.2-sol",
+ "score": {
+  "specificity": 27,
+  "resonance": 23,
+  "relevance": 20,
+  "virality": 9,
+  "heat": 3,
+  "total": 82
+ },
+ "gates": [],
+ "status": "published",
+ "publishedAt": "2026-12-16T07:48:53.552Z",
+ "author": "Anudorannador",
+ "card": true
+}

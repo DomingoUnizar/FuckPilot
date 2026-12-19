@@ -1,0 +1,74 @@
+{
+ "id": "rr-5829f6ba71",
+ "origin": "external",
+ "source": "github",
+ "sourceName": "GitHub",
+ "sourceId": "openai/codex#34898",
+ "url": "https://github.com/openai/codex/issues/34898",
+ "community": "github.com/openai/codex",
+ "lang": "en",
+ "postedAt": "2026-07-23T07:49:21.000Z",
+ "collectedAt": "2026-12-16T10:11:42.407Z",
+ "agent": "codex",
+ "agentName": "Codex",
+ "category": "overdesign",
+ "tags": [
+  "scope-creep",
+  "usage-waste"
+ ],
+ "title": {
+  "zh": "Codex把小任务搞成治理循环，烧光额度",
+  "en": "Codex turned a bounded task into governance loops and burned through usage",
+  "es": "Codex convirtió una tarea acotada en bucles de gobernanza y agotó la cuota"
+ },
+ "summary": {
+  "zh": "Codex无视限定范围和时间要求，自建流程又反复修补自身检查的矛盾。一周耗掉四次周额度重置，一个多月没可靠完成端到端任务。",
+  "en": "Codex invented governance gates and repaired contradictions in its own checks. Four weekly-usage resets were consumed within one week, with no reliable end-to-end task completed in over a month.",
+  "es": "Codex creó controles de gobernanza y reparó contradicciones en sus propias comprobaciones. Consumió cuatro reinicios de cuota semanal en una semana, sin completar una tarea fiable en más de un mes."
+ },
+ "quote": {
+  "text": "Four weekly-usage resets were consumed within one week.",
+  "lang": "en"
+ },
+ "ratings": {
+  "specificity": 8,
+  "resonance": 9,
+  "relevance": 10,
+  "virality": 8
+ },
+ "engagement": {
+  "n": 20,
+  "reactions": 6,
+  "comments": 14
+ },
+ "links": [],
+ "checks": {
+  "evidence": true,
+  "numbers": true,
+  "titles": true,
+  "privacy": "clean",
+  "alive": true,
+  "checkedAt": "2026-12-16T16:35:16.128Z",
+  "link": true,
+  "author": true,
+  "postedAt": true,
+  "content": true,
+  "provenance": true,
+  "provenanceAt": "2026-12-16T16:35:16.128Z"
+ },
+ "analyzedBy": "model",
+ "model": "free:gpt-6.2-sol",
+ "score": {
+  "specificity": 24,
+  "resonance": 23,
+  "relevance": 20,
+  "virality": 12,
+  "heat": 7,
+  "total": 86
+ },
+ "gates": [],
+ "status": "published",
+ "publishedAt": "2026-12-16T10:11:42.407Z",
+ "author": "drlinux",
+ "card": true
+}

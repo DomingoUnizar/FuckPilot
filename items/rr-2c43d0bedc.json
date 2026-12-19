@@ -1,0 +1,74 @@
+{
+ "id": "rr-2c43d0bedc",
+ "origin": "external",
+ "source": "github",
+ "sourceName": "GitHub",
+ "sourceId": "anthropics/claude-code#118634",
+ "url": "https://github.com/anthropics/claude-code/issues/118634",
+ "community": "github.com/anthropics/claude-code",
+ "author": "o1409",
+ "lang": "en",
+ "postedAt": "2026-12-19T02:02:39.000Z",
+ "collectedAt": "2026-12-19T05:15:22.959Z",
+ "agent": "other",
+ "agentName": "AI agent",
+ "category": "busywork",
+ "tags": [
+  "claude",
+  "design canvas"
+ ],
+ "title": {
+  "zh": "Claude比对了一整轮，主画布一点没改",
+  "en": "Claude spent a whole turn comparing workbenches and changed nothing",
+  "es": "Claude se pasó un turno comparando bancos de trabajo y no cambió nada"
+ },
+ "summary": {
+  "zh": "用户让 Claude 把工作台接到主画布。它花整轮读文件、下载画板、比对结构，主画布没动；用户再下令才改。",
+  "en": "Asked to connect a workbench to the main canvas, Claude spent the turn reading files, downloading boards, and comparing structures. It made changes only after the user asked again.",
+  "es": "Claude debía conectar un banco de trabajo al lienzo principal. Se pasó el turno leyendo archivos, descargando tableros y comparando estructuras. Solo hizo cambios cuando se lo volvieron a pedir."
+ },
+ "quote": {
+  "text": "該回合結束時沒有任何成果，主畫布沒有任何變更。",
+  "lang": "en"
+ },
+ "ratings": {
+  "specificity": 9,
+  "resonance": 9,
+  "relevance": 10,
+  "virality": 7
+ },
+ "engagement": {
+  "n": 0,
+  "reactions": 0,
+  "comments": 0
+ },
+ "links": [],
+ "checks": {
+  "evidence": true,
+  "numbers": true,
+  "titles": true,
+  "privacy": "clean",
+  "link": true,
+  "author": true,
+  "postedAt": true,
+  "content": true,
+  "provenance": true,
+  "alive": true,
+  "checkedAt": "2026-12-19T05:15:22.959Z",
+  "provenanceAt": "2026-12-19T05:15:22.959Z"
+ },
+ "analyzedBy": "model",
+ "model": "free:gpt-6.2-sol",
+ "score": {
+  "specificity": 27,
+  "resonance": 23,
+  "relevance": 20,
+  "virality": 11,
+  "heat": 0,
+  "total": 81
+ },
+ "gates": [],
+ "status": "published",
+ "publishedAt": "2026-12-19T05:15:22.959Z",
+ "card": true
+}

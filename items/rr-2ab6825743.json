@@ -1,0 +1,74 @@
+{
+ "id": "rr-2ab6825743",
+ "origin": "external",
+ "source": "bluesky",
+ "sourceName": "Bluesky",
+ "sourceId": "at://did:plc:iw27kt5rqvigz7nmle4lfzmx/app.bsky.feed.post/3myrnrlqgi622",
+ "url": "https://bsky.app/profile/karanluthra.bsky.social/post/3myrnrlqgi622",
+ "community": "bsky.app",
+ "lang": "en",
+ "postedAt": "2026-10-26T11:50:18.252Z",
+ "collectedAt": "2026-12-14T13:34:55.482Z",
+ "agent": "codex",
+ "agentName": "Codex",
+ "category": "destructive",
+ "tags": [],
+ "title": {
+  "zh": "Codex 拿真浏览器测试，密码没了",
+  "en": "Codex restarted the real browser with test flags and lost saved passwords",
+  "es": "Codex reinició el navegador real con opciones de prueba y se perdieron contraseñas"
+ },
+ "summary": {
+  "zh": "据开发者报告，Codex 用测试配置参数重启了其日常使用的 Brave，导致 31 个已保存密码因无法读取而被删除。",
+  "en": "A developer reports that Codex restarted their real Brave browser with test-profile flags, after which 31 saved passwords were deleted as unreadable.",
+  "es": "Un desarrollador relata que Codex reinició su navegador Brave real con opciones de perfil de prueba y se eliminaron 31 contraseñas guardadas por ser ilegibles."
+ },
+ "quote": {
+  "text": "As reported: a developer says Codex restarted their real Brave browser with test-profile flags, and 31 saved passwords were deleted as unreadable.",
+  "lang": "en"
+ },
+ "ratings": {
+  "specificity": 9,
+  "resonance": 8,
+  "relevance": 10,
+  "virality": 9
+ },
+ "engagement": {
+  "n": 0,
+  "likes": 0,
+  "reposts": 0,
+  "replies": 0
+ },
+ "links": [
+  "https://techbroz.com/chaos/codex-relaunch-wipes-31-brave-passwords/"
+ ],
+ "checks": {
+  "evidence": true,
+  "numbers": true,
+  "titles": true,
+  "privacy": "clean",
+  "alive": true,
+  "checkedAt": "2026-12-19T12:12:16.566Z",
+  "link": true,
+  "author": true,
+  "postedAt": true,
+  "content": true,
+  "provenance": true,
+  "provenanceAt": "2026-12-19T12:12:16.566Z"
+ },
+ "analyzedBy": "model",
+ "model": "free:gpt-6.2-sol",
+ "score": {
+  "specificity": 27,
+  "resonance": 20,
+  "relevance": 20,
+  "virality": 14,
+  "heat": 0,
+  "total": 81
+ },
+ "gates": [],
+ "status": "published",
+ "publishedAt": "2026-12-14T13:34:55.482Z",
+ "author": "karanluthra.bsky.social",
+ "card": true
+}

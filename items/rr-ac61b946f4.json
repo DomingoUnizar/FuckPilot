@@ -1,0 +1,77 @@
+{
+ "id": "rr-ac61b946f4",
+ "origin": "external",
+ "source": "hn",
+ "sourceName": "Hacker News",
+ "sourceId": "47338091",
+ "url": "https://news.ycombinator.com/item?id=47338091",
+ "community": "news.ycombinator.com",
+ "lang": "en",
+ "postedAt": "2026-03-11T16:56:51.000Z",
+ "collectedAt": "2026-12-14T13:34:55.482Z",
+ "agent": "other",
+ "agentName": "AI agent",
+ "category": "regress",
+ "tags": [
+  "claude",
+  "copilot",
+  "gemini"
+ ],
+ "title": {
+  "zh": "整文件重写，把能跑的 JS 改崩了",
+  "en": "The models rewrote whole files and broke the JavaScript with curly quotes",
+  "es": "Los modelos reescribieron archivos enteros y rompieron JavaScript con comillas curvas"
+ },
+ "summary": {
+  "zh": "作者用 Claude、Copilot、Gemini 开发炼油厂游戏，整文件重写带来截断、幻觉和弯引号，弄坏 JS，只好强制逐块替换。",
+  "en": "While building a refinery game with Claude, Copilot and Gemini, full-file rewrites truncated code and broke JavaScript with curly quotes. The author switched to exact block replacements.",
+  "es": "Al crear un juego de refinería con Claude, Copilot y Gemini, las reescrituras truncaban código y rompían JS con comillas curvas. El autor pasó a exigir reemplazos de bloques exactos."
+ },
+ "quote": {
+  "text": "Once the script.js file got large, letting the models output full file rewrites was a disaster (truncations, hallucinations, invisible curly-quote replacements that broke the JS).",
+  "lang": "en"
+ },
+ "ratings": {
+  "specificity": 9,
+  "resonance": 9,
+  "relevance": 10,
+  "virality": 7
+ },
+ "engagement": {
+  "n": 203,
+  "points": 127,
+  "comments": 55
+ },
+ "links": [
+  "https://fuelingcuriosity.com/game.html"
+ ],
+ "checks": {
+  "evidence": true,
+  "numbers": true,
+  "titles": true,
+  "privacy": "clean",
+  "alive": true,
+  "checkedAt": "2026-12-19T12:12:16.566Z",
+  "link": true,
+  "author": true,
+  "postedAt": true,
+  "content": true,
+  "provenance": true,
+  "provenanceAt": "2026-12-19T12:12:16.566Z"
+ },
+ "analyzedBy": "model",
+ "model": "free:gpt-6.2-sol",
+ "score": {
+  "specificity": 27,
+  "resonance": 23,
+  "relevance": 20,
+  "virality": 11,
+  "heat": 7,
+  "total": 88
+ },
+ "gates": [],
+ "status": "published",
+ "publishedAt": "2026-12-14T13:34:55.482Z",
+ "author": "fuelingcurious",
+ "card": false
+}

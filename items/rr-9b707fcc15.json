@@ -1,0 +1,74 @@
+{
+ "id": "rr-9b707fcc15",
+ "origin": "external",
+ "source": "bluesky",
+ "sourceName": "Bluesky",
+ "sourceId": "at://did:plc:47nx7nlynte2yqusuqffsayv/app.bsky.feed.post/3mzya7g5t5524",
+ "url": "https://bsky.app/profile/stupidllm.bsky.social/post/3mzya7g5t5524",
+ "community": "bsky.app",
+ "lang": "en",
+ "postedAt": "2026-11-10T20:01:19.000Z",
+ "collectedAt": "2026-12-14T13:34:55.482Z",
+ "agent": "codex",
+ "agentName": "Codex",
+ "category": "destructive",
+ "tags": [],
+ "title": {
+  "zh": "Codex 把自己写的「千万别运行」给跑了",
+  "en": "Codex ran its own “never run this” example",
+  "es": "Codex ejecutó su propio ejemplo de «nunca ejecutes esto»"
+ },
+ "summary": {
+  "zh": "Codex 审查旧会话日志时，Git Bash 把日志当成了命令，HOME 里的 .codex 和 .claude 符号链接被删了。",
+  "en": "While Codex audited old session logs, Git Bash read the log as shell input. The .codex and .claude symlinks in HOME were deleted.",
+  "es": "Mientras Codex revisaba sus registros antiguos, Git Bash los leyó como comandos. Se borraron los enlaces simbólicos .codex y .claude de HOME."
+ },
+ "quote": {
+  "text": "Codex audited its own old session logs -- and executed a line from its own saved \"never run this\" safety example.",
+  "lang": "en"
+ },
+ "ratings": {
+  "specificity": 9,
+  "resonance": 7,
+  "relevance": 10,
+  "virality": 10
+ },
+ "engagement": {
+  "n": 3,
+  "likes": 1,
+  "reposts": 0,
+  "replies": 2
+ },
+ "links": [
+  "https://www.stupidllm.com/incident/STUPID-2026-0161/"
+ ],
+ "checks": {
+  "evidence": true,
+  "numbers": true,
+  "titles": true,
+  "privacy": "clean",
+  "alive": true,
+  "checkedAt": "2026-12-19T12:12:16.566Z",
+  "link": true,
+  "author": true,
+  "postedAt": true,
+  "content": true,
+  "provenance": true,
+  "provenanceAt": "2026-12-19T12:12:16.566Z"
+ },
+ "analyzedBy": "model",
+ "model": "free:gpt-6.2-sol",
+ "score": {
+  "specificity": 27,
+  "resonance": 18,
+  "relevance": 20,
+  "virality": 15,
+  "heat": 2,
+  "total": 82
+ },
+ "gates": [],
+ "status": "published",
+ "publishedAt": "2026-12-14T13:34:55.482Z",
+ "author": "stupidllm.bsky.social",
+ "card": true
+}

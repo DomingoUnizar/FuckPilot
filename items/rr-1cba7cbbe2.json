@@ -1,0 +1,77 @@
+{
+ "id": "rr-1cba7cbbe2",
+ "origin": "external",
+ "source": "cursor-forum",
+ "sourceName": "Cursor Forum",
+ "sourceId": "77065",
+ "url": "https://forum.cursor.com/t/gemini-2-5-pro-doesnt-apply-edits-must-waste-a-credit-to-have-changes-applied/77065",
+ "community": "forum.cursor.com",
+ "lang": "en",
+ "postedAt": "2025-04-09T09:12:40.529Z",
+ "collectedAt": "2026-12-14T12:18:11.536Z",
+ "agent": "cursor",
+ "agentName": "Cursor",
+ "category": "fake_done",
+ "tags": [
+  "gemini-2.5-pro",
+  "unapplied-edits",
+  "wasted-credit"
+ ],
+ "title": {
+  "zh": "Cursor里的Gemini光说不改，催了才动手",
+  "en": "Gemini in Cursor narrates the edits, then needs a nudge to actually make them",
+  "es": "Gemini en Cursor cuenta los cambios, pero hay que insistir para que los haga"
+ },
+ "summary": {
+  "zh": "Cursor 里的 Gemini 在代理模式下只描述改动，不实际修改。被指出后才承认只说了计划并动手，白白浪费额度。",
+  "en": "In Cursor agent mode, Gemini describes changes without applying them. When called out, it admits it only described the plan and finally edits the code, wasting a credit.",
+  "es": "En el modo agente de Cursor, Gemini describe cambios sin aplicarlos. Cuando se lo señalan, admite que solo describió el plan y por fin edita el código, malgastando un crédito."
+ },
+ "quote": {
+  "text": "“My apologies! You are absolutely correct. I described the plan but failed to execute the code modification.”",
+  "lang": "en"
+ },
+ "ratings": {
+  "specificity": 8,
+  "resonance": 9,
+  "relevance": 9,
+  "virality": 7
+ },
+ "engagement": {
+  "n": 9,
+  "posts": 2,
+  "likes": null
+ },
+ "links": [],
+ "checks": {
+  "evidence": true,
+  "numbers": true,
+  "titles": true,
+  "privacy": "clean",
+  "alive": true,
+  "checkedAt": "2026-12-19T12:12:16.566Z",
+  "link": true,
+  "author": true,
+  "postedAt": true,
+  "content": true,
+  "provenance": true,
+  "provenanceAt": "2026-12-19T12:12:16.566Z"
+ },
+ "analyzedBy": "model",
+ "model": "free:gpt-6.2-sol",
+ "score": {
+  "specificity": 24,
+  "resonance": 23,
+  "relevance": 18,
+  "virality": 11,
+  "heat": 5,
+  "total": 81
+ },
+ "gates": [],
+ "status": "published",
+ "edits": 1,
+ "editedBy": "free:gpt-6.2-sol",
+ "publishedAt": "2026-12-14T12:18:11.536Z",
+ "author": "volare",
+ "card": false
+}

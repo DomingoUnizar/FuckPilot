@@ -1,0 +1,74 @@
+{
+ "id": "rr-c36b215bd6",
+ "origin": "external",
+ "source": "openai-forum",
+ "sourceName": "OpenAI Community",
+ "sourceId": "1387585",
+ "url": "https://community.openai.com/t/codex-infinite-context-automatically-compacted-loop-consumed-over-50-of-my-usage/1387585",
+ "community": "community.openai.com",
+ "lang": "en",
+ "postedAt": "2026-07-20T13:38:14.988Z",
+ "collectedAt": "2026-12-16T08:05:14.028Z",
+ "agent": "codex",
+ "agentName": "Codex",
+ "category": "quota_burn",
+ "tags": [
+  "auto-compaction",
+  "usage"
+ ],
+ "title": {
+  "zh": "Codex 压缩了一整夜，烧掉超50%额度",
+  "en": "Codex compacted all night and burned more than 50% of the quota",
+  "es": "Codex compactó toda la noche y quemó más del 50% de la cuota"
+ },
+ "summary": {
+  "zh": "Codex 陷入上下文压缩循环，到第二天早上还在压缩。可用额度烧掉了超过50%，结果一个也没交。",
+  "en": "Codex got stuck compacting context and was still at it the next morning. It used more than 50% of the available quota without delivering a result.",
+  "es": "Codex se quedó compactando el contexto hasta la mañana siguiente. Consumió más del 50% de la cuota disponible sin entregar ningún resultado."
+ },
+ "quote": {
+  "text": "This issue consumed more than 50% of my available usage without producing a result.",
+  "lang": "en"
+ },
+ "ratings": {
+  "specificity": 9,
+  "resonance": 9,
+  "relevance": 10,
+  "virality": 8
+ },
+ "engagement": {
+  "n": 9,
+  "posts": 5,
+  "likes": null
+ },
+ "links": [],
+ "checks": {
+  "evidence": true,
+  "numbers": true,
+  "titles": true,
+  "privacy": "clean",
+  "alive": true,
+  "checkedAt": "2026-12-16T16:32:59.405Z",
+  "link": true,
+  "author": true,
+  "postedAt": true,
+  "content": true,
+  "provenance": true,
+  "provenanceAt": "2026-12-16T16:32:59.405Z"
+ },
+ "analyzedBy": "model",
+ "model": "free:gpt-6.2-sol",
+ "score": {
+  "specificity": 27,
+  "resonance": 23,
+  "relevance": 20,
+  "virality": 12,
+  "heat": 5,
+  "total": 87
+ },
+ "gates": [],
+ "status": "published",
+ "publishedAt": "2026-12-16T08:05:14.028Z",
+ "author": "John8514",
+ "card": true
+}

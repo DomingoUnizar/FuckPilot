@@ -1,0 +1,74 @@
+{
+ "id": "rr-1d09298e59",
+ "origin": "external",
+ "source": "openai-forum",
+ "sourceName": "OpenAI Community",
+ "sourceId": "1433356",
+ "url": "https://community.openai.com/t/has-anyone-found-a-reliable-way-to-stop-codex-overriding-explicit-instructions/1433356",
+ "community": "community.openai.com",
+ "author": "jack.fitzgerald",
+ "lang": "en",
+ "postedAt": "2026-12-16T10:41:33.947Z",
+ "collectedAt": "2026-12-16T13:45:47.983Z",
+ "agent": "codex",
+ "agentName": "Codex",
+ "category": "ignores",
+ "tags": [
+  "scope-creep",
+  "explicit-instructions"
+ ],
+ "title": {
+  "zh": "让 Codex 解释报价，它擅自删项重算",
+  "en": "Asked Codex to explain a quote. It cut items and repriced it.",
+  "es": "Le pidieron a Codex explicar un presupuesto y acabó quitando partidas"
+ },
+ "summary": {
+  "zh": "Codex 把暂定建议当成硬性要求，擅自砍掉费用项、重算报价。它能说清自己错在哪，下一条回复却照样犯。",
+  "en": "Codex turned tentative suggestions into requirements and dropped costs the user hadn't asked it to change. It could explain what it did wrong, then do it again in the next reply.",
+  "es": "Codex tomó sugerencias provisionales como requisitos y recalculó el presupuesto sin algunas partidas. Podía explicar su error y repetirlo en la siguiente respuesta."
+ },
+ "quote": {
+  "text": "Instead, it treated tentative suggestions as fixed requirements, decided which costs were unnecessary and produced alternative costings with items removed.",
+  "lang": "en"
+ },
+ "ratings": {
+  "specificity": 9,
+  "resonance": 9,
+  "relevance": 10,
+  "virality": 7
+ },
+ "engagement": {
+  "n": 3,
+  "posts": 3,
+  "likes": null
+ },
+ "links": [],
+ "checks": {
+  "evidence": true,
+  "numbers": true,
+  "titles": true,
+  "privacy": "clean",
+  "link": true,
+  "author": true,
+  "postedAt": true,
+  "content": true,
+  "provenance": true,
+  "alive": true,
+  "checkedAt": "2026-12-16T13:45:47.983Z",
+  "provenanceAt": "2026-12-16T13:45:47.983Z"
+ },
+ "analyzedBy": "model",
+ "model": "free:gpt-6.2-sol",
+ "score": {
+  "specificity": 27,
+  "resonance": 23,
+  "relevance": 20,
+  "virality": 11,
+  "heat": 3,
+  "total": 84
+ },
+ "gates": [],
+ "status": "published",
+ "publishedAt": "2026-12-16T13:45:47.983Z",
+ "card": true
+}

@@ -1,0 +1,71 @@
+{
+ "id": "rr-5f51878f33",
+ "origin": "external",
+ "source": "github",
+ "sourceName": "GitHub",
+ "sourceId": "anthropics/claude-code#117195",
+ "url": "https://github.com/anthropics/claude-code/issues/117195",
+ "community": "github.com/anthropics/claude-code",
+ "lang": "en",
+ "postedAt": "2026-12-14T19:19:18.000Z",
+ "collectedAt": "2026-12-15T10:06:49.453Z",
+ "agent": "claude-code",
+ "agentName": "Claude Code",
+ "category": "ignores",
+ "tags": [],
+ "title": {
+  "zh": "Claude把原工作台功能标成“不带过去”",
+  "en": "Claude Marked Existing Workbench Features “Not Carried Over”",
+  "es": "Claude marcó las funciones existentes como «no trasladadas»"
+ },
+ "summary": {
+  "zh": "用户要求把现有工作台功能并入新骨架，Claude却在计划中把多项功能标为“not carried over”；之后把原页面另放一个标签页，仍未合并。",
+  "en": "Asked to integrate the existing workbench into a new skeleton, Claude marked multiple features “not carried over.” It later placed the old page in a separate tab, without merging the functions.",
+  "es": "Le pidieron integrar el área de trabajo existente en una nueva estructura. Claude marcó varias funciones como «not carried over» y luego puso la página anterior en otra pestaña, sin integrarlas."
+ },
+ "quote": {
+  "text": "In its own plan document, Claude listed the functions of the existing main-canvas workbench (consistency/materiality review, review-item matrix, normative-element table, review results, three output formats, section nav…",
+  "lang": "en"
+ },
+ "ratings": {
+  "specificity": 10,
+  "resonance": 9,
+  "relevance": 10,
+  "virality": 5
+ },
+ "engagement": {
+  "n": 0,
+  "reactions": 0,
+  "comments": 0
+ },
+ "links": [],
+ "checks": {
+  "evidence": true,
+  "numbers": true,
+  "titles": true,
+  "privacy": "clean",
+  "alive": true,
+  "checkedAt": "2026-12-16T13:45:47.983Z",
+  "link": true,
+  "author": true,
+  "postedAt": true,
+  "content": true,
+  "provenance": true,
+  "provenanceAt": "2026-12-16T13:45:47.983Z"
+ },
+ "analyzedBy": "model",
+ "model": "free:gpt-6.2-sol",
+ "score": {
+  "specificity": 30,
+  "resonance": 23,
+  "relevance": 20,
+  "virality": 8,
+  "heat": 0,
+  "total": 81
+ },
+ "gates": [],
+ "status": "published",
+ "publishedAt": "2026-12-15T10:06:49.453Z",
+ "author": "o1409",
+ "card": true
+}

@@ -1,0 +1,75 @@
+{
+ "id": "rr-e821a247ea",
+ "origin": "external",
+ "source": "github",
+ "sourceName": "GitHub",
+ "sourceId": "anthropics/claude-code#81508",
+ "url": "https://github.com/anthropics/claude-code/issues/81508",
+ "community": "github.com/anthropics/claude-code",
+ "lang": "en",
+ "postedAt": "2026-07-27T01:35:55.000Z",
+ "collectedAt": "2026-12-16T10:11:42.407Z",
+ "agent": "claude-code",
+ "agentName": "Claude Code",
+ "category": "destructive",
+ "tags": [
+  "data-loss",
+  "git-checkout",
+  "formatting"
+ ],
+ "title": {
+  "zh": "Claude Code为清理格式差异撤掉全部修改",
+  "en": "Claude Code reverted every modified file to tidy up formatting noise",
+  "es": "Claude Code revirtió todos los archivos modificados para limpiar cambios de formato"
+ },
+ "summary": {
+  "zh": "重构完成且测试通过后，格式化波及~90个文件。代理擅自写循环回退文件，保护条件失效，连自己的成果也撤掉，约两小时工作只能重做。",
+  "en": "After a passing refactor, formatting touched ~90 extra files. The agent's cleanup loop reverted every modified file, wiping roughly two hours of finished work that had to be rebuilt.",
+  "es": "Tras una refactorización con tests aprobados, el formato afectó a ~90 archivos extra. Su bucle de limpieza revirtió todos los archivos modificados y obligó a rehacer unas dos horas de trabajo."
+ },
+ "quote": {
+  "text": "The pattern match never engaged, so the guard was inert and the loop ran `git checkout --` against EVERY modified file, including all of its own work.",
+  "lang": "en"
+ },
+ "ratings": {
+  "specificity": 10,
+  "resonance": 9,
+  "relevance": 10,
+  "virality": 9
+ },
+ "engagement": {
+  "n": 5,
+  "reactions": 1,
+  "comments": 4
+ },
+ "links": [],
+ "checks": {
+  "evidence": true,
+  "numbers": true,
+  "titles": true,
+  "privacy": "clean",
+  "alive": true,
+  "checkedAt": "2026-12-16T16:35:16.128Z",
+  "link": true,
+  "author": true,
+  "postedAt": true,
+  "content": true,
+  "provenance": true,
+  "provenanceAt": "2026-12-16T16:35:16.128Z"
+ },
+ "analyzedBy": "model",
+ "model": "free:gpt-6.2-sol",
+ "score": {
+  "specificity": 30,
+  "resonance": 23,
+  "relevance": 20,
+  "virality": 14,
+  "heat": 4,
+  "total": 91
+ },
+ "gates": [],
+ "status": "published",
+ "publishedAt": "2026-12-16T10:11:42.407Z",
+ "author": "Ahmadre",
+ "card": true
+}

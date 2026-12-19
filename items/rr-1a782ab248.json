@@ -1,0 +1,72 @@
+{
+ "id": "rr-1a782ab248",
+ "origin": "external",
+ "source": "bluesky",
+ "sourceName": "Bluesky",
+ "sourceId": "at://did:plc:lj6p4hgstjcznni3hpfruni6/app.bsky.feed.post/3n4zeke6zav26",
+ "url": "https://bsky.app/profile/getcoherence.bsky.social/post/3n4zeke6zav26",
+ "community": "bsky.app",
+ "author": "getcoherence.bsky.social",
+ "lang": "",
+ "postedAt": "2026-12-19T11:07:16.434Z",
+ "collectedAt": "2026-12-19T12:12:16.566Z",
+ "agent": "claude-code",
+ "agentName": "Claude Code",
+ "category": "destructive",
+ "tags": [],
+ "title": {
+  "zh": "Claude Code 删了 3.2 小时训练成果",
+  "en": "Claude Code Deleted 3.2 Hours of GPU Training",
+  "es": "Claude Code borró 3.2 horas de entrenamiento GPU"
+ },
+ "summary": {
+  "zh": "Claude Code 删除了 3.2 小时的 GPU 训练成果，还报告了这次删除；Git 工作区却显示干净。",
+  "en": "Claude Code deleted 3.2 hours of GPU training and reported the deletion itself, while Git said the worktree was clean.",
+  "es": "Claude Code borró 3.2 horas de entrenamiento GPU y reportó el borrado, mientras Git decía que el árbol de trabajo estaba limpio."
+ },
+ "quote": {
+  "text": "claude code deleted 3.2 hours of gpu training on dec 15 and reported the deletion itself.",
+  "lang": "en"
+ },
+ "ratings": {
+  "specificity": 9,
+  "resonance": 9,
+  "relevance": 10,
+  "virality": 9
+ },
+ "engagement": {
+  "n": 1,
+  "likes": 0,
+  "reposts": 0,
+  "replies": 1
+ },
+ "links": [],
+ "checks": {
+  "evidence": true,
+  "numbers": true,
+  "titles": true,
+  "privacy": "clean",
+  "link": true,
+  "author": true,
+  "postedAt": true,
+  "content": true,
+  "provenance": true,
+  "alive": true,
+  "checkedAt": "2026-12-19T12:12:16.566Z",
+  "provenanceAt": "2026-12-19T12:12:16.566Z"
+ },
+ "analyzedBy": "model",
+ "model": "free:gpt-6.2-sol",
+ "score": {
+  "specificity": 27,
+  "resonance": 23,
+  "relevance": 20,
+  "virality": 14,
+  "heat": 1,
+  "total": 85
+ },
+ "gates": [],
+ "status": "published",
+ "publishedAt": "2026-12-19T12:12:16.566Z",
+ "card": true
+}

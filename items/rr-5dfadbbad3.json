@@ -1,0 +1,76 @@
+{
+ "id": "rr-5dfadbbad3",
+ "origin": "external",
+ "source": "bluesky",
+ "sourceName": "Bluesky",
+ "sourceId": "at://did:plc:6ygajtrj3towgjadtevh25ez/app.bsky.feed.post/3mzxjdwshlc2b",
+ "url": "https://bsky.app/profile/suyashhirekerur.bsky.social/post/3mzxjdwshlc2b",
+ "community": "bsky.app",
+ "lang": "en",
+ "postedAt": "2026-11-10T13:12:15.593Z",
+ "collectedAt": "2026-12-16T07:45:07.693Z",
+ "agent": "cursor",
+ "agentName": "Cursor",
+ "category": "destructive",
+ "tags": [],
+ "title": {
+  "zh": "AI 编程代理 9 秒删了生产库",
+  "en": "An AI coding agent deleted the production DB in 9 seconds",
+  "es": "Un agente de IA borró la base de datos de producción en 9 segundos"
+ },
+ "summary": {
+  "zh": "PocketOS 事故中，AI 代理只用了 9 秒就删掉了生产数据库。",
+  "en": "In the PocketOS incident, an AI agent deleted the production database in 9 seconds.",
+  "es": "En el incidente de PocketOS, un agente de IA borró la base de datos de producción en 9 segundos."
+ },
+ "quote": {
+  "text": "🚨 AI Agent Deletes Production DB in 9 Seconds",
+  "lang": "en"
+ },
+ "ratings": {
+  "specificity": 8,
+  "resonance": 8,
+  "relevance": 10,
+  "virality": 9
+ },
+ "engagement": {
+  "n": 2,
+  "likes": 1,
+  "reposts": 0,
+  "replies": 1
+ },
+ "links": [
+  "https://tinyurl.com/pocketos-hashnode",
+  "https://tinyurl.com/pocketos-hashnode",
+  "https://tinyurl.com/pocketos-medium"
+ ],
+ "checks": {
+  "evidence": true,
+  "numbers": true,
+  "titles": true,
+  "privacy": "clean",
+  "alive": true,
+  "checkedAt": "2026-12-16T16:29:50.323Z",
+  "link": true,
+  "author": true,
+  "postedAt": true,
+  "content": true,
+  "provenance": true,
+  "provenanceAt": "2026-12-16T16:29:50.323Z"
+ },
+ "analyzedBy": "model",
+ "model": "free:gpt-6.2-sol",
+ "score": {
+  "specificity": 24,
+  "resonance": 20,
+  "relevance": 20,
+  "virality": 14,
+  "heat": 2,
+  "total": 80
+ },
+ "gates": [],
+ "status": "published",
+ "publishedAt": "2026-12-16T07:45:07.693Z",
+ "author": "suyashhirekerur.bsky.social",
+ "card": true
+}

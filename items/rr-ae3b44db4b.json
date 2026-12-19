@@ -1,0 +1,76 @@
+{
+ "id": "rr-ae3b44db4b",
+ "origin": "external",
+ "source": "devto",
+ "sourceName": "DEV Community",
+ "sourceId": "3274190",
+ "url": "https://dev.to/nedcodes/cursor-deleted-all-the-comments-in-my-file-30ad",
+ "community": "dev.to",
+ "lang": "en",
+ "postedAt": "2026-02-22T01:08:47.000Z",
+ "collectedAt": "2026-12-14T12:18:11.536Z",
+ "agent": "cursor",
+ "agentName": "Cursor",
+ "category": "destructive",
+ "tags": [
+  "comment-deletion",
+  "code-cleanup"
+ ],
+ "title": {
+  "zh": "让Cursor清理代码，它把重要注释清走了",
+  "en": "Cursor cleans up a file and throws the important comments out with the clutter",
+  "es": "Cursor hace limpieza y se lleva por delante los comentarios importantes"
+ },
+ "summary": {
+  "zh": "让 Cursor 清理工具文件，弃用时间线、法律审查警告、合规说明和复杂认证流程注释都被删了。后续测试中，只有 20% 的注释幸存。",
+  "en": "Asked to clean up a utility file, Cursor removed deprecation, legal, compliance and auth-flow comments. In follow-up tests, only 20% of comments survived.",
+  "es": "Al limpiar un archivo de utilidades, Cursor borró comentarios sobre retirada de funciones, revisión legal, cumplimiento y autenticación. En pruebas posteriores, solo sobrevivió el 20%."
+ },
+ "quote": {
+  "text": "I go to open the file later and... all the comments are gone.",
+  "lang": "en"
+ },
+ "ratings": {
+  "specificity": 9,
+  "resonance": 9,
+  "relevance": 10,
+  "virality": 8
+ },
+ "engagement": {
+  "n": 28,
+  "reactions": 4,
+  "comments": 12
+ },
+ "links": [],
+ "checks": {
+  "evidence": true,
+  "numbers": true,
+  "titles": true,
+  "privacy": "clean",
+  "alive": true,
+  "checkedAt": "2026-12-19T12:12:16.566Z",
+  "link": true,
+  "author": true,
+  "postedAt": true,
+  "content": true,
+  "provenance": true,
+  "provenanceAt": "2026-12-19T12:12:16.566Z"
+ },
+ "analyzedBy": "model",
+ "model": "free:gpt-6.2-sol",
+ "score": {
+  "specificity": 27,
+  "resonance": 23,
+  "relevance": 20,
+  "virality": 12,
+  "heat": 6,
+  "total": 88
+ },
+ "gates": [],
+ "status": "published",
+ "edits": 1,
+ "editedBy": "free:gpt-6.2-sol",
+ "publishedAt": "2026-12-14T12:18:11.536Z",
+ "author": "nedcodes",
+ "card": false
+}

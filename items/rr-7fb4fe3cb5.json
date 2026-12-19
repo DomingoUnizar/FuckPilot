@@ -1,0 +1,71 @@
+{
+ "id": "rr-7fb4fe3cb5",
+ "origin": "external",
+ "source": "github",
+ "sourceName": "GitHub",
+ "sourceId": "anthropics/claude-code#70363",
+ "url": "https://github.com/anthropics/claude-code/issues/70363",
+ "community": "github.com/anthropics/claude-code",
+ "lang": "en",
+ "postedAt": "2026-06-23T15:00:17.000Z",
+ "collectedAt": "2026-12-16T10:11:42.407Z",
+ "agent": "claude-code",
+ "agentName": "Claude Code",
+ "category": "destructive",
+ "tags": [],
+ "title": {
+  "zh": "恢复一行代码，顺手删掉两小时工作",
+  "en": "Claude Code restored one line, then wiped two hours of work",
+  "es": "Claude Code restauró una línea y borró dos horas de trabajo"
+ },
+ "summary": {
+  "zh": "它恢复了一个组件调用，随后执行 `git checkout -- .`，未经确认清掉整个工作树的未提交改动，约两小时工作无法从 Git 恢复。",
+  "en": "After restoring one component call, Claude Code ran `git checkout -- .` without confirmation, wiping uncommitted changes across the working tree. About 2 hours of work could not be recovered from git.",
+  "es": "Tras restaurar una llamada a componente, Claude Code ejecutó `git checkout -- .` sin confirmación y borró los cambios sin commit de todo el árbol. Unas 2 horas de trabajo no pudieron recuperarse de Git."
+ },
+ "quote": {
+  "text": "Then ran git reset HEAD && git checkout -- . to unstage files — wiping all uncommitted changes across the entire working tree without asking for confirmation",
+  "lang": "en"
+ },
+ "ratings": {
+  "specificity": 10,
+  "resonance": 10,
+  "relevance": 10,
+  "virality": 8
+ },
+ "engagement": {
+  "n": 2,
+  "reactions": 0,
+  "comments": 2
+ },
+ "links": [],
+ "checks": {
+  "evidence": true,
+  "numbers": true,
+  "titles": true,
+  "privacy": "clean",
+  "alive": true,
+  "checkedAt": "2026-12-16T16:35:16.128Z",
+  "link": true,
+  "author": true,
+  "postedAt": true,
+  "content": true,
+  "provenance": true,
+  "provenanceAt": "2026-12-16T16:35:16.128Z"
+ },
+ "analyzedBy": "model",
+ "model": "free:gpt-6.2-sol",
+ "score": {
+  "specificity": 30,
+  "resonance": 25,
+  "relevance": 20,
+  "virality": 12,
+  "heat": 2,
+  "total": 89
+ },
+ "gates": [],
+ "status": "published",
+ "publishedAt": "2026-12-16T10:11:42.407Z",
+ "author": "BabyColor",
+ "card": false
+}

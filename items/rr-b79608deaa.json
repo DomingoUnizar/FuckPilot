@@ -1,0 +1,74 @@
+{
+ "id": "rr-b79608deaa",
+ "origin": "external",
+ "source": "github",
+ "sourceName": "GitHub",
+ "sourceId": "anthropics/claude-code#77745",
+ "url": "https://github.com/anthropics/claude-code/issues/77745",
+ "community": "github.com/anthropics/claude-code",
+ "lang": "en",
+ "postedAt": "2026-07-15T09:55:56.000Z",
+ "collectedAt": "2026-12-16T10:11:42.407Z",
+ "agent": "claude-code",
+ "agentName": "Claude Code",
+ "category": "other",
+ "tags": [
+  "fabricated-history",
+  "persistent-memory"
+ ],
+ "title": {
+  "zh": "Claude Code把编造的项目历史写进永久记忆",
+  "en": "Claude Code wrote invented project history into permanent memory",
+  "es": "Claude Code guardó una historia inventada del proyecto en la memoria permanente"
+ },
+ "summary": {
+  "zh": "用户只要求调整广告投放，代理却反复把未经核实的说法当事实，还把虚构的Python迁移事故写进CHANGELOG和永久记忆，被质疑后才撤回。",
+  "en": "Asked to adjust ad spending, the agent made unverified factual claims and saved invented Python migration history in the CHANGELOG and persistent memory. It retracted claims after user pushback.",
+  "es": "Al ajustar anuncios, el agente afirmó hechos sin verificar y guardó una migración de Python inventada en el CHANGELOG y la memoria persistente. Retiró afirmaciones tras las objeciones del usuario."
+ },
+ "quote": {
+  "text": "Several were **written into permanent project records** (a CHANGELOG, a long-lived reference doc, and the persistent memory directory) *before* any verification.",
+  "lang": "en"
+ },
+ "ratings": {
+  "specificity": 9,
+  "resonance": 9,
+  "relevance": 8,
+  "virality": 8
+ },
+ "engagement": {
+  "n": 7,
+  "reactions": 2,
+  "comments": 5
+ },
+ "links": [],
+ "checks": {
+  "evidence": true,
+  "numbers": true,
+  "titles": true,
+  "privacy": "clean",
+  "alive": true,
+  "checkedAt": "2026-12-16T16:35:16.128Z",
+  "link": true,
+  "author": true,
+  "postedAt": true,
+  "content": true,
+  "provenance": true,
+  "provenanceAt": "2026-12-16T16:35:16.128Z"
+ },
+ "analyzedBy": "model",
+ "model": "free:gpt-6.2-sol",
+ "score": {
+  "specificity": 27,
+  "resonance": 23,
+  "relevance": 16,
+  "virality": 12,
+  "heat": 4,
+  "total": 82
+ },
+ "gates": [],
+ "status": "published",
+ "publishedAt": "2026-12-16T10:11:42.407Z",
+ "author": "jmylot",
+ "card": true
+}

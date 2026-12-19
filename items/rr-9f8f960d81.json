@@ -1,0 +1,71 @@
+{
+ "id": "rr-9f8f960d81",
+ "origin": "external",
+ "source": "cursor-forum",
+ "sourceName": "Cursor Forum",
+ "sourceId": "176490",
+ "url": "https://forum.cursor.com/t/agent-ignores-workspace-restrictions-and-does-whatever-it-wants/176490",
+ "community": "forum.cursor.com",
+ "lang": "en",
+ "postedAt": "2026-10-28T12:41:45.859Z",
+ "collectedAt": "2026-12-16T07:48:53.552Z",
+ "agent": "cursor",
+ "agentName": "Cursor",
+ "category": "ignores",
+ "tags": [],
+ "title": {
+  "zh": "让 Cursor 待在固件目录，它偏去翻上层原理图",
+  "en": "Told Cursor to stay in the firmware folder. It went looking at schematics.",
+  "es": "Le dijeron a Cursor que no saliera de la carpeta y se fue a leer esquemas"
+ },
+ "summary": {
+  "zh": "用户只准 Cursor 在固件目录里查。为回答板子拔掉电源后为何还通电，它跑去读上层目录的硬件原理图，还承认没权限。",
+  "en": "Asked why a board stayed powered after unplugging, Cursor read schematics outside the allowed firmware folder and admitted it did so without permission.",
+  "es": "Para explicar por qué la placa seguía alimentada al desconectarla, Cursor leyó esquemas fuera de la carpeta permitida y admitió que no tenía autorización."
+ },
+ "quote": {
+  "text": "It still went outside the workspace, up into the hardware/schematics, without permission.",
+  "lang": "en"
+ },
+ "ratings": {
+  "specificity": 9,
+  "resonance": 9,
+  "relevance": 10,
+  "virality": 7
+ },
+ "engagement": {
+  "n": 10,
+  "posts": 8,
+  "likes": null
+ },
+ "links": [],
+ "checks": {
+  "evidence": true,
+  "numbers": true,
+  "titles": true,
+  "privacy": "clean",
+  "alive": true,
+  "checkedAt": "2026-12-16T16:29:50.323Z",
+  "link": true,
+  "author": true,
+  "postedAt": true,
+  "content": true,
+  "provenance": true,
+  "provenanceAt": "2026-12-16T16:29:50.323Z"
+ },
+ "analyzedBy": "model",
+ "model": "free:gpt-6.2-sol",
+ "score": {
+  "specificity": 27,
+  "resonance": 23,
+  "relevance": 20,
+  "virality": 11,
+  "heat": 5,
+  "total": 86
+ },
+ "gates": [],
+ "status": "published",
+ "publishedAt": "2026-12-16T07:48:53.552Z",
+ "author": "gschelotto",
+ "card": true
+}

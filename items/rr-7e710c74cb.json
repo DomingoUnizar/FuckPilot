@@ -1,0 +1,75 @@
+{
+ "id": "rr-7e710c74cb",
+ "origin": "external",
+ "source": "hn",
+ "sourceName": "Hacker News",
+ "sourceId": "48624016",
+ "url": "https://news.ycombinator.com/item?id=48624016",
+ "community": "news.ycombinator.com",
+ "lang": "en",
+ "postedAt": "2026-06-22T00:21:22.000Z",
+ "collectedAt": "2026-12-16T07:31:31.983Z",
+ "agent": "codex",
+ "agentName": "Codex",
+ "category": "destructive",
+ "tags": [
+  "gpt"
+ ],
+ "title": {
+  "zh": "Codex多轮检查后还是删了文档",
+  "en": "Codex deleted documentation despite extra tests and double-checking",
+  "es": "Codex borró documentación pese a hacer pruebas y comprobaciones"
+ },
+ "summary": {
+  "zh": "官方GPT运行环境做了额外测试和复核，最后仍永久删除了一批文档。",
+  "en": "The official GPT harness ran extra tests and double-checking but still permanently deleted a bunch of documentation.",
+  "es": "El entorno oficial de GPT hizo pruebas y comprobaciones adicionales, pero aun así borró permanentemente documentación."
+ },
+ "quote": {
+  "text": "GPT running in the official harness did a bunch of extra tests and double checking, and ended up with the same result regardless (it permanently deleted a bunch of documentation).",
+  "lang": "en"
+ },
+ "ratings": {
+  "specificity": 9,
+  "resonance": 9,
+  "relevance": 10,
+  "virality": 8
+ },
+ "engagement": {
+  "n": 1,
+  "points": null,
+  "comments": null
+ },
+ "links": [
+  "https://github.com/raiyanyahya/recall"
+ ],
+ "checks": {
+  "evidence": true,
+  "numbers": true,
+  "titles": true,
+  "privacy": "clean",
+  "alive": true,
+  "checkedAt": "2026-12-16T16:29:50.323Z",
+  "link": true,
+  "author": true,
+  "postedAt": true,
+  "content": true,
+  "provenance": true,
+  "provenanceAt": "2026-12-16T16:29:50.323Z"
+ },
+ "analyzedBy": "model",
+ "model": "free:gpt-6.2-sol",
+ "score": {
+  "specificity": 27,
+  "resonance": 23,
+  "relevance": 20,
+  "virality": 12,
+  "heat": 1,
+  "total": 83
+ },
+ "gates": [],
+ "status": "published",
+ "publishedAt": "2026-12-16T07:31:31.983Z",
+ "author": "andai",
+ "card": false
+}

@@ -1,0 +1,71 @@
+{
+ "id": "rr-feb4aba675",
+ "origin": "external",
+ "source": "github",
+ "sourceName": "GitHub",
+ "sourceId": "anthropics/claude-code#115808",
+ "url": "https://github.com/anthropics/claude-code/issues/115808",
+ "community": "github.com/anthropics/claude-code",
+ "lang": "en",
+ "postedAt": "2026-12-09T13:57:48.000Z",
+ "collectedAt": "2026-12-14T13:34:55.482Z",
+ "agent": "claude-code",
+ "agentName": "Claude Code",
+ "category": "ignores",
+ "tags": [],
+ "title": {
+  "zh": "说好照预览做，它拿旧版重建还漏功能",
+  "en": "Built from an outdated preview and dropped agreed UI features",
+  "es": "Usó una vista previa antigua y omitió funciones acordadas de la interfaz"
+ },
+ "summary": {
+  "zh": "用户批准预览文件作为集成依据，Claude Code 却用了旧副本，漏掉工具栏、全屏和旋转，还缩小界面。截图对比才发现，之后又重建两次。",
+  "en": "Claude Code integrated an outdated preview, dropping the toolbar, fullscreen and rotation and shrinking the UI. Screenshot comparison exposed the drift, requiring two rebuilds.",
+  "es": "Claude Code integró una vista previa antigua, omitió barra, pantalla completa y rotación, y redujo la interfaz. La comparación de capturas reveló el desvío y exigió reconstruirla dos veces."
+ },
+ "quote": {
+  "text": "in long sessions, previously agreed constraints and referenced files stop being applied.",
+  "lang": "en"
+ },
+ "ratings": {
+  "specificity": 9,
+  "resonance": 9,
+  "relevance": 10,
+  "virality": 7
+ },
+ "engagement": {
+  "n": 2,
+  "reactions": 0,
+  "comments": 2
+ },
+ "links": [],
+ "checks": {
+  "evidence": true,
+  "numbers": true,
+  "titles": true,
+  "privacy": "clean",
+  "alive": true,
+  "checkedAt": "2026-12-16T13:45:47.983Z",
+  "link": true,
+  "author": true,
+  "postedAt": true,
+  "content": true,
+  "provenance": true,
+  "provenanceAt": "2026-12-16T13:45:47.983Z"
+ },
+ "analyzedBy": "model",
+ "model": "free:gpt-6.2-sol",
+ "score": {
+  "specificity": 27,
+  "resonance": 23,
+  "relevance": 20,
+  "virality": 11,
+  "heat": 2,
+  "total": 83
+ },
+ "gates": [],
+ "status": "published",
+ "publishedAt": "2026-12-14T13:34:55.482Z",
+ "author": "michaelfaix",
+ "card": true
+}

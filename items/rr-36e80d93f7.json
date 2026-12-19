@@ -1,0 +1,75 @@
+{
+ "id": "rr-36e80d93f7",
+ "origin": "external",
+ "source": "github",
+ "sourceName": "GitHub",
+ "sourceId": "anthropics/claude-code#97668",
+ "url": "https://github.com/anthropics/claude-code/issues/97668",
+ "community": "github.com/anthropics/claude-code",
+ "lang": "en",
+ "postedAt": "2026-09-27T16:54:38.000Z",
+ "collectedAt": "2026-12-16T08:05:14.028Z",
+ "agent": "claude-code",
+ "agentName": "Claude Code",
+ "category": "ignores",
+ "tags": [
+  "planning",
+  "ignored-questions",
+  "overdesign"
+ ],
+ "title": {
+  "zh": "追问计划在哪，它继续调工具烧500k令牌",
+  "en": "Kept calling tools through direct questions and burned about 500k tokens",
+  "es": "Siguió llamando herramientas pese a las preguntas y gastó unos 500k tokens"
+ },
+ "summary": {
+  "zh": "用户要数据模型评审和实施计划，Claude却跳过规划技能、反复忽略追问，还加入不需要的兼容设计，耗费大量令牌。",
+  "en": "Asked for a data-model review and plan, Claude skipped the required planning skill, brushed past direct questions and explored unnecessary compatibility work.",
+  "es": "Al pedirle una revisión del modelo de datos y un plan, Claude omitió la habilidad de planificación requerida, ignoró preguntas e investigó compatibilidad innecesaria."
+ },
+ "quote": {
+  "text": "It burned about 500k tokens before producing the file I asked for.",
+  "lang": "en"
+ },
+ "ratings": {
+  "specificity": 9,
+  "resonance": 9,
+  "relevance": 10,
+  "virality": 8
+ },
+ "engagement": {
+  "n": 2,
+  "reactions": 1,
+  "comments": 1
+ },
+ "links": [],
+ "checks": {
+  "evidence": true,
+  "numbers": true,
+  "titles": true,
+  "privacy": "clean",
+  "alive": true,
+  "checkedAt": "2026-12-16T16:31:07.995Z",
+  "link": true,
+  "author": true,
+  "postedAt": true,
+  "content": true,
+  "provenance": true,
+  "provenanceAt": "2026-12-16T16:31:07.995Z"
+ },
+ "analyzedBy": "model",
+ "model": "free:gpt-6.2-sol",
+ "score": {
+  "specificity": 27,
+  "resonance": 23,
+  "relevance": 20,
+  "virality": 12,
+  "heat": 2,
+  "total": 84
+ },
+ "gates": [],
+ "status": "published",
+ "publishedAt": "2026-12-16T08:05:14.028Z",
+ "author": "akotrulev",
+ "card": true
+}

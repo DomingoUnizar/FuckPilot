@@ -1,0 +1,74 @@
+{
+ "id": "rr-9ffba810ef",
+ "origin": "external",
+ "source": "github",
+ "sourceName": "GitHub",
+ "sourceId": "anthropics/claude-code#117809",
+ "url": "https://github.com/anthropics/claude-code/issues/117809",
+ "community": "github.com/anthropics/claude-code",
+ "author": "benhayden1999",
+ "lang": "en",
+ "postedAt": "2026-12-16T09:54:58.000Z",
+ "collectedAt": "2026-12-16T17:16:20.897Z",
+ "agent": "claude-code",
+ "agentName": "Claude Code",
+ "category": "other",
+ "tags": [
+  "git",
+  "zsh"
+ ],
+ "title": {
+  "zh": "Claude Code 把家目录变成了 16 GB 的仓库",
+  "en": "Claude Code turned the home directory into a 16 GB Git repo",
+  "es": "Claude Code convirtió la carpeta personal en un repo Git de 16 GB"
+ },
+ "summary": {
+  "zh": "Claude Code 用 zsh 跑脚本，误在家目录执行了 git init。它换 Bash 重跑后没清理，仓库后来涨到了 16 GB。",
+  "en": "A zsh script sent Claude Code to $HOME, where it ran git init. It reran the script in Bash and left the stray repo behind; it grew to 16 GB.",
+  "es": "Un script en zsh llevó a Claude Code a $HOME, donde ejecutó git init. Volvió a correr el script en Bash sin limpiar el repo accidental, que creció hasta 16 GB."
+ },
+ "quote": {
+  "text": "The agent re-ran the script under `bash -c`, got \"match\", and never cleaned up the stray `[redacted path]`.",
+  "lang": "en"
+ },
+ "ratings": {
+  "specificity": 10,
+  "resonance": 8,
+  "relevance": 9,
+  "virality": 9
+ },
+ "engagement": {
+  "n": 1,
+  "reactions": 0,
+  "comments": 1
+ },
+ "links": [],
+ "checks": {
+  "evidence": true,
+  "numbers": true,
+  "titles": true,
+  "privacy": "clean",
+  "link": true,
+  "author": true,
+  "postedAt": true,
+  "content": true,
+  "provenance": true,
+  "alive": true,
+  "checkedAt": "2026-12-16T17:16:20.897Z",
+  "provenanceAt": "2026-12-16T17:16:20.897Z"
+ },
+ "analyzedBy": "model",
+ "model": "free:gpt-6.2-sol",
+ "score": {
+  "specificity": 30,
+  "resonance": 20,
+  "relevance": 18,
+  "virality": 14,
+  "heat": 1,
+  "total": 83
+ },
+ "gates": [],
+ "status": "published",
+ "publishedAt": "2026-12-16T17:16:20.897Z",
+ "card": true
+}

@@ -1,0 +1,73 @@
+{
+ "id": "rr-3a9acf4b6a",
+ "origin": "external",
+ "source": "cursor-forum",
+ "sourceName": "Cursor Forum",
+ "sourceId": "180159",
+ "url": "https://forum.cursor.com/t/completed-agent-chat-auto-resumes-after-usage-reset-burns-the-new-cycle-and-hides-finished-output/180159",
+ "community": "forum.cursor.com",
+ "lang": "en",
+ "postedAt": "2026-12-07T09:03:54.077Z",
+ "collectedAt": "2026-12-16T07:48:53.552Z",
+ "agent": "other",
+ "agentName": "AI agent",
+ "category": "quota_burn",
+ "tags": [
+  "grok build"
+ ],
+ "title": {
+  "zh": "额度刚刷新，Grok Build就自己续跑开烧",
+  "en": "Grok Build woke up on its own and started burning fresh quota",
+  "es": "Grok Build se reactivó solo y empezó a gastar la cuota recién renovada"
+ },
+ "summary": {
+  "zh": "额度重置后，没人发消息，Grok Build 却恢复了 231 条消息，继续调模型、写文件，直到用户叫停。已完成的任务回复也不见了。",
+  "en": "After the reset, Grok Build restored 231 messages without a new prompt and spent fresh quota calling the model and writing files until stopped. The completed reply also vanished.",
+  "es": "Al renovarse la cuota, Grok Build recuperó 231 mensajes sin recibir otro prompt y gastó cuota llamando al modelo y escribiendo archivos hasta que lo pararon. La respuesta completada desapareció."
+ },
+ "quote": {
+  "text": "At 16:13 the client woke the same chat by itself (request 5c012c8d-df57-4460-bf01-b0f84c4db82b, Unauthenticated).",
+  "lang": "en"
+ },
+ "ratings": {
+  "specificity": 10,
+  "resonance": 8,
+  "relevance": 10,
+  "virality": 7
+ },
+ "engagement": {
+  "n": 6,
+  "posts": 5,
+  "likes": null
+ },
+ "links": [],
+ "checks": {
+  "evidence": true,
+  "numbers": true,
+  "titles": true,
+  "privacy": "clean",
+  "alive": true,
+  "checkedAt": "2026-12-16T16:29:50.323Z",
+  "link": true,
+  "author": true,
+  "postedAt": true,
+  "content": true,
+  "provenance": true,
+  "provenanceAt": "2026-12-16T16:29:50.323Z"
+ },
+ "analyzedBy": "model",
+ "model": "free:gpt-6.2-sol",
+ "score": {
+  "specificity": 30,
+  "resonance": 20,
+  "relevance": 20,
+  "virality": 11,
+  "heat": 4,
+  "total": 85
+ },
+ "gates": [],
+ "status": "published",
+ "publishedAt": "2026-12-16T07:48:53.552Z",
+ "author": "wu_tiebo",
+ "card": true
+}

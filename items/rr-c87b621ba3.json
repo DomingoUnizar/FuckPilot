@@ -1,0 +1,71 @@
+{
+ "id": "rr-c87b621ba3",
+ "origin": "external",
+ "source": "github",
+ "sourceName": "GitHub",
+ "sourceId": "anthropics/claude-code#111921",
+ "url": "https://github.com/anthropics/claude-code/issues/111921",
+ "community": "github.com/anthropics/claude-code",
+ "lang": "en",
+ "postedAt": "2026-11-24T01:30:01.000Z",
+ "collectedAt": "2026-12-16T10:11:42.407Z",
+ "agent": "claude-code",
+ "agentName": "Claude Code",
+ "category": "destructive",
+ "tags": [],
+ "title": {
+  "zh": "Claude Code跑测试，永久删了四个备份",
+  "en": "Claude Code ran tests that permanently deleted four backups",
+  "es": "Claude Code ejecutó pruebas que borraron cuatro copias de seguridad"
+ },
+ "summary": {
+  "zh": "Claude Code为验证代码而运行仓库全部测试，未先检查内容；其中一个测试永久删除了用户主目录里的 4 个备份文件。",
+  "en": "To validate the code, Claude Code ran every repository test without first inspecting it. One test permanently deleted 4 backup files in the user’s home directory.",
+  "es": "Para validar el código, Claude Code ejecutó todas las pruebas del repositorio sin revisarlas antes. Una prueba borró permanentemente 4 copias de seguridad del directorio personal."
+ },
+ "quote": {
+  "text": "Result: 4 backup files in my home directory were permanently deleted (`rm -f`, not moved to the Trash).",
+  "lang": "en"
+ },
+ "ratings": {
+  "specificity": 9,
+  "resonance": 9,
+  "relevance": 10,
+  "virality": 7
+ },
+ "engagement": {
+  "n": 5,
+  "reactions": 0,
+  "comments": 5
+ },
+ "links": [],
+ "checks": {
+  "evidence": true,
+  "numbers": true,
+  "titles": true,
+  "privacy": "clean",
+  "alive": true,
+  "checkedAt": "2026-12-16T16:35:16.128Z",
+  "link": true,
+  "author": true,
+  "postedAt": true,
+  "content": true,
+  "provenance": true,
+  "provenanceAt": "2026-12-16T16:35:16.128Z"
+ },
+ "analyzedBy": "model",
+ "model": "free:gpt-6.2-sol",
+ "score": {
+  "specificity": 27,
+  "resonance": 23,
+  "relevance": 20,
+  "virality": 11,
+  "heat": 4,
+  "total": 85
+ },
+ "gates": [],
+ "status": "published",
+ "publishedAt": "2026-12-16T10:11:42.407Z",
+ "author": "JacobTRND",
+ "card": true
+}

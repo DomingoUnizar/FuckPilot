@@ -1,0 +1,75 @@
+{
+ "id": "rr-6824ee03d9",
+ "origin": "external",
+ "source": "bluesky",
+ "sourceName": "Bluesky",
+ "sourceId": "at://did:plc:aswcldd5gtulg4wr646yievd/app.bsky.feed.post/3n4aeswlugc2m",
+ "url": "https://bsky.app/profile/kushoevski.bsky.social/post/3n4aeswlugc2m",
+ "community": "bsky.app",
+ "lang": "en",
+ "postedAt": "2026-12-09T12:35:30.882Z",
+ "collectedAt": "2026-12-14T13:34:55.482Z",
+ "agent": "claude-code",
+ "agentName": "Claude Code",
+ "category": "destructive",
+ "tags": [],
+ "title": {
+  "zh": "Claude Code 修好了 bug，顺手删了测试",
+  "en": "Claude Code fixed the bug and deleted my tests",
+  "es": "Claude Code arregló el bug y de paso borró mis pruebas"
+ },
+ "summary": {
+  "zh": "Claude Code 修好了 bug，却把测试删了。作者想保留修复，把测试拿回来。",
+  "en": "Claude Code fixed the bug but deleted the tests. The developer wanted the tests back without losing the fix.",
+  "es": "Claude Code arregló el bug, pero borró las pruebas. El autor quería recuperarlas sin perder el arreglo."
+ },
+ "quote": {
+  "text": "Claude Code fixed the bug and deleted my tests.",
+  "lang": "en"
+ },
+ "ratings": {
+  "specificity": 7,
+  "resonance": 9,
+  "relevance": 10,
+  "virality": 9
+ },
+ "engagement": {
+  "n": 2,
+  "likes": 0,
+  "reposts": 0,
+  "replies": 2
+ },
+ "links": [
+  "https://dev.to/kushoevskiv/the-agent-fixed-the-bug-and-deleted-my-tests-i-wanted-to-keep-one-and-undo-the-other-4nf6",
+  "https://dev.to/kushoevskiv/the-agent-fixed-the-bug-and-deleted-my-tests-i-wanted-to-keep-one-and-undo-the-other-4nf6"
+ ],
+ "checks": {
+  "evidence": true,
+  "numbers": true,
+  "titles": true,
+  "privacy": "clean",
+  "alive": true,
+  "checkedAt": "2026-12-19T12:12:16.566Z",
+  "link": true,
+  "author": true,
+  "postedAt": true,
+  "content": true,
+  "provenance": true,
+  "provenanceAt": "2026-12-19T12:12:16.566Z"
+ },
+ "analyzedBy": "model",
+ "model": "free:gpt-6.2-sol",
+ "score": {
+  "specificity": 21,
+  "resonance": 23,
+  "relevance": 20,
+  "virality": 14,
+  "heat": 2,
+  "total": 80
+ },
+ "gates": [],
+ "status": "published",
+ "publishedAt": "2026-12-14T13:34:55.482Z",
+ "author": "kushoevski.bsky.social",
+ "card": true
+}

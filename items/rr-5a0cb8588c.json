@@ -1,0 +1,74 @@
+{
+ "id": "rr-5a0cb8588c",
+ "origin": "external",
+ "source": "github",
+ "sourceName": "GitHub",
+ "sourceId": "anthropics/claude-code#85054",
+ "url": "https://github.com/anthropics/claude-code/issues/85054",
+ "community": "github.com/anthropics/claude-code",
+ "lang": "en",
+ "postedAt": "2026-08-08T14:18:50.000Z",
+ "collectedAt": "2026-12-16T08:05:14.028Z",
+ "agent": "claude-code",
+ "agentName": "Claude Code",
+ "category": "ignores",
+ "tags": [
+  "stale-status",
+  "unverified-claims"
+ ],
+ "title": {
+  "zh": "明说不许猜，它没拉远端就宣布功能没做",
+  "en": "Skipped fetching the remote and declared an already shipped feature unfinished",
+  "es": "No actualizó las referencias remotas y dio por pendiente una función ya entregada"
+ },
+ "summary": {
+  "zh": "用户反复要求查真实源码、禁止猜测，Claude却只看本地Git引用，就把已完成并提交应用商店的功能说成没实现。",
+  "en": "Despite repeated instructions to check real sources, Claude relied on local Git refs and said a feature was unimplemented even though it had been completed and submitted to the app store.",
+  "es": "Pese a las órdenes de consultar fuentes reales, Claude usó referencias Git locales y dio por pendiente una función ya terminada y enviada a la tienda de aplicaciones."
+ },
+ "quote": {
+  "text": "Reported project status incorrectly because it never fetched from the remote.",
+  "lang": "en"
+ },
+ "ratings": {
+  "specificity": 8,
+  "resonance": 9,
+  "relevance": 10,
+  "virality": 7
+ },
+ "engagement": {
+  "n": 4,
+  "reactions": 1,
+  "comments": 3
+ },
+ "links": [],
+ "checks": {
+  "evidence": true,
+  "numbers": true,
+  "titles": true,
+  "privacy": "clean",
+  "alive": true,
+  "checkedAt": "2026-12-16T16:31:07.995Z",
+  "link": true,
+  "author": true,
+  "postedAt": true,
+  "content": true,
+  "provenance": true,
+  "provenanceAt": "2026-12-16T16:31:07.995Z"
+ },
+ "analyzedBy": "model",
+ "model": "free:gpt-6.2-sol",
+ "score": {
+  "specificity": 24,
+  "resonance": 23,
+  "relevance": 20,
+  "virality": 11,
+  "heat": 3,
+  "total": 81
+ },
+ "gates": [],
+ "status": "published",
+ "publishedAt": "2026-12-16T08:05:14.028Z",
+ "author": "wichara",
+ "card": true
+}

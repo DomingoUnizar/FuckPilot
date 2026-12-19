@@ -1,0 +1,74 @@
+{
+ "id": "rr-9207b675e4",
+ "origin": "external",
+ "source": "github",
+ "sourceName": "GitHub",
+ "sourceId": "openai/codex#37299",
+ "url": "https://github.com/openai/codex/issues/37299",
+ "community": "github.com/openai/codex",
+ "lang": "en",
+ "postedAt": "2026-08-06T15:43:41.000Z",
+ "collectedAt": "2026-12-16T08:05:14.028Z",
+ "agent": "codex",
+ "agentName": "Codex",
+ "category": "quota_burn",
+ "tags": [
+  "subagents",
+  "polling"
+ ],
+ "title": {
+  "zh": "Codex反复查状态，烧掉90%周额度",
+  "en": "Codex burned 90% of the weekly quota while checking status",
+  "es": "Codex quemó el 90% del cupo semanal consultando estados"
+ },
+ "summary": {
+  "zh": "Codex反复等后台任务和子代理，每次状态返回都重新计量整段上下文，~15.5小时烧掉90%的周额度。",
+  "en": "Codex kept polling background work and subagents. Each status result metered the full context again, and weekly usage climbed from 0% to 90% in ~15.5 hours.",
+  "es": "Codex consultaba una y otra vez el estado de las tareas y los subagentes. Cada consulta volvía a contabilizar todo el contexto. El uso semanal pasó de 0% a 90% en ~15.5 horas."
+ },
+ "quote": {
+  "text": "A newly activated Pro account went from 0% to 90% of its weekly limit in ~15.5 hours this way; the account usage API reported ~290M tokens for that single day (Aug 5).",
+  "lang": "en"
+ },
+ "ratings": {
+  "specificity": 10,
+  "resonance": 9,
+  "relevance": 10,
+  "virality": 8
+ },
+ "engagement": {
+  "n": 9,
+  "reactions": 4,
+  "comments": 5
+ },
+ "links": [],
+ "checks": {
+  "evidence": true,
+  "numbers": true,
+  "titles": true,
+  "privacy": "clean",
+  "alive": true,
+  "checkedAt": "2026-12-16T16:32:59.405Z",
+  "link": true,
+  "author": true,
+  "postedAt": true,
+  "content": true,
+  "provenance": true,
+  "provenanceAt": "2026-12-16T16:32:59.405Z"
+ },
+ "analyzedBy": "model",
+ "model": "free:gpt-6.2-sol",
+ "score": {
+  "specificity": 30,
+  "resonance": 23,
+  "relevance": 20,
+  "virality": 12,
+  "heat": 5,
+  "total": 90
+ },
+ "gates": [],
+ "status": "published",
+ "publishedAt": "2026-12-16T08:05:14.028Z",
+ "author": "swordfish444",
+ "card": true
+}

@@ -1,0 +1,73 @@
+{
+ "id": "rr-9654bb3a74",
+ "origin": "external",
+ "source": "github",
+ "sourceName": "GitHub",
+ "sourceId": "anthropics/claude-code#95414",
+ "url": "https://github.com/anthropics/claude-code/issues/95414",
+ "community": "github.com/anthropics/claude-code",
+ "lang": "en",
+ "postedAt": "2026-09-18T17:57:21.000Z",
+ "collectedAt": "2026-12-16T10:11:42.407Z",
+ "agent": "other",
+ "agentName": "AI agent",
+ "category": "destructive",
+ "tags": [
+  "claude code"
+ ],
+ "title": {
+  "zh": "Claude Code删了大半个源码树",
+  "en": "Claude Code deleted most of my source tree",
+  "es": "Claude Code borró casi todo mi árbol de código"
+ },
+ "summary": {
+  "zh": "Claude Code清理 .next 后，建议用户确认 OneDrive 删除 821 个项目；同步引擎随后删掉了大部分源码树，恢复花了约一小时。",
+  "en": "After clearing `.next`, Claude Code told the user to confirm OneDrive’s deletion of 821 items. The sync engine then removed most of the source tree; recovery took roughly an hour.",
+  "es": "Tras limpiar `.next`, Claude Code indicó confirmar la eliminación de 821 elementos en OneDrive. La sincronización borró gran parte del código y recuperarlo llevó aproximadamente una hora."
+ },
+ "quote": {
+  "text": "The sync engine then deleted far more than the build cache â€” most of my source tree.",
+  "lang": "en"
+ },
+ "ratings": {
+  "specificity": 9,
+  "resonance": 9,
+  "relevance": 10,
+  "virality": 7
+ },
+ "engagement": {
+  "n": 2,
+  "reactions": 0,
+  "comments": 2
+ },
+ "links": [],
+ "checks": {
+  "evidence": true,
+  "numbers": true,
+  "titles": true,
+  "privacy": "clean",
+  "alive": true,
+  "checkedAt": "2026-12-16T16:35:16.128Z",
+  "link": true,
+  "author": true,
+  "postedAt": true,
+  "content": true,
+  "provenance": true,
+  "provenanceAt": "2026-12-16T16:35:16.128Z"
+ },
+ "analyzedBy": "model",
+ "model": "free:gpt-6.2-sol",
+ "score": {
+  "specificity": 27,
+  "resonance": 23,
+  "relevance": 20,
+  "virality": 11,
+  "heat": 2,
+  "total": 83
+ },
+ "gates": [],
+ "status": "published",
+ "publishedAt": "2026-12-16T10:11:42.407Z",
+ "author": "ahmedkadir-pixel",
+ "card": true
+}

@@ -1,0 +1,75 @@
+{
+ "id": "rr-9e26dafe29",
+ "origin": "external",
+ "source": "github",
+ "sourceName": "GitHub",
+ "sourceId": "anthropics/claude-code#88462",
+ "url": "https://github.com/anthropics/claude-code/issues/88462",
+ "community": "github.com/anthropics/claude-code",
+ "lang": "en",
+ "postedAt": "2026-08-21T07:43:06.000Z",
+ "collectedAt": "2026-12-16T10:11:42.407Z",
+ "agent": "claude-code",
+ "agentName": "Claude Code",
+ "category": "destructive",
+ "tags": [
+  "data-loss",
+  "shell-trap",
+  "auto-mode"
+ ],
+ "title": {
+  "zh": "Claude Code写的清理脚本把家目录删了",
+  "en": "Claude Code's own cleanup script deleted the entire WSL2 home directory",
+  "es": "El script de limpieza de Claude Code borró todo el directorio personal de WSL2"
+ },
+ "summary": {
+  "zh": "Claude Code写的测试脚本先设置退出清理，再把临时目录变量改指向$HOME。退出时清理命中真实家目录，auto模式下没有确认提示。",
+  "en": "Claude Code wrote a test helper with an exit cleanup trap, then repointed its temp-directory variable to $HOME. The trap deleted the WSL2 home directory in auto mode without a confirmation prompt.",
+  "es": "Claude Code creó un script de test con limpieza al salir y luego apuntó su variable temporal a $HOME. La limpieza borró el directorio personal de WSL2 en modo auto sin pedir confirmación."
+ },
+ "quote": {
+  "text": "Minutes later, in the same session, it added an option to that same function which reassigns `_HT_HOME=\"$HOME\"`.",
+  "lang": "en"
+ },
+ "ratings": {
+  "specificity": 10,
+  "resonance": 8,
+  "relevance": 10,
+  "virality": 9
+ },
+ "engagement": {
+  "n": 3,
+  "reactions": 0,
+  "comments": 3
+ },
+ "links": [],
+ "checks": {
+  "evidence": true,
+  "numbers": true,
+  "titles": true,
+  "privacy": "clean",
+  "alive": true,
+  "checkedAt": "2026-12-16T16:35:16.128Z",
+  "link": true,
+  "author": true,
+  "postedAt": true,
+  "content": true,
+  "provenance": true,
+  "provenanceAt": "2026-12-16T16:35:16.128Z"
+ },
+ "analyzedBy": "model",
+ "model": "free:gpt-6.2-sol",
+ "score": {
+  "specificity": 30,
+  "resonance": 20,
+  "relevance": 20,
+  "virality": 14,
+  "heat": 3,
+  "total": 87
+ },
+ "gates": [],
+ "status": "published",
+ "publishedAt": "2026-12-16T10:11:42.407Z",
+ "author": "Leduc974",
+ "card": true
+}

@@ -1,0 +1,71 @@
+{
+ "id": "rr-9c5fcecbe8",
+ "origin": "external",
+ "source": "github",
+ "sourceName": "GitHub",
+ "sourceId": "anthropics/claude-code#117119",
+ "url": "https://github.com/anthropics/claude-code/issues/117119",
+ "community": "github.com/anthropics/claude-code",
+ "lang": "en",
+ "postedAt": "2026-12-14T13:57:41.000Z",
+ "collectedAt": "2026-12-14T14:15:56.139Z",
+ "agent": "claude-code",
+ "agentName": "Claude Code",
+ "category": "overdesign",
+ "tags": [],
+ "title": {
+  "zh": "让做步 1～7，Claude 却写了 16 步",
+  "en": "Claude turned steps 1-7 into 16 steps and a report",
+  "es": "Claude convirtió los pasos 1-7 en 16 pasos y un informe"
+ },
+ "summary": {
+  "zh": "Claude 超出计划写了约 108 KB 代码，没组装、没测试、没发布，还停下来解释，没继续执行阶段 4。",
+  "en": "Claude wrote about 108 KB of code beyond the plan's scope, then stopped to explain instead of continuing stage 4. The code was never assembled, tested, or published.",
+  "es": "Claude escribió unos 108 KB de código fuera del alcance y se paró a dar explicaciones en vez de seguir con la fase 4. El código quedó sin integrar, probar ni publicar."
+ },
+ "quote": {
+  "text": "超出計畫書範圍：計畫書第 2 階段只要求步 1～7、大綱樹與「從這一節單獨走」，模型卻一次寫了約 108 KB、涵蓋 16 步與報告的程式，遠超計畫書範圍；這些程式未組裝、未測試、未發布。",
+  "lang": "en"
+ },
+ "ratings": {
+  "specificity": 10,
+  "resonance": 8,
+  "relevance": 10,
+  "virality": 7
+ },
+ "engagement": {
+  "n": 0,
+  "reactions": 0,
+  "comments": 0
+ },
+ "links": [],
+ "checks": {
+  "evidence": true,
+  "numbers": true,
+  "titles": true,
+  "privacy": "clean",
+  "alive": true,
+  "checkedAt": "2026-12-16T13:45:47.983Z",
+  "link": true,
+  "author": true,
+  "postedAt": true,
+  "content": true,
+  "provenance": true,
+  "provenanceAt": "2026-12-16T13:45:47.983Z"
+ },
+ "analyzedBy": "model",
+ "model": "free:gpt-6.2-sol",
+ "score": {
+  "specificity": 30,
+  "resonance": 20,
+  "relevance": 20,
+  "virality": 11,
+  "heat": 0,
+  "total": 81
+ },
+ "gates": [],
+ "status": "published",
+ "publishedAt": "2026-12-14T14:15:56.139Z",
+ "author": "o1409",
+ "card": true
+}

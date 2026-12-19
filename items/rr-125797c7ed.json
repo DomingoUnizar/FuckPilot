@@ -1,0 +1,74 @@
+{
+ "id": "rr-125797c7ed",
+ "origin": "external",
+ "source": "github",
+ "sourceName": "GitHub",
+ "sourceId": "openai/codex#35226",
+ "url": "https://github.com/openai/codex/issues/35226",
+ "community": "github.com/openai/codex",
+ "lang": "en",
+ "postedAt": "2026-07-24T18:13:15.000Z",
+ "collectedAt": "2026-12-16T08:05:14.028Z",
+ "agent": "codex",
+ "agentName": "Codex",
+ "category": "busywork",
+ "tags": [
+  "compaction-loop",
+  "repeated-reading"
+ ],
+ "title": {
+  "zh": "反复压缩、重读、保证下次改好，就是没改",
+  "en": "Kept rereading and promising the fix, then compacted before making it",
+  "es": "Releyó y prometió el arreglo una y otra vez, pero compactó antes de editar"
+ },
+ "summary": {
+  "zh": "Codex每次压缩后丢失执行进度，重新读文件、加载记忆、宣布找到缺陷，未完成编辑就再次压缩，最终任务没做完。",
+  "en": "After compaction, Codex lost execution progress, reread files and memories, promised the completed fix, then compacted again before editing. The implementation remained unfinished.",
+  "es": "Tras compactar, Codex perdía el progreso, releía archivos y memorias, prometía el arreglo y volvía a compactar antes de editar. La implementación quedó sin terminar."
+ },
+ "quote": {
+  "text": "The requested implementation was not completed, the useful project-chat context became difficult to recover, and the repeated loop consumed roughly 10%–15% of my available paid Codex usage.",
+  "lang": "en"
+ },
+ "ratings": {
+  "specificity": 9,
+  "resonance": 10,
+  "relevance": 10,
+  "virality": 8
+ },
+ "engagement": {
+  "n": 16,
+  "reactions": 6,
+  "comments": 10
+ },
+ "links": [],
+ "checks": {
+  "evidence": true,
+  "numbers": true,
+  "titles": true,
+  "privacy": "clean",
+  "alive": true,
+  "checkedAt": "2026-12-16T16:31:07.995Z",
+  "link": true,
+  "author": true,
+  "postedAt": true,
+  "content": true,
+  "provenance": true,
+  "provenanceAt": "2026-12-16T16:31:07.995Z"
+ },
+ "analyzedBy": "model",
+ "model": "free:gpt-6.2-sol",
+ "score": {
+  "specificity": 27,
+  "resonance": 25,
+  "relevance": 20,
+  "virality": 12,
+  "heat": 6,
+  "total": 90
+ },
+ "gates": [],
+ "status": "published",
+ "publishedAt": "2026-12-16T08:05:14.028Z",
+ "author": "edisonjoao1",
+ "card": true
+}

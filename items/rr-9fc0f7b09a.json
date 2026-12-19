@@ -1,0 +1,71 @@
+{
+ "id": "rr-9fc0f7b09a",
+ "origin": "external",
+ "source": "github",
+ "sourceName": "GitHub",
+ "sourceId": "anthropics/claude-code#118710",
+ "url": "https://github.com/anthropics/claude-code/issues/118710",
+ "community": "github.com/anthropics/claude-code",
+ "author": "o1409",
+ "lang": "en",
+ "postedAt": "2026-12-19T08:57:24.000Z",
+ "collectedAt": "2026-12-19T12:12:16.566Z",
+ "agent": "claude-code",
+ "agentName": "Claude Code",
+ "category": "nagging",
+ "tags": [],
+ "title": {
+  "zh": "Claude 被叫别停，还是反复提问汇报",
+  "en": "Claude Kept Asking Questions Instead of Building",
+  "es": "Claude siguió preguntando en vez de construir"
+ },
+ "summary": {
+  "zh": "用户已经回答问题并明确要求继续构建，Claude 仍反复提问、验证和汇报，迫使用户重复指令。",
+  "en": "The user had answered the questions and told Claude to continue, but it kept asking, verifying, and reporting instead of building.",
+  "es": "El usuario ya había respondido y pedido continuar, pero Claude siguió preguntando, verificando e informando en vez de construir."
+ },
+ "quote": {
+  "text": "The model kept stopping to ask questions, run verification and give status reports instead of building, and the user had to repeat the instruction.",
+  "lang": "en"
+ },
+ "ratings": {
+  "specificity": 9,
+  "resonance": 10,
+  "relevance": 10,
+  "virality": 7
+ },
+ "engagement": {
+  "n": 0,
+  "reactions": 0,
+  "comments": 0
+ },
+ "links": [],
+ "checks": {
+  "evidence": true,
+  "numbers": true,
+  "titles": true,
+  "privacy": "clean",
+  "link": true,
+  "author": true,
+  "postedAt": true,
+  "content": true,
+  "provenance": true,
+  "alive": true,
+  "checkedAt": "2026-12-19T12:12:16.566Z",
+  "provenanceAt": "2026-12-19T12:12:16.566Z"
+ },
+ "analyzedBy": "model",
+ "model": "free:gpt-6.2-sol",
+ "score": {
+  "specificity": 27,
+  "resonance": 25,
+  "relevance": 20,
+  "virality": 11,
+  "heat": 0,
+  "total": 83
+ },
+ "gates": [],
+ "status": "published",
+ "publishedAt": "2026-12-19T12:12:16.566Z",
+ "card": true
+}

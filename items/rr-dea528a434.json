@@ -1,0 +1,74 @@
+{
+ "id": "rr-dea528a434",
+ "origin": "external",
+ "source": "github",
+ "sourceName": "GitHub",
+ "sourceId": "anthropics/claude-code#82032",
+ "url": "https://github.com/anthropics/claude-code/issues/82032",
+ "community": "github.com/anthropics/claude-code",
+ "lang": "en",
+ "postedAt": "2026-07-28T15:53:12.000Z",
+ "collectedAt": "2026-12-16T08:05:14.028Z",
+ "agent": "claude-code",
+ "agentName": "Claude Code",
+ "category": "overdesign",
+ "tags": [
+  "css",
+  "comments"
+ ],
+ "title": {
+  "zh": "Claude Code 改个 CSS，注释多到下次不敢改",
+  "en": "Claude Code added so much CSS commentary its next session refused to edit it",
+  "es": "Claude Code añadió comentarios al CSS y en la siguiente sesión se negó a tocarlo"
+ },
+ "summary": {
+  "zh": "用户只想把 CSS 限定到一个选择器，Claude Code 却加了约10行依赖当次会话的注释。新会话把注释里的计划当死规定，拒绝改代码。",
+  "en": "Asked to scope CSS to a selector, Claude Code added about 10 lines of session-specific comments. A later session treated the plan referenced there as fixed and refused to edit the code.",
+  "es": "Le pidieron limitar el CSS a un selector. Claude Code añadió unas 10 líneas de comentarios sobre esa sesión; la siguiente tomó el plan citado como intocable y se negó a editar el código."
+ },
+ "quote": {
+  "text": "Claude added some 10 lines of comment also on top of it which are very \"that claude code session\" specific and will not be understood an independent context.",
+  "lang": "en"
+ },
+ "ratings": {
+  "specificity": 9,
+  "resonance": 9,
+  "relevance": 10,
+  "virality": 8
+ },
+ "engagement": {
+  "n": 7,
+  "reactions": 5,
+  "comments": 2
+ },
+ "links": [],
+ "checks": {
+  "evidence": true,
+  "numbers": true,
+  "titles": true,
+  "privacy": "clean",
+  "alive": true,
+  "checkedAt": "2026-12-16T16:32:59.405Z",
+  "link": true,
+  "author": true,
+  "postedAt": true,
+  "content": true,
+  "provenance": true,
+  "provenanceAt": "2026-12-16T16:32:59.405Z"
+ },
+ "analyzedBy": "model",
+ "model": "free:gpt-6.2-sol",
+ "score": {
+  "specificity": 27,
+  "resonance": 23,
+  "relevance": 20,
+  "virality": 12,
+  "heat": 4,
+  "total": 86
+ },
+ "gates": [],
+ "status": "published",
+ "publishedAt": "2026-12-16T08:05:14.028Z",
+ "author": "stagefright5",
+ "card": true
+}

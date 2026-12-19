@@ -1,0 +1,75 @@
+{
+ "id": "rr-97b0001c6d",
+ "origin": "external",
+ "source": "hn",
+ "sourceName": "Hacker News",
+ "sourceId": "49356290",
+ "url": "https://news.ycombinator.com/item?id=49356290",
+ "community": "news.ycombinator.com",
+ "lang": "en",
+ "postedAt": "2026-08-19T03:24:31.000Z",
+ "collectedAt": "2026-12-16T07:31:31.983Z",
+ "agent": "claude-code",
+ "agentName": "Claude Code",
+ "category": "destructive",
+ "tags": [
+  "claude code"
+ ],
+ "title": {
+  "zh": "Claude 删了项目文件后卡住",
+  "en": "Claude deleted project files, then froze",
+  "es": "Claude borró archivos del proyecto y se quedó bloqueado"
+ },
+ "summary": {
+  "zh": "Claude 删除项目文件后卡住。作者让它从 JSONL 会话记录中恢复，但它再次停在重写文件的过程中。",
+  "en": "Claude deleted project files and froze. Asked to recover them from its JSONL history, it stopped again while rewriting them.",
+  "es": "Claude borró archivos del proyecto y se bloqueó. Al pedirle que los recuperara del historial JSONL, volvió a detenerse mientras los reescribía."
+ },
+ "quote": {
+  "text": "Claude deleted project files, froze, and said sorry at midnight.",
+  "lang": "en"
+ },
+ "ratings": {
+  "specificity": 9,
+  "resonance": 9,
+  "relevance": 10,
+  "virality": 8
+ },
+ "engagement": {
+  "n": 3,
+  "points": 2,
+  "comments": 0
+ },
+ "links": [
+  "https://github.com/wdhwg001/csift"
+ ],
+ "checks": {
+  "evidence": true,
+  "numbers": true,
+  "titles": true,
+  "privacy": "clean",
+  "alive": true,
+  "checkedAt": "2026-12-16T16:29:50.323Z",
+  "link": true,
+  "author": true,
+  "postedAt": true,
+  "content": true,
+  "provenance": true,
+  "provenanceAt": "2026-12-16T16:29:50.323Z"
+ },
+ "analyzedBy": "model",
+ "model": "free:gpt-6.2-sol",
+ "score": {
+  "specificity": 27,
+  "resonance": 23,
+  "relevance": 20,
+  "virality": 12,
+  "heat": 2,
+  "total": 84
+ },
+ "gates": [],
+ "status": "published",
+ "publishedAt": "2026-12-16T07:31:31.983Z",
+ "author": "wdhwg001",
+ "card": true
+}

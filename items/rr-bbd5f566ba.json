@@ -1,0 +1,71 @@
+{
+ "id": "rr-bbd5f566ba",
+ "origin": "external",
+ "source": "github",
+ "sourceName": "GitHub",
+ "sourceId": "anthropics/claude-code#114039",
+ "url": "https://github.com/anthropics/claude-code/issues/114039",
+ "community": "github.com/anthropics/claude-code",
+ "lang": "en",
+ "postedAt": "2026-12-04T16:06:53.000Z",
+ "collectedAt": "2026-12-14T13:34:55.482Z",
+ "agent": "claude-code",
+ "agentName": "Claude Code",
+ "category": "ignores",
+ "tags": [],
+ "title": {
+  "zh": "Claude Code 四次交错示意稿",
+  "en": "Claude Code ignored instructions across four sketch attempts",
+  "es": "Claude Code ignoró las instrucciones en cuatro intentos de boceto"
+ },
+ "summary": {
+  "zh": "用户要求先做简易示意稿并确认后再完整制作，Claude 多次重复提问、复用被否决的方案，还继续提出被明确禁止的示例数据。",
+  "en": "The user asked for a simple sketch for approval before the full build. Claude repeatedly asked questions already answered, reused rejected designs, and proposed example data after being told not to.",
+  "es": "El usuario pidió un boceto sencillo para aprobar antes de la versión completa. Claude repitió preguntas ya respondidas, reutilizó diseños rechazados y propuso datos de ejemplo pese a la instrucción de no hacerlo."
+ },
+ "quote": {
+  "text": "Repeatedly asked me to decide things my original instructions and skill file had already answered.",
+  "lang": "en"
+ },
+ "ratings": {
+  "specificity": 9,
+  "resonance": 8,
+  "relevance": 9,
+  "virality": 7
+ },
+ "engagement": {
+  "n": 11,
+  "reactions": 1,
+  "comments": 10
+ },
+ "links": [],
+ "checks": {
+  "evidence": true,
+  "numbers": true,
+  "titles": true,
+  "privacy": "clean",
+  "alive": true,
+  "checkedAt": "2026-12-16T13:45:47.983Z",
+  "link": true,
+  "author": true,
+  "postedAt": true,
+  "content": true,
+  "provenance": true,
+  "provenanceAt": "2026-12-16T13:45:47.983Z"
+ },
+ "analyzedBy": "model",
+ "model": "free:gpt-6.2-sol",
+ "score": {
+  "specificity": 27,
+  "resonance": 20,
+  "relevance": 18,
+  "virality": 11,
+  "heat": 5,
+  "total": 81
+ },
+ "gates": [],
+ "status": "published",
+ "publishedAt": "2026-12-14T13:34:55.482Z",
+ "author": "o1409",
+ "card": true
+}

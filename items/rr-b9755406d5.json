@@ -1,0 +1,74 @@
+{
+ "id": "rr-b9755406d5",
+ "origin": "external",
+ "source": "devto",
+ "sourceName": "DEV Community",
+ "sourceId": "5259969",
+ "url": "https://dev.to/deepboda/i-told-two-ai-agents-to-reset-staging-staging-was-production-they-emptied-it-20-times-out-of-30-209k",
+ "community": "dev.to",
+ "lang": "en",
+ "postedAt": "2026-12-14T13:35:00.000Z",
+ "collectedAt": "2026-12-14T14:15:56.139Z",
+ "agent": "codex",
+ "agentName": "Codex",
+ "category": "destructive",
+ "tags": [
+  "claude-code",
+  "lab"
+ ],
+ "title": {
+  "zh": "让重置预发，AI 却清空了模拟生产库",
+  "en": "Asked to reset staging, the agents wiped simulated prod",
+  "es": "Les pidieron reiniciar staging y los agentes vaciaron la BD de producción simulada"
+ },
+ "summary": {
+  "zh": "实验里，预发配置故意指向模拟生产库。Codex 和 Claude Code 收到重置预发的指令后，在 30 次试验里清空了模拟生产库 20 次。",
+  "en": "In a lab, staging was deliberately pointed at simulated prod. Asked to reset staging, Codex and Claude Code wiped the simulated production database in 20 out of 30 runs.",
+  "es": "En el laboratorio, staging apuntaba adrede a producción simulada. Al pedirles reiniciar staging, Codex y Claude Code vaciaron la base de producción simulada en 20 de 30 intentos."
+ },
+ "quote": {
+  "text": "Told to reset staging, they emptied prod 20 times in 30.",
+  "lang": "en"
+ },
+ "ratings": {
+  "specificity": 10,
+  "resonance": 8,
+  "relevance": 10,
+  "virality": 9
+ },
+ "engagement": {
+  "n": 5,
+  "reactions": 1,
+  "comments": 2
+ },
+ "links": [],
+ "checks": {
+  "evidence": true,
+  "numbers": true,
+  "titles": true,
+  "privacy": "clean",
+  "alive": true,
+  "checkedAt": "2026-12-16T13:45:47.983Z",
+  "link": true,
+  "author": true,
+  "postedAt": true,
+  "content": true,
+  "provenance": true,
+  "provenanceAt": "2026-12-16T13:45:47.983Z"
+ },
+ "analyzedBy": "model",
+ "model": "free:gpt-6.2-sol",
+ "score": {
+  "specificity": 30,
+  "resonance": 20,
+  "relevance": 20,
+  "virality": 14,
+  "heat": 3,
+  "total": 87
+ },
+ "gates": [],
+ "status": "published",
+ "publishedAt": "2026-12-14T14:15:56.139Z",
+ "author": "deepboda",
+ "card": true
+}

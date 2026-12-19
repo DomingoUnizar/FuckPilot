@@ -1,0 +1,23 @@
+{
+ "id": "2026-12-19",
+ "kind": "daily",
+ "count": 6,
+ "top": [
+  "rr-1a782ab248",
+  "rr-b4f3350cf9",
+  "rr-9fc0f7b09a",
+  "rr-3bdf2e23a3",
+  "rr-8f8e5e2bad"
+ ],
+ "categories": {
+  "destructive": 1,
+  "fake_done": 1,
+  "nagging": 1,
+  "ignores": 2,
+  "busywork": 1
+ },
+ "agents": {
+  "claude-code": 4,
+  "other": 2
+ }
+}

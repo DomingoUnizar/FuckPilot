@@ -1,0 +1,73 @@
+{
+ "id": "rr-cd26968703",
+ "origin": "external",
+ "source": "cursor-forum",
+ "sourceName": "Cursor Forum",
+ "sourceId": "170713",
+ "url": "https://forum.cursor.com/t/kimi-k3-looped-for-31-5m-tokens/170713",
+ "community": "forum.cursor.com",
+ "lang": "en",
+ "postedAt": "2026-09-05T17:44:25.526Z",
+ "collectedAt": "2026-12-16T10:11:42.407Z",
+ "agent": "other",
+ "agentName": "AI agent",
+ "category": "quota_burn",
+ "tags": [
+  "kimi-k3"
+ ],
+ "title": {
+  "zh": "循环复读一条消息，烧掉31.5M tokens",
+  "en": "Kimi-K3 looped on a review and burned 31.5M tokens",
+  "es": "Kimi-K3 repitió un mensaje en bucle y gastó 31.5M tokens"
+ },
+ "summary": {
+  "zh": "Kimi-K3 审查一个 Python 函数时卡进循环，不断重复同一条消息；用户中断后任务才完成，循环耗掉 31.5M tokens，接近额度的 30%。",
+  "en": "While reviewing a Python function, Kimi-K3 got stuck repeating the same message. After being interrupted, it completed the task; the loop used 31.5M tokens, nearly 30% of the allowance.",
+  "es": "Al revisar una función de Python, Kimi-K3 quedó repitiendo el mismo mensaje. Tras interrumpirlo, completó la tarea; el bucle consumió 31.5M tokens, casi el 30% de la cuota."
+ },
+ "quote": {
+  "text": "I looked at the dashboard and it used 31.5M tokens in that loop failure (nearly 30% of my allowance).",
+  "lang": "en"
+ },
+ "ratings": {
+  "specificity": 9,
+  "resonance": 9,
+  "relevance": 10,
+  "virality": 10
+ },
+ "engagement": {
+  "n": 8,
+  "posts": 6,
+  "likes": null
+ },
+ "links": [],
+ "checks": {
+  "evidence": true,
+  "numbers": true,
+  "titles": true,
+  "privacy": "clean",
+  "alive": true,
+  "checkedAt": "2026-12-16T16:35:16.128Z",
+  "link": true,
+  "author": true,
+  "postedAt": true,
+  "content": true,
+  "provenance": true,
+  "provenanceAt": "2026-12-16T16:35:16.128Z"
+ },
+ "analyzedBy": "model",
+ "model": "free:gpt-6.2-sol",
+ "score": {
+  "specificity": 27,
+  "resonance": 23,
+  "relevance": 20,
+  "virality": 15,
+  "heat": 5,
+  "total": 90
+ },
+ "gates": [],
+ "status": "published",
+ "publishedAt": "2026-12-16T10:11:42.407Z",
+ "author": "andrewsipe",
+ "card": true
+}

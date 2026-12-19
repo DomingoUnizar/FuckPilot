@@ -1,0 +1,71 @@
+{
+ "id": "rr-a418d48cb4",
+ "origin": "external",
+ "source": "devto",
+ "sourceName": "DEV Community",
+ "sourceId": "4541876",
+ "url": "https://dev.to/earlgreyhot1701d/block-zero-oh-no-claude-kiro-and-i-over-engineered-the-throwaway-5d42",
+ "community": "dev.to",
+ "lang": "en",
+ "postedAt": "2026-09-01T03:59:25.000Z",
+ "collectedAt": "2026-12-14T13:34:55.482Z",
+ "agent": "kiro",
+ "agentName": "Kiro",
+ "category": "overdesign",
+ "tags": [],
+ "title": {
+  "zh": "Kiro 给标了待删除的文件写测试",
+  "en": "Kiro wrote a byte-identity test for a throwaway file",
+  "es": "Kiro escribió una prueba de identidad de bytes para un archivo desechable"
+ },
+ "summary": {
+  "zh": "原定两小时的技术验证拖成了一个多工作日，Kiro 还为用户标记为待删除的文件写了字节一致性测试。",
+  "en": "A two-hour stack check took a little over a build day. Kiro wrote a byte-identity test for a file in a folder tagged `[THROWAWAY]`.",
+  "es": "Una prueba de stack prevista para dos horas duró algo más de una jornada de desarrollo. Kiro escribió una prueba de identidad de bytes para un archivo en una carpeta marcada `[THROWAWAY]`."
+ },
+ "quote": {
+  "text": "By the end of it, Kiro was writing a byte-identity test to protect a file inside a folder I had tagged `[THROWAWAY]` that morning.",
+  "lang": "en"
+ },
+ "ratings": {
+  "specificity": 9,
+  "resonance": 8,
+  "relevance": 9,
+  "virality": 8
+ },
+ "engagement": {
+  "n": 54,
+  "reactions": 30,
+  "comments": 12
+ },
+ "links": [],
+ "checks": {
+  "evidence": true,
+  "numbers": true,
+  "titles": true,
+  "privacy": "clean",
+  "alive": true,
+  "checkedAt": "2026-12-16T13:45:47.983Z",
+  "link": true,
+  "author": true,
+  "postedAt": true,
+  "content": true,
+  "provenance": true,
+  "provenanceAt": "2026-12-16T13:45:47.983Z"
+ },
+ "analyzedBy": "model",
+ "model": "free:gpt-6.2-sol",
+ "score": {
+  "specificity": 27,
+  "resonance": 20,
+  "relevance": 18,
+  "virality": 12,
+  "heat": 7,
+  "total": 84
+ },
+ "gates": [],
+ "status": "published",
+ "publishedAt": "2026-12-14T13:34:55.482Z",
+ "author": "earlgreyhot1701d",
+ "card": true
+}

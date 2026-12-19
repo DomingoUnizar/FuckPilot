@@ -1,0 +1,73 @@
+{
+ "id": "rr-422cd5e191",
+ "origin": "external",
+ "source": "hn",
+ "sourceName": "Hacker News",
+ "sourceId": "49082442",
+ "url": "https://news.ycombinator.com/item?id=49082442",
+ "community": "news.ycombinator.com",
+ "lang": "en",
+ "postedAt": "2026-07-28T11:49:11.000Z",
+ "collectedAt": "2026-12-16T07:31:31.983Z",
+ "agent": "claude-code",
+ "agentName": "Claude Code",
+ "category": "nagging",
+ "tags": [],
+ "title": {
+  "zh": "Claude和Codex来回改了13轮",
+  "en": "Claude flip-flopped through 13 review rounds while Codex kept finding the same bug",
+  "es": "Claude dio 13 vueltas mientras Codex seguía encontrando el mismo fallo"
+ },
+ "summary": {
+  "zh": "一个小功能经历了13轮审查和修复，Claude反复切换同一套逻辑，Claude还多次忽略Codex提出的可行修复。",
+  "en": "A trivial feature took 13 review/fix rounds as Claude flip-flopped the same logic and repeatedly ignored fixes suggested by Codex.",
+  "es": "Una función trivial necesitó 13 rondas porque Claude cambiaba la misma lógica e ignoraba repetidamente arreglos sugeridos por Codex."
+ },
+ "quote": {
+  "text": "I had what should have been a trivial feature go for 13 rounds of review/fix before I stopped it, where each round was just flip-flopping the same logic back and forth to try to make the tests pass.",
+  "lang": "en"
+ },
+ "ratings": {
+  "specificity": 9,
+  "resonance": 9,
+  "relevance": 9,
+  "virality": 9
+ },
+ "engagement": {
+  "n": 0,
+  "points": null,
+  "comments": null
+ },
+ "links": [
+  "https://twitter.com/HarukaKunori/status/2081697911847481502"
+ ],
+ "checks": {
+  "evidence": true,
+  "numbers": true,
+  "titles": true,
+  "privacy": "clean",
+  "alive": true,
+  "checkedAt": "2026-12-16T16:29:50.323Z",
+  "link": true,
+  "author": true,
+  "postedAt": true,
+  "content": true,
+  "provenance": true,
+  "provenanceAt": "2026-12-16T16:29:50.323Z"
+ },
+ "analyzedBy": "model",
+ "model": "free:gpt-6.2-sol",
+ "score": {
+  "specificity": 27,
+  "resonance": 23,
+  "relevance": 18,
+  "virality": 14,
+  "heat": 0,
+  "total": 82
+ },
+ "gates": [],
+ "status": "published",
+ "publishedAt": "2026-12-16T07:31:31.983Z",
+ "author": "cjk",
+ "card": false
+}

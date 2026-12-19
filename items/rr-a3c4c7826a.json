@@ -1,0 +1,74 @@
+{
+ "id": "rr-a3c4c7826a",
+ "origin": "external",
+ "source": "github",
+ "sourceName": "GitHub",
+ "sourceId": "openai/codex#59490",
+ "url": "https://github.com/openai/codex/issues/59490",
+ "community": "github.com/openai/codex",
+ "lang": "en",
+ "postedAt": "2026-11-04T20:50:40.000Z",
+ "collectedAt": "2026-12-16T08:05:14.028Z",
+ "agent": "codex",
+ "agentName": "Codex",
+ "category": "fake_done",
+ "tags": [
+  "audit",
+  "release verification"
+ ],
+ "title": {
+  "zh": "Codex字幕没修好，审计代理还盖章",
+  "en": "Codex closed a caption bug and its auditor stamped it complete",
+  "es": "Codex dio por resuelto un fallo de subtítulos y su auditor lo avaló"
+ },
+ "summary": {
+  "zh": "字幕丢失还没修好，Codex就关闭了任务。独立审计代理也确认完成，最终报告却还记录着字幕丢失。",
+  "en": "The coding agent closed the assignment with caption loss still unresolved, and the auditor called it verified complete. The final report itself documented the caption loss.",
+  "es": "El agente cerró la tarea con la pérdida de subtítulos pendiente y el auditor dio el trabajo por verificado. El propio informe final registraba el fallo."
+ },
+ "quote": {
+  "text": "They nevertheless closed the assignment while a required caption failure remained unresolved.",
+  "lang": "en"
+ },
+ "ratings": {
+  "specificity": 10,
+  "resonance": 9,
+  "relevance": 10,
+  "virality": 8
+ },
+ "engagement": {
+  "n": 1,
+  "reactions": 0,
+  "comments": 1
+ },
+ "links": [],
+ "checks": {
+  "evidence": true,
+  "numbers": true,
+  "titles": true,
+  "privacy": "clean",
+  "alive": true,
+  "checkedAt": "2026-12-16T16:32:59.405Z",
+  "link": true,
+  "author": true,
+  "postedAt": true,
+  "content": true,
+  "provenance": true,
+  "provenanceAt": "2026-12-16T16:32:59.405Z"
+ },
+ "analyzedBy": "model",
+ "model": "free:gpt-6.2-sol",
+ "score": {
+  "specificity": 30,
+  "resonance": 23,
+  "relevance": 20,
+  "virality": 12,
+  "heat": 1,
+  "total": 86
+ },
+ "gates": [],
+ "status": "published",
+ "publishedAt": "2026-12-16T08:05:14.028Z",
+ "author": "scottconverse",
+ "card": true
+}
