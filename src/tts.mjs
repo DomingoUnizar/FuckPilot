@@ -20,7 +20,7 @@ const detectCache = new Map();
 const EXPLOSIVE_PERSONAS = new Set([
   'zuan', 'chef', 'hell_chef', 'drill', 'drill_sergeant', 'drunk',
   'grumpy_senior', 'dongbei', 'kernel_tyrant',
-  'cantonese_boss', 'sichuan_spicy', 'qa_hunter', 'code_reviewer_linus',
+  'cantonese_boss', 'sichuan_spicy', 'qa_hunter', 'code_reviewer_linus', 'sports_commentator',
 ]);
 
 const DEADPAN_PERSONAS = new Set([

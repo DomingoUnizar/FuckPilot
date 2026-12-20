@@ -31,10 +31,10 @@ const {
 } = await import('../../src/workshop.mjs');
 const { startServer } = await import('../../src/daemon/server.mjs');
 
-test('paths & catalog: personasDir exists in fpPaths and 8 curated workshop packs validate cleanly', () => {
+test('paths & catalog: personasDir exists in fpPaths and 9 curated workshop packs validate cleanly', () => {
   const p = fpPaths();
   assert.equal(p.personasDir, path.join(p.home, 'personas'));
-  assert.equal(WORKSHOP_CATALOG.length, 8);
+  assert.equal(WORKSHOP_CATALOG.length, 9);
 
   const expectedIds = [
     'cantonese_boss',
@@ -45,6 +45,7 @@ test('paths & catalog: personasDir exists in fpPaths and 8 curated workshop pack
     'tokyo_senpai',
     'qa_hunter',
     'minimal_sniper',
+    'sports_commentator',
   ];
   assert.deepEqual(WORKSHOP_CATALOG.map((x) => x.id), expectedIds);
   for (const raw of WORKSHOP_CATALOG) {
@@ -55,6 +56,14 @@ test('paths & catalog: personasDir exists in fpPaths and 8 curated workshop pack
     assert.ok(validated.tagline.zh && validated.tagline.en);
     assert.ok(validated.style.length > 10);
   }
+
+  const commentator = validatePersonaPack(WORKSHOP_CATALOG.find((x) => x.id === 'sports_commentator'));
+  assert.ok(commentator, 'sports_commentator pack exists');
+  assert.ok(commentator.name.es && commentator.tagline.es);
+  assert.equal(commentator.examples.length, 2);
+  assert.match(commentator.style, /只骂 AI 的代码和行为/);
+  assert.ok(commentator.styleByLang['es-ES'] && commentator.styleByLang['es-419']);
+  assert.equal(decodeShareCode(encodeShareCode(commentator)).id, 'sports_commentator');
 });
 
 test('validatePersonaPack rejects invalid slugs/reserved IDs, strips prompt injection, and scrubs secrets/paths', () => {
@@ -326,7 +335,7 @@ test('share themes, pinnedMoments persistence (max 100), filters, Markdown expor
     assert.equal(jsonBody.count, 2);
 
     const wsList = await (await fetch(`${baseUrl}/api/workshop`, { headers: { 'x-fuckpilot-token': srv.token } })).json();
-    assert.equal(wsList.catalog.length, 8);
+    assert.equal(wsList.catalog.length, 9);
 
     const wsInstall = await (await fetch(`${baseUrl}/api/workshop/install`, {
       method: 'POST',
