@@ -6,6 +6,8 @@ directories:
 files:
   - src/**/*
   - assets/**/*
+  - build/icon.ico
+  - build/icons/256x256.png
   - package.json
 extraResources:
   - from: stage/core
@@ -22,6 +24,8 @@ win:
   signAndEditExecutable: false
   icon: build/icon.ico
 nsis:
+  installerSidebar: build/installerSidebar.bmp
+  installerHeader: build/installerHeader.bmp
   oneClick: false
   perMachine: false
   allowToChangeInstallationDirectory: true

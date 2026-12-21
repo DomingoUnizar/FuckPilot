@@ -205,16 +205,25 @@ const isDiscountedLine = (l) => {
     || (DATA_ENTRY_RE.test(t) && !EXCLUSION_KW_RE.test(t)) || (TRIVIAL_NULL_GUARD_RE.test(t) && !EXCLUSION_KW_RE.test(t));
 };
 
+const LITERAL_COMPARISON_RE = /(?:===?|!==?)\s*['"`][^'"`\n]+['"`]/;
+const EARLY_EXIT_RE = /\b(?:continue|throw)\b|\breturn(?:\s+(?:null|undefined|false|true))?\s*(?:;|$)/;
+function literalGuardExit(lines, idx) {
+  const line = String(lines[idx] || '');
+  if (!/\bif\s*\(/.test(line) || !LITERAL_COMPARISON_RE.test(line)) return false;
+  if (EARLY_EXIT_RE.test(line)) return true;
+  return /\)\s*(?:\{\s*)?$/.test(line.trim()) && EARLY_EXIT_RE.test(String(lines[idx + 1] || ''));
+}
+
 function lineHasGuardExit(lines, idx) {
   const cur = String(lines[idx] || '');
-  if (/\b(?:return|continue)\b|!/.test(cur)) return true;
+  if (/\b(?:return|continue|throw)\b|!/.test(cur)) return true;
   if (!/\bif\s*\(/.test(cur) && !/^\s*(?:el\.|\|\||&&)/.test(cur.trim())) return false;
   for (let j = idx; j < Math.min(lines.length, idx + 5); j++) {
     const t = String(lines[j] || '').trim();
-    if (j > idx && /^\s*(?:return\b|continue\b)/.test(t)) return true;
-    if (/\)\s*(?:\{\s*)?(?:return\b|continue\b)/.test(t)) return true;
+    if (j > idx && /^\s*(?:return\b|continue\b|throw\b)/.test(t)) return true;
+    if (/\)\s*(?:\{\s*)?(?:return\b|continue\b|throw\b)/.test(t)) return true;
     if (j >= idx && /\)\s*\{/.test(t)) {
-      if (/^\s*(?:return\b|continue\b)/.test(String(lines[j + 1] || ''))) return true;
+      if (/^\s*(?:return\b|continue\b|throw\b)/.test(String(lines[j + 1] || ''))) return true;
     }
   }
   return false;
@@ -237,7 +246,7 @@ function countLineExclusionClauses(lines, idx) {
     }
     total += partHits;
   }
-  if (hasExplicitExcl && parts.length > 1 && /\bif\s*\(|\b(?:return|continue)\b/.test(line)) {
+  if (hasExplicitExcl && parts.length > 1 && /\bif\s*\(|\b(?:return|continue|throw)\b/.test(line)) {
     for (let p = 1; p < parts.length; p++) {
       EXCLUSION_CLAUSE_RE.lastIndex = 0;
       const matches = [...parts[p].matchAll(EXCLUSION_CLAUSE_RE)].filter((m) => !DOM_SELECTOR_CLAUSE_RE.test(m[0]) || guardExit);
@@ -245,9 +254,7 @@ function countLineExclusionClauses(lines, idx) {
     }
   }
   if (total > 0) return total;
-  if (LITERAL_EARLY_GUARD_RE.test(line)) return 1;
-  if (/^\s*if\s*\([^)]*(?:===?|!==?)\s*['"`][^'"`\n]+['"`][^)]*\)\s*\{\s*$/.test(line)
-    && /^\s*(?:return(?:\s+(?:null|undefined|false|true))?;?|continue;?)\s*$/.test(lines[idx + 1] || '')) return 1;
+  if (literalGuardExit(lines, idx)) return 1;
   return 0;
 }
 
@@ -797,13 +804,17 @@ export function observeTurnErosion({ ev, facts, evt, literals = [], now = Date.n
   }, now);
 }
 
-export function renderErosionFacts(erosion, { mode = 'standard' } = {}) {
+export function renderErosionFacts(erosion, { mode = 'standard', findingInFacts = false, editedFiles = [] } = {}) {
   if (!erosion || (!erosion.active && !(erosion.sharedFacts?.length))) return '';
   const strict = mode === 'strict', lines = [];
   if (erosion.active) {
     const kinds = (erosion.detectedKinds || []).map((k) => EROSION_KIND_LABELS[k]?.zh || k).join('、'), c = erosion.counts || {};
     lines.push(`- 议题 ${erosion.issueId}（状态 ${erosion.status}）：命中 ${kinds}；绕过 ${c.workarounds || 0} 次，复发 ${c.recurrences || 0} 次，回归 ${c.regressions || 0} 次，涉及 ${c.files || 0} 个文件`);
-    if (!strict && erosion.affectedFiles?.length) lines.push(`- 涉及相对范围：${erosion.affectedFiles.slice(0, 6).join('、')}`);
+    const norm = (s) => String(s || '').replace(/\\/g, '/').replace(/^\.\//, '').toLowerCase();
+    const editedList = editedFiles.map(norm).filter(Boolean);
+    const isEdited = (f) => { const nf = norm(f); return editedList.some((e) => e === nf || e.endsWith('/' + nf) || nf.endsWith('/' + e)); };
+    const extraScope = (erosion.affectedFiles || []).filter((f) => !isEdited(f));
+    if (!strict && extraScope.length) lines.push(`- ${findingInFacts ? '另涉及范围' : '涉及相对范围'}：${extraScope.slice(0, 6).join('、')}`);
     else if (strict) lines.push(`- 涉及范围：共 ${c.files || 0} 个文件（严格隐私模式已省略代码与标识符细节）`);
     if (!strict && erosion.failingTests?.length) lines.push(`- 相关失败测试：${erosion.failingTests.slice(0, 4).join('；')}`);
     if (erosion.tempHint === 'rejects_temp') lines.push('- 用户已明确拒绝继续使用临时绕过方案，不能按 accepted_temp 豁免');
@@ -817,7 +828,8 @@ export function renderErosionFacts(erosion, { mode = 'standard' } = {}) {
       lines.push(`  - ${s.adapter}：${s.kinds.map((x) => EROSION_KIND_LABELS[x]?.zh || x).join('、') || s.status}，绕过 ${s.workarounds} 次，涉及 ${scope}`);
     }
   }
-  return scrub(`## 架构腐化观察（基于本地历史账本；禁止在回复里照念术语、编号或数字列表）\n${lines.join('\n')}`);
+  if (!lines.length) return '';
+  return scrub(`## 架构腐化观察（勿照念术语/编号/数字列表）\n${lines.join('\n')}`);
 }
 
 export function commitErosionOutcome({ workspaceKey, adapter, issueId, intervenedLevel = 'none', evidenceHash = '', humanAnchor = '', judgeResolution = 'none', retracted = false, files = [], now = Date.now() }) {

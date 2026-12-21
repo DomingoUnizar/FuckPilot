@@ -6,7 +6,7 @@ import * as geminiCli from './gemini-cli.mjs';
 import * as antigravity from './antigravity.mjs';
 import * as orca from './orca.mjs';
 import { claudeDir, codexDir, geminiDir, cursorDir } from '../paths.mjs';
-import { defaultScriptPath, isValidNodeCommand } from './common.mjs';
+import { assertLastingTarget, defaultScriptPath, isValidNodeCommand } from './common.mjs';
 import { loadConfig, saveConfig } from '../config.mjs';
 
 /** Options passed to adapter.install(); shared by dashboard routes, repair and quick setup. */
@@ -66,7 +66,9 @@ export function invalidateAdapterCache() {
 function wrapHookAdapter(mod) {
   return {
     ...mod,
+    // every automatic and manual way to connect an agent goes through here
     install(...args) {
+      assertLastingTarget(mod.configPath(), args[0]?.script || defaultScriptPath());
       try {
         return mod.install(...args);
       } finally {

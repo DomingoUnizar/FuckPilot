@@ -191,6 +191,12 @@ export function rageMultiplier(strikes = 0) {
   return 1 + Math.min(2, Math.max(0, strikes | 0));
 }
 
+export const SHARE_THEMES = {
+  dark: { id: 'dark', name: { zh: '暗黑经典', en: 'Classic Dark', es: 'Oscuro clásico' } },
+  terminal: { id: 'terminal', name: { zh: '终端极客', en: 'Terminal Geek', es: 'Terminal hacker' } },
+  poster: { id: 'poster', name: { zh: '烈焰海报', en: 'Flame Poster', es: 'Póster en llamas' } },
+};
+
 export const LANGUAGES = {
   auto: { name: { zh: '跟随对话', en: 'Match the chat' }, rule: '使用与用户原始需求相同的语言。' },
   'zh-CN': { name: { zh: '简体中文', en: 'Simplified Chinese' }, rule: '使用简体中文。' },

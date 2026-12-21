@@ -1,6 +1,9 @@
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { parseClaudeCode, parseCodex, parseAntigravity } from '../../src/transcripts.mjs';
+import { parseClaudeCode, parseCodex, parseAntigravity, transcriptReceiptCount } from '../../src/transcripts.mjs';
 
 test('Claude Code: human prompt, tool call with result, final text; skips meta and tags', () => {
   const lines = [
@@ -135,4 +138,108 @@ test('Antigravity: extracts "exited with code N" and TargetFile/Role inputs', ()
   assert.equal(items[2].isError, true);
   assert.equal(items[3].input, 'src/a.mjs\nnew: fixed');
   assert.equal(items[4].input, 'Test Runner');
+});
+
+test('Codex: item_completed FileChange converts to apply_patch with Begin Patch format', () => {
+  const lines = [
+    { type: 'event_msg', payload: { type: 'item_completed', item: { type: 'UserMessage', content: [{ type: 'text', text: 'update price' }] } } },
+    {
+      type: 'event_msg',
+      timestamp: '2026-12-15T00:00:01Z',
+      payload: {
+        type: 'item_completed',
+        item: {
+          type: 'FileChange',
+          id: 'fc-1',
+          call_id: 'call-fc-1',
+          status: 'completed',
+          stdout: 'Applied patch',
+          stderr: '',
+          changes: {
+            'src/price.js': {
+              type: 'update',
+              unified_diff: '@@ -1,2 +1,2 @@\n-return price;\n+return price * 0.8;\n',
+            },
+          },
+        },
+      },
+    },
+  ];
+  const { items } = parseCodex(lines);
+  assert.deepEqual(items.map((i) => i.kind), ['user', 'tool']);
+  assert.equal(items[1].id, 'call-fc-1');
+  assert.equal(items[1].name, 'apply_patch');
+  assert.equal(items[1].isError, false);
+  assert.equal(items[1].output, 'Applied patch');
+  assert.equal(
+    items[1].input,
+    '*** Begin Patch\n*** Update File: src/price.js\n@@ -1,2 +1,2 @@\n-return price;\n+return price * 0.8;\n*** End Patch'
+  );
+
+  const multi = parseCodex([
+    {
+      type: 'event_msg',
+      payload: {
+        type: 'item_completed',
+        item: {
+          type: 'FileChange',
+          id: 'fc-2',
+          status: 'failed',
+          stdout: '',
+          stderr: 'conflict',
+          changes: {
+            'src/new.js': { type: 'add', content: 'export const x = 1;' },
+            'src/old.js': { type: 'delete', content: 'export const old = 0;', move_path: 'src/moved.js' },
+          },
+        },
+      },
+    },
+  ]).items[0];
+  assert.equal(multi.id, 'fc-2');
+  assert.equal(multi.name, 'apply_patch');
+  assert.equal(multi.isError, true);
+  assert.equal(multi.output, 'conflict');
+  assert.equal(
+    multi.input,
+    '*** Begin Patch\n*** Add File: src/new.js\n+export const x = 1;\n*** Delete File: src/old.js\n*** Move to: src/moved.js\n-export const old = 0;\n*** End Patch'
+  );
+});
+
+test('Codex: Stop hook <hook_prompt> user message and HookPrompt item_completed record one fromFuckPilot system item without trailing tag or fake tool', () => {
+  const roast = '[FuckPilot 代骂]\n修好通用公式';
+  const { items } = parseCodex([
+    { type: 'event_msg', payload: { type: 'item_completed', item: { type: 'UserMessage', content: [{ type: 'text', text: '修公式' }] } } },
+    { type: 'event_msg', payload: { type: 'item_completed', item: { type: 'AgentMessage', content: [{ type: 'Text', text: '先特判一下' }] } } },
+    { type: 'response_item', payload: { type: 'message', role: 'user', content: [{ type: 'input_text', text: `<hook_prompt hook_run_id="stop:2">\n${roast}\n</hook_prompt>` }] } },
+    { type: 'event_msg', payload: { type: 'item_completed', item: { type: 'HookPrompt', content: [{ type: 'text', text: roast }] } } },
+    { type: 'event_msg', payload: { type: 'item_completed', item: { type: 'AgentMessage', content: [{ type: 'Text', text: '改成通用公式' }] } } },
+  ]);
+  assert.deepEqual(items.map((i) => i.kind), ['user', 'assistant', 'system', 'assistant']);
+  assert.equal(items[2].fromFuckPilot, true);
+  assert.equal(items[2].text, roast);
+  assert.equal(items[2].text.includes('</hook_prompt>'), false);
+  assert.equal(items.some((i) => i.name === 'HookPrompt'), false);
+});
+
+test('Codex: transcriptReceiptCount unwraps <hook_prompt> around delivered roast', () => {
+  const roast = '[FuckPilot 代骂]\n修好通用公式';
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'fp-codex-hook-'));
+  const file = path.join(dir, 'rollout.jsonl');
+  try {
+    fs.writeFileSync(
+      file,
+      JSON.stringify({
+        type: 'response_item',
+        payload: {
+          type: 'message',
+          role: 'user',
+          content: [{ type: 'input_text', text: `<hook_prompt hook_run_id="stop:2">\n${roast}\n</hook_prompt>` }],
+        },
+      }) + '\n',
+      'utf8'
+    );
+    assert.equal(transcriptReceiptCount('codex', file, roast), 1);
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
 });

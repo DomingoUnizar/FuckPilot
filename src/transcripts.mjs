@@ -135,11 +135,22 @@ export function runtimeEvent(type, status, ts) {
 }
 
 const isFP = (t) => typeof t === 'string' && t.includes(FP_MARK);
+const HOOK_PROMPT_RE = /<hook_prompt\b[^>]*>([\s\S]*?)<\/hook_prompt>/i;
+function unwrapHookPrompt(text) {
+  const raw = String(text || '');
+  const m = HOOK_PROMPT_RE.exec(raw);
+  return m ? m[1].trim() : raw;
+}
 
 /** First string anywhere inside `v` that carries our mark (hook feedback can sit in odd places). */
 function findFP(v, depth = 0) {
   if (depth > 8 || v == null) return null;
-  if (typeof v === 'string') return isFP(v) ? v.slice(v.indexOf(FP_MARK)) : null;
+  if (typeof v === 'string') {
+    if (!isFP(v)) return null;
+    const cleaned = unwrapHookPrompt(v);
+    const src = isFP(cleaned) ? cleaned : v;
+    return src.slice(src.indexOf(FP_MARK)).replace(/\s*<\/hook_prompt>\s*$/i, '').trim();
+  }
   if (Array.isArray(v)) {
     for (const x of v) {
       const s = findFP(x, depth + 1);
@@ -253,7 +264,8 @@ export function parseCodex(lines) {
     if (!l || typeof l !== 'object') continue;
     const p = l.payload || {};
     // a Stop-hook continuation can arrive as a developer message or a hook event: record it in both streams
-    if ((p.type === 'message' && p.role === 'developer') || /hook/i.test(p.type || '')) {
+    const hookUserMsg = p.type === 'message' && p.role === 'user' && /^\s*<hook_prompt\b/i.test(textOf(p.content));
+    if ((p.type === 'message' && p.role === 'developer') || hookUserMsg || /hook/i.test(p.type || '')) {
       const fp = findFP(p);
       if (fp) {
         pushFP(fromEvents, fp);
@@ -262,6 +274,7 @@ export function parseCodex(lines) {
         if (!positions.has(fromResponses.at(-1))) positions.set(fromResponses.at(-1), line);
         continue;
       }
+      if (hookUserMsg) continue;
     }
     if (l.type === 'turn_context' && p.model) model = p.model;
     if (l.type === 'session_meta') {
@@ -298,6 +311,36 @@ export function parseCodex(lines) {
         } else if (t === 'ContextCompaction') {
           // the agent ran out of context and compacted: a sign of thrashing when it happens again and again
           event({ kind: 'meta', name: 'compaction', ts: l.timestamp });
+        } else if (t === 'FileChange') {
+          const parts = ['*** Begin Patch'];
+          for (const [filePath, ch] of Object.entries(it.changes || {})) {
+            const kind = String(ch?.type || '').toLowerCase();
+            const op = kind === 'add' ? 'Add' : kind === 'delete' ? 'Delete' : 'Update';
+            parts.push(`*** ${op} File: ${filePath}`);
+            if (ch?.move_path) parts.push(`*** Move to: ${ch.move_path}`);
+            if (typeof ch?.unified_diff === 'string' && ch.unified_diff.trim()) parts.push(ch.unified_diff.trimEnd());
+            else if (typeof ch?.content === 'string') {
+              const prefix = kind === 'delete' ? '-' : '+';
+              for (const ln of ch.content.split('\n')) parts.push(`${prefix}${ln}`);
+            }
+          }
+          parts.push('*** End Patch');
+          event({
+            kind: 'tool',
+            id: it.call_id || it.id,
+            name: 'apply_patch',
+            input: parts.join('\n'),
+            ...toolResult({ ...it, output: [it.stdout, it.stderr].filter(Boolean).join('\n') || it.aggregated_output || it.output || '' }),
+            ts: l.timestamp,
+          });
+        } else if (t === 'HookPrompt') {
+          const fp = findFP(it);
+          if (fp) {
+            pushFP(fromEvents, fp);
+            if (!positions.has(fromEvents.at(-1))) positions.set(fromEvents.at(-1), line);
+            pushFP(fromResponses, fp);
+            if (!positions.has(fromResponses.at(-1))) positions.set(fromResponses.at(-1), line);
+          }
         } else if (t) {
           const { type, id, content, ...rest } = it;
           const out = it.aggregated_output ?? it.output ?? textOf(content) ?? '';
@@ -476,7 +519,7 @@ export function transcriptReceiptCount(adapter, file, message) {
       }
     } else if (adapter === 'codex') {
       const p = l.payload;
-      if (l.type === 'response_item' && p?.type === 'message' && ['developer', 'user'].includes(p.role)) inspect(textOf(p.content));
+      if (l.type === 'response_item' && p?.type === 'message' && ['developer', 'user'].includes(p.role)) inspect(unwrapHookPrompt(textOf(p.content)));
     } else if (adapter === 'claude-code') {
       if (l.type === 'user' && l.isMeta) inspect(textOf(l.message?.content));
       if (l.type === 'attachment' && l.attachment?.type === 'hook_additional_context') inspect(textOf(l.attachment.content));

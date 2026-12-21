@@ -19,10 +19,11 @@ writeClaudeTranscript(transcript, { request: '修好价格计算，跑测试确�
 
 const evt = (over = {}) => ({ adapter: 'claude-code', sessionId: 's1', transcriptPath: transcript, cwd: 'D:/shop', lastAssistantMessage: '已修复，测试全部通过 ✅', ...over });
 
-test('no key: stays silent and never calls the API', async () => {
-  const r = await handleTurn(evt());
-  assert.equal(r.action, 'pass');
-  assert.equal(r.reason, 'no_key');
+test('no model: a lie the record disproves is still called out, by local rules, and nothing calls the API', async () => {
+  const r = await handleTurn(evt({ sessionId: 'no-model' }));
+  assert.equal(r.action, 'roast');
+  assert.equal(r.record.judgeProvider, 'local');
+  assert.equal(r.record.judgeCalls, 0);
   assert.equal(ds.requests.length, 0);
 });
 
@@ -156,6 +157,23 @@ test('cost estimate follows DeepSeek peak/off-peak pricing', () => {
   assert.equal(isPeak(off), false);
   assert.equal(estimateCostUSD(usage, peak), 0.3);
   assert.equal(estimateCostUSD(usage, off), 0.15);
+});
+
+test('a failed verdict raises the dashboard alarm; the next good one clears it', async () => {
+  ds.pushError(500);
+  ds.pushError(500);
+  const bad = await handleTurn(evt({ sessionId: 's-alarm', lastAssistantMessage: 'x' }));
+  assert.equal(bad.reason, 'judge_error');
+  assert.equal(bad.reviewed, false, 'an unreviewed turn is never recorded as a pass');
+  const alarm = readState().counters.lastError;
+  assert.equal(alarm?.code, 'judge_error');
+  assert.equal(alarm?.status, 500);
+
+  ds.push({ verdict: 'pass', severity: 0, crimes: [], evidence: 'tests green', roast: '', demand: '', summary: '干得不错' });
+  const good = await handleTurn(evt({ sessionId: 's-alarm', lastAssistantMessage: '这次真的跑绿了', continuation: false }));
+  assert.equal(good.reason, 'judge_pass');
+  assert.equal(readState().counters.lastError, undefined, 'a working judge must not leave a stale alarm behind');
+  assert.ok(readState().counters.judge_error >= 1, 'the historical count stays');
 });
 
 test.after(async () => {

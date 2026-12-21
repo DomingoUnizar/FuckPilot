@@ -1,5 +1,5 @@
-export const DEFAULT_WINDOW_WIDTH = 780;
-export const DEFAULT_WINDOW_HEIGHT = 880;
+export const DEFAULT_WINDOW_WIDTH = 960;
+export const DEFAULT_WINDOW_HEIGHT = 812;
 export const MIN_WINDOW_WIDTH = 420;
 export const MIN_WINDOW_HEIGHT = 600;
 

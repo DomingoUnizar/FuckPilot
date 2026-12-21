@@ -13,7 +13,7 @@ body:
     id: version
     attributes:
       label: Version and installation method
-      placeholder: "v1.2.1, Windows x64 installer or source commit"
+      placeholder: "v1.3.0-beta.1, Windows x64 installer or source commit"
     validations:
       required: true
   - type: input

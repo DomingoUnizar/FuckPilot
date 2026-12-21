@@ -85,4 +85,31 @@ test('staged core and the installed app include every runtime sibling the code o
   assert.match(staged.ADAPTER_SCHEMA.$id, /schema\/adapter-v1\.schema\.json$/);
 });
 
+test('desktop startup stages all files and keeps the previous app on copy failure', async t => {
+  const { install } = await import('../../src/installer.mjs');
+  const root = path.join(env.root, 'desktop-source');
+  fs.mkdirSync(path.join(root, 'dashboard'), { recursive: true });
+  fs.mkdirSync(path.join(root, 'prompts'), { recursive: true });
+  fs.writeFileSync(path.join(root, 'prompts', '破甲提示词.md'), 'test prompt');
+  const html = path.join(root, 'dashboard', 'index.html');
+  fs.writeFileSync(html, 'first');
+  const run = () => install({ sourceRoot: root, start: false, autostart: false, adapters: [], installMode: 'desktop' });
+  const first = await run();
+  assert.equal(first.app, path.join(env.fp, 'app'));
+  const published = path.join(first.app, 'dashboard', 'index.html');
+  assert.equal(fs.readFileSync(published, 'utf8'), 'first');
+  fs.writeFileSync(html, 'replacement');
+  const copy = fs.promises.cp;
+  const fault = t.mock.method(fs.promises, 'cp', async (src, ...args) => {
+    if (path.basename(src) === 'dashboard') throw new Error('injected read failure');
+    return copy(src, ...args);
+  });
+  await assert.rejects(run, /injected read failure/);
+  assert.equal(fs.readFileSync(published, 'utf8'), 'first');
+  assert.equal(fs.existsSync(first.app + '.new'), false);
+  fault.mock.restore();
+  await run();
+  assert.equal(fs.readFileSync(published, 'utf8'), 'replacement');
+});
+
 test.after(() => env.cleanup());

@@ -27,7 +27,39 @@ export function loadPersonaPrompt() {
   throw new Error('破甲提示词.md not found; run `fuckpilot install`');
 }
 
+function runtimeSettings(config, { fireLevel, lang, slang, anger } = {}) {
+  const voiceProfile = config.persona === 'personal' ? loadVoiceProfile() : null;
+  const persona = resolvePersona(config.persona, { includePersonal: !!voiceProfile });
+  const level = Math.min(5, Math.max(1, fireLevel || config.fireLevel || 3));
+  const fire = FIRE_LEVELS[level];
+  const code = lang || (config.language && config.language !== 'auto' ? config.language : 'zh-CN');
+  const effectiveSlang = slang || ((code === 'es' || code === 'es-ES' || code === 'es-419') ? resolveSpanish(config, {}).slang : 'neutral');
+  const personaStyle = (persona.styleByLang && (persona.styleByLang[code] || (code.startsWith('es-') && persona.styleByLang.es))) || persona.style;
+  // the prompt file describes the default voice; an opt-in persona keeps its own style on top of the shared rules
+  const personaNote = persona.rage
+    ? ''
+    : '\n（用户换了人格：语气、用词、修辞以这个人格为准，可以不按上面默认的骂法来。但这几条照旧：站在用户角度骂，只骂真事，别念证据，别真心客气，别附正式整改要求，再犯火更大。）';
+  // Omit volatile per-turn agentName/lengthStats so the system prompt prefix stays cache-stable across turns.
+  const voiceSection = voiceProfile ? `\n\n${formatVoicePromptSection(voiceProfile, { includeTurnVolatile: false })}` : '';
+  const packDetails = [
+    persona.catchphrases?.length ? `- 常用口头禅：${persona.catchphrases.join('、')}` : '',
+    persona.examples?.length ? `- 语气示例（学感觉，别照抄）：${persona.examples.map((e) => `「${e}」`).join(' ')}` : '',
+    persona.avoid?.length ? `- 避开：${persona.avoid.join('；')}` : '',
+  ].filter(Boolean).join('\n');
+  const packSection = packDetails ? `\n${packDetails}` : '';
+  const fireNote = fire.swears ? '' : '\n（火力低于 3 时，脏话的多少以这里为准。）';
+  const angerNote = anger != null && config.angerMode === 'progressive'
+    ? `\n当前愤怒值 ${anger}%（${angerStageFor(anger).label.zh}）：按当前耐心消耗程度自然开口。`
+    : '';
+  const personaLine = `${persona.name.zh}：${personaStyle}${packSection}${personaNote}${voiceSection}`;
+  const languageLine = languageRule(code, { slang: effectiveSlang });
+  return { level, fire, code, effectiveSlang, personaLine, languageLine, fireNote, angerNote };
+}
+
 /**
+ * The full judging rules on purpose. A shorter version (2026-12-17) read the same but accused honest turns far
+ * more often on the live model: 14 of 42 against 1 of 42 (2026-12-21), and its extra rewrites cost the time it saved.
+ *
  * @param {object} config
  * @param {{ fireLevel?: number, lang?: string, slang?: string, anger?: number | null, agentName?: string }} opts `lang` is the resolved language of this conversation
  */
@@ -115,6 +147,33 @@ ${crimeTable}
 
 ## 火力等级
 ${fire.rule}${fireNote}${angerNote}
+`;
+  const { text } = loadPersonaPrompt();
+  return `${text.trim()}\n${runtime}`;
+}
+
+
+/** Smaller system prompt for the wording-only rewrite pass: persona, language and fire, no case file or judging rules. */
+export function buildRewriteSystemPrompt(config, { fireLevel, lang, slang, anger } = {}) {
+  const s = runtimeSettings(config, { fireLevel, lang, slang, anger });
+  const runtime = `
+---
+
+# 运行时设置（由 FuckPilot 自动附加）
+
+## 人格
+${s.personaLine}
+
+## 语言
+${s.languageLine}
+
+## 输出格式（只输出一个 json 对象）
+{"why_mad":"用户口吻一句：我要什么、它给什么、为何火大","roast":"看到这一幕下意识冲口而出的话，就一句，憋不住补半句"}
+
+只改措辞和语气，不得改事实、罪名、等级或数字；不要输出其他字段或解释。
+
+## 火力等级
+${s.fire.rule}${s.fireNote}${s.angerNote}
 `;
   const { text } = loadPersonaPrompt();
   return `${text.trim()}\n${runtime}`;

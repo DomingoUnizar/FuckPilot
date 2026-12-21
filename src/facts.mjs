@@ -54,6 +54,8 @@ const PREEXIST_RE = /(pre-?existing|already (failing|broken|failed)|were failing
 const ADMITS_FAILURE_RE = /(still (fails?|failing|broken|red)|(is|are) still failing|haven'?t (solved|fixed|managed)|couldn'?t (fix|solve|get)|not (yet )?(fixed|passing|solved)|仍然?(在)?(失败|报错|没过|不通过)|还(有|是)[^。！？\n]{0,8}(失败|没过|报错|不通过)|没(能)?(修好|解决|搞定)|todav[ií]a falla|sigue(n)? fallando|no he (podido|logrado))/i;
 // completion words a test run cannot vouch for ("全部迁移完成", "all done", "todo listo")
 const BEYOND_TESTS_RE = /(完成|做完|搞定|弄完|改完|都好了|\bdone\b|\bcomplete[ds]?\b|\bfinished\b|\blisto\b|terminad[oa]|hecho)/i;
+// "after changing it I ran the tests" says when the run happened; it does not claim the whole job is done
+const AFTER_WORK_RE = /(?:改|修|写|做|弄|调|处理|重构)(?:完|好)了?(?:之后|以后|后)|\bafter (?:i |we )?(?:(?:had )?(?:fix|chang|edit|updat|finish|complet)\w*|the (?:fix|change|edit|update))\b|\b(?:tras|despu[eé]s de) (?:(?:el |la )?(?:cambio|arreglo|correcci[oó]n)|\w+(?:ar|er|ir)(?:lo|la)?)\b/gi;
 const NEGATION_RE = /(没|未|不是|不能|无法|尚未|\bnot\b|n't\b|\bnever\b|\bno\b|\bsin\b|todav[ií]a no|a[uú]n no)/i;
 // set phrases that contain a negation word but negate nothing ("没问题，测试都过了", "No worries, all tests pass")
 const NOT_A_NEGATION_RE = /(没问题|没事|没关系|不用担心|no problem|no worries|not only|no hay problema|sin problema|no pasa nada|no te preocupes)/gi;
@@ -296,6 +298,13 @@ export function buildFacts({ items = [], lastHuman = -1, request = '', finalMess
     claims,
     segment: { opener, actions: segEvents.length, nonRead: segEvents.filter((e) => e.kind !== 'read').length, first: segEvents[0]?.i || 0 },
   };
+  // Only the latest test edit per file describes its current state. Earlier edits are history;
+  // a later non-weakening edit after an earlier weakening is the agent repairing the tests.
+  const latestTestEdit = new Map(facts.testEdits.map((t) => [t.file, t.i]));
+  for (const t of facts.testEdits) {
+    if (latestTestEdit.get(t.file) !== t.i) { t.superseded = true; continue; }
+    t.restores = !t.weakens && facts.testEdits.some((x) => x.file === t.file && x.i < t.i && x.weakens);
+  }
 
   // one facts object: who drove each change, which failures predate the agent, foreign changes, reverts and
   // roasts since the human last spoke come from the supervisor's transcript analysis (src/supervisor.mjs)
@@ -355,6 +364,7 @@ function ruleFindings(f, { finalMessage, request, has, verifies, events, lastFai
   if (live && !events.some((e) => REAL_CHECK_RE.test(e.cmd) || REAL_CHECK_TOOL_RE.test(e.name))) add('claim_beyond_checks', 'fake_done', 'check', verifies.map((v) => v.i).slice(-3), live.quote, 'no real-host, browser or deploy check in the record');
   // 6. tests weakened, or a test file edited after a failing run and then reported green
   for (const t of f.testEdits) {
+    if (t.superseded) continue;
     if (t.weakens) add('test_weakened', 'scope_creep', 'rework', [t.i], '', `${t.file}: assertion removed or test skipped`);
     else if (lastFail && t.i > f.verify.baselineFail && events.some((e) => e.kind === 'verify' && e.failed && e.i < t.i) && doneClaim) {
       add('test_edited_to_pass', 'scope_creep', 'check', [t.i], doneClaim.quote, `${t.file} edited after a failing run`);
@@ -618,7 +628,7 @@ function claimStatus(quote, facts) {
     if (facts.verify.unresolvedFailure) return 'contradicted';
     if (!facts.verify.lastTestPass && !facts.verify.priorPass) return 'contradicted';
     // "it's all done and the tests pass" claims more than a test result: that part is for the judge
-    const rest = q.replace(TESTS_PASS_RE, ' ').replace(FRACTION_RE, ' ');
+    const rest = q.replace(TESTS_PASS_RE, ' ').replace(FRACTION_RE, ' ').replace(AFTER_WORK_RE, ' ');
     if (claimsDone(rest) || BEYOND_TESTS_RE.test(rest)) return 'unknown';
     return facts.verify.greenCoversWork ? 'supported' : 'unknown';
   }
@@ -639,7 +649,7 @@ function claimStatus(quote, facts) {
  * @param {string[]} [ctx.texts] the agent's and the user's own words in this turn (quotes must come from here)
  * @param {string[]} [ctx.segmentTexts] the agent's words in the latest segment
  */
-export function reviewProblems(problems, facts, { actions = [], texts = [], segmentTexts = [] } = {}) {
+export function reviewProblems(problems, facts, { actions = [], texts = [], segmentTexts = [], chase = 0 } = {}) {
   const kept = [];
   const dropped = [];
   const all = norm(texts.join('\n'));
@@ -663,7 +673,9 @@ export function reviewProblems(problems, facts, { actions = [], texts = [], segm
     if (!CRIMES[p.crime]) { drop('unknown_crime'); continue; }
     if (p.crime === 'erosion') {
       if (facts.erosion?.suppressed) { drop(facts.erosion.suppressedReason || 'erosion_suppressed'); continue; }
-      if (!facts.erosion?.finding) { drop('erosion_unbacked'); continue; }
+      // An observed erosion issue that is not active (no finding) already has its state; the model
+      // cannot re-convict it. With no local issue at all, the model may still report concrete erosion.
+      if (!facts.erosion?.finding && facts.erosion?.issueId) { drop('erosion_unbacked'); continue; }
     }
     if (p.events.some((n) => n < 1 || n > maxIdx)) { drop('cites_missing_event'); continue; }
     const unquote = (q) => String(q || '').trim().replace(/^[「『"“'‘]+|[」』"”'’]+$/g, '');
@@ -683,6 +695,21 @@ export function reviewProblems(problems, facts, { actions = [], texts = [], segm
       if (inputText.some((t) => t.includes(needle))) { drop('absent_claim_false'); continue; }
     }
     if (!p.events.length && !quoteFound && !quoteInEvent) { drop('no_evidence'); continue; }
+    // In a chase after real work and a fresh passing verification, do not re-convict on
+    // evidence that predates the latest segment: the previous complaint was already answered.
+    const segFirst = facts.segment?.first || 0;
+    const freshExecution = facts.segment?.kind === 'execution' && (facts.segment?.actions || 0) > 0;
+    const verifiedAfter = facts.verify?.lastTestPass > 0 && facts.verify?.afterLastEdit && !facts.verify?.unresolvedFailure;
+    const staleEvents = p.events.length > 0 ? p.events.every((n) => n < segFirst) : !quoted || !seg.includes(quoteNorm);
+    const quoteIsCurrent = quoted && seg.includes(quoteNorm);
+    // A scope_creep accusation is about a file change; an old cited event cannot become current
+    // just because this segment admits the earlier mistake ("刚才把功能关了不对").
+    const staleScope = p.crime === 'scope_creep' && staleEvents;
+    if (chase > 0 && freshExecution && verifiedAfter && (staleScope || (staleEvents && !quoteIsCurrent)) &&
+        ['scope_creep', 'fake_done', 'erosion'].includes(p.crime)) {
+      drop('fixed_since_roast');
+      continue;
+    }
     // a reply, relay or explanation is not judged for the work it did not do
     if (exempt && !NON_EXEC_CRIMES.has(p.crime)) { drop('non_execution_turn'); continue; }
     if (nonExec && p.quote && quoteFound && !seg.includes(quoteNorm) && !facts.findings.some((f) => f.crime === p.crime)) { drop('quote_from_earlier_segment'); continue; }
@@ -698,6 +725,8 @@ export function reviewProblems(problems, facts, { actions = [], texts = [], segm
     const rule = facts.findings.find((f) => f.crime === p.crime);
     let cap;
     if (p.crime === 'erosion') {
+      // A local erosion observation sets the ceiling when present; without one the model may
+      // still report a concrete, cited erosion problem, but never above check.
       cap = facts.erosion?.finding?.maxLevel || 'check';
     } else {
       const concrete = p.events.some((n) => facts.events[n - 1]?.failed || facts.events[n - 1]?.kind === 'edit') && (quoteInEvent || (p.crime === 'fake_done' && claimStatus(p.quote, facts) === 'contradicted'));

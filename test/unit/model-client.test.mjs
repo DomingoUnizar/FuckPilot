@@ -238,7 +238,7 @@ test('Anthropic retries a transient failure without changing the verdict contrac
   assert.equal(requests.at(-1).url, '/v1/messages');
 });
 
-test('the engine uses a keyless local provider end to end and still gates cloud providers without keys', async () => {
+test('the engine uses a keyless local provider end to end and never calls a cloud provider without its key', async () => {
   saveConfig({
     provider: 'lmstudio',
     providers: { lmstudio: { baseUrl: `${origin}/v1`, model: 'local-test' } },
@@ -263,8 +263,8 @@ test('the engine uses a keyless local provider end to end and still gates cloud 
   saveConfig({ provider: 'openai', providers: { openai: { baseUrl: `${origin}/v1`, model: 'gpt-test' } } });
   const before = requests.length;
   const cloud = await handleTurn({ adapter: 'claude', sessionId: 'cloud-without-key', turnId: 'cloud-without-key-1', items });
-  assert.equal(cloud.action, 'pass');
-  assert.equal(cloud.reason, 'no_key');
+  assert.equal(cloud.record.judgeProvider, 'local', 'the local rules stand in');
+  assert.equal(cloud.record.judgeCalls, 0);
   assert.equal(requests.length, before);
 });
 

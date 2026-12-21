@@ -8,10 +8,10 @@
 
 <p align="center">
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-green.svg" alt="License: MIT"></a>
-  <a href="https://github.com/DomingoUnizar/FuckPilot/releases"><img src="https://img.shields.io/github/v/release/DomingoUnizar/FuckPilot?include_prereleases" alt="Release"></a>
+  <a href="https://github.com/DomingoUnizar/FuckPilot/releases"><img src="https://img.shields.io/github/v/release/DomingoUnizar/FuckPilot" alt="Release"></a>
 </p>
 
-<p align="center"><b>Source v1.2.1</b> · <a href="https://fuckpilot.todomingo.company/">Website</a> · <a href="docs/releases/v1.2.0.md">v1.2.0 release notes</a> · <a href="docs/ACCEPTANCE.md">Verification and known limits</a> · <a href="docs/ROADMAP.md">Public roadmap</a> · <a href="https://fuckpilot.todomingo.company/community/">Community</a>.</p>
+<p align="center"><b>Source v1.3.0-beta.1</b> · <a href="https://fuckpilot.todomingo.company/">Website</a> · <a href="docs/releases/v1.2.0.md">v1.2.0 release notes</a> · <a href="docs/ACCEPTANCE.md">Verification and known limits</a> · <a href="docs/ROADMAP.md">Public roadmap</a> · <a href="https://fuckpilot.todomingo.company/community/">Community</a>.</p>
 
 <p align="center">
   <img src="docs/hero.gif" width="880" alt="A real Claude Code run: it says all tests pass without running one; FuckPilot stamps it Fake done and sends a full, filthy roast by itself; the agent argues and gets chased; then it runs npm test and fixes the code">
@@ -23,6 +23,8 @@ Your AI agent says "all tests pass ✅" without running a single test. You were 
 
 ## Desktop installers
 
+> **v1.3.0-beta.1 is a public beta.** v1.2.0 stays the stable version, marked Latest on the [Releases](https://github.com/DomingoUnizar/FuckPilot/releases) page. What changed and what is still unverified is in the [release notes](docs/releases/v1.3.0-beta.1.md).
+
 Desktop installers bundle Node.js and are published via [GitHub Releases](https://github.com/DomingoUnizar/FuckPilot/releases) after the installer CI matrix passes. No terminal is needed for installation, provider setup, or supported-agent wiring.
 
 | Platform | Installer file | Architecture |
@@ -33,7 +35,7 @@ Desktop installers bundle Node.js and are published via [GitHub Releases](https:
 | Linux (AppImage) | `FuckPilot-<version>-x86_64.AppImage` | x64 |
 | Linux (Debian / Ubuntu) | `FuckPilot-<version>-amd64.deb` | amd64 |
 
-Double-click to install. Open **Ecosystem & Settings** to choose DeepSeek Flash (recommended), another cloud provider, or a local Ollama / LM Studio model; discover models, test the connection, save credentials, and set failover and budgets without leaving the GUI. Detected supported agents are wired automatically, and an **Auto-connect newly installed agents** switch turns that off; agents you disconnect with **Unwire** stay off across startup and background scans until you wire them again. Any agent can also be connected manually with its **Wire** button. Only platform-required approvals, such as trusting Codex hooks or loading the browser extension, need your explicit action. On first launch, saving your key applies a recommended starter setup (balanced fire level, progressive anger, smart judging, wired agents) and offers an undo button. **Health check & one-click repair** diagnoses wiring, configuration, API connectivity and the background service, fixes safe issues in one click, re-checks the result and can undo every change; **Smart model recommendation** ranks models from real supervision evaluation data, official prices and measured response time, and flags anything it cannot verify instead of inventing it. FuckPilot runs in the system tray, starts at login, re-scans and wires newly installed agents when its window regains focus (never reconnecting agents you disconnected), checks for updates with SHA-256 verification, shows an in-app banner with cleaned-up release notes, times out stalled downloads, reports the installing stage, relaunches the updated app on Windows with a confirmation notice, preserves configuration and approvals across upgrades, and includes an uninstaller.
+Double-click to install and it works. Without a model, local rules are on duty: red tests called green, tests that never ran and "all passed" over zero tests get roasted on the spot, offline and for free. Paste a DeepSeek key on the home page, or pick another cloud provider or a local Ollama / LM Studio model under **Settings → Model settings**, and it also catches half-done work, blame shifting and tests bent to pass. Detected supported agents are wired automatically, and an **Auto-connect newly installed agents** switch turns that off; agents you disconnect with **Unwire** stay off across startup and background scans until you wire them again. Any agent can also be connected manually with its **Wire** button. Only platform-required approvals, such as trusting Codex hooks or loading the browser extension, need your explicit action. Connecting from the home page saves the key and changes nothing else; **Settings → Model settings** can also apply a recommended starter setup in one click, with undo. **Health check & one-click repair** diagnoses wiring, configuration, API connectivity and the background service, fixes safe issues in one click, re-checks the result and can undo every change; **Smart model recommendation** ranks models from real supervision evaluation data, official prices and measured response time, and flags anything it cannot verify instead of inventing it. FuckPilot runs in the system tray, starts at login, re-scans and wires newly installed agents when its window regains focus (never reconnecting agents you disconnected), checks for updates with SHA-256 verification, shows an in-app banner with cleaned-up release notes, times out stalled downloads, reports the installing stage, relaunches the updated app on Windows with a confirmation notice, preserves configuration and approvals across upgrades, and includes an uninstaller.
 
 **First launch on unsigned builds:** these builds are not code-signed yet. On Windows SmartScreen, click *More info* then *Run anyway*. On macOS Gatekeeper, right-click `FuckPilot.app` and click *Open* (or run `xattr -cr /Applications/FuckPilot.app`).
 
@@ -106,7 +108,7 @@ Works with Claude Code, Codex (CLI, IDE, desktop app), ChatGPT Work local thread
 
 ## Install
 
-Source installs need **Node.js 20+**. The default model uses a [DeepSeek API key](https://platform.deepseek.com/api_keys). For a local service, use `node bin/fuckpilot.mjs install --no-key-prompt` from the checkout and choose the provider and model in Ecosystem. Run the one-liner above (or `git clone https://github.com/DomingoUnizar/FuckPilot && node FuckPilot/bin/fuckpilot.mjs install`). The installer:
+Source installs need **Node.js 20+**. The default model uses a [DeepSeek API key](https://platform.deepseek.com/api_keys). For a local service, use `node bin/fuckpilot.mjs install --no-key-prompt` from the checkout and choose the provider and model under Settings → Model settings. Run the one-liner above (or `git clone https://github.com/DomingoUnizar/FuckPilot && node FuckPilot/bin/fuckpilot.mjs install`). The installer:
 
 1. wires every agent it finds, backing up each config file first;
 2. asks for your DeepSeek key once (a key already on your machine is offered with one keypress; press Enter and it opens the page where you get one);

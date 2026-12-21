@@ -1,6 +1,6 @@
 {
   "name": "fuckpilot",
-  "version": "1.2.1",
+  "version": "1.3.0-beta.1",
   "description": "You prompt. The agent screws up. FuckPilot cusses it out for you. Automatic, context-aware roasting of AI coding agents (Claude Code, Codex, Cursor, Gemini CLI, ChatGPT Work, Antigravity, Orca, ChatGPT, Claude, Gemini, DeepSeek).",
   "type": "module",
   "bin": {
@@ -13,6 +13,7 @@
     "test": "node --test --test-concurrency=1 \"test/unit/*.test.mjs\"",
     "test:browser": "node test/browser/extension.test.mjs",
     "test:dashboard": "node test/browser/dashboard-providers.test.mjs",
+    "test:ux": "node test/browser/home-states.test.mjs",
     "release-scan": "node scripts/release-scan.mjs",
     "e2e:web-live": "node test/e2e/web-clients.e2e.mjs",
     "e2e:sdk-live": "node test/e2e/sdk-live.mjs",
@@ -50,6 +51,7 @@
     "LICENSE"
   ],
   "devDependencies": {
+    "axe-core": "^4.14.1",
     "playwright": "^1.65.1",
     "prosemirror-commands": "^1.7.2",
     "prosemirror-history": "^1.5.3",

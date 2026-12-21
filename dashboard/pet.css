@@ -379,3 +379,6 @@ body {
     animation: none !important;
   }
 }
+.pet-card { background: radial-gradient(#ffffff0e 1px,transparent 1px) 0 0/6px 6px,#111113; border-radius: 10px; color: #f6f3ec; }
+.pet-bubble { background: #252427; border-color: #4a4543; border-radius: 4px 10px 10px; }
+.pet-mascot { background: url(art/rays-focus.svg) center/cover; }

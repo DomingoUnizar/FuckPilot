@@ -1,3 +1,4 @@
+import { goTo } from './dashboard-navigation.mjs';
 import fs from 'node:fs';
 import assert from 'node:assert/strict';
 import { chromium } from 'playwright';
@@ -17,6 +18,11 @@ saveApiKey('sk-testkeytestkeytestkey');
 
 const now = Date.now();
 const todayStr = localDate(now);
+// The day card buckets records by local date, so "an hour ago" has to stay on today when the suite runs
+// just after local midnight: otherwise m1 lands on yesterday and the day report counts one roast, not two.
+const dayStart = new Date(now);
+dayStart.setHours(0, 0, 0, 0);
+const todayTs = (minutesAgo) => Math.max(now - minutesAgo * 60_000, dayStart.getTime() + 1000);
 
 function seed(over) {
   appendRecord({
@@ -44,9 +50,9 @@ function seed(over) {
   });
 }
 
-seed({ id: 'm1', ts: now - 3600000, sessionId: 'sess_a', agentName: 'Claude Code', adapter: 'claude-code', model: 'claude-sonnet', level: 'rework', severity: 5, roast: '操，测试红着就敢喊全绿？', claim: '所有测试均已通过' });
-seed({ id: 'm2', ts: now - 1800000, sessionId: 'sess_a', verdict: 'pass', delivered: false, crimes: [], level: 'ok', roast: '', claim: '', message: '', severity: 0, agentName: 'Claude Code', adapter: 'claude-code', model: 'claude-sonnet' });
-seed({ id: 'm3', ts: now - 1200000, sessionId: 'sess_b', agentName: 'Codex', adapter: 'codex', model: 'codex-1', crimes: ['repeat'], roast: '妈的，同一个坑又踩一遍？', claim: '已经彻底修复', severity: 3, level: 'notice' });
+seed({ id: 'm1', ts: todayTs(60), sessionId: 'sess_a', agentName: 'Claude Code', adapter: 'claude-code', model: 'claude-sonnet', level: 'rework', severity: 5, roast: '操，测试红着就敢喊全绿？', claim: '所有测试均已通过' });
+seed({ id: 'm2', ts: todayTs(30), sessionId: 'sess_a', verdict: 'pass', delivered: false, crimes: [], level: 'ok', roast: '', claim: '', message: '', severity: 0, agentName: 'Claude Code', adapter: 'claude-code', model: 'claude-sonnet' });
+seed({ id: 'm3', ts: todayTs(20), sessionId: 'sess_b', agentName: 'Codex', adapter: 'codex', model: 'codex-1', crimes: ['repeat'], roast: '妈的，同一个坑又踩一遍？', claim: '已经彻底修复', severity: 3, level: 'notice' });
 seed({ id: 'm4', ts: now - 86400000, sessionId: 'sess_c', agentName: 'Claude Code', adapter: 'claude-code', model: 'claude-sonnet', crimes: ['lazy'], roast: '你他妈又在偷懒？', claim: '已完成', severity: 3, level: 'notice' });
 
 const srv = await startServer({ port: 0, quiet: true, enableHotkey: false, manageSignals: false });
@@ -88,10 +94,10 @@ try {
   page.on('response', (r) => { if (r.status() >= 400) badResponses.push(`${r.status()} ${r.url()}`); });
 
   await page.goto(baseUrl, { waitUntil: 'networkidle' });
-  await page.waitForSelector('#workspace-tabs [data-tab-btn="meta"]');
+  await page.waitForSelector('body.ready');
 
   await step('AI 受气报告: Wrapped day card renders real stats, top agent and rework', async () => {
-    await page.locator('[data-tab-btn="moments"]').click();
+    await goTo(page, 'report');
     await page.waitForSelector('#report-roasts-val');
     assert.match(await page.locator('#report-roasts-val').textContent(), /2\s*次/);
     assert.match(await page.locator('#report-fake-val').textContent(), /1/);
@@ -142,12 +148,13 @@ try {
   });
 
   await step('Meta: moments share card "送去 AI 二审" jumps to the meta tab with the moment preselected', async () => {
+    await goTo(page, 'moments');
     await page.locator('[data-share-theme="terminal"]').click();
     await page.waitForFunction(() => document.querySelector('#share-preview')?.classList.contains('theme-terminal'));
     const auditDisabled = await page.locator('#share-audit').isDisabled();
     assert.equal(auditDisabled, false);
     await page.locator('#share-audit').click();
-    await page.waitForFunction(() => document.querySelector('[data-tab-btn="meta"]')?.getAttribute('aria-selected') === 'true');
+    await page.waitForFunction(() => document.body.dataset.tab === 'meta');
     await page.waitForSelector('#meta-run');
     const targetValue = await page.locator('#meta-target').inputValue();
     assert.ok(targetValue && targetValue !== '');
@@ -217,9 +224,9 @@ try {
     assert.equal(cfg.metaAuditor.model, modelValue);
 
     // share card theme switch re-renders the meta preview without errors
-    await page.locator('[data-tab-btn="moments"]').click();
+    await goTo(page, 'moments');
     await page.locator('[data-share-theme="poster"]').click();
-    await page.locator('[data-tab-btn="meta"]').click();
+    await goTo(page, 'meta');
     assert.ok(await page.locator('[data-meta-share-preview] canvas').count() === 1);
 
     // delete history entry
@@ -238,11 +245,13 @@ try {
 
   await step('Mobile (390x844): meta tab and Wrapped report have 0px horizontal overflow', async () => {
     await page.setViewportSize({ width: 390, height: 844 });
-    await page.locator('[data-tab-btn="meta"]').click();
+    await goTo(page, 'meta');
     await assertZeroOverflow(page, 'meta tab mobile');
-    await page.locator('[data-tab-btn="moments"]').click();
+    await goTo(page, 'moments');
     await assertZeroOverflow(page, 'moments tab mobile');
-    await page.locator('[data-tab-btn="overview"]').click();
+    await goTo(page, 'report');
+    await assertZeroOverflow(page, 'report tab mobile');
+    await goTo(page, 'overview');
     await assertZeroOverflow(page, 'overview tab mobile');
   });
 

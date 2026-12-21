@@ -1,3 +1,4 @@
+import { goTo } from './dashboard-navigation.mjs';
 // End-to-end acceptance for the usability work:
 // out-of-the-box first run, undo, smart model recommendation, real fault injection -> one-click repair -> undo,
 // risky repair confirmation, folded advanced settings, and zh/es/mobile checks.
@@ -113,8 +114,11 @@ try {
   await step('First visit: saving a key automatically applies the recommended preset and wires detected agents', async () => {
     await pg.goto(baseUrl, { waitUntil: 'networkidle' });
     await pg.waitForSelector('#topbar');
-    assert.equal(await pg.locator('#setup').isVisible(), true, 'first-time user sees the minimal key form');
+    assert.equal(await pg.locator('#setup').isVisible(), true, 'optional direct connection on home');
+    await goTo(pg, 'model');
+    assert.equal(await pg.locator('#setup').isVisible(), true, 'minimal key entry in model settings');
     assert.equal(await pg.locator('#quick-result').isVisible(), false);
+    assert.match(await pg.locator('#key-save').textContent(), /preset/);
     assert.equal(await pg.locator('#key').isVisible(), true);
 
     const keyRes = pg.waitForResponse((r) => r.url().endsWith('/api/key'));
@@ -165,16 +169,19 @@ try {
 
   await step('Model recommendation: real evidence/prices shown honestly, alternatives flagged, one click switches model', async () => {
     const pg = page.current;
-    await pg.locator('[data-tab-btn="ecosystem"]').click();
-    await pg.waitForSelector('#health-card');
+    await goTo(pg, 'model');
     assert.equal(await pg.locator('#model-recommend').isVisible(), true, 'recommendation panel is visible without unfolding advanced settings');
     assert.equal(await pg.locator('.provider-advanced').evaluate((el) => el.open), false, 'manual provider setup starts folded');
     assert.equal(await pg.locator('#provider-id').isVisible(), false);
-    for (const id of ['#eco-adv-lang', '#eco-adv-webhook', '#eco-adv-backup', '#eco-adv-api']) {
+    await goTo(pg, 'preferences');
+    assert.equal(await pg.locator('#cfg-ui-lang').isVisible(), true);
+    for (const id of ['#eco-adv-webhook', '#eco-adv-backup', '#eco-adv-api']) {
+      await goTo(pg, id === '#eco-adv-backup' ? 'data' : 'integrations');
       assert.equal(await pg.locator(id).evaluate((el) => el.open), false, `${id} starts folded`);
       assert.equal(await pg.locator(`${id} > summary`).isVisible(), true);
     }
 
+    await goTo(pg, 'model');
     const recWait = pg.waitForResponse((r) => r.url().endsWith('/api/recommend/models'));
     await pg.locator('#recommend-btn').click();
     const recJson = await (await recWait).json();
@@ -211,6 +218,7 @@ try {
 
   await step('Real fault injection: doctor finds broken Claude hook, one-click repair fixes + verifies, undo restores exactly', async () => {
     const pg = page.current;
+    await goTo(pg, 'health');
     const broken = {
       theme: 'dark',
       hooks: { Stop: [{ hooks: [{ type: 'command', timeout: 120, command: 'node "C:/nowhere/fuckpilot.mjs" hook claude-code' }] }] },
@@ -242,7 +250,9 @@ try {
     assert.equal(applied.verification.ok, true);
     await pg.waitForSelector('.repair-result');
     assert.match(await pg.locator('.repair-result').textContent(), /Check passed after repair/);
-    assert.match(await pg.locator('#repair-box').textContent(), /Everything looks good/);
+    await pg.locator('#repair-box').getByText(/Everything looks good/).first().waitFor();
+    // the box re-plans after an apply, so wait for the plan instead of reading whatever it holds right now
+    await pg.waitForFunction(() => /Everything looks good/.test(document.querySelector('#repair-box')?.textContent || ''), null, { timeout: 60_000 });
     const fixed = JSON.parse(fs.readFileSync(settingsFile, 'utf8'));
     assert.equal(JSON.stringify(fixed).includes('nowhere'), false);
     assert.match(JSON.stringify(fixed.hooks), /hook claude-code/);
@@ -292,7 +302,7 @@ try {
     assert.equal(getProviderApiKey('deepseek').key, ENV_SK);
     assert.equal(getProviderApiKey('deepseek').source, 'fuckpilot');
     await pg.waitForSelector('.repair-result');
-    await pg.waitForFunction(() => /Everything looks good/.test(document.querySelector('#repair-box')?.textContent || ''));
+    await pg.waitForFunction(() => /Everything looks good/.test(document.querySelector('#repair-box')?.textContent || ''), null, { timeout: 60_000 });
     assert.equal(await pg.locator('#repair-rollback').isVisible(), true);
 
     const rbWait = pg.waitForResponse((r) => r.url().endsWith('/api/repair/rollback'));
@@ -311,13 +321,14 @@ try {
 
   await step('Chinese and Spanish locales: new UI is fully translated with no raw keys; mobile 390x844 has 0px overflow', async () => {
     const pg = page.current;
-    await pg.locator('#eco-adv-lang > summary').click();
+    await goTo(pg, 'preferences');
     await pg.locator('#cfg-ui-lang').selectOption('zh');
     await pg.waitForFunction(() => document.querySelector('#health-title')?.textContent === '健康体检与一键修复');
     assert.equal(await pg.locator('#quick-setup-btn').textContent(), '一键应用推荐设置');
     assert.equal(await pg.locator('#eco-doctor-btn').textContent(), '系统体检 (Doctor)');
     assert.match(await pg.locator('#model-recommend').textContent(), /智能模型推荐/);
     assert.match(await pg.locator('.rec-top').textContent(), /综合推荐/);
+    await goTo(pg, 'health');
     const zhWait = pg.waitForResponse((r) => r.url().includes('/api/repair/plan'));
     await pg.locator('#eco-doctor-btn').click();
     await zhWait;
@@ -327,12 +338,15 @@ try {
     const zhHealth = await pg.locator('#health-card').textContent();
     assert.equal(/healthTitle|repairBadge|repairApplyBtn|quickSetupRunBtn|ecoDoctorBtn/.test(zhHealth), false, 'no raw i18n keys in zh');
 
+    await goTo(pg, 'preferences');
     await pg.locator('#cfg-ui-lang').selectOption('es-ES');
     await pg.waitForFunction(() => document.querySelector('#health-title')?.textContent === 'Comprobación de salud y reparación en un clic');
+    await goTo(pg, 'health');
     const esPlanWait = pg.waitForResponse((r) => r.url().includes('/api/repair/plan'));
     await pg.locator('#eco-doctor-btn').click();
     await esPlanWait;
     await pg.waitForFunction(() => /Reparación automática|Requiere acción manual|Requiere confirmación/.test(document.querySelector('#repair-box')?.textContent || ''));
+    await goTo(pg, 'model');
     const recEsWait = pg.waitForResponse((r) => r.url().endsWith('/api/recommend/models'));
     await pg.locator('#recommend-btn').click();
     await recEsWait;
@@ -344,11 +358,13 @@ try {
     const esHealth = await pg.locator('#ammo-card').textContent();
     assert.equal(/recTitle|recBest|recSub|advProviderSummary/.test(esHealth), false, 'no raw i18n keys in es');
 
-    // Mobile viewport with doctor results, repair items and recommendation all visible.
+    // The recommendation and the repair plan now have separate pages.
     await pg.setViewportSize({ width: 390, height: 844 });
     await pg.waitForTimeout(200);
     const overflow = await pg.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
     assert.equal(overflow, 0, `expected 0px horizontal overflow on mobile ecosystem, got ${overflow}`);
+    await goTo(pg, 'health');
+    assert.equal(await pg.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth), 0);
     const shot = qaScreenshotPath('usability-04-mobile-es.png');
     if (shot) await pg.screenshot({ path: shot, fullPage: true });
   });

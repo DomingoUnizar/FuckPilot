@@ -1,3 +1,4 @@
+import { goTo, tool } from './dashboard-navigation.mjs';
 import http from 'node:http';
 import assert from 'node:assert/strict';
 import { chromium } from 'playwright';
@@ -46,7 +47,7 @@ page.on('pageerror', (error) => pageErrors.push(error.message));
 
 try {
   await page.goto(`http://127.0.0.1:${daemon.port}`, { waitUntil: 'networkidle' });
-  await page.locator('[data-tab-btn="ecosystem"]').click();
+  await goTo(page, 'model');
   // Manual provider fields are folded under advanced settings, and the recommendation panel is visible without unfolding.
   assert.equal(await page.locator('#model-recommend').isVisible(), true);
   assert.equal(await page.locator('#provider-id').isVisible(), false, 'manual provider fields start folded');
@@ -74,17 +75,21 @@ try {
   assert.equal(await page.locator('#provider-api-key').inputValue(), '');
   assert.equal((await page.content()).includes(apiKey), false);
 
+  await goTo(page, 'limits');
   await page.locator('#adv-details > summary').click();
   await page.locator('#adv input[name="dailyTokenLimit"]').fill('3456789');
+  const budgetSaved = page.waitForResponse(r => r.url().endsWith('/api/config') && r.request().postData()?.includes('3456789'));
   await page.locator('#adv-save').click();
+  assert.equal((await budgetSaved).status(), 200);
   await page.waitForFunction(() => document.querySelector('#adv input[name="dailyTokenLimit"]')?.value === '3456789');
   assert.equal(loadConfig().dailyTokenLimit, 3456789);
 
-  await page.locator('#ui-lang-select').selectOption('zh');
-  await page.waitForFunction(() => document.querySelector('[data-i18n="providerLabel"]')?.textContent === '模型供应商');
-  await page.locator('#ui-lang-select').selectOption('es-ES');
-  await page.waitForFunction(() => document.querySelector('[data-i18n="providerLabel"]')?.textContent === 'Proveedor de modelos');
-  await page.locator('#ui-lang-select').selectOption('en');
+  await goTo(page, 'model');
+  await tool(page, '#ui-lang-select', 'zh');
+  await page.waitForFunction(() => document.querySelector('#ammo-title')?.textContent === '模型设置');
+  await tool(page, '#ui-lang-select', 'es-ES');
+  await page.waitForFunction(() => document.querySelector('#ammo-title')?.textContent === 'Ajustes del modelo');
+  await tool(page, '#ui-lang-select', 'en');
 
   await page.locator('#provider-id').selectOption('lmstudio');
   await page.locator('#provider-base-url').fill(baseUrl);
@@ -99,24 +104,25 @@ try {
   assert.equal(loadConfig().providers.lmstudio.model, 'local-test');
 
   await page.reload({ waitUntil: 'networkidle' });
-  await page.locator('[data-tab-btn="ecosystem"]').click();
+  await goTo(page, 'model');
   assert.equal(await page.locator('#provider-id').isVisible(), false, 'advanced block folds again after reload');
   await page.locator('.provider-advanced > summary').click();
   assert.equal(await page.locator('#provider-id').inputValue(), 'lmstudio');
   assert.equal(await page.locator('#provider-api-key').inputValue(), '');
   assert.equal((await page.content()).includes(apiKey), false);
 
-  await page.locator('[data-tab-btn="overview"]').click();
+  await goTo(page, 'voice');
   const previewResponse = page.waitForResponse((response) => response.url().endsWith('/api/preview'));
   await page.locator('#try').click();
   const preview = await previewResponse;
   const previewBody = await preview.json();
   assert.equal(preview.status(), 200);
   assert.equal(previewBody.ok, true, JSON.stringify(previewBody));
-  await page.waitForFunction(() => document.querySelector('#preview')?.textContent.includes('You said the tests passed'));
+  await page.waitForFunction(() => document.querySelector('#demo-line')?.textContent.includes('You said the tests passed'));
   assert.equal(requests.some((request) => request.url === '/v1/chat/completions' && request.body?.model === 'local-test'), true);
   // FP-06: keep the old response in flight past the input debounce. Send through the
   // real digest cache to the loopback receiver and inspect the actual uploaded bytes.
+  await goTo(page, 'feedback');
   await page.click('#diag-preview');
   await page.waitForFunction(() => document.querySelector('#diag-json').textContent.includes('createdAt'));
   let release;

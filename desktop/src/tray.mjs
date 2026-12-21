@@ -88,11 +88,12 @@ export async function createTray({
     const autostart = Boolean(getAutostart?.());
     const angerLevel = Math.min(100, Math.max(0, Math.round(Number(st.anger?.level ?? st.angerLevel) || 0)));
 
-    const statusText = !hasKey ? t('tray.noKey') : enabled ? t('tray.listening', { n: todayRoasts }) : t('tray.paused');
-    const tooltipStatus = hasKey && (angerLevel > 0 || cfg.angerMode === 'progressive')
+    // without a model the local rules are on duty, so only a pause turns the flame grey
+    const statusText = !enabled ? t('tray.paused') : t(hasKey ? 'tray.listening' : 'tray.local', { n: todayRoasts });
+    const tooltipStatus = enabled && (angerLevel > 0 || cfg.angerMode === 'progressive')
       ? `${statusText} · ${t('tray.anger', { n: angerLevel })}`
       : statusText;
-    tray.setImage(makeImage(enabled && hasKey));
+    tray.setImage(makeImage(enabled));
     tray.setToolTip(t('tray.tooltip', { status: tooltipStatus }));
 
     const fireSubmenu = [1, 2, 3, 4, 5].map((lvl) => ({

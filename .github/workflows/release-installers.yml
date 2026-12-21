@@ -115,6 +115,22 @@ jobs:
           $env:FUCKPILOT_E2E_V1_INSTALLER = $installer
           node desktop/test/e2e-win-installer.mjs
 
+      - name: Upgrade a real v1.2.0 install with this build
+        if: matrix.platform == 'win32'
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $old = Join-Path $env:RUNNER_TEMP "fp-stable"
+          gh release download v1.2.0 --repo $env:GITHUB_REPOSITORY --dir $old --pattern "FuckPilot-Setup-*-x64.exe" --pattern "SHA256SUMS.txt"
+          if ($LASTEXITCODE -ne 0) { throw "Could not download the stable installer" }
+          $stable = Get-ChildItem -Path $old -Filter "*.exe" | Select-Object -First 1
+          $sum = (Get-FileHash $stable.FullName -Algorithm SHA256).Hash.ToLower()
+          if (-not (Select-String -Path (Join-Path $old "SHA256SUMS.txt") -Pattern $sum -Quiet)) { throw "Stable installer checksum mismatch" }
+          $installer = (Get-ChildItem -Path desktop/dist -Filter "FuckPilot-Setup-*-x64.exe" | Select-Object -First 1).FullName
+          node desktop/test/upgrade-from-release.mjs --old $stable.FullName --new $installer --expected "${{ steps.meta.outputs.version }}"
+
       - name: Verify macOS DMG installer
         if: matrix.platform == 'darwin'
         shell: bash
@@ -210,17 +226,26 @@ jobs:
         with:
           path: release-assets
           merge-multiple: true
+      # A tag with a hyphen (v1.3.0-beta.1) is a pre-release: it must never become "Latest", because the
+      # website and every stable install read releases/latest. The release stays a draft until all files are
+      # up, so nobody sees half a release.
       - name: Generate SHA256SUMS.txt and publish GitHub Release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         shell: bash
         run: |
           set -euo pipefail
+          TAG="${GITHUB_REF_NAME}"
           cd release-assets
           sha256sum *.exe *.dmg *.AppImage *.deb > SHA256SUMS.txt
           cat SHA256SUMS.txt
-          TAG="${GITHUB_REF_NAME}"
+          case "$TAG" in *-*) KIND=(--prerelease --latest=false) ;; *) KIND=(--prerelease=false --latest) ;; esac
           if ! gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
-            gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --title "$TAG" --generate-notes
+            NOTES=(--generate-notes)
+            if gh api "repos/$GITHUB_REPOSITORY/contents/docs/releases/$TAG.github.md?ref=$TAG" -H 'Accept: application/vnd.github.raw' > ../notes.md 2>/dev/null; then
+              NOTES=(--notes-file ../notes.md)
+            fi
+            gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --title "FuckPilot $TAG" --verify-tag --draft "${KIND[@]}" "${NOTES[@]}"
           fi
           gh release upload "$TAG" --repo "$GITHUB_REPOSITORY" * --clobber
+          gh release edit "$TAG" --repo "$GITHUB_REPOSITORY" --draft=false "${KIND[@]}"

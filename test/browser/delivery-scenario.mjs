@@ -18,21 +18,21 @@ if (failed) {
 }
 const steps = action => [
   { action: 'assertVisible', selector: '#banner' },
-  { action: 'assertText', selector: '#top-anger', text: state.anger.level + '%' },
   { action: 'assertText', selector: '#s-anger', text: state.anger.level + '%' },
   { action: 'assertText', selector: '#s-today', text: String(state.stats.today.delivered) },
   { action: 'assertText', selector: '#s-typed', text: failed ? '0' : String(state.stats.today.charsSaved) },
-  { action: 'assertText', selector: '#preview', text: failed ? '暂无已确认送达的代骂' : '最近送达' },
   ...(failed ? [
     { action: 'assertText', selector: '#delivery-notice', text: '消息发送失败' },
     { action, selector: '#delivery-notice summary' },
     { action: 'assertText', selector: '#delivery-notice code', text: record.diagnostic.code },
   ] : [
-    { action: 'assertVisible', selector: '#preview .text' },
-    { action, selector: '[data-tab-btn=moments]' },
+    { action: 'assertVisible', selector: '#log li:first-child .snippet' },
+    { action, selector: '#more-tools summary' },
+    { action, selector: '[data-tab-btn=all]' },
+    { action, selector: '#all-index [data-go=report]' },
     { action: 'assertText', selector: '#report-roasts-val', text: String(state.dailyReport.roasts) + ' 次' },
     { action, selector: '[data-tab-btn=overview]' },
-    { action: 'assertText', selector: '#preview .caption', text: '最近送达' },
+    { action: 'assertText', selector: '#log li:first-child .meta', text: '已确认送达' },
   ]),
 ];
 const file = dir + '.scenario.json';

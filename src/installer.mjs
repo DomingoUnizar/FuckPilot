@@ -8,7 +8,7 @@ import { spawn, execFileSync } from 'node:child_process';
 import { fpPaths, PACKAGE_ROOT, BUNDLED_PROMPT } from './paths.mjs';
 import { ensureDir, readJSON, writeJSONAtomic, isPidAlive, appendLog, sleepSync } from './util.mjs';
 import { HOOK_ADAPTERS, shouldAutoWireAdapter, recordAdapterWired } from './adapters/index.mjs';
-import { isValidNodeCommand } from './adapters/common.mjs';
+import { isValidNodeCommand, prefetchHostPaths } from './adapters/common.mjs';
 import { saveConfig, saveApiKey, loadConfig } from './config.mjs';
 import { resolveUiLocale } from './i18n/index.mjs';
 import { createCliT } from './i18n/cli.mjs';
@@ -77,22 +77,51 @@ export function syncRuntime(srcNodeBin) {
   return { copied: true, nodeBin };
 }
 
-export function copyApp({ sourceRoot = PACKAGE_ROOT } = {}) {
-  const p = fpPaths();
-  if (samePath(sourceRoot, p.app)) return { copied: false, app: p.app };
-  const staging = `${p.app}.new`;
+function prepareAppCopy(sourceRoot) {
+  const { app } = fpPaths();
+  if (samePath(sourceRoot, app)) return { app, entries: null };
+  const staging = `${app}.new`;
   fs.rmSync(staging, { recursive: true, force: true });
   ensureDir(staging);
-  for (const entry of APP_ENTRIES) {
-    const src = path.join(sourceRoot, entry);
-    if (fs.existsSync(src)) fs.cpSync(src, path.join(staging, entry), { recursive: true });
+  const entries = APP_ENTRIES.map(entry => [path.join(sourceRoot, entry), path.join(staging, entry)])
+    .filter(([from]) => fs.existsSync(from));
+  return { app, staging, entries };
+}
+
+function activateAppCopy({ app, staging }) {
+  const old = `${app}.old`;
+  fs.rmSync(old, { recursive: true, force: true });
+  if (fs.existsSync(app)) fs.renameSync(app, old);
+  try {
+    fs.renameSync(staging, app);
+  } catch (error) {
+    if (fs.existsSync(old) && !fs.existsSync(app)) fs.renameSync(old, app);
+    throw error;
   }
-  const old = `${p.app}.old`;
   fs.rmSync(old, { recursive: true, force: true });
-  if (fs.existsSync(p.app)) fs.renameSync(p.app, old);
-  fs.renameSync(staging, p.app);
-  fs.rmSync(old, { recursive: true, force: true });
-  return { copied: true, app: p.app };
+  return { copied: true, app };
+}
+
+export function copyApp({ sourceRoot = PACKAGE_ROOT } = {}) {
+  const plan = prepareAppCopy(sourceRoot);
+  if (!plan.entries) return { copied: false, app: plan.app };
+  for (const [from, to] of plan.entries) fs.cpSync(from, to, { recursive: true });
+  return activateAppCopy(plan);
+}
+
+async function copyDesktopApp(sourceRoot) {
+  const plan = prepareAppCopy(sourceRoot);
+  if (!plan.entries) return { copied: false, app: plan.app };
+  // Independent top-level directories can be staged together. Never activate
+  // a partial copy, and let every writer finish before deleting failed staging.
+  const results = await Promise.allSettled(plan.entries.map(([from, to]) =>
+    fs.promises.cp(from, to, { recursive: true })));
+  const failure = results.find(item => item.status === 'rejected');
+  if (failure) {
+    fs.rmSync(plan.staging, { recursive: true, force: true });
+    throw failure.reason;
+  }
+  return activateAppCopy(plan);
 }
 
 export function deployPrompt(sourceRoot = PACKAGE_ROOT) {
@@ -304,9 +333,9 @@ export async function stopDaemon({ forGood = false } = {}) {
   return { stopped: true };
 }
 
-export async function ping(port) {
+export async function ping(port, { timeoutMs = 1500 } = {}) {
   try {
-    const r = await fetch(`http://127.0.0.1:${port}/api/ping`, { signal: AbortSignal.timeout(1500) });
+    const r = await fetch(`http://127.0.0.1:${port}/api/ping`, { signal: AbortSignal.timeout(timeoutMs) });
     return r.ok;
   } catch {
     return false;
@@ -336,7 +365,9 @@ export async function install({
   const summary = { app: null, runtime: null, prompt: null, adapters: [], autostart: null, daemon: null, notes: [] };
 
   const t = createCliT(resolveUiLocale(loadConfig()));
-  const app = dev ? { copied: false, app: PACKAGE_ROOT } : copyApp({ sourceRoot });
+  const hostSearch = installMode === 'desktop' && process.versions.electron && !adapters ? prefetchHostPaths() : null;
+  const app = dev ? { copied: false, app: PACKAGE_ROOT }
+    : installMode === 'desktop' ? await copyDesktopApp(sourceRoot) : copyApp({ sourceRoot });
   summary.app = app.app;
   const script = dev ? path.join(PACKAGE_ROOT, 'bin', 'fuckpilot.mjs') : appScript();
   log(t('installerLogApp', { path: app.app }));
@@ -354,6 +385,7 @@ export async function install({
   if (!fs.existsSync(p.config)) saveConfig({});
   if (apiKey) saveApiKey(apiKey, 'deepseek');
 
+  if (hostSearch) await hostSearch;
   const explicitAdapters = Array.isArray(adapters) ? adapters : null;
   const wireCfg = loadConfig();
   for (const a of Object.values(HOOK_ADAPTERS)) {

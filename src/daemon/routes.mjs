@@ -1,3 +1,4 @@
+import { resetHostPaths } from '../adapters/common.mjs';
 import fs from 'node:fs';
 import { fpPaths } from '../paths.mjs';
 import { loadConfig, saveConfig, getApiKey, getProviderApiKey, providerStatuses, saveApiKey, saveProviderApiKey, getTtsApiKey, saveTtsApiKey, maskKey, detectedKey, availableProviders } from '../config.mjs';
@@ -20,6 +21,7 @@ import { MOMENT_FILTERS, momentCounts, momentMatchesFilter } from '../moments.mj
 import { WORKSHOP_CATALOG, listInstalledPersonas, installPersonaPack, uninstallPersonaPack, exportPersonaPack, encodeShareCode } from '../workshop.mjs';
 import { sanitizeWebhooks, sendWebhook } from '../webhook.mjs';
 import { exportPortableBundle, importPortableBundle } from '../backup.mjs';
+import { dataSummary, clearHistory } from '../data-mgmt.mjs';
 import { runDoctor } from '../doctor.mjs';
 import { planRepairs, applyRepairs, rollbackRepair, publicRepairItem } from '../repair.mjs';
 import { applyQuickSetup } from '../setup.mjs';
@@ -31,6 +33,7 @@ import { runMetaReview, deleteMetaReview } from '../meta.mjs';
 import { buildReport, REPORT_PERIODS, parseYmd } from '../report.mjs';
 import { isProviderId, providerInfo } from '../providers.mjs';
 import { composeMessage } from '../prompt.mjs';
+import { buildReplayPreview } from '../sample-replay.mjs';
 import { judge } from '../judge.mjs';
 import { resolveLanguage } from '../lang.mjs';
 import { FP_MARK, runtimeEvent, summarizeInput, toolResult } from '../transcripts.mjs';
@@ -317,7 +320,14 @@ function resolveSampleKey(rawLang, cfg, locale) {
 async function preview(body, locale) {
   const config = loadConfig();
   const providerCandidates = availableProviders(config);
-  if (!providerCandidates.length) return { ok: false, reason: 'no_key' };
+  if (!providerCandidates.length) {
+    // No provider configured: never call a model. Hand back the recorded, clearly
+    // labelled sample replay so a first-time user can still see what FuckPilot does.
+    const sampleKey = resolveSampleKey(body?.lang, config, locale);
+    const replay = buildReplayPreview({ locale: sampleKey });
+    const roast = replay.verdict.roast;
+    return { ...replay, message: composeMessage({ roast, lang: sampleKey }) };
+  }
   const key = providerCandidates[0].apiKey;
   const cfg = { ...config };
   const personas = allPersonas();
@@ -342,7 +352,19 @@ async function preview(body, locale) {
     ? resolveSpanish(cfg, { text: ev.request, uiLocale: locale }).slang
     : 'neutral';
   const caseFile = renderCaseFile(ev, { agentLabel: serverT(locale)('previewAgentLabel'), forced: true, fireLevel: effectiveFireLevel, privacy: { mode: cfg.privacy, literals: providerCandidates.map((candidate) => candidate.apiKey).filter(Boolean) } });
-  const v = await judge({ config: cfg, budget: modelBudget(cfg), apiKey: key, providerCandidates, caseFile, fireLevel: effectiveFireLevel, forced: true, lang, slang, anger: cfg.angerMode === 'progressive' ? simAnger : null, label: 'preview' });
+  let v;
+  try {
+    v = await judge({ config: cfg, budget: modelBudget(cfg), apiKey: key, providerCandidates, caseFile, fireLevel: effectiveFireLevel, forced: true, lang, slang, anger: cfg.angerMode === 'progressive' ? simAnger : null, label: 'preview' });
+  } catch (err) {
+    // The judge is unreachable from here too, so raise the same alarm a supervision turn raises: the overview
+    // must never read as "all good" while every verdict call fails. A budget stop is not a broken judge.
+    if (!String(err?.code || '').startsWith('daily_')) {
+      updateState((s) => { s.counters.lastError = { at: Date.now(), code: 'judge_error', status: Number(err.status) || 0 }; });
+    }
+    throw err;
+  }
+  // A verdict came back, so the last failure is no longer the latest news.
+  updateState((s) => { delete s.counters.lastError; });
   const verdict = { verdict: v.verdict, severity: v.severity, crimes: v.crimes, roast: v.roast, whyMad: v.whyMad, evidence: v.evidence, summary: v.summary, rewritten: v.rewritten, lang };
   return { ok: true, sample: true, message: composeMessage({ roast: v.roast, lang }), verdict, costUSD: v.costUSD };
 }
@@ -746,6 +768,15 @@ export async function handleApiRequest({
     } catch (err) {
       return json(res, 400, { ok: false, error: err.message, code: 'invalid_backup' });
     }
+  }
+  if (route === 'GET /api/data/summary') return json(res, 200, dataSummary());
+  if (route === 'POST /api/data/clear-history') {
+    if (body?.confirm !== true) {
+      return json(res, 400, { ok: false, code: 'confirm_required', error: 'confirm:true is required to clear local history' });
+    }
+    const result = clearHistory({ confirm: true });
+    if (result.ok) { broadcast('config', {}); onStateChange?.(); }
+    return json(res, 200, result);
   }
   if (route === 'GET /api/doctor') {
     const report = await runDoctor({ verifyRemote: url.searchParams.get('remote') === '1' });
@@ -1151,6 +1182,7 @@ export async function handleApiRequest({
     return json(res, 200, openExtensionSetup());
   }
   if (route === 'POST /api/adapters/rescan') {
+    resetHostPaths();
     const cfg = loadConfig();
     const wired = [];
     for (const a of Object.values(HOOK_ADAPTERS)) {
