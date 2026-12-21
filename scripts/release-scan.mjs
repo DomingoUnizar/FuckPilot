@@ -105,10 +105,12 @@ const binaries = git('ls-files', '-co', '--exclude-standard').split('\n').filter
 console.log(`\nbinary media to review by eye (${binaries.length}): ${binaries.join(', ') || 'none'}`);
 const uniq = new Map();
 for (const f of findings) uniq.set(`${f.where}|${f.rule}|${f.hit}`, f);
+// Set the code and let Node finish by itself: on Linux, process.exit() right after scanning the whole history
+// deadlocked with a V8 worker thread (Node 24.22) and the CI step never ended.
 if (uniq.size === 0) {
   console.log('\nrelease scan: clean');
-  process.exit(0);
+} else {
+  console.log(`\nrelease scan: ${uniq.size} finding(s)`);
+  for (const f of uniq.values()) console.log(`  [${f.rule}] ${f.where}: ${f.hit}\n      ${f.line}`);
+  process.exitCode = 1;
 }
-console.log(`\nrelease scan: ${uniq.size} finding(s)`);
-for (const f of uniq.values()) console.log(`  [${f.rule}] ${f.where}: ${f.hit}\n      ${f.line}`);
-process.exit(1);
