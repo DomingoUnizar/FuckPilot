@@ -357,6 +357,12 @@
 - **有效方案**　从 `origin/main` 建新分支，只提交最终文件树。推送前在单独克隆里跑 `node scripts/release-scan.mjs --extra <本机用户名>`。
 - **附带**　带连字符的标签必须用 `--prerelease --latest=false` 创建 Release，官网和稳定版都读 `releases/latest`。
 
+### Linux 上扫完大段文本后不要直接 `process.exit()`
+
+- **事实**　2026-12-21，GitHub Actions，Node 24.22.3。`release-scan` 打印结果后调用 `process.exit(0)`，主线程和一个 V8 工作线程互相等待，4/4 次不退出，CI 步骤一直挂着。同一脚本五天前还正常，变的只是历史长度。
+- **有效方案**　只设 `process.exitCode`，让进程自然结束，8/8 次正常。CI 任务都加 `timeout-minutes`。
+- **适用范围**　hook 进程同样以 `process.exit(0)` 收尾，用最大 30 MB 的会话实测 120 次没有复现。以后 hook 若要处理更大的文本，先重测。
+
 ### 真实浏览器验收里几处会误判的地方
 
 - Chromium 对关闭的 `<details>` 仍返回几何尺寸，判断可见性用 `checkVisibility()`。
