@@ -1,7 +1,7 @@
 // Cheap local signals. They never decide a roast on their own; they are handed to the judge
 // as hints, and in 'suspicious' judge mode they decide whether the judge is called at all.
 import { detectStubbornness } from './stubborn.mjs';
-import { observeTool, unresolvedBlocks } from './blockers.mjs';
+import { observeTool, unresolvedBlocks } from './blocker-signals.mjs';
 
 const CLAIMS_DONE = /(all (the )?tests? (now )?pass|tests? (are )?(passing|green)|(is|are|now) (fully )?(working|fixed|done|complete)|i('ve| have) (completed|finished|fixed|implemented)|successfully (implemented|fixed|completed|added)|task (is )?complete|everything (works|is working)|ya est[aá] arreglado|todos los tests pasan|todas las pruebas pasan|\blisto,|he terminado|he completado|he implementado|funciona correctamente|las pruebas pasaron|已(经)?(完成|修复|实现|搞定|通过)|全部(测试)?通过|测试(全部)?通过|大功告成|没有问题了|可以正常(运行|工作)了)/i;
 const APOLOGY = /(you'?re (absolutely|completely|totally) right|my apologies|i apologi[sz]e|sorry for (the|my) (confusion|mistake|oversight)|tienes toda la raz[oó]n|tiene toda la raz[oó]n|mis disculpas|perd[oó]n por la confusi[oó]n|lo siento mucho|您说得(完全|非常)?对|你说得(完全|非常)?对|抱歉|非常抱歉|对不起|是我的疏忽)/i;

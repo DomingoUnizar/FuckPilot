@@ -1,3 +1,4 @@
+import { goTo, tool } from './dashboard-navigation.mjs';
 // Standalone UI matrix. No direct renderer calls, private stores or production URLs.
 import fs from 'node:fs';
 import path from 'node:path';
@@ -100,7 +101,7 @@ export async function inspectSystem({ out = 'test-results/system', examples = []
       fs.writeFileSync(path.join(out, 'steps.json'), JSON.stringify(steps, null, 2));
       return hash;
     }
-    await click('[data-tab-btn="moments"]');
+    await goTo(page, 'moments');
     await tile('multi');
     await style('auto');
     await ratio('auto');
@@ -172,7 +173,7 @@ export async function inspectSystem({ out = 'test-results/system', examples = []
     let prior;
     for (const [i, lang] of ['zh', 'en', 'es-ES', 'es-419'].entries()) {
       if (i) {
-        await click('#lang');
+        await tool(page, '#lang');
         await page.waitForFunction((old) => document.querySelector('#lang').textContent !== old, prior);
       }
       prior = await page.locator('#lang').textContent();

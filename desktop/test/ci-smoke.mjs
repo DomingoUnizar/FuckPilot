@@ -144,12 +144,13 @@ async function main() {
   const claudeDir = path.join(root, 'claude');
   const codexDir = path.join(root, 'codex');
   const geminiDir = path.join(root, 'gemini');
+  const cursorDir = path.join(root, 'cursor');
   const appDataDir = path.join(root, 'appdata');
   const xdgDir = path.join(root, 'xdg');
   const smokeFile = path.join(root, 'smoke.json');
   const autostartRegValue = 'FuckPilotCISmoke';
 
-  for (const d of [fpDir, claudeDir, codexDir, path.join(geminiDir, 'antigravity'), path.join(geminiDir, 'config'), appDataDir, xdgDir]) {
+  for (const d of [fpDir, claudeDir, codexDir, cursorDir, path.join(geminiDir, 'antigravity'), path.join(geminiDir, 'config'), appDataDir, xdgDir]) {
     fs.mkdirSync(d, { recursive: true });
   }
 
@@ -173,6 +174,7 @@ async function main() {
       CLAUDE_CONFIG_DIR: claudeDir,
       CODEX_HOME: codexDir,
       FUCKPILOT_GEMINI_DIR: geminiDir,
+      FUCKPILOT_CURSOR_DIR: cursorDir,
       APPDATA: appDataDir,
       XDG_CONFIG_HOME: xdgDir,
       FUCKPILOT_PORT: '23945',

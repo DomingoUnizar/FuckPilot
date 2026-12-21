@@ -1,3 +1,4 @@
+import { goTo, tool } from './dashboard-navigation.mjs';
 import fs from 'node:fs';
 import path from 'node:path';
 import http from 'node:http';
@@ -19,6 +20,9 @@ saveApiKey('sk-testkeytestkeytestkey');
 
 const now = Date.now();
 const todayStr = localDate(now);
+// Keep all 13 fixtures in today's local report, including runs just after midnight.
+const dayStart = new Date(now).setHours(0, 0, 0, 0);
+const interval = Math.min(60000, Math.floor((now - dayStart) / 31));
 const pastTs = new Date('2026-12-08T14:30:00').getTime();
 
 function seedRoast({ id, ts, adapter, agentName, model, roast, severity = 3, stubbornness = [] }) {
@@ -52,7 +56,7 @@ function seedRoast({ id, ts, adapter, agentName, model, roast, severity = 3, stu
 for (let i = 0; i < 6; i++) {
   seedRoast({
     id: `cw_${i}`,
-    ts: now - (i + 1) * 60000,
+    ts: now - (i + 1) * interval,
     adapter: 'codex',
     agentName: 'ChatGPT Work',
     model: 'gpt-5',
@@ -62,7 +66,7 @@ for (let i = 0; i < 6; i++) {
 for (let i = 0; i < 4; i++) {
   seedRoast({
     id: `cx_${i}`,
-    ts: now - (i + 10) * 60000,
+    ts: now - (i + 10) * interval,
     adapter: 'codex',
     agentName: 'Codex',
     model: 'codex-1',
@@ -72,7 +76,7 @@ for (let i = 0; i < 4; i++) {
 for (let i = 0; i < 2; i++) {
   seedRoast({
     id: `cc_${i}`,
-    ts: now - (i + 20) * 60000,
+    ts: now - (i + 20) * interval,
     adapter: 'claude-code',
     agentName: 'Claude Code',
     model: 'claude-sonnet',
@@ -81,7 +85,7 @@ for (let i = 0; i < 2; i++) {
 }
 seedRoast({
   id: 'ag_0',
-  ts: now - 30 * 60000,
+  ts: now - 30 * interval,
   adapter: 'antigravity',
   agentName: 'Antigravity',
   model: 'gemini-pro',
@@ -172,81 +176,81 @@ try {
     await page.goto(baseUrl, { waitUntil: 'networkidle' });
     await page.waitForSelector('#topbar');
     await page.waitForSelector('#workspace-tabs');
-    assert.equal(await page.locator('[data-tab-btn="overview"]').getAttribute('aria-selected'), 'true');
+    assert.equal(await page.locator('[data-tab-btn="overview"]').getAttribute('aria-current'), 'page');
 
-    for (const sel of ['#main-card', '#anger-card', '#board-card', '#log-card']) {
+    for (const sel of ['#main-card', '#master', '#fire', '#personas', '#quick-roast', '#log-card']) {
       assert.equal(await page.locator(sel).isVisible(), true, `expected ${sel} visible on overview tab`);
     }
-    for (const sel of ['#voice-card', '#workshop-card', '#stubborn-card', '#report-card', '#share-card', '#pet-card', '#tts-card', '#health-card', '#agents-card', '#ammo-card', '#ecosystem-card']) {
+    for (const sel of ['#anger-card', '#board-card', '#pause-panel', '#voice-card', '#workshop-card', '#stubborn-card', '#report-card', '#share-card', '#pet-card', '#tts-card', '#health-card', '#agents-card', '#ammo-card', '#ecosystem-card']) {
       assert.equal(await page.locator(sel).isVisible(), false, `expected ${sel} hidden on overview tab`);
     }
-    assert.equal(await page.locator('#top-anger').textContent(), '愤怒 45%');
+    assert.equal(await page.locator('#s-anger').textContent(), '45%');
     await assertZeroOverflow(page, 'desktop overview system');
 
     assert.equal(await page.evaluate(() => document.documentElement.dataset.theme ?? null), null);
-    await page.locator('#theme-toggle').click();
+    await tool(page, '#theme-toggle');
     assert.equal(await page.evaluate(() => document.documentElement.dataset.theme), 'dark');
     await assertZeroOverflow(page, 'desktop overview dark');
     const darkOverview = qaScreenshotPath('v1-overview-dark.png');
     if (darkOverview) await page.screenshot({ path: darkOverview, fullPage: true });
 
-    await page.locator('#theme-toggle').click();
+    await tool(page, '#theme-toggle');
     assert.equal(await page.evaluate(() => document.documentElement.dataset.theme), 'light');
     await assertZeroOverflow(page, 'desktop overview light');
     const lightOverview = qaScreenshotPath('v1-overview-light.png');
     if (lightOverview) await page.screenshot({ path: lightOverview, fullPage: true });
 
-    await page.locator('#theme-toggle').click();
+    await tool(page, '#theme-toggle');
     assert.equal(await page.evaluate(() => document.documentElement.dataset.theme ?? null), null);
-    await page.locator('#theme-toggle').click();
+    await tool(page, '#theme-toggle');
     assert.equal(await page.evaluate(() => document.documentElement.dataset.theme), 'dark');
   });
 
   await step('Workspace tabs, keyboard shortcuts (2 -> voice), and cross-tab auto-jumps', async () => {
-    const tabExpectations = [
-      ['voice', ['#voice-card', '#workshop-card', '#stubborn-card'], ['#main-card', '#report-card', '#pet-card', '#ecosystem-card']],
-      ['moments', ['#report-card', '#share-card'], ['#main-card', '#voice-card', '#pet-card', '#ecosystem-card']],
-      ['companion', ['#pet-card', '#tts-card'], ['#main-card', '#voice-card', '#report-card', '#ecosystem-card']],
-      ['ecosystem', ['#health-card', '#agents-card', '#ammo-card', '#ecosystem-card'], ['#main-card', '#voice-card', '#report-card', '#pet-card']],
-      ['all', ['#main-card', '#anger-card', '#board-card', '#log-card', '#voice-card', '#workshop-card', '#stubborn-card', '#report-card', '#share-card', '#pet-card', '#tts-card', '#health-card', '#agents-card', '#ammo-card', '#ecosystem-card'], []],
-    ];
-    for (const [tab, visibleList, hiddenList] of tabExpectations) {
-      await page.locator(`[data-tab-btn="${tab}"]`).click();
-      assert.equal(await page.locator(`[data-tab-btn="${tab}"]`).getAttribute('aria-selected'), 'true');
-      for (const sel of visibleList) assert.equal(await page.locator(sel).isVisible(), true, `expected ${sel} visible on ${tab}`);
-      for (const sel of hiddenList) assert.equal(await page.locator(sel).isVisible(), false, `expected ${sel} hidden on ${tab}`);
+    const views = {
+      voice: 'persona-card', workshop: 'workshop-card', personal: 'voice-card', stubborn: 'stubborn-card',
+      activity: 'log-card', ranking: 'board-card', moments: 'share-card', report: 'report-card',
+      companion: 'pet-card', speech: 'tts-card', ecosystem: 'settings-index', health: 'health-card',
+      agents: 'agents-card', model: 'ammo-card', integrations: 'ecosystem-card', anger: 'anger-card', all: 'all-index',
+    };
+    for (const [view, id] of Object.entries(views)) {
+      await goTo(page, view);
+      const visible = await page.locator('#main > section:visible').evaluateAll(nodes => nodes.map(n => n.id));
+      assert.deepEqual(visible, [id], view);
     }
     assert.equal(await page.locator('#agents li').count(), 10, 'expected 10 adapters in #agents');
 
-    await page.locator('[data-tab-btn="overview"]').click();
+    await goTo(page, 'overview');
     await page.keyboard.press('2');
-    assert.equal(await page.locator('[data-tab-btn="voice"]').getAttribute('aria-selected'), 'true');
-    assert.equal(await page.locator('#voice-card').isVisible(), true);
+    assert.equal(await page.locator('[data-tab-btn="voice"]').getAttribute('aria-current'), 'page');
+    assert.equal(await page.locator('#persona-card').isVisible(), true);
     assert.equal(await page.locator('#main-card').isVisible(), false);
 
+    await goTo(page, 'workshop');
     await page.locator('#workshop-search').focus();
     await page.keyboard.press('1');
-    assert.equal(await page.locator('[data-tab-btn="voice"]').getAttribute('aria-selected'), 'true', 'typing inside input must not trigger tab shortcut');
+    assert.equal(await page.locator('[data-tab-btn="voice"]').getAttribute('aria-current'), 'page', 'typing inside input must not trigger tab shortcut');
     await page.locator('#workshop-search').fill('');
     await page.locator('#workshop-search').blur();
 
     await page.keyboard.press('1');
-    assert.equal(await page.locator('[data-tab-btn="overview"]').getAttribute('aria-selected'), 'true');
+    assert.equal(await page.locator('[data-tab-btn="overview"]').getAttribute('aria-current'), 'page');
 
-    await page.locator('[data-persona="personal"]').click();
-    assert.equal(await page.locator('[data-tab-btn="voice"]').getAttribute('aria-selected'), 'true', 'untrained personal persona must jump to voice tab');
+    await page.click('#personas [data-persona=personal]');
+    assert.equal(await page.locator('[data-tab-btn="voice"]').getAttribute('aria-current'), 'page', 'untrained personal persona must jump to voice tab');
     assert.equal(await page.locator('#voice-card').isVisible(), true);
 
-    await page.locator('[data-tab-btn="overview"]').click();
+    await goTo(page, 'activity');
     await page.locator('.log-share-btn[data-share-record="cw_4"]').click();
-    assert.equal(await page.locator('[data-tab-btn="moments"]').getAttribute('aria-selected'), 'true', 'log share button must jump to moments tab');
+    assert.equal(await page.locator('#section-tabs [data-go="moments"]').getAttribute('aria-current'), 'page', 'log share button must jump to moments tab');
     assert.equal(await page.locator('#share-card').isVisible(), true);
     await page.waitForFunction(() => document.querySelector('#share-index')?.textContent?.trim() === '5 / 14');
 
-    await page.locator('[data-tab-btn="overview"]').click();
+    await goTo(page, 'overview');
   });
 
   await step('Anger card: toggle progressive mode, cool down reset, and simulate slider to 60%', async () => {
+    await page.locator('#home-anger').click();
     const modeBtn = page.locator('#anger-mode');
     assert.equal(await modeBtn.getAttribute('aria-checked'), 'false');
     await modeBtn.click();
@@ -260,7 +264,7 @@ try {
     assert.equal(await resetBtn.isVisible(), true);
     await resetBtn.click();
     await page.waitForFunction(() => document.querySelector('#anger-pct')?.textContent?.trim() === '0%');
-    assert.equal(await page.locator('#top-anger').textContent(), '愤怒 0%');
+    assert.equal(await page.locator('#s-anger').textContent(), '0%');
 
     await page.locator('#anger-sim').evaluate((el) => {
       el.value = '60';
@@ -276,7 +280,7 @@ try {
   });
 
   await step('Voice card: parse 4 rants, train personal voice, verify active persona, and delete', async () => {
-    await page.locator('[data-tab-btn="voice"]').click();
+    await goTo(page, 'personal');
     const rants = [
       'User: 到底跑测试没？每次都糊弄我',
       'User: 别废话，直接把报错修好！',
@@ -312,7 +316,7 @@ try {
   });
 
   await step('Workshop card: browse, search, install cantonese_boss, activate, create/import custom pack, and uninstall', async () => {
-    await page.locator('[data-tab-btn="voice"]').click();
+    await goTo(page, 'workshop');
     assert.equal(await page.locator('#workshop-grid .workshop-item').count(), 8);
 
     await page.locator('#workshop-search').fill('cantonese');
@@ -367,7 +371,7 @@ try {
   });
 
   await step('Voice evolution: opt-in default off, observe renders stats, and reset clears', async () => {
-    await page.locator('[data-tab-btn="voice"]').click();
+    await goTo(page, 'personal');
     const evoBtn = page.locator('#voice-evolve-toggle');
     assert.equal(await evoBtn.getAttribute('aria-checked'), 'false');
     await evoBtn.click();
@@ -379,7 +383,7 @@ try {
       body: JSON.stringify({ prompt: '操，怎么又不跑测试？！', agentName: 'Claude Code', previousCrimes: ['fake_done'] }),
     });
     await page.reload({ waitUntil: 'networkidle' });
-    assert.equal(await page.locator('[data-tab-btn="voice"]').getAttribute('aria-selected'), 'true', 'hash #tab=voice must persist across reload');
+    assert.equal(await page.locator('[data-tab-btn="voice"]').getAttribute('aria-current'), 'page', 'hash #tab=personal must persist across reload');
     await page.waitForSelector('#voice-evolve-stage');
     assert.match(await page.locator('#voice-evolution').textContent(), /Claude Code/);
 
@@ -390,7 +394,7 @@ try {
   });
 
   await step('Stubborn detector card: 6 pattern rows, hit count, log tag, and switch persist', async () => {
-    await page.locator('[data-tab-btn="voice"]').click();
+    await goTo(page, 'stubborn');
     const rowCount = await page.locator('#stubborn-table .stubborn-row:not(.is-head)').count();
     assert.equal(rowCount, 6);
     const stBtn = page.locator('#stubborn-enabled');
@@ -400,12 +404,12 @@ try {
     await stBtn.click();
     await page.waitForFunction(() => document.querySelector('#stubborn-enabled')?.getAttribute('aria-checked') === 'true');
 
-    await page.locator('[data-tab-btn="overview"]').click();
+    await goTo(page, 'activity');
     assert.ok((await page.locator('#log .tag.stubborn').count()) >= 1);
   });
 
   await step('Daily Report card: verifies 13 roasts, 4 agent bars, date switch, and 2x PNG download', async () => {
-    await page.locator('[data-tab-btn="moments"]').click();
+    await goTo(page, 'report');
     assert.match(await page.locator('#report-roasts-val').textContent(), /13\s*次/);
     const barNames = await page.locator('.report-bar-name').allTextContents();
     assert.deepEqual(barNames, ['ChatGPT Work', 'Codex', 'Claude Code', 'Antigravity']);
@@ -430,7 +434,7 @@ try {
   });
 
   await step('Share card: navigation, cross-tab log jump, 3 themes + 2x PNG export, pin/filters, markdown', async () => {
-    await page.locator('[data-tab-btn="moments"]').click();
+    await goTo(page, 'moments');
     const firstIndex = await page.locator('#share-index').textContent();
     assert.match(firstIndex || '', /^\d+ \/ \d+/);
     const initialIdx = Number((firstIndex || '1 / 1').split('/')[0].trim());
@@ -441,9 +445,9 @@ try {
     const afterPrev = Number(((await page.locator('#share-index').textContent()) || '1 / 1').split('/')[0].trim());
     assert.equal(afterPrev, initialIdx);
 
-    await page.locator('[data-tab-btn="overview"]').click();
+    await goTo(page, 'activity');
     await page.locator('.log-share-btn[data-share-record="ag_0"]').click();
-    await page.waitForFunction(() => document.querySelector('[data-tab-btn="moments"]')?.getAttribute('aria-selected') === 'true');
+    await page.waitForFunction(() => document.querySelector('#section-tabs [data-go="moments"]')?.getAttribute('aria-current') === 'page');
     await page.waitForFunction(() => document.querySelector('#share-index')?.textContent?.trim() === '13 / 14');
 
     const [download] = await Promise.all([
@@ -496,7 +500,7 @@ try {
   });
 
   await step('Pet card & /pet.html: toggles persist, speaking animation & furious demo render cleanly', async () => {
-    await page.locator('[data-tab-btn="companion"]').click();
+    await goTo(page, 'companion');
     const petEn = page.locator('#pet-enabled');
     const petCt = page.locator('#pet-click-through');
     assert.equal(await petEn.getAttribute('aria-checked'), 'false');
@@ -556,7 +560,7 @@ try {
   });
 
   await step('TTS card: toggles, custom engine fields, test & stop controls work cleanly', async () => {
-    await page.locator('[data-tab-btn="companion"]').click();
+    await goTo(page, 'speech');
     const ttsEn = page.locator('#tts-enabled');
     const ttsBleep = page.locator('#tts-sfw-bleep');
     const ttsQuiet = page.locator('#tts-quiet-enabled');
@@ -595,10 +599,12 @@ try {
   });
 
   await step('Ecosystem card: Doctor check, Backup export (key-free), and Webhook add/test/delete', async () => {
-    await page.locator('[data-tab-btn="ecosystem"]').click();
+    await goTo(page, 'ecosystem');
     assert.equal(await page.locator('#agents li').count(), 10, 'expected 10 adapters in #agents');
-    // Language, webhook, backup and API sections are folded as advanced settings by default.
-    for (const sel of ['#eco-adv-lang', '#eco-adv-webhook', '#eco-adv-backup', '#eco-adv-api']) {
+    await goTo(page, 'preferences');
+    assert.equal(await page.locator('#cfg-ui-lang').isVisible(), true);
+    for (const sel of ['#eco-adv-backup', '#eco-adv-webhook', '#eco-adv-api']) {
+      await goTo(page, sel === '#eco-adv-backup' ? 'data' : 'integrations');
       assert.equal(await page.locator(`${sel} > summary`).isVisible(), true, `expected ${sel} summary visible`);
       assert.equal(await page.locator(sel).evaluate((el) => el.open), false, `expected ${sel} folded by default`);
     }
@@ -632,6 +638,7 @@ try {
       assert.equal(whPayloads.length, 1);
       assert.match(JSON.stringify(whPayloads[0]), /FuckPilot/);
 
+      await goTo(page, 'health');
       await page.locator('#eco-doctor-btn').click();
       await page.waitForSelector('#eco-doctor-result .eco-doctor-head');
       const docText = await page.locator('#eco-doctor-result').textContent();
@@ -640,6 +647,7 @@ try {
       await page.waitForSelector('#repair-box:not([hidden])');
       assert.match((await page.locator('#repair-box').textContent()) || '', /可自动修复|需手动处理|需确认/, 'repair plan should list issues for the current environment');
 
+      await goTo(page, 'data');
       await page.locator('#eco-adv-backup > summary').click();
       await page.waitForFunction(() => document.querySelector('#eco-adv-backup')?.open === true);
       const [bundleDl] = await Promise.all([
@@ -652,6 +660,7 @@ try {
       assert.equal(bundleJson.schema, 'fuckpilot.bundle.v1');
       assert.equal(bundleRaw.includes('sk-testkeytestkeytestkey'), false);
 
+      await goTo(page, 'integrations');
       await page.locator('[data-wh-del]').first().click();
       await page.waitForFunction(() => document.querySelectorAll('.eco-wh-item').length === 0);
     } finally {
@@ -660,7 +669,7 @@ try {
   });
 
   await step('Mobile (390x844): 0px overflow in dark/light themes and bilingual ZH/EN switch', async () => {
-    await page.locator('[data-tab-btn="overview"]').click();
+    await goTo(page, 'overview');
     await page.setViewportSize({ width: 390, height: 844 });
     await page.waitForTimeout(150);
 
@@ -674,21 +683,21 @@ try {
     const mobileDark = qaScreenshotPath('v1-mobile-dark.png');
     if (mobileDark) await page.screenshot({ path: mobileDark, fullPage: true });
 
-    await page.locator('#theme-toggle').click();
+    await tool(page, '#theme-toggle');
     assert.equal(await page.evaluate(() => document.documentElement.dataset.theme), 'light');
     await assertZeroOverflow(page, 'mobile overview light zh');
 
-    await page.locator('[data-tab-btn="all"]').click();
+    await goTo(page, 'all');
     await page.waitForTimeout(100);
     await assertZeroOverflow(page, 'mobile all light zh');
 
-    await page.locator('#lang').click();
-    assert.equal(await page.locator('[data-tab-btn="overview"]').textContent(), 'Overview');
-    assert.equal(await page.locator('[data-tab-btn="voice"]').textContent(), 'Voice & Workshop');
-    assert.equal(await page.locator('[data-tab-btn="moments"]').textContent(), 'Moments');
-    assert.equal(await page.locator('[data-tab-btn="companion"]').textContent(), 'Pet & Voice');
-    assert.equal(await page.locator('[data-tab-btn="ecosystem"]').textContent(), 'Ecosystem');
-    assert.equal(await page.locator('[data-tab-btn="all"]').textContent(), 'All');
+    await tool(page, '#lang');
+    assert.equal(await page.locator('[data-tab-btn="overview"]').textContent(), 'Home');
+    assert.equal(await page.locator('[data-tab-btn="voice"]').textContent(), 'Voice');
+    assert.equal(await page.locator('#all-index [data-go="moments"] span').textContent(), 'Moments');
+    assert.equal(await page.locator('#all-index [data-go="companion"] span').textContent(), 'Desk pet');
+    assert.equal(await page.locator('[data-tab-btn="ecosystem"]').textContent(), 'Settings');
+    assert.equal(await page.locator('[data-tab-btn="all"] span').textContent(), 'All features');
     assert.equal(await page.locator('#anger-title').textContent(), 'Anger Meter');
     assert.equal(await page.locator('#voice-title').textContent(), 'My Personal Voice');
     assert.equal(await page.locator('#workshop-title').textContent(), 'Community Persona Workshop');
@@ -701,11 +710,11 @@ try {
     assert.equal(await page.locator('#share-title').textContent(), 'Rage Moments');
     assert.equal(await page.locator('#share-export-md').textContent(), 'Export Bundle (.md)');
     assert.equal(await page.locator('#share-pin').textContent(), 'Pin');
-    assert.equal(await page.locator('#ecosystem-title').textContent(), 'Cross-Platform Ecosystem');
+    assert.equal(await page.locator('#ecosystem-title').textContent(), 'Developer tools & integrations');
     await assertZeroOverflow(page, 'mobile all light en');
 
-    await page.locator('#theme-toggle').click();
-    await page.locator('#theme-toggle').click();
+    await tool(page, '#theme-toggle');
+    await tool(page, '#theme-toggle');
     assert.equal(await page.evaluate(() => document.documentElement.dataset.theme), 'dark');
     await assertZeroOverflow(page, 'mobile all dark en');
   });
@@ -736,14 +745,14 @@ try {
       assert.equal(await snapPage.locator('#anger-pct').textContent(), '0%');
       assert.equal(await snapPage.locator('#quick-roast').isDisabled(), true);
 
-      await snapPage.locator('[data-tab-btn="voice"]').click();
+      await goTo(snapPage, 'personal');
       assert.equal(await snapPage.locator('#voice-status').textContent(), '未导入');
 
-      await snapPage.locator('[data-tab-btn="moments"]').click();
+      await goTo(snapPage, 'report');
       assert.equal(await snapPage.locator('#report-date').isDisabled(), true);
 
-      await snapPage.locator('#lang').click();
-      await snapPage.locator('[data-tab-btn="voice"]').click();
+      await tool(snapPage, '#lang');
+      await goTo(snapPage, 'personal');
       assert.equal(await snapPage.locator('#voice-status').textContent(), 'Not trained');
       await snapPage.close();
     } finally {

@@ -48,7 +48,10 @@ function runHook(adapter, payload) {
 
 test('version & catalog: 10 adapters registered across index, catalog, and DEFAULT_CONFIG', () => {
   assert.equal(pkgVersion, JSON.parse(fs.readFileSync(path.join(REPO_ROOT, 'desktop', 'package.json'), 'utf8')).version);
-  assert.equal(pkgVersion, JSON.parse(fs.readFileSync(path.join(REPO_ROOT, 'extension', 'manifest.json'), 'utf8')).version);
+  // Chrome only accepts numbers in "version", so a pre-release lives in "version_name"
+  const manifest = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, 'extension', 'manifest.json'), 'utf8'));
+  assert.equal(manifest.version_name, pkgVersion);
+  assert.equal(manifest.version, pkgVersion.split('-')[0]);
   assert.equal(Object.keys(HOOK_ADAPTERS).length, 6);
   assert.equal(Object.keys(WEB_ADAPTERS).length, 4);
   const status = adapterStatus();

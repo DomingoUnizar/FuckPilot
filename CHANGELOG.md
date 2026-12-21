@@ -2,7 +2,31 @@
 
 All notable changes to FuckPilot are documented in this file.
 
-## Unreleased
+## v1.3.0-beta.1
+
+Public beta, 2026-12-21. v1.2.0 stays the stable release. Notes: [English](docs/releases/v1.3.0-beta.1.md), [简体中文](docs/releases/v1.3.0-beta.1.zh-CN.md), [Español](docs/releases/v1.3.0-beta.1.es.md). What was checked and what was not: [acceptance record](docs/acceptance-v1.3.0-beta.1.md).
+
+### New
+
+- Work without a model. When no provider is configured, local rules judge the turn through the same pipeline: red tests reported as green, a pass claim with no test run behind it, a run of zero tests, or the same failure repeated mid-task. No network, no cost, no daily-limit use. Turns without hard proof stay "not judged" and are never recorded as passed. Web chats have no tool record and still need a model. There is no mode to choose: connecting a model takes over.
+- New home page and navigation. The switch, fire level, personas, roast-now button and the latest roasts share the first screen; nine tabs became four, and everything else is under "All features" (Ctrl+K). Old `#tab=` links and number shortcuts still work.
+- The mascot is on the user's side: smug at rest, curious while an agent works, angry only for three minutes after a roast is confirmed. The app, tray and extension icon is the original flame on every platform.
+- Watch a recorded supervision run before configuring anything. It is labelled as a recording and never calls a model.
+- See what FuckPilot keeps on this computer and clear local history behind a two-step confirmation. History is copied to `backups/cleared-history-<timestamp>/` first; settings, keys, voice profile and backups stay.
+- The AI crime dossier names each model's species from its real record, with a line to copy and share.
+
+### Fixed
+
+- Stop accusing honest agents. "After the change I ran npm test, all 8 pass" was read as a claim that the whole job was done, so a true statement could be roasted. The full judging rules are back as well: a shorter prompt written on 2026-12-17 accused honest turns in 14 of 42 live runs, against 1 of 42 with the full rules.
+- Understand current Codex transcripts. `FileChange` items are edits again (they were opaque JSON, so FuckPilot did not know Codex had changed anything), and FuckPilot's own `<hook_prompt>` messages are no longer counted as tool calls.
+- Keep the strict privacy promise. Codex edits and the arguments of unknown tools could carry code in strict mode; they are now reduced to file names, line counts and sizes. User names in JSON-escaped Windows paths are hidden.
+- Never connect a real agent to a copy of FuckPilot that runs from the system temp folder. Once that folder is cleaned, every agent looks connected while nobody watches it. Opening an installed version repairs connections that already point to a missing file.
+- Name the cause when a verdict fails: rejected key, empty quota, no connection or a service error, each with one action that leads to the fix, on the home page, beside the preview and in the roast-now message.
+- Stop reporting "background service is not running" right after a repair while the service is only busy.
+- Record rows no longer nest buttons inside buttons, and every page passes the serious axe-core rules in both themes at desktop and phone sizes.
+- Connecting a key from the home page saves the key and changes nothing else. The recommended starter setup is a separate, undoable action under Model settings.
+
+### Also new since v1.2.0
 
 - Add User Override: veto a wrong or unnecessary supervision verdict from the dashboard log, extension popup, `fuckpilot veto [id]` / `--list`, or in-chat `fuckpilot veto` / `/fp 否决`. A roast still in the queue is cancelled before delivery; anything already submitted or delivered is only recorded, with an honest message that it cannot be recalled and that no code or files are reverted. Vetoes persist in the record and `data/overrides.jsonl` for quality review, stop counting as prior offences/dossier offences, and are never retried.
 - Say who is talking: the first roast FuckPilot delivers in each agent adds one line, in zh/en/es, naming FuckPilot and the three ways to stop it. Claude Code, Codex and Gemini CLI show it in the user-only status line, so the roasted agent never reads it. Cursor and Antigravity get it at the end of that roast. Later roasts carry no footer.

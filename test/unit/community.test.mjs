@@ -104,11 +104,14 @@ test('contributing guides, roadmap and READMEs exist in all three languages and 
 
 test('dashboard exposes a Community tab with its three cards in every UI language', async () => {
   const html = read('dashboard/index.html');
-  assert.match(html, /data-tab-btn="community"[\s\S]{0,600}?data-i18n="tabCommunity"/);
   for (const id of ['community-card', 'community-guides-card', 'community-project-card']) {
     assert.match(html, new RegExp(`id="${id}"[^>]*data-tab="community"`));
   }
-  assert.match(read('dashboard/app.js'), /const TABS = \[[^\]]*'community'/);
+  // reachable from Settings and from "All features", with its old hash and number shortcut
+  const { destination, SHORTCUTS } = await import('../../dashboard/js/navigation.js');
+  assert.equal(destination('community', false), 'community');
+  assert.ok(SHORTCUTS.includes('community'));
+  assert.match(read('dashboard/js/navigation.js'), /navSupport', \[[^\]]*'community'/);
   const { CATALOGS } = await import('../../dashboard/i18n/index.js');
   for (const [locale, catalog] of Object.entries(CATALOGS)) {
     const label = catalog.tabCommunity ?? CATALOGS[locale.startsWith('es') ? 'es' : 'en'].tabCommunity;

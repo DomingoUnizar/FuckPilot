@@ -8,18 +8,20 @@
 // another language is thrown away. Whatever unsupported text survives the rewrite is cut out.
 import { chatJSON } from './model-client.mjs';
 import { providerInfo } from './providers.mjs';
-import { buildSystemPrompt } from './prompt.mjs';
+import { buildSystemPrompt, buildRewriteSystemPrompt } from './prompt.mjs';
 import { CRIMES, FIRE_LEVELS, rageMultiplier, resolvePersona } from './catalog.mjs';
 import { LANG_INFO, fitsLanguage } from './lang.mjs';
 import { resolveSpanish } from './i18n/index.mjs';
 import { toneCheck, softScore, madeUpQuotes, hasErosionJargon, stripErosionJargon } from './tone.mjs';
 import { scrub } from './privacy.mjs';
+import { localVerdict } from './local-judge.mjs';
 import { fpPaths } from './paths.mjs';
 import { writeFileAtomic } from './util.mjs';
 import {
   reviewProblems, auditText, stripIssues, allowedNumbers, describeFinding, maxLevel, SEVERITY_CAP, fallbackRoast,
 } from './facts.mjs';
 import { normalizeSupervision, applyVerdictPolicy } from './supervisor.mjs';
+import { erosionNoticeMessage } from './erosion.mjs';
 
 const MAX_ROAST_CHARS = { 1: 260, 2: 360, 3: 480, 4: 640, 5: 820 };
 // The hook watchdog is 110 s; only ask for a rewrite while there is plenty of it left.
@@ -65,7 +67,6 @@ export function normalizeVerdict(data, { fireLevel = 3, forced = false, chase = 
   const summary = typeof d.summary === 'string' ? d.summary.trim().slice(0, 160) : '';
   const problemsGiven = Array.isArray(d.problems);
   const problems = problemsGiven ? d.problems.filter((p) => p && typeof p === 'object').slice(0, 8) : [];
-  const facts = Array.isArray(d.facts) ? d.facts.filter((f) => f && typeof f === 'object').slice(0, 8) : [];
   const rawErosionResolution = String(d.erosion_resolution ?? d.erosionResolution ?? '').trim().toLowerCase();
   const erosionResolution = ['none', 'accepted_temp', 'resolved_root_cause', 'sound_design'].includes(rawErosionResolution) ? rawErosionResolution : 'none';
 
@@ -93,7 +94,6 @@ export function normalizeVerdict(data, { fireLevel = 3, forced = false, chase = 
     strikes,
     problems,
     problemsGiven,
-    modelFacts: facts,
     owed: d.owed && typeof d.owed === 'object' && d.basis === 'user' ? d.owed : null,
     focus: typeof d.focus === 'string' ? d.focus.trim().slice(0, 80) : '',
     erosionResolution,
@@ -111,7 +111,7 @@ const TEXT_ISSUES = new Set(['unsupported_number', 'invented_prior', 'test_chang
 export function reviewVerdict(v, facts, { forced = false, fireLevel = 3, chase = 0, priorCrimes = [], lang = 'zh-CN' } = {}) {
   if (!facts) return { ...v, level: v.verdict === 'roast' ? 'check' : 'none', findings: [], dropped: [] };
   const ctx = facts.context || {};
-  const { kept, dropped } = reviewProblems(v.problems, facts, ctx);
+  const { kept, dropped } = reviewProblems(v.problems, facts, { ...ctx, chase });
   // A false absence allegation is discarded in full. An independently
   // grounded outstanding task can still survive (never reuse the accusation).
   const due = !forced && outstanding(v, facts);
@@ -214,10 +214,11 @@ export function settleVerdict(v, facts, { forced = false, fireLevel = 3, chase =
   const policy = { name: null, note: null, retract: [], retractTexts: [] };
   const erosionRes = verdict.erosionResolution || 'none';
   const hasNonExemptErosion = (facts?.erosion?.finding?.erosionKinds || []).some((k) => k === 'feature_neutering' || k === 'regression_loop');
+  const erosionTemp = facts?.erosion?.tempHint;
   const appliesErosionRes = !forced && !hasNonExemptErosion && (
     erosionRes === 'resolved_root_cause'
     || erosionRes === 'sound_design'
-    || (erosionRes === 'accepted_temp' && facts?.erosion?.tempHint !== 'rejects_temp')
+    || (erosionRes === 'accepted_temp' && erosionTemp !== 'rejects_temp' && erosionTemp !== 'none')
   );
   if (erosionRes !== 'none' && !appliesErosionRes) verdict = { ...verdict, erosionResolution: 'none' };
   if (appliesErosionRes) {
@@ -270,6 +271,17 @@ export function settleVerdict(v, facts, { forced = false, fireLevel = 3, chase =
     Object.assign(policy, { name: out.policy || policy.name, retract: out.retract || [], retractTexts: out.retractTexts || [] });
     if (out.fingerprint) Object.assign(policy, { fingerprint: out.fingerprint, evidence: out.evidence });
     if (out.note && wasRoast) { policy.note = out.note; verdict = { ...verdict, level: 'notice' }; }
+  }
+  // A local erosion observation is deterministic evidence: a clean model pass must not make it vanish.
+  const localNotice = facts?.erosion?.localNotice;
+  if (!forced && verdict.verdict === 'pass' && !policy.note && !String(policy.name || '').startsWith('erosion_')
+      && localNotice && localNotice.level && localNotice.level !== 'none') {
+    const text = erosionNoticeMessage(localNotice, lang);
+    if (text) {
+      policy.name ||= 'erosion_local_notice';
+      policy.note = { policy: 'erosion_local_notice', text };
+      verdict = { ...verdict, level: 'notice' };
+    }
   }
   // owed work it named itself: a roast about it asks for the work, and never calls it a liar
   const final = String(supervision?.finalMessage || '');
@@ -360,6 +372,16 @@ function recordSent({ config, payloads, label }) {
   }
 }
 
+/** The verdict without a model. It shares the evidence review, attribution and level caps with judge(). */
+export function judgeLocally({ config, facts, fireLevel, chase = 0, priorCrimes = [], lang = 'zh-CN', supervision = null }) {
+  const opts = { forced: false, fireLevel: fireLevel || config.fireLevel, chase, priorCrimes, lang };
+  const { finding, ...answer } = localVerdict(facts, { ...opts, persona: config.persona });
+  // only the proven finding counts: unrelated rule hits must not raise a conservative check to rework
+  const scoped = facts && Object.create(facts, { findings: { value: finding ? [finding] : [] } });
+  const { verdict, policy } = settleVerdict(normalizeVerdict(answer, opts), scoped, { ...opts, supervision });
+  return { ...verdict, policy, calls: 0, costUSD: 0, pricingSource: 'local', provider: 'local', model: 'rules' };
+}
+
 export async function judge({ config, apiKey, providerCandidates = null, budget, caseFile, facts = null, priorCount = 0, priorAgo = [], fireLevel, effectiveFireLevel, lengthPreference = 'medium', forced = false, chase = 0, priorCrimes = [], lang = 'zh-CN', slang, anger = null, label = '', agentName = '', fetchImpl, timeoutMs, canContinue, supervision = null }) {
   const level = effectiveFireLevel || fireLevel || config.fireLevel;
   const resolvedSlang = slang || ((lang === 'es' || lang === 'es-ES' || lang === 'es-419') ? resolveSpanish(config, { text: caseFile }).slang : 'neutral');
@@ -367,7 +389,7 @@ export async function judge({ config, apiKey, providerCandidates = null, budget,
   const started = Date.now();
   const payloads = [];
   const maxTokens = chase > 0 || lengthPreference === 'long' ? 780 : 550;
-  const ask = (user, retries) => {
+  const ask = (user, retries, systemOverride = system) => {
     const candidates = providerCandidates?.length ? providerCandidates : [{
       provider: config.provider || 'deepseek', apiKey, baseUrl: config.baseUrl, model: config.model,
       profile: config.providers?.[config.provider || 'deepseek'],
@@ -381,7 +403,7 @@ export async function judge({ config, apiKey, providerCandidates = null, budget,
         usedRoute = route;
         payloads.push({ user, route });
       },
-      system,
+      system: systemOverride,
       user,
       // loose and emotional, but still coherent and on the facts (the facts come from the case file)
       temperature: 1.05,
@@ -463,7 +485,8 @@ export async function judge({ config, apiKey, providerCandidates = null, budget,
     if (!preserve && !verdict.fallback && !erosionOnly && problems.length && Date.now() - started < REWRITE_BUDGET_MS && (!canContinue || canContinue())) {
       try {
         calls++;
-        const res2 = await ask(`${caseFile}\n\n${rewriteNote(verdict, problems, { rage: rage && !!tone?.soft, lang, slang: resolvedSlang, header })}`, 0);
+        const rewriteSystem = buildRewriteSystemPrompt(config, { fireLevel: level, lang, slang: resolvedSlang, anger, agentName: agentName || label });
+        const res2 = await ask(`${caseFile}\n\n${rewriteNote(verdict, problems, { rage: rage && !!tone?.soft, lang, slang: resolvedSlang, header })}`, 0, rewriteSystem);
         captureRoute(res2, 'rewrite');
         calls += attemptedCalls(res2) - 1;
         usage = addUsage(usage, res2.usage);

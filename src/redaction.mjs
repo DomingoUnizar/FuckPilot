@@ -42,6 +42,9 @@ export const SECRET_RULES = [
 ];
 
 export const EMAIL_RE = /\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}\b/g;
+// 13–19 digits, optionally grouped with spaces or dashes. A Luhn check avoids
+// redacting ordinary long numbers (build ids, timestamps, order numbers).
+export const PAYMENT_CARD_RE = /(?<!\d)(?:\d{13,19}|\d{4}(?:[ -]\d{1,4}){2,4})(?!\d)/g;
 export const IPV4_RE = /\b(?:(?:25[0-5]|2[0-4]\d|1?\d\d?)\.){3}(?:25[0-5]|2[0-4]\d|1?\d\d?)(?::\d{1,5})?\b/g;
 export const URL_RE = /https?:\/\/(?:\[REDACTED[^\]]*\]|\[[\da-f:]+\]|[^\s"'\x60<>)\[\]])+/gi;
 export const PHONE_RE = /(?<!\d)(?:\+?86[-\s]?)?1[3-9]\d{9}(?!\d)|(?<!\d)(?:\+?\d{1,3}[-\s])?\(?\d{3}\)?[-\s]\d{3,4}[-\s]\d{4}(?!\d)/g;
@@ -60,10 +63,35 @@ export function redactSecrets(text, literals = []) {
   return s;
 }
 
-const PUBLIC_TAGS = {
-  zh: { url: '[链接已脱敏]', email: '[邮箱已脱敏]', ip: '[IP已脱敏]', phone: '[号码已脱敏]', path: '[路径已脱敏]', handle: '@[用户]' },
-  en: { url: '[redacted link]', email: '[redacted email]', ip: '[redacted IP]', phone: '[redacted phone]', path: '[redacted path]', handle: '@[user]' },
-  es: { url: '[enlace censurado]', email: '[correo censurado]', ip: '[IP censurada]', phone: '[teléfono censurado]', path: '[ruta censurada]', handle: '@[usuario]' },
+function luhnValid(digits) {
+  let sum = 0;
+  for (let i = digits.length - 1, dbl = false; i >= 0; i--, dbl = !dbl) {
+    let n = digits.charCodeAt(i) - 48;
+    if (dbl) { n *= 2; if (n > 9) n -= 9; }
+    sum += n;
+  }
+  return sum % 10 === 0;
+}
+
+/** Replace plausible payment card numbers (Luhn-valid, 13-19 digits) with a tag. */
+export function redactPaymentCards(text, tag = '[REDACTED card]') {
+  return String(text ?? '').replace(PAYMENT_CARD_RE, (m) => {
+    const digits = m.replace(/[ -]/g, '');
+    return digits.length >= 13 && digits.length <= 19 && luhnValid(digits) ? tag : m;
+  });
+}
+
+/** Secrets plus emails and payment cards: for anything that leaves the machine or gets exported. */
+export function redactSensitive(text, { literals = [], emailTag = '[REDACTED email]', cardTag = '[REDACTED card]' } = {}) {
+  let s = redactSecrets(text, literals);
+  s = s.replace(EMAIL_RE, emailTag);
+  return redactPaymentCards(s, cardTag);
+}
+
+export const PUBLIC_TAGS = {
+  zh: { url: '[链接已脱敏]', email: '[邮箱已脱敏]', card: '[卡号已脱敏]', ip: '[IP已脱敏]', phone: '[号码已脱敏]', path: '[路径已脱敏]', handle: '@[用户]' },
+  en: { url: '[redacted link]', email: '[redacted email]', card: '[redacted card]', ip: '[redacted IP]', phone: '[redacted phone]', path: '[redacted path]', handle: '@[user]' },
+  es: { url: '[enlace censurado]', email: '[correo censurado]', card: '[tarjeta censurada]', ip: '[IP censurada]', phone: '[teléfono censurado]', path: '[ruta censurada]', handle: '@[usuario]' },
 };
 
 /**
@@ -86,6 +114,14 @@ export function redactPublic(text, { lang = 'en', keepUrl = () => false, handles
   const sub = (re, key) => { s = s.replace(re, () => record(key)); };
   s = s.replace(URL_RE, (m) => keepUrl(m) ? m : record('url'));
   sub(EMAIL_RE, 'email');
+  let cards = 0;
+  s = s.replace(PAYMENT_CARD_RE, (m) => {
+    const digits = m.replace(/[ -]/g, '');
+    if (digits.length < 13 || digits.length > 19 || !luhnValid(digits)) return m;
+    cards++;
+    return tags.card;
+  });
+  if (cards) { count += cards; if (breakdown) breakdown.card = (breakdown.card || 0) + cards; }
   sub(IPV4_RE, 'ip');
   sub(PHONE_RE, 'phone');
   sub(WIN_ABS_PATH_RE, 'path');

@@ -9,7 +9,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
-const css = fs.readFileSync(path.join(ROOT, 'dashboard', 'style.css'), 'utf8');
+const css = ['style.css', 'comic.css'].map(name => fs.readFileSync(path.join(ROOT, 'dashboard', name), 'utf8')).join('\n');
 
 function luminance(hex) {
   const [r, g, b] = [0, 2, 4].map((i) => {
@@ -48,13 +48,14 @@ test('light theme text tokens meet WCAG AA on the surfaces they render on', () =
   assert.ok(on('red-text', 'red-soft') >= 4.5, `red-text on red-soft ${on('red-text', 'red-soft').toFixed(2)}`);
   assert.ok(on('green', 'green-soft') >= 4.5, `green on green-soft ${on('green', 'green-soft').toFixed(2)}`);
   assert.ok(on('amber', 'amber-soft') >= 4.5, `amber on amber-soft ${on('amber', 'amber-soft').toFixed(2)}`);
-  assert.ok(contrast('#ffffff', '#c62f36') >= 4.5, 'white on the solid roast-button red');
+  assert.ok(contrast('#ffffff', '#d72e3d') >= 4.5, 'white on the solid roast-button red');
 });
 
 test('narrow rules keep tabs, long link labels and community subtitles visible', () => {
-  const at540 = css.match(/@media \(max-width: 540px\) \{([\s\S]*?)\n\}/)?.[1] || '';
-  assert.match(at540, /\.workspace-tabs \{[^}]*flex-wrap: wrap/);
-  assert.match(at540, /\.top-anger-pill \{ display: none; \}/);
+  const compact = css.match(/@media \(max-width: 700px\) \{([\s\S]*?)\n\}/)?.[1] || '';
+  assert.match(compact, /#workspace-tabs \{[^}]*grid-column: 1 \/ -1/);
+  assert.match(compact, /#workspace-tabs button \{[^}]*flex: 1/);
+  assert.match(compact, /\.section-select \{ display: block/);
   assert.doesNotMatch(css, /\.community-row small \{ display: none; \}/);
   assert.match(css, /\.community-row small \{[^}]*white-space: normal/);
   assert.match(css, /\.link-btn \{ white-space: normal;/);

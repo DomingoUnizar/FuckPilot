@@ -1,10 +1,11 @@
 // Auto-generated Redacted Social Share Cards ("自动生成社交分享内容").
 import { CHROME } from './lang.mjs';
 import path from 'node:path';
-import { scrub } from './privacy.mjs';
+import { scrub, redactForSocial, emptyRedactionBreakdown, mergeBreakdowns } from './privacy.mjs';
 import { secretLiterals } from './private-values.mjs';
-import { redactPublic } from './redaction.mjs';
-import { ADAPTER_NAMES, CRIMES } from './catalog.mjs';
+import { ADAPTER_NAMES, CRIMES, SHARE_THEMES } from './catalog.mjs';
+
+export { SHARE_THEMES };
 import { SLOGANS } from './brand.mjs';
 import { localize, normalizeUiLocale } from './i18n/index.mjs';
 import { serverT } from './i18n/server.mjs';
@@ -22,102 +23,7 @@ import {
   offenseTypesFor,
 } from './moments.mjs';
 
-export const SHARE_THEMES = {
-  dark: { id: 'dark', name: { zh: '暗黑经典', en: 'Classic Dark', es: 'Oscuro clásico' } },
-  terminal: { id: 'terminal', name: { zh: '终端极客', en: 'Terminal Geek', es: 'Terminal hacker' } },
-  poster: { id: 'poster', name: { zh: '烈焰海报', en: 'Flame Poster', es: 'Póster en llamas' } },
-};
-
-const REPO_URL_RE = /^https?:\/\/(?:www\.)?github\.com\/DomingoUnizar\/FuckPilot\b/i;
-
-const escapeRe = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-
-const SOCIAL_TAGS = {
-  zh: { secret: '[密钥已脱敏]', project: '[项目]' },
-  en: { secret: '[REDACTED api key]', project: '[project]' },
-  es: { secret: '[clave censurada]', project: '[proyecto]' },
-};
-
-// Tags redactPublic() already localizes for HTTP links and absolute paths; these
-// two are the extra forms only share cards hide (file links and relative paths).
-const SOCIAL_EXTRA_TAGS = {
-  zh: { url: '[链接已脱敏]', path: '[路径已脱敏]' },
-  en: { url: '[redacted link]', path: '[redacted path]' },
-  es: { url: '[enlace censurado]', path: '[ruta censurada]' },
-};
-
-function emptyRedactionBreakdown() {
-  return { secrets: 0, url: 0, email: 0, ip: 0, phone: 0, path: 0, project: 0, handle: 0 };
-}
-
-function mergeBreakdowns(...parts) {
-  const out = emptyRedactionBreakdown();
-  for (const part of parts) {
-    if (!part) continue;
-    for (const key of Object.keys(out)) out[key] += Number(part[key]) || 0;
-  }
-  return out;
-}
-
-export function redactForSocial(text, optsOrLocale = {}) {
-  const opts = typeof optsOrLocale === 'string' ? { locale: optsOrLocale } : (optsOrLocale || {});
-  const { literals = [], project = '', home, locale } = opts;
-  const lang = /^es/i.test(locale) ? 'es' : /^en/i.test(locale) ? 'en' : 'zh';
-  const tags = SOCIAL_TAGS[lang];
-  const extra = SOCIAL_EXTRA_TAGS[lang];
-  const raw = String(text ?? '');
-  let redactedCount = 0;
-  const breakdown = emptyRedactionBreakdown();
-
-  const beforeRedactedTags = (raw.match(/\[REDACTED\b/g) || []).length;
-  let s = scrub(raw, { literals, home });
-  const afterRedactedTags = (s.match(/\[REDACTED\b/g) || []).length;
-  if (afterRedactedTags > beforeRedactedTags) {
-    const n = afterRedactedTags - beforeRedactedTags;
-    redactedCount += n;
-    breakdown.secrets += n;
-  } else if (s !== raw) {
-    redactedCount += 1;
-    breakdown.path += 1;
-  }
-
-const cleaned = redactPublic(s, { lang, breakdown,
-    keepUrl: (url) => REPO_URL_RE.test(url) && !url.includes('[REDACTED'),
-  });
-  redactedCount += cleaned.redactedCount;
-  s = cleaned.text;
-
-  // Local session fragments and file links are not HTTP URLs. Remove their
-  // destinations before the ordinary path matcher can leave a partial link.
-  s = s.replace(/(?:#local_[a-z0-9_-]+|file:\/\/[^\s)\]>"'\x60，。；）]+)/gi, () => {
-    redactedCount++;
-    breakdown.url++;
-    return extra.url;
-  });
-
-  // Relative workspace paths (including truncated drive paths) in evidence.
-  s = s.replace(/(?<![\w:/])(?:\.{0,2}[/\\])?(?:[\w.-]+[/\\])+[\w.-]+\.[a-z][\w-]{0,12}\b|(?<![\w:/])\/[A-Za-z][\w.-]+(?:\/[\w.-]+)+/gi, () => {
-    redactedCount++;
-    breakdown.path++;
-    return extra.path;
-  });
-
-  const proj = String(project || '').trim();
-  if (proj.length >= 3) {
-    const projRe = new RegExp(escapeRe(proj), 'gi');
-    s = s.replace(projRe, () => {
-      redactedCount++;
-      breakdown.project++;
-      return tags.project;
-    });
-  }
-
-  // Localize the secret placeholder produced by scrub() after URLs/emails/handles are handled,
-  // so a URL containing a redacted token is still replaced as a whole.
-  s = s.replace(/\[REDACTED(?:\s[^\]]*)?\]/g, () => tags.secret);
-
-  return { text: s, redactedCount, breakdown };
-}
+export { redactForSocial };
 
 export function formatWastedMinutes(record) {
   const dur = record?.turnDurationSec;

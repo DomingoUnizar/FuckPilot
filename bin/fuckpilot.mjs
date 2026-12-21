@@ -5,7 +5,11 @@ import { fileURLToPath } from 'node:url';
 
 const [, , cmd = 'help', ...rest] = process.argv;
 
-if (cmd === 'antigravity-sidecar') {
+if (cmd === 'version' || cmd === '--version' || cmd === '-v') {
+  const fs = await import('node:fs');
+  console.log(JSON.parse(fs.readFileSync(new URL('../package.json', import.meta.url), 'utf8')).version);
+  process.exit(0);
+} else if (cmd === 'antigravity-sidecar') {
   const { startSidecar } = await import('../src/antigravity-sidecar.mjs');
   await startSidecar();
 } else if (cmd === 'hook') {

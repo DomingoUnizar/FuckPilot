@@ -142,7 +142,16 @@ export async function runDoctor({ verifyRemote = false, locale = null } = {}) {
   }
 
   const info = daemonInfo();
-  const running = Boolean(info && (await ping(info.port)));
+  // The doctor usually runs while this process is busy — right after a repair, with adapters being
+  // installed — and ping() aborts after 1.5 s. A blocked event loop can make a live daemon look
+  // dead and hand the user a false "background service is not running" (seen in the repair flow:
+  // the re-plan after an apply reported it, a plan fetched a minute later was clean). Confirm with
+  // one slower attempt before claiming the service is down; a missing daemon.json still fails fast.
+  let running = Boolean(info && (await ping(info.port)));
+  if (info && !running) {
+    await new Promise((resolve) => setTimeout(resolve, 300));
+    running = await ping(info.port, { timeoutMs: 4000 });
+  }
   const daemon = {
     running,
     pid: info?.pid ?? null,

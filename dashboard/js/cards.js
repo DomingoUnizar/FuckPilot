@@ -1,3 +1,4 @@
+import { paintHome, paintPersonas, configured, homeState, nextExample, judgeErrorTitle } from './home.js';
 import { socialCaption } from './moment-ink.js';
 import { extractMomentContent, locFieldFromCard } from './moment-kit.js';
 import { siteRageUrl } from './community-data.js';
@@ -108,149 +109,33 @@ export function renderDesktopUpdateNotice(ctx) {
   };
 }
 
-export function isOnboardingAvailable(ctx) {
-  const { store, LIVE, DESKTOP } = ctx;
-  const s = store.state;
-  return Boolean(DESKTOP && LIVE && s && (!s.config.onboardingDone || !(s.key.configured ?? s.key.present)));
-}
-
-function onboardingSteps(store) {
-  const state = store.state;
-  const step1Done = Boolean(state.key?.configured ?? state.key?.present);
-  const wired = (state.adapters || []).filter((a) => a.kind !== 'browser' && a.installed);
-  const seenWeb = (state.adapters || []).some((a) => a.kind === 'browser' && a.lastSeen);
-  const step2Done = wired.length > 0 || seenWeb;
-  const step3Done = Boolean(
-    state.config?.onboardingDone
-    || (state.stats?.totals?.roasts || 0) > 0
-    || state.voiceProfile
-    || store.preview
-  );
-  const doneCount = [step1Done, step2Done, step3Done].filter(Boolean).length;
-  return { step1Done, step2Done, step3Done, doneCount, wired };
-}
-
-export function renderDesktopOnboarding(ctx) {
-  const { store, i18n, api, load, save, navigateTo, desktop, $, isTabVisible } = ctx;
-  const { t, esc } = i18n;
-  const el = $('#desktop-onboarding');
-  if (!el) return;
-  const state = store.state;
-  const steps = isOnboardingAvailable(ctx) ? onboardingSteps(store) : null;
-  // A finished checklist has nothing left to do: fold it away instead of keeping it on screen.
-  const available = Boolean(steps && steps.doneCount < 3);
-  el.dataset.available = available ? '1' : '0';
-  const show = available && isTabVisible('overview');
-  el.hidden = !show;
-  if (!available) return;
-
-  const { step1Done, step2Done, step3Done, doneCount, wired } = steps;
-  const pct = Math.round((doneCount / 3) * 100);
-  const wiredText = wired.length ? wired.map((a) => a.name).join(' · ') : t('dtNoAgents');
-  const codexWired = (state.adapters || []).some((a) => a.id === 'codex' && a.installed);
-
-  // Once the user has acknowledged setup, a remaining gap stays reachable but folded.
-  const open = store.onboardingOpen ?? !state.config?.onboardingDone;
-  el.innerHTML = `
-    <details class="onboard-details"${open ? ' open' : ''}>
-    <summary class="card-head onboard-summary">
-      <h2 id="onboarding-title">${esc(t('dtOnboardTitle'))}</h2>
-      <span class="pill${doneCount === 3 ? ' on' : ''}">${esc(t('dtOnboardProgress', { done: doneCount }))}</span>
-    </summary>
-    <p class="sub">${esc(t('dtOnboardSub'))}</p>
-    <div class="onboard-progress" role="progressbar" aria-valuenow="${doneCount}" aria-valuemin="0" aria-valuemax="3">
-      <i style="width:${pct}%"></i>
-    </div>
-    <ol class="desktop-steps">
-      <li class="${step1Done ? 'is-done' : ''}">
-        <div class="desktop-step-head">
-          <span>${esc(t('dtStep1Title'))}</span>
-          <span class="tag ${step1Done ? 'pass' : 'grey'}">${esc(step1Done ? t('dtKeyReady') : t('dtKeyNeed'))}</span>
-        </div>
-        ${step1Done ? '' : `<div class="desktop-step-body"><span>${esc(t('providerChoose'))}</span><button id="dt-go-key" class="btn small" type="button">${esc(t('dtGoKey'))}</button></div>`}
-      </li>
-      <li class="${step2Done ? 'is-done' : ''}">
-        <div class="desktop-step-head">
-          <span>${esc(t('dtStep2Title'))}</span>
-          <span class="tag ${step2Done ? 'pass' : 'grey'}">${esc(step2Done ? t('dtStepDone') : t('dtStepPending'))}</span>
-        </div>
-        <div class="desktop-step-body">
-          <span>${esc(wiredText)}</span>
-          <span class="desktop-step-actions">
-            <button id="dt-rescan" class="btn small ghost" type="button">${esc(t('dtRescan'))}</button>
-            <button id="dt-go-agents" class="btn small ghost" type="button">${esc(t('dtManageAgents'))}</button>
-          </span>
-        </div>
-        ${wired.length ? '' : `<p class="fine onboard-hint">${esc(t('dtNoAgentsHint'))}</p>`}
-        ${codexWired ? `<label class="desktop-check-label"><input id="dt-codex-ack" type="checkbox" ${state.config.codexTrustAcknowledged ? 'checked' : ''}><span>${esc(t('dtCodexAck'))}</span></label>` : ''}
-      </li>
-      <li class="${step3Done ? 'is-done' : ''}">
-        <div class="desktop-step-head">
-          <span>${esc(t('dtStep3Title'))}</span>
-          <span class="tag ${step3Done ? 'pass' : 'grey'}">${esc(step3Done ? t('dtStepDone') : t('dtStepPending'))}</span>
-        </div>
-        <div class="desktop-step-body">
-          <span>${esc(step3Done ? t('dtStep3Ready') : t('dtStep3Hint'))}</span>
-          <span class="desktop-step-actions">
-            <button id="dt-try-roast" class="btn small ghost" type="button">${esc(t('dtTryRoastBtn'))}</button>
-            <button id="dt-go-voice" class="btn small ghost" type="button">${esc(t('dtGoVoiceBtn'))}</button>
-            <button id="dt-ext-open" class="btn small ghost" type="button">${esc(t('dtExtBtn'))}</button>
-          </span>
-        </div>
-      </li>
-    </ol>
-    <div class="onboard-quick">
-      <button id="dt-quick-setup" class="btn small" type="button" ${store.quickSetupBusy ? 'disabled' : ''}>${esc(store.quickSetupBusy ? t('quickSetupRunning') : t('quickSetupRunBtn'))}</button>
-      <span class="fine">${esc(t('quickSetupHint'))}</span>
-    </div>
-    <div id="dt-quick-result" class="quick-result" hidden></div>
-    <button id="dt-start-bg" class="btn" type="button">${esc(t('dtStartBg'))}</button>
-    </details>`;
-  el.querySelector('.onboard-details').addEventListener('toggle', (e) => { store.onboardingOpen = e.target.open; });
-
-  const dtQuick = $('#dt-quick-setup');
-  if (dtQuick) dtQuick.onclick = () => runQuickSetup(ctx);
-  paintQuickResult(ctx, $('#dt-quick-result'), store.quickResult);
-
-  $('#dt-rescan').onclick = async () => {
-    const b = $('#dt-rescan');
-    const { toast } = ctx;
-    b.disabled = true;
+// Desktop-only actions live alongside the corresponding controls, never in a setup flow.
+export function bindDesktopActions(ctx) {
+  const { desktop, DESKTOP, $, load, api, save, toast, store, i18n: { t } } = ctx;
+  if (!DESKTOP) return;
+  $('#dt-rescan').onclick = async event => {
+    const button = event.currentTarget;
+    button.disabled = true;
     try {
-      const r = await desktop.rescanAgents();
-      const wiredNow = r?.wired || [];
-      if (typeof toast === 'function') {
-        if (r?.autoWire === false) toast(t('dtRescanAutoOff'), 'info');
-        else if (wiredNow.length) toast(t('dtRescanWired', { names: wiredNow.join(' · ') }), 'ok');
-        else toast(t('dtRescanNone'), 'info');
-      }
-    } finally {
-      b.disabled = false;
-      await load();
-    }
+      const result = await desktop.rescanAgents();
+      const names = result?.wired || [];
+      if (result?.autoWire === false) toast(t('dtRescanAutoOff'));
+      else if (names.length) toast(t('dtRescanWired', { names: names.join(' · ') }), 'ok');
+      else toast(t('dtRescanNone'));
+    } catch { toast(t('requestFailed'), 'err'); }
+    finally { button.disabled = false; await load(); }
   };
-  const goKey = $('#dt-go-key');
-  if (goKey) goKey.onclick = () => navigateTo('ecosystem', '#provider-id', { focus: true });
-  const goAgents = $('#dt-go-agents');
-  if (goAgents) goAgents.onclick = () => navigateTo('ecosystem', '#agents-card');
-  const tryRoast = $('#dt-try-roast');
-  if (tryRoast) tryRoast.onclick = () => {
-    navigateTo('overview', '#main-card');
-    if (step1Done) tryOne(ctx);
-    else navigateTo('ecosystem', '#provider-id', { focus: true });
-  };
-  const goVoice = $('#dt-go-voice');
-  if (goVoice) goVoice.onclick = () => navigateTo('voice', '#voice-card', { focusSelector: '#voice-input' });
-  const codexAck = $('#dt-codex-ack');
-  if (codexAck) codexAck.onchange = async () => save({ codexTrustAcknowledged: codexAck.checked });
-  $('#dt-ext-open').onclick = async () => {
-    const b = $('#dt-ext-open');
-    b.disabled = true;
-    try { const r = await api('/api/extension/open', {}); store.extOpened = !!r.ok; } catch {} finally { b.disabled = false; renderAgents(ctx); }
+  $('#dt-codex-ack').onchange = e => save({ codexTrustAcknowledged: e.target.checked });
+  $('#dt-ext-open').onclick = async event => {
+    const button = event.currentTarget;
+    button.disabled = true;
+    try { store.extOpened = !!(await api('/api/extension/open', {})).ok; }
+    catch { toast(t('requestFailed'), 'err'); }
+    finally { button.disabled = false; renderAgents(ctx); }
   };
   $('#dt-start-bg').onclick = async () => {
+    $('#more-tools').open = false;
     await desktop.ackOnboarding();
-    await load();
     await desktop.hideToTray();
   };
 }
@@ -262,7 +147,7 @@ export function renderDesktopApp(ctx) {
   if (!el) return;
   const available = Boolean(DESKTOP && store.state);
   el.dataset.available = available ? '1' : '0';
-  const show = available && isTabVisible('ecosystem');
+  const show = available && isTabVisible('desktop');
   el.hidden = !show;
   if (!available) return;
 
@@ -388,21 +273,84 @@ export function paintFire(ctx, n) {
   fire.style.setProperty('--fill', `${((n - 1) / 4) * 100}%`);
   const name = store.state ? i18n.pick(store.state.catalog.fireLevels[n].name) : '';
   $('#fire-value').textContent = `${name} · ${n}/5`;
+  fire.setAttribute('aria-valuetext', $('#fire-value').textContent);
 }
 
 export async function tryOne(ctx) {
   const { store, i18n, api, $ } = ctx;
-  const b = $('#try');
-  if (!b) return;
-  b.disabled = true;
-  b.textContent = i18n.t('trying');
+  if (!ctx.LIVE || !store.state || store.tryBusy) return;
+  store.tryBusy = true;
+  const from = store.activeTab;
+  for (const button of document.querySelectorAll('#try, #replay-watch')) {
+    button.disabled = true;
+    (button.querySelector('span') || button).textContent = i18n.t('trying');
+  }
+  let failed = false;
   try {
     const r = await api('/api/preview', { lang: store.lang });
-    store.preview = r.ok ? { text: r.verdict?.roast || r.message || i18n.t('quickRoastNothing') } : { text: i18n.t('deliveryGenerateError') };
+    if (r?.replay && r.replayData) {
+      // No provider configured: the server returned the recorded sample, never a live call.
+      store.preview = { kind: 'replay', replay: r.replayData, step: 1 };
+    } else {
+      if (!r.ok) failed = true;
+      store.preview = { kind: 'live', failed, text: r.ok ? (r.verdict?.roast || r.message || i18n.t('quickRoastNothing')) : i18n.t(r.reason === 'daily_budget' ? 'previewErrBudget' : 'previewErrGeneric') };
+    }
   } catch (err) {
-    store.preview = { text: i18n.t('deliveryGenerateError') };
+    failed = true;
+    store.preview = { kind: 'live', failed: true, text: i18n.t('previewErrGeneric') };
   }
+  const since = Date.now() - 60_000;
+  store.tryBusy = false;
+  if (!store.state) return;
   renderMain(ctx, true);
+
+  if (failed && typeof ctx.load === 'function') {
+    // refresh counters/lastError so the failure is visible in the ammo card too
+    try { await ctx.load(); } catch {}
+    // the refreshed state knows why the judge failed: say that next to the button, not "check everything"
+    const err = store.state?.counters?.lastError;
+    if (err?.at > since && store.preview?.failed && store.preview.text === i18n.t('previewErrGeneric')) {
+      store.preview.text = judgeErrorTitle(i18n.t, Number(err.status) || 0);
+      renderMain(ctx);
+    }
+  }
+  if (store.activeTab === from && store.preview?.kind === 'replay') $('#replay-next')?.focus();
+}
+
+// Recorded sample replay shown to users who have no provider configured yet.
+// Every step comes from the server's recorded run; nothing here calls a model.
+function renderReplayHtml(ctx, preview) {
+  const { i18n } = ctx;
+  const { t, esc } = i18n;
+  const replay = preview.replay;
+  const steps = replay.steps || [];
+  const total = steps.length;
+  const shown = Math.min(total, Math.max(1, preview.step || 1));
+  const src = replay.source || {};
+  const nextId = shown < total ? steps[shown].id : null;
+  const items = steps.map((s, i) => `<li class="replay-step${i === shown - 1 ? ' is-new' : ''}" data-replay-step="${i}" data-who="${esc(s.who)}"${i < shown ? '' : ' hidden'}>
+      <span class="replay-chip">${esc(s.label)}</span>
+      <p class="replay-text">${esc(s.text)}</p>
+      ${s.detail ? `<code class="replay-detail">${esc(s.detail)}</code>` : ''}
+    </li>`).join('');
+  return `<div class="replay" data-sample-replay data-replay-shown="${shown}" data-replay-total="${total}">
+    <div class="replay-head">
+      <span class="replay-badge">${esc(src.label || t('replayTry'))}</span>
+      <a class="replay-source" href="${esc(src.url || '#')}" target="_blank" rel="noopener noreferrer">${esc(t('replaySource'))} ↗</a>
+    </div>
+    <p class="replay-meta">${esc(replay.agent)} · ${esc(replay.model)} · ${esc(String(replay.ranAt || '').slice(0, 10))}</p>
+    <p class="replay-request"><span class="replay-kicker">${esc(t('replayRequestLabel'))}</span>${esc(replay.request)}</p>
+    <ol class="replay-steps" aria-live="polite">${items}</ol>
+    ${shown < total
+      ? `<div class="replay-actions">
+          <button id="replay-next" class="btn small" type="button">${esc(t('replayNext_' + nextId))}</button>
+          <button id="replay-all" class="link-btn" type="button">${esc(t('replayAll'))}</button>
+          <span class="replay-progress">${esc(t('replayProgress', { n: shown, total }))}</span>
+        </div>`
+      : `<div class="replay-result"><span class="tag pass">${esc(replay.result?.label || '')}</span><ul class="replay-proof">${(replay.proof || []).map((p) => `<li>${esc(p)}</li>`).join('')}</ul></div>
+         <div class="replay-cta"><span>${esc(replay.cta || '')}</span><button id="replay-config" class="btn small" type="button">${esc(t('replayConfig'))}</button></div>`}
+    <details class="replay-info"><summary>${esc(t('replayAbout'))}</summary><p class="fine replay-note">${esc(src.note || '')}</p></details>
+  </div>`;
 }
 
 function deliveryLabel(t, r) {
@@ -423,18 +371,17 @@ function diagnostics(ctx, r) {
   return `<details class="delivery-detail"><summary>${esc(t('deliveryLog'))}</summary><code>${esc(details)}</code></details>`;
 }
 
-function renderDelivery(ctx, r) {
+function renderDelivery(ctx, r, mode) {
   const el = ctx.$('#delivery-notice');
   const { esc, t, ago } = ctx.i18n;
   const state = ctx.store.state;
   const err = state.counters?.lastError;
-  if (err?.at > (state.recent[0]?.deliveryUpdatedAt || state.recent[0]?.ts || 0) && !state.judgeBlocker) {
+  if (['error', 'credentials', 'rate'].includes(mode)) {
     const open = el.dataset.record === 'generation' && el.querySelector('details')?.open;
     el.hidden = false;
     el.dataset.record = 'generation';
     el.dataset.state = 'failed';
-    el.innerHTML = `<strong>${esc(t('deliveryGenerateError'))}</strong>
-      <details class="delivery-detail" ${open ? 'open' : ''}><summary>${esc(t('deliveryLog'))}</summary>
+    el.innerHTML = `<details class="delivery-detail" ${open ? 'open' : ''}><summary>${esc(t('deliveryLog'))}</summary>
       <code>judge_error · HTTP ${Number(err.status) || '—'} · ${esc(ago(err.at))}</code></details>`;
     return;
   }
@@ -449,59 +396,23 @@ function renderDelivery(ctx, r) {
 }
 
 export function renderMain(ctx, flash) {
-  const { store, i18n, api, load, save, toast, navigateTo, LIVE, $ } = ctx;
-  const { t, esc, pick, bleep, ago, formatNumber, formatPercent } = i18n;
+  const { store, i18n, api, load, toast, navigateTo, LIVE, $ } = ctx;
+  const { t, esc, bleep } = i18n;
   const state = store.state;
   const c = state.config;
-  const cat = state.catalog;
   const ro = !LIVE;
-
-  const pill = $('#status');
-  if (!LIVE) { pill.className = 'pill'; pill.textContent = t('snapshotPill'); }
-  else if (!(state.key.configured ?? state.key.present)) { pill.className = 'pill warn'; pill.textContent = t(state.key.required === false ? 'providerModelRequired' : 'noAmmo'); }
-  else if (c.enabled) { pill.className = 'pill on'; pill.textContent = t('listening'); }
-  else { pill.className = 'pill'; pill.textContent = t('paused'); }
-
-  const today = state.stats.today;
-  $('#s-today').textContent = formatNumber(today.delivered);
-  $('#s-typed').textContent = formatNumber(today.charsSaved);
-  $('#s-anger').textContent = formatPercent(state.anger?.level || 0);
-
-  const m = $('#master');
-  m.setAttribute('aria-checked', String(!!c.enabled));
-  m.setAttribute('aria-label', t('auto'));
-  m.disabled = ro;
 
   const fire = $('#fire');
   if (document.activeElement !== fire) fire.value = String(c.fireLevel);
   fire.setAttribute('aria-label', t('fire'));
   fire.disabled = ro;
   paintFire(ctx, Number(fire.value));
-  $('#fire-min').textContent = pick(cat.fireLevels[1].name);
-  $('#fire-max').textContent = pick(cat.fireLevels[5].name);
-
-  $('#personas').innerHTML = Object.entries(cat.personas)
-    .map(([id, p]) => `<button type="button" role="radio" aria-checked="${c.persona === id}" data-persona="${id}" title="${esc(pick(p.tagline))}" ${ro ? 'disabled' : ''}>${esc(pick(p.name))}</button>`)
-    .join('');
-  for (const b of document.querySelectorAll('[data-persona]')) {
-    b.onclick = () => {
-      if (b.dataset.persona === 'personal' && !state?.voiceProfile) {
-        navigateTo('voice', '#voice-card', { focusSelector: '#voice-input' });
-        toast(t('voiceNeedTrain'));
-        return;
-      }
-      store.preview = null;
-      save({ persona: b.dataset.persona });
-    };
-  }
+  paintPersonas(ctx);
 
   const setup = $('#setup');
-  const configured = state.key.configured ?? state.key.present;
-  const choose = $('#choose-provider');
-  choose.hidden = !LIVE || configured;
-  choose.onclick = () => navigateTo('ecosystem', '#provider-id', { focus: true });
-  const needKey = LIVE && !configured && (!c.provider || c.provider === 'deepseek') && !state.key.present;
+  const needKey = LIVE && !configured(state) && (!c.provider || c.provider === 'deepseek') && !state.key.present;
   setup.hidden = !needKey;
+  if (!needKey) { $('#key').value = ''; setup.classList.remove('requested'); }
   const found = needKey ? state.key.detected || [] : [];
   $('#detected').innerHTML = found
     .map((d) => `<div class="found"><span>${esc(t('foundKey'))} <code>${esc(d.source)} · ${esc(d.masked)}</code></span><button type="button" class="btn small" data-use-key="${esc(d.source)}">${esc(t('useFound'))}</button></div>`)
@@ -510,35 +421,68 @@ export function renderMain(ctx, flash) {
     b.onclick = async () => {
       b.disabled = true;
       const err = $('#key-err');
+      const preset = store.activeTab === 'model';
       err.textContent = '';
       try {
         const r = await api('/api/key/use-detected', { source: b.dataset.useKey });
-        if (r.ok) { toast(t('keyOk'), 'ok'); await load(); await runQuickSetup(ctx); }
+        if (r.ok) { toast(t('keyOk'), 'ok'); await load(); if (preset) await runQuickSetup(ctx); }
         else err.textContent = { invalid_key: t('errInvalid'), no_balance: t('errBalance'), rate_limited: t('errRate') }[r.reason] || t('errNetwork');
       } catch { err.textContent = t('errNetwork'); } finally { b.disabled = false; }
     };
   }
   const box = $('#preview');
-  box.hidden = needKey;
-  const attempts = state.recent.filter(r => r.verdict === 'roast');
-  const latest = attempts.filter(r => r.deliveryStatus === 'confirmed')
-    .sort((a, b) => (b.deliveredAt || b.ts) - (a.deliveredAt || a.ts))[0];
+  const attempts = state.recent.filter(r => r.verdict === 'roast' && !r.vetoedAt && !r.retractedAt);
   const last = attempts.sort((a, b) => (b.deliveryUpdatedAt || b.ts) - (a.deliveryUpdatedAt || a.ts))[0];
-  renderDelivery(ctx, last);
-  const canTry = LIVE && (state.key.configured ?? state.key.present);
-  const tryBtn = `<button id="try" class="link-btn" type="button" ${canTry ? '' : 'disabled'}>${esc(t('tryOne'))}</button>`;
-  if (store.preview) {
-    box.innerHTML = `<p class="caption"><span>${esc(t('previewCap'))} · ${esc(t('sampleCase'))}</span>${tryBtn}</p>
-      <p class="text">${bleep(store.preview.text)}</p><span class="demand">${esc(t('previewNote'))}</span>`;
-  } else if (latest) {
-    box.innerHTML = `<p class="caption"><span>${esc(t('latestCap'))} · ${esc(latest.agentName || latest.adapter)} · ${esc(ago(latest.deliveredAt || latest.ts))}</span>${tryBtn}</p>
-      <p class="text">${bleep(latest.roast)}</p>`;
+  const mode = homeState(state, { live: LIVE });
+  renderDelivery(ctx, last, mode);
+  paintHome(ctx, mode);
+  $('#try').onclick = () => configured(store.state) ? tryOne(ctx) : nextExample(ctx);
+  $('#replay-watch').onclick = () => {
+    if (store.preview?.kind === 'replay') {
+      store.preview = null;
+      renderMain(ctx);
+    } else if (!configured(store.state)) tryOne(ctx);
+  };
+  const replayMode = store.preview?.kind === 'replay' && store.preview.replay;
+  $('#feedback-card').hidden = !replayMode;
+  if (replayMode) {
+    const key = [store.lang, replayMode.ranAt, store.preview.step].join(':');
+    if (box.dataset.step !== key) box.innerHTML = renderReplayHtml(ctx, store.preview);
+    box.dataset.step = key;
   } else {
-    box.innerHTML = `<p class="caption"><span>${esc(t('previewCap'))}</span>${tryBtn}</p><p class="text" style="color:var(--muted)">${esc(t(attempts.length ? 'deliveryNoConfirmed' : 'emptyPreview'))}</p>`;
+    delete box.dataset.step;
+    box.replaceChildren();
   }
-  if (flash) { box.classList.remove('flash'); void box.offsetWidth; box.classList.add('flash'); }
-  const tb = $('#try');
-  if (tb) tb.onclick = () => tryOne(ctx);
+  if (flash) {
+    const target = store.preview ? $('#instant-preview') : $('#log-card');
+    target.classList.remove('flash');
+    void target.offsetWidth;
+    target.classList.add('flash');
+  }
+  if (replayMode) {
+    const rp = store.preview;
+    const nextBtn = $('#replay-next');
+    if (nextBtn) nextBtn.onclick = () => {
+      rp.step = Math.min(rp.replay.steps.length, (rp.step || 1) + 1);
+      renderMain(ctx);
+      const focusTarget = document.querySelector('#replay-next') || document.querySelector('#replay-config');
+      if (focusTarget) focusTarget.focus();
+    };
+    const allBtn = $('#replay-all');
+    if (allBtn) allBtn.onclick = () => {
+      rp.step = rp.replay.steps.length;
+      renderMain(ctx);
+      const focusTarget = document.querySelector('#replay-config');
+      if (focusTarget) focusTarget.focus();
+    };
+    const cfgBtn = $('#replay-config');
+    if (cfgBtn) cfgBtn.onclick = () => {
+      store.preview = null;
+      renderMain(ctx);
+      if (!$('#setup').hidden && store.activeTab === 'overview') $('#key').focus();
+      else navigateTo('model', '#provider-id', { focus: true });
+    };
+  }
   paintQuickResult(ctx, $('#quick-result'), store.quickResult);
 }
 
@@ -568,14 +512,17 @@ export function updateAngerMeter(ctx) {
   const fireMeta = state.catalog?.fireLevels?.[fireLevel];
   const fireName = fireMeta ? pick(fireMeta.name) : `${fireLevel}/5`;
 
+  const frame = pct === 0 ? 0 : Math.min(5, Math.ceil(pct / 20));
+  $('#rage-pilot').setAttribute('src', `art/pilot-${frame}.svg`);
+  $('.anger-panel').classList.toggle('simulating', isSim);
   $('#anger-pct').textContent = formatPercent(pct);
-  $('#anger-bar-fill').style.width = `${pct}%`;
+  $('#anger-panel-label').textContent = t(isSim ? 'angerSimMode' : 'angerCurrent');
   const sim = $('#anger-sim');
-  if (document.activeElement !== sim) sim.value = String(pct);
+  if (!isSim || document.activeElement !== sim) sim.value = String(pct);
   sim.setAttribute('aria-label', t('angerSimHint'));
   sim.style.setProperty('--fill', `${pct}%`);
   $('#anger-sim-live').hidden = !isSim;
-  $('#anger-sim-status').textContent = isSim ? t('angerSimMode') : (LIVE ? t('angerLiveMode') : '');
+  $('#anger-sim-status').textContent = isSim && LIVE ? `${t('angerLiveMode')} ${formatPercent(liveLevel)}` : '';
   $('#anger-fire-pill').textContent = t('angerFirePill', { n: fireLevel, name: fireName });
   $('#anger-stage-label').textContent = pick(stage.label);
   $('#anger-quote').innerHTML = bleep(pick(stage.sample));
@@ -1946,7 +1893,8 @@ function momentTileHtml(card, { active, t, esc, pick, num }) {
     ? 'rework'
     : (card?.aftermath?.admitted ? 'admit' : (types[0] || 'facepalm'));
   const typeText = t(MOMENT_TYPE_LABEL_KEYS[primaryKey] || MOMENT_TYPE_LABEL_KEYS.facepalm);
-  return `<div class="moment-tile type-${esc(type)}${active ? ' is-active' : ''}${pinned ? ' is-pinned' : ''}" role="option" tabindex="0" aria-selected="${active}" data-moment-id="${esc(card.id || '')}">
+  return `<div class="moment-tile type-${esc(type)}${active ? ' is-active' : ''}${pinned ? ' is-pinned' : ''}" data-moment-id="${esc(card.id || '')}">
+    <button type="button" class="moment-tile-open" aria-pressed="${active}" aria-label="${esc([tag, headline].filter(Boolean).join(' '))}"></button>
     <div class="moment-tile-top">
       <span class="moment-tile-tag">${esc(tag)}</span>
       <span class="moment-tile-drama">💥 ${esc(num(drama))}</span>
@@ -2568,6 +2516,11 @@ export function renderDossier(ctx) {
       sessions: formatNumber(s.sessions),
       last,
     });
+    const top = [...(s.categories || [])].sort((a, b) => (Number(b.score) || 0) - (Number(a.score) || 0))[0];
+    const hasTop = top && (Number(top.score) || 0) > 0 && DOSSIER_CATEGORY_IDS.includes(top.id);
+    const species = t(hasTop ? `species_${top.id}` : 'species_unknown');
+    const crimeLabel = hasTop ? t(`dossierCat_${top.id}`) : '—';
+    const speciesShare = t('speciesShare', { agent: s.agent || s.key, species, n: formatNumber(s.offenses), crime: crimeLabel });
     const subtitle = s.model ? `${s.model} · ${t('dossierSubtitle')}` : t('dossierSubtitle');
     return `<article class="dossier-item">
       <header class="dossier-head">
@@ -2581,11 +2534,27 @@ export function renderDossier(ctx) {
         <span class="dossier-badge is-${esc(status)}">${esc(t(DOSSIER_BADGE_KEYS[status]))}</span>
       </header>
       <div class="dossier-bars">${bars}</div>
+      <p class="dossier-species"><span class="dossier-species-label">${esc(t('speciesLabel'))}</span> <b>${esc(species)}</b><button type="button" class="link-btn dossier-species-copy" data-copy-species="${esc(speciesShare)}">${esc(t('speciesCopy'))}</button></p>
       <p class="dossier-meta">${esc(meta)}</p>
     </article>`;
   }).join('') + (subjects.length > MAX_SUBJECTS
     ? `<p class="fine dossier-more">${esc(t('dossierMore', { n: formatNumber(subjects.length - MAX_SUBJECTS) }))}</p>`
     : '');
+  for (const b of list.querySelectorAll('[data-copy-species]')) {
+    b.onclick = async () => {
+      const text = b.dataset.copySpecies || '';
+      let ok = false;
+      try { await navigator.clipboard.writeText(text); ok = true; } catch {}
+      if (!ok) {
+        try {
+          const ta = document.createElement('textarea');
+          ta.value = text; ta.setAttribute('readonly', ''); ta.style.position = 'fixed'; ta.style.opacity = '0';
+          document.body.appendChild(ta); ta.select(); ok = document.execCommand('copy'); ta.remove();
+        } catch { ok = false; }
+      }
+      if (typeof ctx.toast === 'function') ctx.toast(t(ok ? 'speciesCopied' : 'dataFailed'), ok ? 'ok' : 'err');
+    };
+  }
 }
 
 export function shareBoardImage(ctx) {
@@ -2611,7 +2580,11 @@ export function renderLog(ctx) {
     no_delivery: 'vetoOutcomeNoDelivery',
   }[outcome] || 'vetoOutcomeNoDelivery');
   const state = store.state;
-  const focus = store.sessionFocus && store.sessionFocus.ref ? store.sessionFocus : null;
+  const home = store.activeTab === 'overview';
+  const focus = !home && store.sessionFocus?.ref ? store.sessionFocus : null;
+  $('#log-title').textContent = t(home ? 'directRecent' : 'log');
+  $('#home-history').hidden = !home;
+  $('#filters').hidden = home;
   const focusEl = $('#log-focus');
   if (focusEl) {
     if (focus) {
@@ -2632,15 +2605,17 @@ export function renderLog(ctx) {
     b.onclick = () => { store.filter = b.dataset.filter; store.sessionFocus = null; store.shown = 30; renderLog(ctx); };
   }
   const scoped = focus ? state.recent.filter((r) => r.sessionRef === focus.ref) : state.recent;
-  const rows = scoped.filter((r) => store.filter === 'all' || r.verdict === store.filter || (store.filter.startsWith('agent:') && (r.agentName || r.adapter) === store.filter.slice(6)));
+  const rows = home ? scoped.filter(r => r.verdict === 'roast')
+    : scoped.filter((r) => store.filter === 'all' || r.verdict === store.filter || (store.filter.startsWith('agent:') && (r.agentName || r.adapter) === store.filter.slice(6)));
   const log = $('#log');
+  const openIds = new Set([...log.querySelectorAll('details[open][data-record-id]')].map(el => el.dataset.recordId));
   if (!rows.length) {
-    log.innerHTML = `<li class="empty">${esc(t('logEmpty'))}</li>`;
+    log.innerHTML = `<li class="empty">${esc(t(home ? 'directEmpty' : 'logEmpty'))}</li>`;
     $('#more').hidden = true;
     return;
   }
   log.innerHTML = rows
-    .slice(0, store.shown)
+    .slice(0, home ? 3 : store.shown)
     .map((r) => {
       const roast = r.verdict === 'roast';
       const tags = roast ? (r.crimes || []).map((c) => `<span class="tag">${esc(crimeName(c))}</span>`).join('') : `<span class="tag pass">${esc(t('passTag'))}</span>`;
@@ -2654,8 +2629,8 @@ export function renderLog(ctx) {
       const vetoBtn = !vetoed && LIVE ? `<button type="button" class="log-veto-btn" data-veto-record="${esc(r.id)}" title="${esc(t('vetoBtnTitle'))}">${esc(t('vetoBtn'))}</button>` : '';
       const vetoDetail = vetoed ? `<dt>${esc(t('vetoedTag'))}</dt><dd>${esc(vetoOutcomeText)}</dd>` : '';
       const delivery = roast ? deliveryLabel(t, r) : '';
-      return `<li class="${roast ? '' : 'pass-row'}"><details><summary>
-          <span class="meta"><b>${esc(r.agentName || r.adapter)}</b><span>${esc(ago(r.ts))}</span>${roast ? `<span class="tag grey">${esc(delivery)}</span>` : ''}${tags}${stubbornTags}${r.chase ? `<span class="tag grey">#${r.chase}</span>` : ''}${vetoTag}${shareBtn}${vetoBtn}</span>
+      return `<li data-delivery="${esc(r.deliveryStatus || '')}" class="${roast ? '' : 'pass-row'}"><details data-record-id="${esc(r.id)}" ${openIds.has(String(r.id)) ? 'open' : ''}><summary>
+          <span class="meta"><b>${esc(r.agentName || r.adapter)}</b><span>${esc(ago(r.ts))}</span>${roast ? `<span class="tag grey">${esc(delivery)}</span>` : ''}${tags}${stubbornTags}${r.chase ? `<span class="tag grey">#${r.chase}</span>` : ''}${vetoTag}</span>
           <span class="snippet">${roast ? (r.delivered ? bleep(r.roast) : '') : esc(r.summary || r.evidence || '')}</span></summary>
         <dl class="detail">
           <dt>${esc(t('request'))}</dt><dd>${esc(r.request || '—')}</dd>
@@ -2667,7 +2642,7 @@ export function renderLog(ctx) {
           ${roast ? `<dt>${esc(t('delivery'))}</dt><dd>${esc(delivery)}${retryButton(ctx, r)}${diagnostics(ctx, r)}</dd>` : ''}
           ${vetoDetail}
           <dt>${esc(t('cost'))}</dt><dd>${esc(formatUSD(r.costUSD || 0))} · ${r.latencyMs ? `${esc(formatNumber(r.latencyMs / 1000, { minimumFractionDigits: 1, maximumFractionDigits: 1 }))}s` : '—'} · ${esc(agentLabel(r))}</dd>
-        </dl></details></li>`;
+        </dl></details>${shareBtn || vetoBtn ? `<div class="log-actions">${shareBtn}${vetoBtn}</div>` : ''}</li>`;
     })
     .join('');
   for (const b of log.querySelectorAll('[data-share-record]')) {
@@ -2698,7 +2673,7 @@ export function renderLog(ctx) {
     };
   }
   const more = $('#more');
-  more.hidden = rows.length <= store.shown;
+  more.hidden = home || rows.length <= store.shown;
   more.textContent = t('more');
   more.onclick = () => { store.shown += 30; renderLog(ctx); };
 }
@@ -2708,6 +2683,9 @@ export function renderAgents(ctx) {
   const { store, i18n, api, load, save, toast, LIVE, $ } = ctx;
   const { t, esc, ago } = i18n;
   const state = store.state;
+  $('#dt-rescan').hidden = !ctx.DESKTOP || !LIVE;
+  $('#codex-trust').hidden = !ctx.DESKTOP || !LIVE || !state.adapters.some(a => a.id === 'codex' && a.installed);
+  $('#dt-codex-ack').checked = !!state.config.codexTrustAcknowledged;
   const autoWire = state.config?.autoWire !== false;
   const aw = $('#auto-wire');
   if (aw) {
@@ -2735,8 +2713,10 @@ export function renderAgents(ctx) {
     const note = a.id === 'codex' && a.installed ? `<div class="note">${esc(t('codexTrust'))}</div>` : '';
     return `<li><div><div class="nm">${esc(a.name)} ${tag}</div><div class="path">${esc(a.configPath || '')}</div>${note}</div>${btn}</li>`;
   });
+  // Nothing to connect yet: say what to install instead of leaving a wall of "not installed".
+  if (ctx.DESKTOP && !state.adapters.some((a) => a.installed || a.lastSeen || (a.kind !== 'browser' && a.present))) items.unshift(`<li class="empty">${esc(t('dtNoAgentsHint'))}</li>`);
   $('#agents').innerHTML = items.join('');
-  for (const b of document.querySelectorAll('[data-adapter]')) {
+  for (const b of document.querySelectorAll('#agents [data-adapter][data-op]')) {
     b.onclick = async () => {
       b.disabled = true;
       try { await api(`/api/adapters/${b.dataset.adapter}/${b.dataset.op}`, {}); } finally { await load(); }
@@ -2747,6 +2727,7 @@ export function renderAgents(ctx) {
     ? ''
     : `<p>${esc(store.extOpened ? t('extOpened') : t('extSteps'))}</p>${LIVE && !store.extOpened ? `<button id="ext-open" class="btn small" type="button">${esc(t('extOpen'))}</button>` : ''}<ol><li>${esc(t('ext1'))}</li><li>${esc(t('ext2'))}</li><li>${esc(t('ext3'))}</li></ol>`;
   const eo = $('#ext-open');
+  $('#dt-ext-open').hidden = !ctx.DESKTOP || !LIVE || !!eo;
   if (eo) eo.onclick = async () => {
     eo.disabled = true;
     try { const r = await api('/api/extension/open', {}); store.extOpened = !!r.ok; } catch {} finally { renderAgents(ctx); }
@@ -2766,8 +2747,8 @@ export function renderAmmo(ctx) {
       <span>${esc(t('calls'))}</span><span>${esc(formatNumber(b.today.calls || 0))} / ${esc(formatNumber(b.dailyCallLimit))}</span>
       <span>${esc(t('spend'))}</span><span>${esc(formatUSD(b.today.costUSD || 0))} / ${esc(formatUSD(b.dailyBudgetUSD))}</span>
       <span>${esc(t('tokens'))}</span><span>${esc(formatNumber((b.today.inputTokens || 0) + (b.today.outputTokens || 0)))} / ${esc(b.dailyTokenLimit === 0 ? '∞' : formatNumber(b.dailyTokenLimit ?? state.config.dailyTokenLimit ?? 0))}</span>
-      ${state.counters?.lastError ? `<span>${esc(t('lastError'))}</span><span>${esc(ago(state.counters.lastError.at))} · ${esc(t('deliveryGenerateError'))}<details class="delivery-detail"><summary>${esc(t('deliveryLog'))}</summary><code>judge_error · HTTP ${Number(state.counters.lastError.status) || '—'}</code></details></span>` : ''}
-      <span>${esc(t('privacy'))}</span><span><select id="privacy" ${LIVE ? '' : 'disabled'}><option value="standard" ${state.config.privacy !== 'strict' ? 'selected' : ''}>${esc(t('privacyStandard'))}</option><option value="strict" ${state.config.privacy === 'strict' ? 'selected' : ''}>${esc(t('privacyStrict'))}</option></select></span>
+      ${state.counters?.lastError ? `<span>${esc(t('lastError'))}</span><span>${esc(ago(state.counters.lastError.at))} · ${esc(judgeErrorTitle(t, Number(state.counters.lastError.status) || 0))}<details class="delivery-detail"><summary>${esc(t('deliveryLog'))}</summary><code>judge_error · HTTP ${Number(state.counters.lastError.status) || '—'}</code></details></span>` : ''}
+      <span>${esc(t('privacy'))}</span><span><select id="privacy" aria-label="${esc(t('privacy'))}" ${LIVE ? '' : 'disabled'}><option value="standard" ${state.config.privacy !== 'strict' ? 'selected' : ''}>${esc(t('privacyStandard'))}</option><option value="strict" ${state.config.privacy === 'strict' ? 'selected' : ''}>${esc(t('privacyStrict'))}</option></select></span>
     </div>
     <div class="gauge" role="img" aria-label="${pct}%"><i style="width:${pct}%"></i></div>
     <p class="sub privacy-hint">${esc(t('privacyHint'))}</p>
@@ -2799,6 +2780,81 @@ export function renderAmmo(ctx) {
     for (const el of document.querySelectorAll('#adv input, #adv select')) patch[el.name] = el.type === 'number' ? Number(el.value) : el.value;
     await save(patch);
     toast(t('saved'), 'ok');
+  };
+  renderLocalData(ctx);
+  if (LIVE && !store.dataSummary && !store.dataSummaryLoading) {
+    store.dataSummaryLoading = true;
+    api('/api/data/summary').then((r) => {
+      store.dataSummaryLoading = false;
+      if (r?.ok) { store.dataSummary = r; renderLocalData(ctx); }
+    }).catch(() => { store.dataSummaryLoading = false; });
+  }
+}
+
+function fmtBytes(n) {
+  const v = Number(n) || 0;
+  if (v < 1024) return `${v} B`;
+  if (v < 1024 * 1024) return `${(v / 1024).toFixed(1)} KB`;
+  return `${(v / 1024 / 1024).toFixed(2)} MB`;
+}
+
+function renderLocalData(ctx) {
+  const { store, i18n, api, toast, LIVE, $ } = ctx;
+  const { t, esc, formatNumber } = i18n;
+  const el = $('#data-panel');
+  if (!el) return;
+  const s = store.dataSummary;
+  const head = `<div class="card-head"><h3 class="data-title">${esc(t('dataTitle'))}</h3><button id="data-refresh" class="link-btn" type="button" ${LIVE ? '' : 'disabled'}>${esc(t('dataRefresh'))}</button></div>`;
+  if (!s || !s.ok) {
+    el.innerHTML = head + `<p class="sub">${esc(t('dataIntro'))}</p>`;
+  } else {
+    el.innerHTML = `${head}
+      <p class="sub">${esc(t('dataIntro'))}</p>
+      <dl class="kv data-facts">
+        <dt>${esc(t('dataHome'))}</dt><dd class="mono">${esc(s.home)}</dd>
+        <dt>${esc(t('dataRecords'))}</dt><dd>${esc(formatNumber(s.records.count))} · ${esc(fmtBytes(s.records.bytes))}</dd>
+        <dt>${esc(t('dataTotal'))}</dt><dd>${esc(fmtBytes(s.totalBytes))}</dd>
+      </dl>
+      <div class="data-actions">
+        <button id="data-clear" class="btn small danger" type="button" ${LIVE ? '' : 'disabled'}>${esc(t('dataClear'))}</button>
+      </div>
+      <div id="data-confirm" class="diag-confirm" ${store.dataConfirm ? '' : 'hidden'}>
+        <p class="diag-confirm-text">${esc(t('dataClearConfirm'))}</p>
+        <div class="eco-actions">
+          <button id="data-clear-yes" class="btn small danger" type="button">${esc(t('dataClearYes'))}</button>
+          <button id="data-clear-no" class="btn small ghost" type="button">${esc(t('dataClearNo'))}</button>
+        </div>
+      </div>
+      ${store.dataMsg ? `<p class="fine data-status" role="status">${esc(store.dataMsg)}</p>` : ''}`;
+  }
+  const refresh = $('#data-refresh');
+  if (refresh) refresh.onclick = async () => {
+    try { const r = await api('/api/data/summary'); if (r?.ok) { store.dataSummary = r; renderLocalData(ctx); } } catch { toast(t('dataFailed'), 'err'); }
+  };
+  const clear = $('#data-clear');
+  if (clear) clear.onclick = () => { store.dataConfirm = true; renderLocalData(ctx); };
+  const no = $('#data-clear-no');
+  if (no) no.onclick = () => { store.dataConfirm = false; renderLocalData(ctx); };
+  const yes = $('#data-clear-yes');
+  if (yes) yes.onclick = async () => {
+    yes.disabled = true;
+    try {
+      const r = await api('/api/data/clear-history', { confirm: true });
+      if (r?.ok) {
+        const msg = t('dataCleared', { n: formatNumber(r.recordsCleared || 0), dir: r.archivedTo || '' });
+        store.dataConfirm = false;
+        store.dataMsg = msg;
+        try { store.dataSummary = await api('/api/data/summary'); } catch {}
+        if (typeof ctx.load === 'function') await ctx.load();
+        toast(msg, 'ok');
+      } else {
+        toast(t('dataFailed'), 'err');
+        yes.disabled = false;
+      }
+    } catch {
+      toast(t('dataFailed'), 'err');
+      yes.disabled = false;
+    }
   };
 }
 
