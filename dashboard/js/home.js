@@ -16,7 +16,7 @@ export function homeState(state, { live = true } = {}) {
   // Without a model the local rules are on duty, so provider trouble cannot apply.
   const usesJudge = configured(state);
   if (!usesJudge && state.key?.required === false) return 'model';
-  if (usesJudge && state.judgeBlocker) return 'quota';
+  if (usesJudge && state.judgeBlocker) return state.counters?.lastError?.status === 402 ? 'balance' : 'quota';
   const budget = state.budget;
   const usage = budget?.today;
   if (usesJudge && usage && (usage.calls >= budget.dailyCallLimit || usage.costUSD >= budget.dailyBudgetUSD ||
@@ -25,7 +25,8 @@ export function homeState(state, { live = true } = {}) {
   const last = state.recent?.[0];
   const error = state.counters?.lastError;
   if (usesJudge && error?.at > (last?.ts || 0)) {
-    if (error.status === 402 || error.status === 429) return 'rate';
+    if (error.status === 402) return 'balance';
+    if (error.status === 429) return 'rate';
     return [401, 403].includes(error.status) ? 'credentials' : 'error';
   }
   const sources = state.adapters?.filter(a => a.installed || (a.kind === 'browser' && a.lastSeen)) || [];
@@ -44,7 +45,8 @@ export function homeState(state, { live = true } = {}) {
 // Every place that names the failure uses this one wording.
 export function judgeErrorTitle(t, status) {
   if (status === 401 || status === 403) return t('deliveryGenerateErrorKey');
-  if (status === 402 || status === 429) return t('deliveryGenerateErrorQuota');
+  if (status === 402) return t('deliveryGenerateErrorQuota');
+  if (status === 429) return t('deliveryGenerateErrorRate');
   if (!status) return t('deliveryGenerateErrorOffline');
   return t('deliveryGenerateErrorOther', { status });
 }
@@ -68,6 +70,7 @@ function sceneCopy(mode, ctx) {
     case 'paused': return ['paused', 'hold'];
     case 'limit': return ['homeLimit', 'hold', '', 'homeBudget', 'limits'];
     case 'quota': return ['homeQuota', 'hold', '', 'homeReviewModel', 'model'];
+    case 'balance': return ['homeBalance', 'hold', failure(), 'homeReviewModel', 'model'];
     case 'rate': return ['homeQuota', 'hold', failure(), 'homeReviewModel', 'model'];
     case 'credentials': return ['homeAuth', 'pilot-2', failure(), 'homeReviewModel', 'model'];
     case 'error': return ['homeError', 'pilot-2', failure(), 'navHealth', 'health'];

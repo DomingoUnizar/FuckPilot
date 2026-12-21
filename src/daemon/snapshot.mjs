@@ -222,7 +222,10 @@ export function publicState({ ttsStatus = null, locale = null } = {}) {
     return row;
   });
   const { webSeen: ignored, lastError, ...counters } = state.counters;
-  if (lastError) counters.lastError = { at: Number(lastError.at), code: 'judge_error', status: Number(lastError.status) || 0 };
+  // A failure belongs to the key, model and address it happened with: once the user changes one of them, the
+  // old alarm must not keep telling them to fix what they just fixed.
+  const current = !lastError?.route || (route && lastError.route === judgeQuotaKey(route, route.apiKey));
+  if (lastError && current) counters.lastError = { at: Number(lastError.at), code: 'judge_error', status: Number(lastError.status) || 0 };
   const humanNotes = (Array.isArray(state.humanNotes) ? state.humanNotes : []).map((n) => ({
     id: n.id,
     status: n.status,

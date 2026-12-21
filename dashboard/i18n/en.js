@@ -1,4 +1,6 @@
 export default {
+  "homeBalance": "Model quota used up",
+  "deliveryGenerateErrorRate": "The model service is rate-limiting requests. It clears by itself; if it keeps happening, check your account quota.",
   "homeLocal": "On duty, no model",
   "homeLocalInfo": "Red tests called green, tests that never ran: I catch those without a model. Connect one and the excuses won’t get past me either.",
   "homeConnectAny": "Pick an agent you use. I start watching as soon as it finishes talking.",

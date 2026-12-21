@@ -376,7 +376,7 @@ function renderDelivery(ctx, r, mode) {
   const { esc, t, ago } = ctx.i18n;
   const state = ctx.store.state;
   const err = state.counters?.lastError;
-  if (['error', 'credentials', 'rate'].includes(mode)) {
+  if (['error', 'credentials', 'rate', 'balance'].includes(mode)) {
     const open = el.dataset.record === 'generation' && el.querySelector('details')?.open;
     el.hidden = false;
     el.dataset.record = 'generation';

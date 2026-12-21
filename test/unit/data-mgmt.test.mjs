@@ -8,7 +8,7 @@ import { isolate } from './helpers.mjs';
 const env = isolate('data-mgmt');
 
 const { saveConfig, saveApiKey } = await import('../../src/config.mjs');
-const { appendRecord, readRecords, updateState, readState } = await import('../../src/store.mjs');
+const { appendRecord, readRecords, updateState, readState, writeState } = await import('../../src/store.mjs');
 const { dataSummary, clearHistory } = await import('../../src/data-mgmt.mjs');
 const { fpPaths } = await import('../../src/paths.mjs');
 
@@ -42,6 +42,9 @@ test('clearHistory archives then clears records, state buckets and meta files, k
   fs.mkdirSync(path.join(p.data, 'archive'), { recursive: true });
   fs.writeFileSync(path.join(p.data, 'archive', 'roasts.2026-11.jsonl'), '{"id":"old"}\n');
   const backupBefore = fs.existsSync(path.join(p.home, 'backups')) ? fs.readdirSync(path.join(p.home, 'backups')).length : 0;
+  const failed = readState();
+  failed.counters.lastError = { at: Date.now() - 60_000, code: 'judge_error', status: 401 };
+  writeState(failed);
 
   const r = clearHistory({ confirm: true });
   assert.equal(r.ok, true);
@@ -52,6 +55,7 @@ test('clearHistory archives then clears records, state buckets and meta files, k
   const st = readState();
   assert.deepEqual(st.daily, {});
   assert.deepEqual(st.dedupe, []);
+  assert.equal(st.counters.lastError, undefined, 'an old failure does not become the latest news');
   assert.deepEqual(st.pinnedMoments, []);
   assert.equal(fs.existsSync(path.join(p.data, 'archive')), false);
   // archived copy is readable and complete
