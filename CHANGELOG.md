@@ -23,6 +23,7 @@ Public beta, 2026-12-21. v1.2.0 stays the stable release. Notes: [English](docs/
 - Never connect a real agent to a copy of FuckPilot that runs from the system temp folder. Once that folder is cleaned, every agent looks connected while nobody watches it. Opening an installed version repairs connections that already point to a missing file.
 - Name the cause when a verdict fails: rejected key, empty quota, rate limit, no connection or a service error, each with one action that leads to the fix, on the home page, beside the preview and in the roast-now message. The alarm belongs to the key, model and address it happened with, so it disappears as soon as the user changes one of them, and clearing history no longer brings an old one back.
 - Stop reporting "background service is not running" right after a repair while the service is only busy.
+- Show server-written lines in the chosen language from the first paint. When the system language differed from the chosen one, the pet card and pet window opened with English lines.
 - Record rows no longer nest buttons inside buttons, and every page passes the serious axe-core rules in both themes at desktop and phone sizes.
 - Connecting a key from the home page saves the key and changes nothing else. The recommended starter setup is a separate, undoable action under Model settings.
 

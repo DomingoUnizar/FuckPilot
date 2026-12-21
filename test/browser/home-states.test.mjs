@@ -62,9 +62,12 @@ async function inspect(page, label) {
   const seen = await page.evaluate((keys) => {
     const text = [...document.querySelectorAll('body *')].filter((el) => !el.children.length && el.checkVisibility?.()).map((el) => el.textContent.trim()).filter(Boolean);
     const clipped = [...document.querySelectorAll('#home-intro, #status, #demo-line, #home-action, .snippet')].filter((el) => el.checkVisibility() && el.scrollWidth - el.clientWidth > 1 && getComputedStyle(el).overflow !== 'visible').map((el) => el.id || el.className);
-    return { raw: text.filter((x) => keys.includes(x)), clipped, overflow: document.documentElement.scrollWidth - innerWidth };
+    // the test browser is English and the chosen language is Chinese: a server line that ignores the choice shows up here
+    const foreign = text.filter((x) => /\b(?:roasts today|Watching|Waiting for an agent)\b/.test(x));
+    return { raw: text.filter((x) => keys.includes(x)), foreign, clipped, overflow: document.documentElement.scrollWidth - innerWidth };
   }, Object.keys(zh));
   check(!seen.raw.length, `${label}: untranslated key on screen: ${seen.raw}`);
+  check(!seen.foreign.length, `${label}: English text in a Chinese page: ${seen.foreign}`);
   check(!seen.clipped.length, `${label}: clipped text in ${seen.clipped}`);
   check(seen.overflow <= 0, `${label}: sideways overflow ${seen.overflow}px`);
   await page.evaluate(axe);
