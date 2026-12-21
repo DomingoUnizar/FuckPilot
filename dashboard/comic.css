@@ -185,7 +185,7 @@ body:not(:is([data-tab="moments"], [data-tab="workshop"], [data-tab="community"]
   border-radius: 99px; padding: 4px 10px; background: var(--soft);
 }
 :is([data-home="watch"], [data-home="ready"], [data-home="local"]) #status { background: var(--green-soft); color: var(--green); }
-:is([data-home="quota"],[data-home="limit"],[data-home="rate"],[data-home="credentials"],[data-home="error"]) #status {
+:is([data-home="quota"],[data-home="balance"],[data-home="limit"],[data-home="rate"],[data-home="credentials"],[data-home="error"]) #status {
   color: var(--amber); background: var(--amber-soft);
 }
 #stats-card { align-self: start; color: var(--muted); flex-wrap: wrap; gap: 2px 19px; margin-top: 6px; }

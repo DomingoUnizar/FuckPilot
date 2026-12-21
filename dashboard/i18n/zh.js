@@ -1,4 +1,6 @@
 export default {
+  "homeBalance": "模型额度用完了",
+  "deliveryGenerateErrorRate": "模型服务在限流，过一会儿会自己恢复。一直这样的话，看看账户额度。",
   "homeLocal": "本地代骂中",
   "homeLocalInfo": "没连模型也在值班：测试红着说过了、没跑说跑了，当场开骂。连上模型，糊弄和甩锅也逃不掉。",
   "homeConnectAny": "选一个你平时用的智能体，它说完话我就开始盯。",

@@ -39,7 +39,7 @@ import { resolveLanguage } from '../lang.mjs';
 import { FP_MARK, runtimeEvent, summarizeInput, toolResult } from '../transcripts.mjs';
 import { buildEvidence, renderCaseFile } from '../evidence.mjs';
 import { localDate } from '../util.mjs';
-import { modelBudget, budgetLimit } from '../guard.mjs';
+import { modelBudget, budgetLimit, judgeQuotaKey } from '../guard.mjs';
 import { scrub } from '../privacy.mjs';
 import { openExtensionSetup } from '../installer.mjs';
 import { detectSystemTts, listVoices, hasVoiceForVariant } from '../tts.mjs';
@@ -359,7 +359,7 @@ async function preview(body, locale) {
     // The judge is unreachable from here too, so raise the same alarm a supervision turn raises: the overview
     // must never read as "all good" while every verdict call fails. A budget stop is not a broken judge.
     if (!String(err?.code || '').startsWith('daily_')) {
-      updateState((s) => { s.counters.lastError = { at: Date.now(), code: 'judge_error', status: Number(err.status) || 0 }; });
+      updateState((s) => { s.counters.lastError = { at: Date.now(), code: 'judge_error', status: Number(err.status) || 0, route: judgeQuotaKey(providerCandidates[0], key) }; });
     }
     throw err;
   }

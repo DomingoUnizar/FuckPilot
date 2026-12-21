@@ -108,6 +108,8 @@ export function clearHistory({ confirm } = {}) {
   state.dedupe = [];
   state.queue = {};
   state.pinnedMoments = [];
+  // without the records after it, an old failure would look like the latest news
+  if (state.counters) delete state.counters.lastError;
   writeState(state);
   invalidateRecordsCache();
 

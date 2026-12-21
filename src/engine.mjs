@@ -438,7 +438,7 @@ export async function handleTurn(evt, { fetchImpl, timeoutMs, queueMode = 'ignor
       if (err.code === 'turn_changed') return { action: 'pass', reason: err.code };
       if (err.code?.startsWith('daily_')) return missedReview(state, err, { reason: err.code });
       state.counters.judge_error = (state.counters.judge_error || 0) + 1;
-      state.counters.lastError = { at: Date.now(), code: 'judge_error', status: Number(err.status) || 0 };
+      state.counters.lastError = { at: Date.now(), code: 'judge_error', status: Number(err.status) || 0, route: quotaKey };
       // from here on the turn was not reviewed, whatever the reason: say so on the session, never as a pass
       if (err.status === 402 || err.status === 429) {
         const repeat = !!activeJudgeQuota(state, quotaKey);

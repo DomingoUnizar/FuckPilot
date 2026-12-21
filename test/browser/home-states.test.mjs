@@ -133,7 +133,8 @@ try {
   // one failure per cause: provoked by the page's own button, explained in words that fit that cause
   const failures = [
     ['rejected key', 401, 'credentials', /Key 被模型服务拒绝/, 'provider-api-key'],
-    ['empty quota', 402, 'rate', /额度用完/, 'provider-id'],
+    ['empty quota', 402, 'balance', /额度用完/, 'provider-id'],
+    ['rate limit', 429, 'rate', /限流/, 'provider-id'],
     ['provider outage', 500, 'error', /HTTP 500/, null],
     ['dead network', 0, 'error', /连不上模型服务/, null],
   ];
@@ -154,6 +155,9 @@ try {
     await page.close();
   }
   await state('failing judge', 'error');
+  // the user fixes it: a new key must silence the old alarm at once, not after the next verdict
+  saveApiKey('home-states-replacement');
+  await state('after a new key', 'watch');
 
   // the rest of the app: every page, both themes
   updateState((s) => { delete s.counters.lastError; });

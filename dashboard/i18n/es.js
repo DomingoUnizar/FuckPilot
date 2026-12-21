@@ -1,4 +1,6 @@
 export default {
+  "homeBalance": "Cuota del modelo agotada",
+  "deliveryGenerateErrorRate": "El servicio del modelo está limitando las peticiones. Se pasa solo; si sigue así, revisa la cuota de tu cuenta.",
   "homeLocal": "De guardia, sin modelo",
   "homeLocalInfo": "Pruebas en rojo que dice que pasaron, pruebas que nunca ejecutó: eso lo detecto sin modelo. Conecta uno y tampoco se librará con excusas.",
   "homeConnectAny": "Elige un agente que uses. Empezaré a vigilarlo en cuanto termine de hablar.",
