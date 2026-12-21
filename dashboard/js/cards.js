@@ -293,13 +293,14 @@ export async function tryOne(ctx) {
       store.preview = { kind: 'replay', replay: r.replayData, step: 1 };
     } else {
       if (!r.ok) failed = true;
-      store.preview = { kind: 'live', failed, text: r.ok ? (r.verdict?.roast || r.message || i18n.t('quickRoastNothing')) : i18n.t(r.reason === 'daily_budget' ? 'previewErrBudget' : 'previewErrGeneric') };
+      store.preview = { kind: 'live', failed, text: r.ok ? (r.verdict?.roast || r.message || i18n.t('quickRoastNothing'))
+        : r.reason === 'daily_budget' ? i18n.t('previewErrBudget')
+          : r.reason === 'judge_error' ? judgeErrorTitle(i18n.t, Number(r.judgeStatus) || 0) : i18n.t('previewErrGeneric') };
     }
   } catch (err) {
     failed = true;
     store.preview = { kind: 'live', failed: true, text: i18n.t('previewErrGeneric') };
   }
-  const since = Date.now() - 60_000;
   store.tryBusy = false;
   if (!store.state) return;
   renderMain(ctx, true);
@@ -307,12 +308,6 @@ export async function tryOne(ctx) {
   if (failed && typeof ctx.load === 'function') {
     // refresh counters/lastError so the failure is visible in the ammo card too
     try { await ctx.load(); } catch {}
-    // the refreshed state knows why the judge failed: say that next to the button, not "check everything"
-    const err = store.state?.counters?.lastError;
-    if (err?.at > since && store.preview?.failed && store.preview.text === i18n.t('previewErrGeneric')) {
-      store.preview.text = judgeErrorTitle(i18n.t, Number(err.status) || 0);
-      renderMain(ctx);
-    }
   }
   if (store.activeTab === from && store.preview?.kind === 'replay') $('#replay-next')?.focus();
 }

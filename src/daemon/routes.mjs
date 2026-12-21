@@ -946,7 +946,7 @@ export async function handleApiRequest({
     return json(res, 200, { ok: true });
   }
   if (route === 'POST /api/preview') {
-    try { return json(res, 200, await preview(body, localeFor())); } catch (err) { return json(res, 200, { ok: false, reason: 'judge_error', code: 'preview_failed' }); }
+    try { return json(res, 200, await preview(body, localeFor())); } catch (err) { return json(res, 200, { ok: false, reason: 'judge_error', code: 'preview_failed', judgeStatus: Number(err?.status) || 0 }); }
   }
   if (route === 'POST /api/anger/reset') {
     const now = Date.now();

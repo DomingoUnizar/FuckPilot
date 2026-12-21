@@ -536,6 +536,7 @@ async function refreshDesktopInfo() {
 
 async function load() {
   const seq = ++stateRequest;
+  const asked = i18n.intlTag();
   try {
     const state = LIVE
       ? await api('/api/state')
@@ -552,6 +553,9 @@ async function load() {
     const norm = ui && ui !== 'auto' ? normalizeUiLocale(ui) : null;
     store.lang = norm || resolveBrowserLocale();
   }
+  // The first request leaves before the chosen language is known. Ask once more, so the lines the server
+  // writes are not left in the system language inside a page in the user's language.
+  if (LIVE && store.state && i18n.intlTag() !== asked) return load();
   render();
   if (DESKTOP && (!store.desktopInfo || store.activeTab === 'desktop')) void refreshDesktopInfo();
   if (LIVE && !store.ttsVoicesLoaded) refreshTtsVoices();

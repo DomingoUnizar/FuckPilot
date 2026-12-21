@@ -143,7 +143,7 @@ function render(state) {
   requestAnimationFrame(() => document.body.classList.add('ready'));
 }
 
-async function fetchState() {
+async function fetchState(retried = false) {
   if (!TOKEN) {
     render(null);
     return;
@@ -158,6 +158,12 @@ async function fetchState() {
     });
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
     const data = await res.json();
+    // the first request leaves before the chosen language is known; ask once more in that language
+    const chosen = resolveUiLang(data);
+    if (!retried && chosen !== activeLang) {
+      activeLang = chosen;
+      return fetchState(true);
+    }
     render(data);
   } catch {
     if (IS_DEMO) render(null);
