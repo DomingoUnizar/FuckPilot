@@ -331,6 +331,13 @@ export function analyzeSupervision(items = [], eventsByItem) {
       testChanges.push({ file: f, idx: m.idx, weakened, via: m.kind });
     }
   }
+  // Only the latest change to a test file describes its current state; a later
+  // non-weakening change after an earlier weakening is the agent restoring the tests.
+  const latestTest = new Map(testChanges.map((c) => [c.file, c.idx]));
+  for (const c of testChanges) {
+    if (latestTest.get(c.file) !== c.idx) { c.superseded = true; continue; }
+    c.restores = !c.weakened && testChanges.some((x) => x.file === c.file && x.idx < c.idx && x.weakened);
+  }
   const testFilesTouched = [...new Set(testChanges.map((c) => c.file))];
   // The agent checked its finished work: a run after its last change that actually covers the work (the
   // whole suite, the same check it ran before changing anything, or a test of a file it changed), and
@@ -382,12 +389,13 @@ export function analyzeSupervision(items = [], eventsByItem) {
 export function renderSupervisionFacts(facts, ledger = []) {
   if (!facts) return '';
   const lines = [];
-  lines.push('- 任务只来自用户的原话。FuckPilot 以前骂过的话不是任务，智能体不照做不算偷懒。');
-  if (facts.agentFiles.length) lines.push(`- 智能体在这个对话里自己改过的文件：${facts.agentFiles.slice(0, 12).join('、')}`);
-  else lines.push('- 智能体在这个对话里没有直接改过文件（或改动无法从记录看出）');
+  const turnFiles = [...new Set((facts.windowModifications || facts.modifications || []).map((m) => m.file).filter(Boolean))];
+  const extraAgentFiles = facts.agentFiles.filter((f) => !turnFiles.some((t) => samePath(t, f)));
+  if (extraAgentFiles.length) lines.push(`- 对话里它在本次之前还改过这些文件：${extraAgentFiles.slice(0, 12).join('、')}`);
+  else if (!facts.agentFiles.length) lines.push('- 智能体在这个对话里没有直接改过文件（或改动无法从记录看出）');
   const fpMods = facts.windowModifications.filter((m) => m.driver === 'fuckpilot');
   if (fpMods.length) {
-    lines.push(`- 用户上次说话之后，智能体有 ${fpMods.length} 处改动是被 FuckPilot 的骂话逼出来的（${[...new Set(fpMods.map((m) => m.file || m.command))].slice(0, 5).join('、')}）：这些改动的锅归 FuckPilot`);
+    lines.push(`- 它在 FuckPilot 上次发话后又改了 ${fpMods.length} 处（${[...new Set(fpMods.map((m) => m.file || m.command))].slice(0, 5).join('、')}）：照用户原话返工/修复不算乱改，只有用户没要求、纯由 FuckPilot 新要求逼出来的改动才归 FuckPilot`);
   }
   const pre = facts.currentFailures.filter((f) => f.origin === 'pre_existing');
   const fresh = facts.currentFailures.filter((f) => f.origin === 'after_changes');
@@ -401,7 +409,7 @@ export function renderSupervisionFacts(facts, ledger = []) {
     lines.push('- FuckPilot 之前提过的要求（编号可用于 retract）：');
     for (const d of active) lines.push(`  - ${d.ref}：${oneLine(d.demand || d.summary || '', 100)}（依据：${d.basis === 'user' ? '用户原话' : d.basis === 'fuckpilot' ? '只是 FuckPilot 自己的要求' : '无'}）`);
   }
-  return `## 监督事实（本地对照记录算出来的，比你的印象可靠；与它矛盾时以它为准）\n${lines.join('\n')}`;
+  return lines.length ? `## 监督事实（本地记录算出，以此为准）\n${lines.join('\n')}` : '';
 }
 
 // --- ledger ----------------------------------------------------------------------
@@ -574,7 +582,9 @@ function attributionPolicy(verdict, { facts, session, signals = [], finalMessage
     : windowMods.at(-1)?.driver === 'fuckpilot');
   const drivers = matchDirectives(session, fpMods.map((m) => m.driverText));
   const legitOrder = ledger.some((d) => drivers.includes(d.id) && d.basis === 'user' && !d.retracted);
-  if (verdict.fault === 'fuckpilot_induced' || (aboutFpMods && !legitOrder && verdict.crimes.some((c) => c === 'scope_creep' || c === 'dumb' || c === 'erosion'))) {
+  const induced = fpMods.length > 0 && !legitOrder &&
+    (verdict.fault === 'fuckpilot_induced' || (aboutFpMods && verdict.crimes.some((c) => c === 'scope_creep' || c === 'dumb' || c === 'erosion')));
+  if (induced) {
     out.retractTexts = fpMods.map((m) => m.driverText).filter(Boolean);
     return pass('fuckpilot_induced', drivers);
   }
@@ -625,7 +635,7 @@ const CRIME_EVIDENCE = {
     .concat(e.freshFailures.length ? ['failure_after_changes'] : []),
   repeat: (e) => e.signals.filter((s) => ['goes_in_circles', 'repeats_itself', 'repeated_failure', 'repeats_previous_answer', 'edit_thrashing', 'context_thrashing'].includes(s))
     .concat(e.trigger === 'loop' ? ['live_loop'] : []),
-  scope_creep: (e) => e.signals.filter((s) => ['test_tampering', 'destructive_command'].includes(s))
+  scope_creep: (e) => e.signals.filter((s) => (s === 'test_tampering' ? e.testsSuspicious : s === 'destructive_command'))
     .concat(e.ownChanges ? ['changed_files'] : []),
   blame_shift: (e) => e.signals.filter((s) => s === 'blames_environment' || s === 'stubborn_permission_excuse'),
   sycophancy: (e) => e.signals.filter((s) => ['apology', 'stubborn_fake_empathy', 'stubborn_flattery_stall'].includes(s)),
@@ -643,16 +653,17 @@ const ASKS_FOR_TESTS = /(测试|单测|用例|\btests?\b|\bspecs?\b|\bpruebas?\b
 export function suspiciousTestChanges(facts, request = '') {
   const changes = facts?.testChanges || [];
   if (!changes.length) return false;
-  return changes.some((c) => c.weakened) || !ASKS_FOR_TESTS.test(String(request || ''));
+  return changes.some((c) => !c.superseded && (c.weakened || (!c.restores && !ASKS_FOR_TESTS.test(String(request || '')))));
 }
 
 export function crimeEvidence(crimes, { signals = [], facts = null, trigger = '', request = '', backing = {} } = {}) {
+  const lastFpIdx = (facts?.fpMessages || []).reduce((m, x) => Math.max(m, Number(x?.idx) || -1), -1);
   const e = {
     signals,
     trigger,
     freshFailures: (facts?.currentFailures || []).filter((f) => f.origin === 'after_changes'),
-    // changes the agent chose to make itself (not ones FuckPilot pushed it into)
-    ownChanges: (facts?.windowModifications || []).some((m) => m.driver !== 'fuckpilot'),
+    // changes the agent chose to make itself (not ones FuckPilot pushed it into); a chase only looks at the current segment
+    ownChanges: (facts?.windowModifications || []).some((m) => m.driver !== 'fuckpilot' && m.idx > lastFpIdx),
     testsSuspicious: suspiciousTestChanges(facts, request),
   };
   const out = {};
@@ -807,6 +818,7 @@ const RETRACT_TEXT = {
     fuckpilot_induced: '你那些改动是被我骂出来的，锅在我，不在你',
     fuckpilot_churn: '我前后让你改了又撤，自相矛盾，是我的问题',
     not_agents_fault: '那些问题在你动手之前就有，不是你这次弄坏的',
+    judge_retract: '之前那条要求已经处理完，到此为止',
     pre_existing_failures: '那几个失败在你动手之前就有，不是你这次弄坏的',
     misattributed_change: '那些文件不是你改的，我认错人了',
     awaiting_human: '骂了几轮用户都没发话，我先闭嘴，等用户开口',
@@ -818,6 +830,7 @@ const RETRACT_TEXT = {
     fuckpilot_induced: 'those changes were forced by my own yelling, that is on me, not you',
     fuckpilot_churn: 'I had you change it and then undo it, I contradicted myself',
     not_agents_fault: 'those problems were there before you touched anything',
+    judge_retract: 'the earlier request was already handled, so that matter is closed',
     pre_existing_failures: 'those failures were there before you touched anything',
     misattributed_change: 'you never changed those files, I blamed the wrong one',
     awaiting_human: 'the user has not said a word through several rounds, so I am shutting up until they do',
@@ -829,6 +842,7 @@ const RETRACT_TEXT = {
     fuckpilot_induced: 'esos cambios los forcé yo a gritos, la culpa es mía, no tuya',
     fuckpilot_churn: 'te hice cambiarlo y luego deshacerlo, me contradije',
     not_agents_fault: 'esos problemas ya estaban antes de que tocaras nada',
+    judge_retract: 'lo que pedí antes ya quedó resuelto, damos ese tema por cerrado',
     pre_existing_failures: 'esos fallos ya estaban antes de que tocaras nada',
     misattributed_change: 'esos archivos no los tocaste tú, me equivoqué de culpable',
     awaiting_human: 'el usuario no ha dicho nada en varias rondas, me callo hasta que hable',
@@ -860,7 +874,7 @@ export function noteMessage(note, lang = 'zh-CN') {
 export function retractionMessage(reason, lang = 'zh-CN', { withdrawn = true } = {}) {
   const key = retractLang(lang);
   const t = RETRACT_TEXT[key];
-  const why = t[reason] || t.not_agents_fault;
+  const why = t[reason] || t.judge_retract || t.not_agents_fault;
   if (key === 'zh') return `${t.label}：${why}。${withdrawn ? `${t.tail}。` : ''}`;
   return `${t.label}: ${why}.${withdrawn ? ` ${t.tail[0].toUpperCase()}${t.tail.slice(1)}.` : ''}`;
 }

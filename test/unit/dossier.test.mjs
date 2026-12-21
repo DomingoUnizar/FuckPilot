@@ -293,9 +293,9 @@ test('CLI dossier lists, details, exports JSON and reports unknown subjects', ()
   assert.match(en.stdout, /not used as evidence/);
 });
 
-test('dashboard ships the dossier card with overview placement and localized labels', () => {
+test('dashboard ships the dossier card on its own page with localized labels', () => {
   const html = fs.readFileSync(path.join(ROOT, 'dashboard', 'index.html'), 'utf8');
-  assert.match(html, /id="dossier-card"[^>]*data-tab="overview"/);
+  assert.match(html, /id="dossier-card"[^>]*data-tab="dossier"/);
   for (const id of ['dossier-title', 'dossier-count', 'dossier-list']) assert.ok(html.includes(`id="${id}"`));
   const cards = fs.readFileSync(path.join(ROOT, 'dashboard', 'js', 'cards.js'), 'utf8');
   assert.match(cards, /export function renderDossier/);

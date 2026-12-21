@@ -1,9 +1,10 @@
+import { configured, nextExample, paintExample, judgeErrorTitle } from './js/home.js';
 import { UI_LOCALES, UI_LOCALE_NAMES, normalizeUiLocale, localeFromList } from './i18n/core.js';
 import { FALLBACK_SLOGANS, createI18n } from './js/i18n.js';
 import { copyTextToClipboard, downloadBlob } from './js/canvas.js';
 import {
   localDateStr,
-  renderDesktopOnboarding,
+  bindDesktopActions,
   renderDesktopUpdateNotice,
   renderDesktopApp,
   paintFire,
@@ -61,7 +62,8 @@ import {
 import { renderProviderSetup } from './js/providers.js';
 import { renderCommunity, bindCommunity } from './js/community.js';
 import { renderMeta, bindMeta, auditShareCard } from './js/meta.js';
-import { renderPauses, bindPauses, partialPauses } from './js/pauses.js';
+import { bindNavigation, destination, paintNavigation } from './js/navigation.js';
+import { renderPauses, bindPauses } from './js/pauses.js';
 import { renderDiagnostics, bindDiagnostics } from './js/diagnostics.js';
 import { renderHumanNotes, bindHumanNotes } from './js/notes.js';
 
@@ -72,7 +74,6 @@ const DESKTOP = !!window.fuckpilotDesktop;
 const desktop = window.fuckpilotDesktop || null;
 const $ = (s) => document.querySelector(s);
 
-const TABS = ['overview', 'voice', 'moments', 'companion', 'ecosystem', 'community', 'meta', 'notes', 'all'];
 const THEMES = ['system', 'dark', 'light'];
 const THEME_META = {
   system: { icon: '◐', labelKey: 'themeSystem' },
@@ -100,7 +101,7 @@ function parseHashTab() {
   const raw = String(location.hash || '').replace(/^#/, '');
   const m = raw.match(/(?:^|&)tab=([a-z]+)/i);
   const candidate = (m ? m[1] : raw).toLowerCase();
-  return TABS.includes(candidate) ? candidate : 'overview';
+  return destination(candidate, DESKTOP);
 }
 
 function resolveBrowserLocale() {
@@ -119,8 +120,8 @@ const store = {
   theme: THEMES.includes(storedTheme) ? storedTheme : 'system',
   activeTab: parseHashTab(),
   quickRoastBusy: false,
+  tryBusy: false,
   selectedTarget: '',
-  sloganIdx: 0,
   filter: 'all',
   shown: 30,
   sessionFocus: null,
@@ -231,6 +232,7 @@ function toast(msg, kind = 'info', retryId = '') {
 }
 
 function renderThemeButton() {
+  $('#theme-select').value = store.theme;
   const meta = THEME_META[store.theme] || THEME_META.system;
   const label = i18n.t(meta.labelKey);
   const iconEl = $('#theme-icon');
@@ -260,62 +262,58 @@ function cycleTheme() {
 }
 
 function isTabVisible(tab) {
-  return store.activeTab === 'all' || store.activeTab === tab;
+  return store.activeTab === tab;
 }
 
 function applyTabVisibility() {
-  for (const btn of document.querySelectorAll('#workspace-tabs [data-tab-btn]')) {
-    const active = btn.dataset.tabBtn === store.activeTab;
-    btn.setAttribute('aria-selected', String(active));
-    btn.tabIndex = active ? 0 : -1;
-  }
-  const tabs = $('#workspace-tabs');
-  const current = tabs.querySelector('[aria-selected="true"]');
-  if (current && tabs.scrollWidth > tabs.clientWidth + 1) {
-    const bounds = tabs.getBoundingClientRect();
-    const active = current.getBoundingClientRect();
-    if (active.left < bounds.left || active.right > bounds.right) {
-      tabs.scrollLeft += (active.left + active.right - bounds.left - bounds.right) / 2;
-    }
-  }
-  document.body.dataset.tab = store.activeTab;
-  const titleEl = $('#page-title');
-  const titleKey = current?.querySelector('[data-i18n]')?.dataset.i18n;
-  if (titleEl && titleKey) titleEl.textContent = i18n.t(titleKey);
-  for (const sec of document.querySelectorAll('section[data-tab]')) {
-    const visible = isTabVisible(sec.dataset.tab);
-    sec.classList.toggle('is-tab-hidden', !visible);
-    if (sec.dataset.available !== undefined) {
-      sec.hidden = !(sec.dataset.available === '1' && visible);
-    }
-  }
+  paintNavigation(ctx);
 }
 
-function setActiveTab(tab, { syncHash = true, scrollTop = false } = {}) {
-  const next = TABS.includes(tab) ? tab : 'overview';
+function setActiveTab(tab, { syncHash = true, scrollTop = true } = {}) {
+  let next = destination(tab, DESKTOP);
+  const from = store.activeTab;
+  if (syncHash && from !== next) {
+    const hash = '#tab=' + next;
+    try { history.pushState({ from }, '', hash); } catch { location.hash = hash; }
+  }
   store.activeTab = next;
+  if (from === 'anger' && next !== 'anger' && store.angerSim !== null) {
+    store.angerSim = null;
+    updateAngerMeter(ctx);
+  }
+  if (store.state && next === 'overview') renderMain(ctx);
+  if (store.state && (next === 'overview' || next === 'activity')) renderLog(ctx);
+  if (from !== next) {
+    $('#more-tools').open = false;
+    if (!document.activeElement?.closest('#workspace-tabs, #section-tabs, #section-picker')) $('#main').focus({ preventScroll: true });
+  }
   applyTabVisibility();
   if (scrollTop) window.scrollTo({ top: 0 });
-  if (syncHash) {
-    const targetHash = `#tab=${next}`;
-    if (location.hash !== targetHash) {
-      try { history.replaceState(null, '', targetHash); } catch { location.hash = targetHash; }
-    }
+  if (next === 'desktop' && store.state) void refreshDesktopInfo();
+  if (next === 'meta' && store.state) renderMeta(ctx);
+  if (next === 'moments' && store.state) {
+    ensureMomentsLoaded(ctx);
+    renderShare(ctx);
   }
 }
 
 function navigateTo(tab, selector, { focus = false, focusSelector = null } = {}) {
-  setActiveTab(tab);
   const target = selector ? $(selector) : null;
-  // Manual provider fields live in a folded advanced block: open it before scrolling/focusing into it.
-  const advanced = target ? target.closest('details.provider-advanced') : null;
-  if (advanced) {
-    advanced.open = true;
-    store.providerAdvancedOpen = true;
+  // Old integrations still address sections by ID. Route to their current owner.
+  setActiveTab(target?.closest('section[data-tab]')?.dataset.tab || tab);
+  const el = focusSelector ? $(focusSelector) : target;
+  for (let node = el; node; node = node.parentElement) {
+    if (node.tagName !== 'DETAILS') continue;
+    node.open = true;
+    if (node.classList.contains('provider-advanced')) store.providerAdvancedOpen = true;
   }
-  if (target) target.scrollIntoView({ behavior: 'smooth', block: 'center' });
-  const focusEl = focusSelector ? $(focusSelector) : (focus ? target : null);
-  if (focusEl && typeof focusEl.focus === 'function') focusEl.focus();
+  if (el && !el.matches('section[data-tab]')) el.scrollIntoView({ block: 'nearest' });
+  if (el && (focusSelector || focus)) {
+    // A card is not focusable by default: focus() would silently do nothing and leave a keyboard user,
+    // whose button has just left the screen, on nothing at all.
+    if (!el.matches('a[href], button, input, select, textarea, summary, [tabindex]')) el.setAttribute('tabindex', '-1');
+    el.focus({ preventScroll: true });
+  }
 }
 
 async function api(path, body) {
@@ -363,36 +361,10 @@ function renderTopbar() {
   const { t } = i18n;
   const state = store.state;
   const statusEl = $('#top-status');
-  if (statusEl) {
-    if (!state) {
-      statusEl.className = 'pill top-pill';
-      statusEl.textContent = '…';
-    } else if (!LIVE) {
-      statusEl.className = 'pill top-pill';
-      statusEl.textContent = t('snapshotPill');
-    } else if (!(state.key?.configured ?? state.key?.present)) {
-      statusEl.className = 'pill top-pill warn';
-      statusEl.textContent = t(state.key?.required === false ? 'providerModelRequired' : 'noAmmo');
-    } else if (state.config?.enabled) {
-      const partial = partialPauses(state);
-      statusEl.className = 'pill top-pill top-toggle on';
-      statusEl.textContent = partial ? t('topPausedPartial', { text: t('listening'), n: partial }) : t('listening');
-    } else {
-      statusEl.className = 'pill top-pill top-toggle';
-      statusEl.textContent = t('paused');
-    }
-    // the pill is the global on/off switch
-    const toggleable = LIVE && !!state && (state.key?.configured ?? state.key?.present);
-    statusEl.disabled = !toggleable;
-    statusEl.setAttribute('aria-checked', String(!!state?.config?.enabled));
-    statusEl.title = toggleable ? t(state.config?.enabled ? 'topToggleOff' : 'topToggleOn') : '';
-  }
-
-  const angerEl = $('#top-anger');
-  if (angerEl) {
-    const pct = Math.min(100, Math.max(0, Number(state?.anger?.level) || 0));
-    angerEl.textContent = t('topAnger', { pct: i18n.formatPercent(pct) });
-    angerEl.className = `pill top-anger-pill${pct >= 70 ? ' is-hot' : pct >= 40 ? ' is-warm' : ''}`;
+  statusEl.hidden = !LIVE || !state;
+  if (state) {
+    statusEl.textContent = t(state.config?.enabled ? 'homePauseAll' : 'homeResume');
+    statusEl.title = t(state.config?.enabled ? 'topToggleOff' : 'topToggleOn');
   }
 
   const targets = state?.quickTargets || [];
@@ -413,7 +385,7 @@ function renderTopbar() {
   target.disabled = store.quickRoastBusy;
   const roastBtn = $('#quick-roast');
   if (roastBtn) {
-    roastBtn.textContent = store.quickRoastBusy ? t('quickRoastBusy') : t('quickRoast');
+    roastBtn.querySelector('span').textContent = store.quickRoastBusy ? t('quickRoastBusy') : t('quickRoast');
     roastBtn.disabled = !LIVE || !state || store.quickRoastBusy;
   }
 
@@ -435,39 +407,56 @@ function render(opts = {}) {
   document.body.classList.toggle('censor', store.censor);
   for (const el of document.querySelectorAll('[data-i18n]')) el.textContent = t(el.dataset.i18n);
   for (const el of document.querySelectorAll('[data-i18n-aria-label]')) el.setAttribute('aria-label', t(el.dataset.i18nAriaLabel));
+  $('#language-code').textContent = ({ zh: '中文', en: 'EN', 'es-ES': 'ES', 'es-419': 'LAT' })[store.lang] || 'EN';
   const langBtn = $('#lang');
   if (langBtn) {
     langBtn.textContent = t('lang');
     langBtn.setAttribute('aria-label', t('uiLangLabel'));
   }
   $('#sfw').textContent = store.censor ? t('censorOn') : t('censorOff');
-  const sloganEl = $('#slogan');
-  if (sloganEl) {
-    const list = slogans();
-    const sloganText = i18n.pick(list[store.sloganIdx % list.length]);
-    sloganEl.textContent = sloganText;
-    sloganEl.title = sloganText;
-  }
+  $('#sfw').setAttribute('aria-pressed', String(store.censor));
   renderTopbar();
   renderHumanNotes(ctx);
 
   const banner = $('#banner');
+  document.body.classList.toggle('disconnected', !store.state);
   const notices = $('#blocker-notices');
   const messages = (store.state?.sessions || []).flatMap((s) => (s.blockers || []).map((b) =>
     (s.agentName || s.adapter) + ' · ' + t('blocker_' + b.kind, { operation: b.operation })));
   for (const s of store.state?.sessions || []) {
     if (s.pausedUntil > store.state.now) messages.push((s.agentName || s.adapter) + ' · ' + t('delivery_paused'));
   }
-  if (store.state?.judgeBlocker) messages.unshift(t('blocker_quota', { operation: store.state.judgeBlocker.operation }));
-  const noticeText = messages.join('\n');
-  if (notices.textContent !== noticeText) notices.textContent = noticeText;
-  notices.hidden = messages.length === 0;
+  // Model quota is global and takes the primary action on Home.
+  const unique = [...new Set(messages)];
+  const noticeText = unique.join('\n');
+  if (notices.dataset.message !== noticeText || notices.lang !== store.lang) {
+    notices.dataset.message = noticeText;
+    notices.lang = store.lang;
+    const wasOpen = notices.querySelector('details')?.open;
+    notices.replaceChildren();
+    if (unique.length > 1) {
+      const details = document.createElement('details');
+      const summary = document.createElement('summary');
+      summary.textContent = t('homeBlockers', { n: unique.length });
+      details.open = !!wasOpen;
+      details.append(summary, noticeText);
+      notices.append(details);
+    } else notices.textContent = noticeText;
+  }
+  notices.hidden = !unique.length;
   if (!store.state) {
     banner.hidden = false;
-    banner.textContent = t('offlineBanner');
+    const retry = document.createElement('button');
+    retry.className = 'btn small';
+    retry.type = 'button';
+    retry.textContent = t('homeRetry');
+    retry.onclick = () => load();
+    const heading = document.createElement('h1');
+    heading.textContent = t('homeOffline');
+    banner.replaceChildren(heading, t('offlineBanner'), retry);
     renderCommunity(ctx);
     applyTabVisibility();
-    requestAnimationFrame(() => document.body.classList.add('ready'));
+    document.body.classList.add('ready');
     return;
   }
   banner.hidden = LIVE;
@@ -476,7 +465,6 @@ function render(opts = {}) {
     banner.textContent = t('snapshot', { t: i18n.formatDate(ts, { dateStyle: 'medium', timeStyle: 'short' }) });
   }
 
-  renderDesktopOnboarding(ctx);
   renderDesktopUpdateNotice(ctx);
   renderMain(ctx, opts.flash);
   renderAnger(ctx);
@@ -486,8 +474,8 @@ function render(opts = {}) {
   renderPetCard(ctx);
   renderTts(ctx);
   renderStubborn(ctx);
-  renderShare(ctx);
-  renderMeta(ctx);
+  if (isTabVisible('moments')) renderShare(ctx);
+  if (isTabVisible('meta')) renderMeta(ctx);
   renderBoard(ctx);
   renderDossier(ctx);
   renderLog(ctx);
@@ -502,7 +490,7 @@ function render(opts = {}) {
   renderDiagnostics(ctx);
   applyTabVisibility();
   $('#version').textContent = `v${store.state.version || ''}`;
-  requestAnimationFrame(() => document.body.classList.add('ready'));
+  document.body.classList.add('ready');
 }
 
 function refreshTtsVoices() {
@@ -534,8 +522,21 @@ function applyDashboardState(state) {
     void fetchReport(store.reportPeriod, store.reportDate);
   }
 }
+async function refreshDesktopInfo() {
+  if (!DESKTOP) return;
+  try {
+    store.desktopInfo = await desktop.getInfo();
+    if (!store.updateStatus && store.desktopInfo?.updateState) store.updateStatus = store.desktopInfo.updateState;
+    if (store.state) {
+      renderDesktopApp(ctx);
+      renderDesktopUpdateNotice(ctx);
+    }
+  } catch {}
+}
+
 async function load() {
   const seq = ++stateRequest;
+  const asked = i18n.intlTag();
   try {
     const state = LIVE
       ? await api('/api/state')
@@ -546,21 +547,18 @@ async function load() {
     if (seq !== stateRequest) return;
     store.state = null;
   }
-  if (DESKTOP) {
-    try {
-      store.desktopInfo = await desktop.getInfo();
-      if (!store.updateStatus && store.desktopInfo?.updateState) store.updateStatus = store.desktopInfo.updateState;
-    } catch {}
-  }
-  if (LIVE && !store.ttsVoicesLoaded) {
-    refreshTtsVoices();
-  }
+
   const ui = store.state?.config?.uiLanguage;
-  if (!store.langPinned) {
+  if (!store.langPinned && store.state) {
     const norm = ui && ui !== 'auto' ? normalizeUiLocale(ui) : null;
     store.lang = norm || resolveBrowserLocale();
   }
+  // The first request leaves before the chosen language is known. Ask once more, so the lines the server
+  // writes are not left in the system language inside a page in the user's language.
+  if (LIVE && store.state && i18n.intlTag() !== asked) return load();
   render();
+  if (DESKTOP && (!store.desktopInfo || store.activeTab === 'desktop')) void refreshDesktopInfo();
+  if (LIVE && !store.ttsVoicesLoaded) refreshTtsVoices();
 }
 
 async function save(patch) {
@@ -579,7 +577,9 @@ async function refresh(flash) {
     if (seq !== stateRequest) return;
     applyDashboardState(state);
   } catch {
-    return;
+    if (seq !== stateRequest) return;
+    // Do not continue advertising active supervision after the state endpoint fails.
+    store.state = null;
   }
   render({ flash });
 }
@@ -587,10 +587,21 @@ async function refresh(flash) {
 async function triggerQuickRoast(retryId = '') {
   if (!LIVE || !store.state || store.quickRoastBusy) return;
   const { t } = i18n;
-  if (!retryId && !(store.state.key?.configured ?? store.state.key?.present) && !store.state.sessions?.[0]?.blockers?.length) {
-    const localNeedsModel = store.state.key?.required === false;
-    toast(t(localNeedsModel ? 'providerModelRequired' : 'quickRoastNeedKey'), 'err');
-    navigateTo('ecosystem', localNeedsModel ? '#provider-model' : '#provider-api-key', { focus: true });
+  if (!retryId && !store.state.config.enabled) {
+    toast(t('quickRoastPaused'));
+    return;
+  }
+  if (!retryId && !configured(store.state) && !store.state.quickTargets?.length && !store.state.sessions?.[0]?.blockers?.length) {
+    // No conversation to answer yet and no model: show an example and leave the real action to a later,
+    // deliberate click. With a live conversation the local rules check it like any other roast.
+    nextExample(ctx);
+    const setup = $('#setup');
+    if (!setup.hidden) {
+      setup.classList.add('requested');
+      $('#key').focus({ preventScroll: true });
+      setup.scrollIntoView({ block: 'nearest' });
+    }
+    toast(t('directNeedsModel'));
     return;
   }
   const picker = $('#quick-target');
@@ -626,8 +637,11 @@ async function triggerQuickRoast(retryId = '') {
       toast(t('quickRoastNeedKey'), 'err');
     } else if (['nothing_to_roast', 'judge_pass', 'pass', 'no_signals', 'empty_turn'].includes(r?.reason)) {
       toast(t('quickRoastNothing'));
+    } else if (r?.reason === 'local_pass') {
+      toast(t('quickRoastLocalNothing'));
     } else if (r?.reason === 'judge_error') {
-      toast(t('deliveryGenerateError'), 'err');
+      // Nothing was generated, so nothing was sent: name what broke instead of "try again later".
+      toast(judgeErrorTitle(t, Number(r.judgeStatus) || 0), 'err');
     } else if (r.delivery === 'failed') {
       toast(t('delivery_failed'), 'err', r.retryable ? r.recordId : '');
     } else {
@@ -646,6 +660,7 @@ async function submitKey(e) {
   e.preventDefault();
   const { t } = i18n;
   const key = $('#key').value.trim();
+  const preset = store.activeTab === 'model';
   const err = $('#key-err');
   err.textContent = '';
   const btn = $('#key-save');
@@ -656,8 +671,8 @@ async function submitKey(e) {
       $('#key').value = '';
       toast(t('keyOk'), 'ok');
       await load();
-      // Out of the box: apply the recommended preset and wire detected agents right after the key works.
-      await runQuickSetup(ctx);
+      // A direct connection must not overwrite previously chosen controls or budgets.
+      if (preset) await runQuickSetup(ctx);
     } else {
       err.textContent = { format: t('errFormat'), invalid_key: t('errInvalid'), no_balance: t('errBalance'), rate_limited: t('errRate') }[r.reason] || t('errNetwork');
     }
@@ -666,20 +681,6 @@ async function submitKey(e) {
   } finally {
     btn.disabled = false;
   }
-}
-
-function rotateSlogan() {
-  const el = $('#slogan');
-  if (!el) return;
-  const list = slogans();
-  store.sloganIdx = (store.sloganIdx + 1) % list.length;
-  el.classList.add('fade');
-  setTimeout(() => {
-    const text = i18n.pick(list[store.sloganIdx]);
-    el.textContent = text;
-    el.title = text;
-    el.classList.remove('fade');
-  }, 400);
 }
 
 let sseConnected = false;
@@ -693,7 +694,7 @@ function schedulePoll() {
   if (!LIVE) return;
   const delay = sseConnected ? POLL_CONNECTED_MS : POLL_DISCONNECTED_MS;
   pollTimer = setTimeout(async () => {
-    if (store.state && document.visibilityState === 'visible') await refresh(false);
+    if (document.visibilityState === 'visible') await (store.state ? refresh(false) : load());
     schedulePoll();
   }, delay);
 }
@@ -718,6 +719,7 @@ function connectEvents() {
     eventSource = es;
     const markConnected = () => {
       if (eventSource !== es) return;
+      if (!sseConnected && !store.state) void load();
       sseConnected = true;
       sseAttempt = 0;
       schedulePoll();
@@ -783,18 +785,11 @@ async function fetchReport(period, date) {
 }
 
 function bindControls() {
+  bindDesktopActions(ctx);
   bindCommunity(ctx);
   bindMeta(ctx);
   bindHumanNotes(ctx);
-  for (const btn of document.querySelectorAll('#workspace-tabs [data-tab-btn]')) {
-    btn.addEventListener('click', () => {
-      setActiveTab(btn.dataset.tabBtn, { scrollTop: true });
-      if (btn.dataset.tabBtn === 'moments' || btn.dataset.tabBtn === 'all') {
-        ensureMomentsLoaded(ctx);
-        renderShare(ctx);
-      }
-    });
-  }
+  bindNavigation(ctx, go => setActiveTab(go));
   for (const sel of [$('#ui-lang-select'), $('#cfg-ui-lang')]) {
     if (!sel) continue;
     sel.innerHTML = [
@@ -828,6 +823,7 @@ function bindControls() {
   });
 
   $('#theme-toggle').addEventListener('click', cycleTheme);
+  $('#theme-select').addEventListener('change', e => applyTheme(e.target.value));
   $('#quick-target').addEventListener('change', event => { store.selectedTarget = event.target.value; });
   $('#quick-roast').addEventListener('click', () => triggerQuickRoast());
   document.addEventListener('click', event => {
@@ -839,28 +835,55 @@ function bindControls() {
   });
 
   window.addEventListener('hashchange', () => setActiveTab(parseHashTab(), { syncHash: false }));
-  document.addEventListener('keydown', (e) => {
-    if (e.metaKey || e.ctrlKey || e.altKey) return;
-    const target = e.target;
-    if (target && (target.isContentEditable || target.closest('input, textarea, select, [contenteditable]'))) return;
-    if (e.key >= '1' && e.key <= String(TABS.length)) {
-      setActiveTab(TABS[Number(e.key) - 1], { scrollTop: true });
-    }
-  });
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState === 'visible' && LIVE) {
       if (!sseConnected) connectEvents();
       if (store.state) refresh(false);
+      else void load();
     }
   });
 
-  $('#master').addEventListener('click', () => store.state && save({ enabled: !store.state.config.enabled }));
-  $('#top-status').addEventListener('click', () => store.state && save({ enabled: !store.state.config.enabled }));
+  async function toggleSupervision() {
+    if (!LIVE || !store.state || $('#master').disabled) return;
+    $('#more-tools').open = false;
+    const master = $('#master');
+    const enabled = !store.state.config.enabled;
+    store.toggleBusy = true;
+    master.setAttribute('aria-checked', String(enabled));
+    master.setAttribute('aria-busy', 'true');
+    master.disabled = $('#top-status').disabled = true;
+    try { await save({ enabled }); }
+    catch {
+      master.setAttribute('aria-checked', String(!enabled));
+      toast(i18n.t('requestFailed'), 'err');
+    } finally {
+      store.toggleBusy = false;
+      master.removeAttribute('aria-busy');
+      master.disabled = $('#top-status').disabled = false;
+    }
+  }
+  $('#master').addEventListener('click', toggleSupervision);
+  $('#top-status').addEventListener('click', toggleSupervision);
   bindPauses(ctx);
   bindDiagnostics(ctx);
-  $('#fire').addEventListener('input', (e) => paintFire(ctx, Number(e.target.value)));
-  $('#fire').addEventListener('change', (e) => { store.preview = null; save({ fireLevel: Number(e.target.value) }); });
+  $('#fire').addEventListener('input', e => {
+    const level = Number(e.target.value);
+    paintFire(ctx, level);
+    paintExample(ctx, level);
+  });
+  $('#fire').addEventListener('change', async e => {
+    if (store.preview?.kind === 'live') store.preview = null;
+    try { await save({ fireLevel: Number(e.target.value) }); }
+    catch {
+      if (store.state) {
+        $('#fire').value = store.state.config.fireLevel;
+        renderMain(ctx);
+      }
+      toast(i18n.t('requestFailed'), 'err');
+    }
+  });
   $('#setup').addEventListener('submit', submitKey);
+  $('#key').addEventListener('input', () => { $('#key-err').textContent = ''; });
 
   $('#anger-mode').addEventListener('click', () => store.state && save({ angerMode: store.state.config.angerMode === 'progressive' ? 'fixed' : 'progressive' }));
   $('#anger-reset').addEventListener('click', async () => {
@@ -1284,15 +1307,8 @@ setActiveTab(store.activeTab, { syncHash: false });
 bindControls();
 
 load().then(() => {
-  const sloganEl = $('#slogan');
-  if (sloganEl) {
-    const sloganText = i18n.pick(slogans()[0]);
-    sloganEl.textContent = sloganText;
-    sloganEl.title = sloganText;
-  }
   if (LIVE) {
     connectEvents();
     schedulePoll();
   }
 });
-if (!matchMedia('(prefers-reduced-motion: reduce)').matches) setInterval(rotateSlogan, 6000);

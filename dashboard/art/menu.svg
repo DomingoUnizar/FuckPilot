@@ -1,0 +1,37 @@
+<svg xmlns="http://www.w3.org/2000/svg">
+<symbol id="activity" viewBox="0 0 24 24"><path d="M2 12H6L9 4L13 20L17 9L19 12H22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+<symbol id="archive" viewBox="0 0 24 24"><path d="M3 4H21V9H3ZM5 9V20H19V9M10 13H14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+<symbol id="bolt" viewBox="0 0 24 24"><path d="M13 2L4 14H11L10 22L20 9H13Z" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+<symbol id="document" viewBox="0 0 24 24"><path d="M5 3V21H19V8L14 3ZM14 3V8H19M9 12H15M9 16H13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+<symbol id="eye" viewBox="0 0 24 24"><path d="M2 12Q12 -2 22 12Q12 26 2 12ZM15 12A3 3 0 1 1 9 12A3 3 0 1 1 15 12Z" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+<symbol id="flame" viewBox="0 0 24 24"><path d="M5 8Q0 22 12 22Q23 22 20 9L17 12Q17 5 10 2Q12 9 8 13ZM9 21Q8 18 12 15Q16 18 15 21" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+<symbol id="history" viewBox="0 0 24 24"><path d="M3 5V10H8M3 10A9 9 0 1 1 4.5 17M12 7V12L16 14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+<symbol id="mic" viewBox="0 0 24 24"><path d="M9 6A3 3 0 1 1 15 6V11A3 3 0 1 1 9 11ZM5 11A7 7 0 1 0 19 11M12 18V21M9 21H15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+<symbol id="monitor" viewBox="0 0 24 24"><path d="M3 4H21V17H3ZM12 17V21M8 21H16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+<symbol id="pause" viewBox="0 0 24 24"><path d="M6 4H9V20H6ZM15 4H18V20H15Z" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+<symbol id="pet" viewBox="0 0 24 24"><path d="M4 3L8 7Q12 5 16 7L20 3V10Q23 21 12 21Q1 21 4 10ZM7 12L10 14M17 12L14 14M10 17H14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+<symbol id="play" viewBox="0 0 24 24"><path d="M6 3.5L20 12L6 20.5Z" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+<symbol id="receipt" viewBox="0 0 24 24"><path d="M5 3L8.5 5L12 3L15.5 5L19 3V21L15.5 19L12 21L8.5 19L5 21ZM9 8H15M10 12L14 16M14 12L10 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+<symbol id="settings" viewBox="0 0 24 24"><path d="M3 7H7M12 7H21M3 17H12M17 17H21M7 4H12V10H7ZM12 14H17V20H12Z" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+<symbol id="shield" viewBox="0 0 24 24"><path d="M12 2L21 6L20 14Q19 18 12 22Q5 18 4 14L3 6ZM8 12L11 15L16 9" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+<symbol id="speaker" viewBox="0 0 24 24"><path d="M7 9L19 4V17L7 13ZM7 9H3V13H7L9 20H13L11 15M21.5 9V12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+<symbol id="terminal" viewBox="0 0 24 24"><path d="M3 4H21V20H3ZM7 9L10 12L7 15M13 15H17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+<symbol id="volume" viewBox="0 0 24 24"><path d="M3 9H7L13 4V20L7 15H3ZM16 9Q19 12 16 15M19 6Q24 12 19 18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+<symbol id="check" viewBox="0 0 24 24"><path d="M3 12L9 18L21 5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+<symbol id="alert" viewBox="0 0 24 24"><path d="M12 2.8L22 20H2ZM12 9V13M12 16V16.35" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+<symbol id="back" viewBox="0 0 24 24"><path d="M9 5L2 12L9 19M3 12H21" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+<symbol id="folder" viewBox="0 0 24 24"><path d="M2 5H9L12 8H22L20 20H3ZM3 12H17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+<symbol id="close" viewBox="0 0 24 24"><path d="M5 5L19 19M19 5L5 19" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+<symbol id="pin" viewBox="0 0 24 24"><path d="M8 3H16M9 3L8 11L5 14V15H19V14L16 11L15 3M12 15V21" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+<symbol id="github" viewBox="0 0 24 24"><path d="M8 8L3 12L8 16M16 8L21 12L16 16M14 4L10 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+<symbol id="reset" viewBox="0 0 24 24"><path d="M18 5L21 9L16 10M21 9A9 9 0 1 0 21 15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+<symbol id="workshop" viewBox="0 0 24 24"><path d="M3 4Q12 8 21 4V10C21 16 17 20 12 22C7 20 3 16 3 10ZM7 10L10 11M17 10L14 11M9 15Q12 18 15 15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+<symbol id="api-key" viewBox="0 0 24 24"><path d="M14 13a6 6 0 1 0-3-3L3 18V21H7V18H10V16H12ZM16 7h.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+<symbol id="budget" viewBox="0 0 24 24"><path d="M4 19A10 10 0 1 1 20 19ZM12 6V7M5 13H6M7 8L8 9M18 13H19M16 9L12 15M13.5 15A1.5 1.5 0 1 1 10.5 15A1.5 1.5 0 1 1 13.5 15Z" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+<symbol id="webhook" viewBox="0 0 24 24"><path d="M9 6A3 3 0 1 1 15 6A3 3 0 1 1 9 6ZM8 18A3 3 0 1 1 2 18A3 3 0 1 1 8 18ZM22 18A3 3 0 1 1 16 18A3 3 0 1 1 22 18ZM10.5 8.5L7.5 13M14 9L17 15M8 18H13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+<symbol id="reply" viewBox="0 0 24 24"><path d="M3 4H21V16H13L7 21V16H3ZM7 8H17M7 12H13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+<symbol id="permission" viewBox="0 0 24 24"><path d="M6 4H18M6 20H18M7 5V8L11 12L7 16V19M17 5V8L13 12L17 16V19M10 7H14M11 17H13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+<symbol id="redact" viewBox="0 0 24 24"><path d="M4 4H16M4 20H11M3 9H21V15H3ZM7 9L4 15M12 9L9 15M17 9L14 15M21 11L19 15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+<symbol id="local-model" viewBox="0 0 24 24"><path d="M6 5H18Q21 5 21 9V19H3V9Q3 5 6 5ZM3 12H21M7 15.5H7.2M12 15.5H17M12 2V5M7 8.5H8M16 8.5H17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+<symbol id="retry" viewBox="0 0 24 24"><path d="M4 9H15Q21 9 21 15Q21 20 16 20H12M9 3L3 9L9 15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+</svg>

@@ -40,7 +40,7 @@ export const DESKTOP_CATALOG = {
   zh: {
     'tray.listening': '监听中 · 今日代骂 {n} 次',
     'tray.paused': '已暂停',
-    'tray.noKey': '请先配置模型和所需密钥',
+    'tray.local': '本地代骂中 · 今日代骂 {n} 次',
     'tray.open': '打开驾驶舱',
     'tray.autoRoast': '自动开喷',
     'tray.roastNow': '立即开骂',
@@ -131,7 +131,7 @@ export const DESKTOP_CATALOG = {
   en: {
     'tray.listening': 'Listening · {n} roasts today',
     'tray.paused': 'Paused',
-    'tray.noKey': 'Set up a model and any required key',
+    'tray.local': 'On duty without a model · {n} roasts today',
     'tray.open': 'Open Dashboard',
     'tray.autoRoast': 'Auto-Roast',
     'tray.roastNow': 'Roast Now',
@@ -222,7 +222,7 @@ export const DESKTOP_CATALOG = {
   es: {
     'tray.listening': 'Escuchando · {n} broncas hoy',
     'tray.paused': 'En pausa',
-    'tray.noKey': 'Configura el modelo y la clave necesaria',
+    'tray.local': 'De guardia sin modelo · {n} broncas hoy',
     'tray.open': 'Abrir panel',
     'tray.autoRoast': 'Bronca automática',
     'tray.roastNow': 'Echar bronca ahora',
@@ -321,6 +321,7 @@ export const DESKTOP_CATALOG = {
   },
   'es-419': {
     'tray.listening': 'Escuchando · {n} puteadas hoy',
+    'tray.local': 'De guardia sin modelo · {n} puteadas hoy',
     'tray.autoRoast': 'Auto-puteada',
     'tray.roastNow': 'Putear ahora',
     'tray.tts': 'Puteada por voz (TTS)',

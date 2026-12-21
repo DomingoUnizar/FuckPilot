@@ -3,7 +3,7 @@ import path from 'node:path';
 import { loadConfig, availableProviders } from './config.mjs';
 import { parseTranscript } from './transcripts.mjs';
 import { buildEvidence, renderCaseFile } from './evidence.mjs';
-import { judge } from './judge.mjs';
+import { judge, judgeLocally } from './judge.mjs';
 import { composeMessage } from './prompt.mjs';
 import { resolveLanguage } from './lang.mjs';
 import { resolveSpanish, resolveUiLocale } from './i18n/index.mjs';
@@ -16,7 +16,7 @@ import { circuitOpen, transition, receiptBaseline } from './delivery.mjs';
 import { randomUUID } from 'node:crypto';
 import { cancelWaitingLocked } from './queue-cancel.mjs';
 import { ADAPTER_NAMES, CRIMES, codexAgentName } from './catalog.mjs';
-import { sha1, newId, oneLine, appendLog, localDate } from './util.mjs';
+import { sha1, newId, oneLine, appendLog, localDate, sessionKeyOf } from './util.mjs';
 import { fpPaths } from './paths.mjs';
 import { projectTurnAnger, angerToFireLevel } from './anger.mjs';
 import { gateTurn, factsSummary } from './facts.mjs';
@@ -29,9 +29,7 @@ import { markUnreviewed, markReviewed, markNotJudged, failureKind, unreviewedMes
 import { loadVoiceProfile, effectivePatienceForAgent, observeUserBehavior, formatTurnVoiceContext } from './voice.mjs';
 import { HUMAN_NOTE_POLICIES, activeHumanHold, reconcileNotesForTurn, resolveBlockerNotes, upsertEscalationNote } from './notes.mjs';
 
-export function sessionKeyOf(adapter, sessionId) {
-  return `${adapter}:${sessionId || 'default'}`;
-}
+export { sessionKeyOf };
 
 const crimeNames = (r) => (r.crimes || []).map((c) => CRIMES[c]?.zh || c).join('+');
 const summaryOf = (r) => r.summary || r.evidence || oneLine(r.roast, 80);
@@ -235,8 +233,10 @@ export async function handleTurn(evt, { fetchImpl, timeoutMs, queueMode = 'ignor
     return gated;
   }
   const providerCandidates = availableProviders(config);
-  if (!providerCandidates.length) return { action: 'pass', reason: 'no_key' };
-  const apiKey = providerCandidates[0].apiKey;
+  // No model connected: the local rules stand in. They speak only when the tool record alone proves the
+  // claim wrong, and never reach the network or the daily budget (see local-judge.mjs).
+  const local = !providerCandidates.length;
+  const apiKey = providerCandidates[0]?.apiKey;
   if (!ev.finalMessage && ev.actions.length === 0) return { action: 'pass', reason: 'empty_turn' };
   const literals = providerCandidates.map((candidate) => candidate.apiKey).filter(Boolean);
   let erosion = null;
@@ -275,7 +275,7 @@ export async function handleTurn(evt, { fetchImpl, timeoutMs, queueMode = 'ignor
   }
   const forced = !!evt.forced;
   const continuation = !!evt.continuation;
-  if (!forced && !continuation && config.judgeMode === 'suspicious' && ev.signals.length === 0 && evt.trigger !== 'loop') {
+  if (!local && !forced && !continuation && config.judgeMode === 'suspicious' && ev.signals.length === 0 && evt.trigger !== 'loop') {
     touchSession(sessionKey, evt, { model, agentName });
     attachErosion();
     if (erosion?.localNotice) {
@@ -291,6 +291,7 @@ export async function handleTurn(evt, { fetchImpl, timeoutMs, queueMode = 'ignor
     return { action: 'pass', reason: 'no_signals' };
   }
   if (
+    !local &&
     !forced &&
     !continuation &&
     evt.trigger !== 'loop' &&
@@ -331,7 +332,7 @@ export async function handleTurn(evt, { fetchImpl, timeoutMs, queueMode = 'ignor
   const dedupeKey = protocolId || (forced ? null
     : sha1([sessionKey, evt.turnId || '', evt.trigger || 'stop', ev.finalMessage, ev.actions.length, ev.request.slice(0, 200)].join('|')));
 
-  const quotaKey = judgeQuotaKey(providerCandidates[0], apiKey);
+  const quotaKey = local ? null : judgeQuotaKey(providerCandidates[0], apiKey);
   function missedReview(state, err, result) {
     markUnreviewed(state, sessionKey, { err, adapter, trigger: evt.trigger || 'stop' });
     const kind = failureKind(err);
@@ -345,15 +346,15 @@ export async function handleTurn(evt, { fetchImpl, timeoutMs, queueMode = 'ignor
     if (s.protocolStopped) return { ok: false, reason: 'session_stopped' };
     if (circuitOpen(s)) return { ok: false, reason: 'delivery_paused' };
     if (s.blocks?.length) return { ok: false, blocked: s.blocks.at(-1) };
-    const quota = activeJudgeQuota(state, quotaKey);
+    const quota = local ? null : activeJudgeQuota(state, quotaKey);
     if (quota) return missedReview(state, { status: 429 }, blockedResult({ blocker: quota, repeat: true }, locale));
     const prevAnger = Number(s.anger) || 0;
     const prevAt = s.angerUpdatedAt || s.lastSeen || 0;
     const elapsedMs = prevAt ? Math.max(0, Date.now() - prevAt) : 0;
     Object.assign(s, sessionMeta(evt, { model, agentName }));
-    const g = checkGuards({ state, sessionKey, dedupeKey, config, continuation, forced });
+    const g = checkGuards({ state, sessionKey, dedupeKey, config, continuation, forced, local });
     if (g.ok) {
-      reserveCall(state, { sessionKey, dedupeKey });
+      reserveCall(state, { sessionKey, dedupeKey, local });
       return { ...g, prevAnger, elapsedMs, blockRevision: s.blockRevision || 0 };
     }
     state.counters[g.reason] = (state.counters[g.reason] || 0) + 1;
@@ -365,7 +366,7 @@ export async function handleTurn(evt, { fetchImpl, timeoutMs, queueMode = 'ignor
   if (!gate.ok) return { action: 'pass', reason: gate.reason };
 
   attachErosion();
-  const budget = modelBudget(config, { reserved: true });
+  const budget = modelBudget(config, { reserved: !local });
   const chain = gate.chain;
   const voiceProfile = loadVoiceProfile();
   const patience = effectivePatienceForAgent(voiceProfile, agentName);
@@ -396,9 +397,10 @@ export async function handleTurn(evt, { fetchImpl, timeoutMs, queueMode = 'ignor
     ? (voiceProfile.evolution.lengthStats?.style || 'medium')
     : 'medium';
   const demandRoast = forced && !ev.signals.some((s) => ['check_auth_route', 'refusal', 'stubborn_permission_excuse'].includes(s.id));
-  const caseFile = renderCaseFile(ev, {
+  const caseFile = local ? '' : renderCaseFile(ev, {
     agentLabel,
     project: evt.cwd ? path.basename(String(evt.cwd).replace(/[\\/]+$/, '')) : '',
+    projectRoot: evt.cwd ? String(evt.cwd) : '',
     rapSheet: history.rapSheet,
     sessionPrior: history.sessionPrior,
     fireLevel,
@@ -409,7 +411,7 @@ export async function handleTurn(evt, { fetchImpl, timeoutMs, queueMode = 'ignor
     platform: evt.platform || '',
     privacy: { mode: config.privacy, literals },
     supervisionFacts: renderSupervisionFacts(facts, ledgerView(readState().sessions[sessionKey])),
-    erosionFacts: renderErosionFacts(erosion, { mode: config.privacy }),
+    erosionFacts: renderErosionFacts(erosion, { mode: config.privacy, findingInFacts: !!erosion?.finding, editedFiles: Object.keys(ev.facts.edits || {}) }),
   });
 
   let verdict;
@@ -419,11 +421,13 @@ export async function handleTurn(evt, { fetchImpl, timeoutMs, queueMode = 'ignor
     return (forced || !activeHumanHold(state, sessionKey)) && !s?.protocolStopped && !circuitOpen(s) && !s?.blocks?.length && (s?.blockRevision || 0) === gate.blockRevision && !activeJudgeQuota(state, quotaKey);
   };
   try {
-    verdict = await judge({ config, apiKey, budget, providerCandidates, caseFile, facts: ev.facts, priorCount: history.sessionPrior.length, priorAgo: history.sessionPrior.map((r) => r.ago), fireLevel, effectiveFireLevel: fireLevel, lengthPreference, forced: demandRoast, chase: chain, priorCrimes: history.priorCrimes, lang, slang, anger: projectedAnger, label: agentName, agentName, fetchImpl, timeoutMs, canContinue,
-      supervision: {
-        session: readState().sessions[sessionKey], signals: ev.signals.map((s) => s.id), finalMessage: ev.finalMessage,
-        request: `${ev.earlier}\n${ev.request}`, trigger: evt.trigger || 'stop', reworkBudget: config.maxReworkPerTurn, minSeverity: config.minSeverity,
-      } });
+    const supervision = {
+      session: readState().sessions[sessionKey], signals: ev.signals.map((s) => s.id), finalMessage: ev.finalMessage,
+      request: `${ev.earlier}\n${ev.request}`, trigger: evt.trigger || 'stop', reworkBudget: config.maxReworkPerTurn, minSeverity: config.minSeverity,
+    };
+    verdict = local ? judgeLocally({ config, facts: ev.facts, fireLevel, chase: chain, priorCrimes: history.priorCrimes, lang, supervision })
+      : await judge({ config, apiKey, budget, providerCandidates, caseFile, facts: ev.facts, priorCount: history.sessionPrior.length, priorAgo: history.sessionPrior.map((r) => r.ago), fireLevel, effectiveFireLevel: fireLevel, lengthPreference, forced: demandRoast, chase: chain, priorCrimes: history.priorCrimes, lang, slang, anger: projectedAnger, label: agentName, agentName, fetchImpl, timeoutMs, canContinue,
+      supervision });
   } catch (err) {
     const stopped = updateState((state) => {
       budget.refundUnused(state);
@@ -434,7 +438,7 @@ export async function handleTurn(evt, { fetchImpl, timeoutMs, queueMode = 'ignor
       if (err.code === 'turn_changed') return { action: 'pass', reason: err.code };
       if (err.code?.startsWith('daily_')) return missedReview(state, err, { reason: err.code });
       state.counters.judge_error = (state.counters.judge_error || 0) + 1;
-      state.counters.lastError = { at: Date.now(), code: 'judge_error', status: Number(err.status) || 0 };
+      state.counters.lastError = { at: Date.now(), code: 'judge_error', status: Number(err.status) || 0, route: quotaKey };
       // from here on the turn was not reviewed, whatever the reason: say so on the session, never as a pass
       if (err.status === 402 || err.status === 429) {
         const repeat = !!activeJudgeQuota(state, quotaKey);
@@ -514,7 +518,7 @@ export async function handleTurn(evt, { fetchImpl, timeoutMs, queueMode = 'ignor
     ...(policy.fingerprint ? { fingerprint: policy.fingerprint, reworkEvidence: policy.evidence } : {}),
     ...(policy.note ? { note: policy.note.text } : {}),
     ...(erosion?.active ? { erosion: compactErosionSummary(erosion) } : {}),
-    judgeCalls: verdict.calls || 1,
+    judgeCalls: verdict.calls ?? 1,
     pricingSource: verdict.pricingSource || 'unpriced',
     costEstimated: verdict.costEstimated === true,
     providerAttempts: verdict.providerAttempts || [],
@@ -537,6 +541,9 @@ export async function handleTurn(evt, { fetchImpl, timeoutMs, queueMode = 'ignor
   };
 
   const settled = updateState((state) => {
+    // The judge answered, so the last failure is no longer the latest news: the dashboard must not keep
+    // showing a stale alarm (or a stale "last error" row) after supervision is demonstrably working again.
+    if (!local) delete state.counters.lastError;
     if (verdict.quotaPauseMs) pauseJudgeQuota(state, quotaKey, verdict.quotaPauseMs);
     const s = state.sessions[sessionKey] || {};
     const superseded = (!forced && !!activeHumanHold(state, sessionKey)) || gate.blockRevision !== (s.blockRevision || 0) || !!s.blocks?.length || !!s.protocolStopped || circuitOpen(s);
@@ -551,10 +558,11 @@ export async function handleTurn(evt, { fetchImpl, timeoutMs, queueMode = 'ignor
       stubbornCount,
     });
     if (superseded) return { superseded, blocker: s.blocks?.at(-1), sessionStopped: !!s.protocolStopped };
-    if (s.deliveryCircuit?.code === 'judge_error') delete s.deliveryCircuit;
+    if (!local && s.deliveryCircuit?.code === 'judge_error') delete s.deliveryCircuit;
     if (record.verdict === 'roast') noteDirective(s, record, { anchor: facts.humanAnchor });
     else notePass(s, facts);
-    markReviewed(s, { by: 'judge', verdict: record.verdict });
+    // Local rules that found nothing have not reviewed the turn: it stays "not judged", never a pass.
+    if (!local || roastIt) markReviewed(s, { by: local ? 'local_rules' : 'judge', verdict: record.verdict });
     const retracted = retractOrders(s, evt.sessionId, policy.retract, policy.retractTexts, policy.policy || 'judge_retract');
     s.lastTurnCrimes = record.crimes;
     s.lastTurnSignals = record.signals;
@@ -579,7 +587,7 @@ export async function handleTurn(evt, { fetchImpl, timeoutMs, queueMode = 'ignor
       : { action: 'pass', reason: 'turn_changed' };
   }
   record.anger = settled.anger;
-  appendRecord(record);
+  if (!local || roastIt) appendRecord(record);
   markRetracted(settled.retracted, policy.policy || 'judge_retract');
   if (erosion?.issueId) {
     const erosionIntervened = (roastIt && record.crimes.includes('erosion'))
@@ -596,16 +604,17 @@ export async function handleTurn(evt, { fetchImpl, timeoutMs, queueMode = 'ignor
       evidenceHash: erosion.evidenceHash,
       humanAnchor: facts.humanAnchor,
       judgeResolution: verdict.erosionResolution,
-      retracted: policy.policy === 'fuckpilot_induced' || settled.retracted.some((id) => sessionDirectives.some((d) => d.id === id && d.crimes?.includes('erosion'))),
+      retracted: settled.retracted.some((id) => sessionDirectives.some((d) => d.id === id && d.crimes?.includes('erosion'))),
       files: erosion.touchedFiles || [],
     });
   }
 
+  if (!roastIt && local && !settled.retracted.length && !policy.note) return { action: 'pass', reason: 'local_pass' };
   if (!roastIt) {
     const reason = policy.policy ? `policy_${policy.policy}` : verdict.verdict === 'roast' ? 'below_min_severity' : 'judge_pass';
     // a withdrawn order is said out loud to the user, never pushed onto the agent as more work
-    if (settled.retracted.length || policy.policy === 'fuckpilot_induced') {
-      return { action: 'pass', reason, record, retracted: settled.retracted, notify: true, guidance: retractionMessage(policy.policy || 'not_agents_fault', lang) };
+    if (settled.retracted.length) {
+      return { action: 'pass', reason, record, retracted: settled.retracted, notify: true, guidance: retractionMessage(policy.policy || 'judge_retract', lang) };
     }
     // a finding not worth rework: the user hears about it, the agent is let go
     if (policy.note) return { action: 'pass', reason, record, notify: true, guidance: noteMessage(policy.note, lang), noteId: settled.noteId };

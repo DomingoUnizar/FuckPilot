@@ -118,6 +118,9 @@ async function roastTarget(target) {
   const pausedBy = { disabled: 'global', adapter_disabled: 'agent', session_paused: 'session' }[result.reason];
   if (pausedBy) return { ok: false, reason: 'paused', scope: pausedBy, target: adapter };
   if (result.action !== 'roast') return { ok: false, reason: result.reason || 'nothing_to_roast', target: adapter,
+    // The verdict call failed: hand the caller the status behind it, so the dashboard can name the cause
+    // instead of telling the user to try again later.
+    ...(result.reason === 'judge_error' ? { judgeStatus: Number(readState().counters?.lastError?.status) || 0 } : {}),
     ...(result.blocker ? { blocker: result.blocker, guidance: result.guidance } : {}) };
   const { record } = result;
   if (surface === 'app') return sendDesktop(record.id);

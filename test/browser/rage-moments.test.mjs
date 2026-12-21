@@ -1,3 +1,4 @@
+import { goTo, tool } from './dashboard-navigation.mjs';
 import fs from 'node:fs';
 import path from 'node:path';
 import assert from 'node:assert/strict';
@@ -199,7 +200,7 @@ try {
     await page.waitForFunction((src) => new RegExp(src).test(document.querySelector('#toast')?.textContent || ''), re.source, { timeout: 5000 });
   };
   const openMoments = async () => {
-    await page.locator('[data-tab-btn="moments"]').click();
+    await goTo(page, 'moments');
     await page.waitForFunction(() => document.querySelectorAll('.moment-tile').length >= 16, null, { timeout: 10000 });
   };
   const selectTile = async (id) => {
@@ -340,7 +341,7 @@ try {
     await page.waitForFunction(() => document.querySelector('#share-index')?.textContent?.trim() === '2 / 16');
 
     // keyboard selection on a wall tile
-    await page.locator('.moment-tile[data-moment-id="f_4"]').focus();
+    await page.locator('.moment-tile[data-moment-id="f_4"] .moment-tile-open').focus();
     await page.keyboard.press('Enter');
     await page.waitForFunction(() => document.querySelector('.moment-tile.is-active')?.dataset?.momentId === 'f_4');
     assert.match(await page.locator('#share-index').textContent(), /^\d+ \/ 16$/);
@@ -401,8 +402,8 @@ try {
     }
     // unchanged state refresh (tab away and back) must reuse the rendered canvas
     const stableHandle = await page.locator('#share-preview canvas.moment-canvas').elementHandle();
-    await page.locator('[data-tab-btn="overview"]').click();
-    await page.locator('[data-tab-btn="moments"]').click();
+    await goTo(page, 'overview');
+    await goTo(page, 'moments');
     await page.waitForSelector('#share-preview canvas.moment-canvas');
     const sameCanvas = await page.evaluate((prev) => prev === document.querySelector('#share-preview canvas.moment-canvas'), stableHandle);
     assert.equal(sameCanvas, true, 'unchanged state refresh must reuse the rendered canvas');
@@ -466,7 +467,7 @@ try {
     assert.match(enH, /嘴上说搞定了/);
     await page.evaluate(() => { window.__qaCanvas = document.querySelector('#share-preview canvas.moment-canvas'); });
 
-    await page.locator('#lang').click(); // en
+    await tool(page, '#lang'); // en
     await page.waitForFunction(() => document.querySelector('#share-title')?.textContent === 'Rage Moments');
     assert.equal(await page.locator('#share-count').textContent(), '16 moments');
     assert.match(await page.locator('.moment-tile[data-moment-id="fkd_0"] .moment-tile-head').textContent(), /The record disagrees/);
@@ -487,7 +488,7 @@ try {
     const enShot = qaScreenshotPath('moments-en.png');
     if (enShot) await page.locator('#share-card').screenshot({ path: enShot });
 
-    await page.locator('#lang').click(); // es-ES
+    await tool(page, '#lang'); // es-ES
     await page.waitForFunction(() => document.querySelector('#share-title')?.textContent === 'Momentos de rabia');
     assert.equal(await page.locator('#share-count').textContent(), '16 momentos');
     assert.match(await page.locator('.moment-tile[data-moment-id="fkd_0"] .moment-tile-head').textContent(), /El registro lo desmiente/);
@@ -505,14 +506,14 @@ try {
     const esShot = qaScreenshotPath('moments-es.png');
     if (esShot) await page.locator('#share-card').screenshot({ path: esShot });
 
-    await page.locator('#lang').click(); // es-419
+    await tool(page, '#lang'); // es-419
     await page.waitForFunction(() => document.querySelector('#share-copy-text')?.disabled === false);
     const es419Title = await page.locator('#share-title').textContent();
     assert.equal(es419Title, 'Momentos de rabia');
     const es419Href = await page.locator('#share-rage-link').getAttribute('href');
     assert.equal(es419Href, 'https://fuckpilot.todomingo.company/es/rage/');
 
-    await page.locator('#lang').click(); // back to zh
+    await tool(page, '#lang'); // back to zh
     await page.waitForFunction(() => document.querySelector('#share-title')?.textContent === 'AI 名场面');
     assert.equal(await page.locator('#share-rage-link').getAttribute('href'), 'https://fuckpilot.todomingo.company/zh/rage/');
   });
@@ -520,7 +521,7 @@ try {
   await step('New confirmed record appears after reload (wall refetches full set and count updates)', async () => {
     seed({ id: 'fresh_0', ts: now + 1000, severity: 5, roast: '刚骂完就又有新的翻车现场，真行。', claim: '刚刚全部通过。', evidence: 'tests still failing' });
     await page.reload({ waitUntil: 'networkidle' });
-    await page.locator('[data-tab-btn="moments"]').click();
+    await goTo(page, 'moments');
     await page.waitForFunction(() => document.querySelectorAll('.moment-tile').length === 17, null, { timeout: 10000 });
     assert.equal(await page.locator('#share-count').textContent(), '17 个名场面');
     assert.equal(await page.locator('.moment-tile.is-active').getAttribute('data-moment-id'), 'fresh_0');
@@ -682,7 +683,7 @@ try {
     await selectTile('fkd_0');
     await setTpl('auto');
     await setRatio('auto');
-    await page.locator('#lang').click();
+    await tool(page, '#lang');
     await page.waitForFunction(() => document.querySelector('#share-title')?.textContent === 'Rage Moments');
     await page.waitForFunction(() => /Auto pick: Wanted Poster/.test(document.querySelector('#share-style-hint')?.textContent || ''));
     assert.equal((await page.locator('[data-share-template="wanted"]').textContent()).trim(), 'Wanted Poster');
@@ -692,7 +693,7 @@ try {
     dl = await downloadInfo();
     assert.equal(dl.name, `${baseName}-wanted-4x5.png`);
 
-    await page.locator('#lang').click();
+    await tool(page, '#lang');
     await page.waitForFunction(() => /Recomendado: Se Busca/.test(document.querySelector('#share-style-hint')?.textContent || ''));
     assert.equal((await page.locator('[data-share-template="wanted"]').textContent()).trim(), 'Se Busca');
     const esHint = await hintText();
@@ -704,9 +705,9 @@ try {
     assert.equal(dl.name, `${baseName}-wanted-4x5.png`);
 
     // back to zh (es-ES → es-419 → zh)
-    await page.locator('#lang').click();
+    await tool(page, '#lang');
     await page.waitForTimeout(200);
-    await page.locator('#lang').click();
+    await tool(page, '#lang');
     await page.waitForFunction(() => document.querySelector('#share-title')?.textContent === 'AI 名场面');
     assert.equal((await page.locator('[data-share-template="wanted"]').textContent()).trim(), 'AI 通缉令');
 

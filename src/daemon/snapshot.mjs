@@ -43,6 +43,8 @@ export function angerSnapshot(config = loadConfig(), state = readState(), voiceP
   };
 }
 
+const ROAST_FACE_MS = 3 * 60 * 1000;
+
 export function petSnapshot(config, state, records, anger, latestSession, { locale = null } = {}) {
   const loc = locale || resolveUiLocale(config);
   const t = serverT(loc);
@@ -57,14 +59,15 @@ export function petSnapshot(config, state, records, anger, latestSession, { loca
   const activeLastSeen = Number(anger?.activeSession?.lastSeen || latestSession?.lastSeen || 0);
   const hasRecentSession = activeLastSeen > 0 && (Date.now() - activeLastSeen) < 5 * 60 * 1000;
 
+  // People open this to cool down, so the angry faces belong to the moment a roast goes out. How annoyed
+  // he still is stays readable as a number; the face goes back to smug.
+  const latestRoast = confirmed.sort((a, b) => confirmationTime(b) - confirmationTime(a))[0];
+  const roasting = !!latestRoast && Math.abs(Date.now() - confirmationTime(latestRoast)) < ROAST_FACE_MS;
   let mood = 'calm';
   if (!config.enabled) mood = 'paused';
-  else if (angerLevel >= 85) mood = 'exploding';
-  else if (angerLevel >= 60) mood = 'furious';
-  else if (angerLevel >= 25) mood = 'annoyed';
-  else if (angerLevel === 0 && hasRecentSession) mood = 'watching';
+  else if (roasting) mood = angerLevel >= 85 ? 'exploding' : angerLevel >= 60 ? 'furious' : 'annoyed';
+  else if (hasRecentSession) mood = 'watching';
 
-  const latestRoast = confirmed.sort((a, b) => confirmationTime(b) - confirmationTime(a))[0];
   const line = mood === 'paused'
     ? t('petPausedLine')
     : angerLevel >= 25 && latestRoast?.roast
@@ -219,7 +222,10 @@ export function publicState({ ttsStatus = null, locale = null } = {}) {
     return row;
   });
   const { webSeen: ignored, lastError, ...counters } = state.counters;
-  if (lastError) counters.lastError = { at: Number(lastError.at), code: 'judge_error', status: Number(lastError.status) || 0 };
+  // A failure belongs to the key, model and address it happened with: once the user changes one of them, the
+  // old alarm must not keep telling them to fix what they just fixed.
+  const current = !lastError?.route || (route && lastError.route === judgeQuotaKey(route, route.apiKey));
+  if (lastError && current) counters.lastError = { at: Number(lastError.at), code: 'judge_error', status: Number(lastError.status) || 0 };
   const humanNotes = (Array.isArray(state.humanNotes) ? state.humanNotes : []).map((n) => ({
     id: n.id,
     status: n.status,
@@ -348,32 +354,22 @@ export function exportSnapshot(outDir, { redact = false, dashboardDir = DASHBOAR
       }));
     }
     if (Array.isArray(st.shareCards)) {
-      st.shareCards = st.shareCards.map((c) => {
-        const next = { ...c, stubbornness: scrubStubbornnessList(c.stubbornness) };
-        if (typeof next.agentQuote === 'string' && next.agentQuote) next.agentQuote = scrubSnapshotText(next.agentQuote);
-        if (typeof next.roast === 'string' && next.roast) next.roast = scrubSnapshotText(next.roast);
-        if (typeof next.evidence === 'string' && next.evidence) next.evidence = scrubSnapshotText(next.evidence);
-        if (next.localized && typeof next.localized === 'object') {
-          next.localized = Object.fromEntries(Object.entries(next.localized).map(([loc, fields]) => [
-            loc,
-            fields && typeof fields === 'object'
-              ? Object.fromEntries(Object.entries(fields).map(([k, v]) => [k, typeof v === 'string' ? scrubSnapshotText(v) : v]))
-              : fields,
-          ]));
-        }
-        if (next.aftermath && typeof next.aftermath.quote === 'string' && next.aftermath.quote) {
-          next.aftermath = { ...next.aftermath, quote: scrubSnapshotText(next.aftermath.quote) };
-        }
-        if (next.headline && typeof next.headline === 'object') {
-          next.headline = Object.fromEntries(Object.entries(next.headline).map(([k, v]) => [k, typeof v === 'string' ? scrubSnapshotText(v) : v]));
-        }
-        if (next.shareText && typeof next.shareText === 'object') {
-          next.shareText = Object.fromEntries(Object.entries(next.shareText).map(([k, v]) => [k, typeof v === 'string' ? scrubSnapshotText(v) : v]));
-        }
-        if (next.ragePost && typeof next.ragePost === 'object') {
-          next.ragePost = Object.fromEntries(Object.entries(next.ragePost).map(([k, v]) => [k, typeof v === 'string' ? scrubSnapshotText(v) : v]));
-        }
-        return next;
+      const safeText = (value) => (typeof value === 'string' && value ? scrubSnapshotText(value) : value);
+      const safeRecords = readRecords().map((r) => {
+        const { request, claim, evidence, cwd, ...rest } = r;
+        return {
+          ...rest,
+          request: '', claim: '', evidence: '', cwd: '',
+          roast: safeText(r.roast),
+          whyMad: safeText(r.whyMad),
+          summary: safeText(r.summary),
+          message: safeText(r.message),
+        };
+      });
+      st.shareCards = buildShareCards(safeRecords.filter(isCountedRoast), {
+        limit: 12,
+        pinnedIds: readState().pinnedMoments || [],
+        contextRecords: safeRecords,
       });
     }
     if (st.stats) {

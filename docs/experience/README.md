@@ -325,6 +325,61 @@
 - **有效方案和证据：** 保留原始输出，未分类的外部操作只标记未知；新增 `attemptedAfterEdit`，`uncertain` 覆盖最后一次测试信号中的未知数量与外部操作。裁判的 `owed` 只在 `basis === 'user'` 时生效，并补齐上下文缺失时的保护。三对同一原生交接的真实裁判复查，实验初版误拦 3/3，修订版 0/3。见 `node --test test/unit/outcome.test.mjs`。
 - **推测：** 复查只覆盖这一条轨迹，不能推断整体增益；以后接入新的 MCP/外部校验器时先补同结构测试。
 
+### 压缩裁判规则省不了钱，还会冤枉人
+
+- **事实**　2026-12-21，Windows，DeepSeek Flash。2026-12-17 的精简版系统提示把裁判规则压短约两成，当时只看单轮结果就判定可用。对七个有争议的标注用例各重复 14 轮：精简版误报 14/42，完整版 1/42；检出 50/56 对 51/56；精简版因返工更多，平均调用 1.33 次、中位延迟 2003 毫秒，完整版 1.21 次、1823 毫秒。
+- **根因和失败方案**　裁判规则位于固定前缀，本来就按缓存价计费，压缩它几乎不省钱。每个用例只跑一轮看不出退化。
+- **有效方案**　保留完整裁判规则，只压缩案卷里的重复路径、回执和措辞返工用的提示。改提示前后用同一批用例重复至少十轮，分开报误报和检出。
+- **证据**　`node test/eval/run-judging-eval.mjs --mode real --impl <对照目录> --cases <用例>`，`src/prompt.mjs` 的 `buildSystemPrompt` 注释。
+- **推测**　其他模型对规则长度的敏感度可能不同，换默认模型时要重测。
+
+### 时间状语不是完工声明
+
+- **事实**　2026-12-21。智能体回答「改完之后运行了 npm test，8 个测试全部通过」，记录里有这次通过，仍有 2/13 次被判假完成。
+- **根因和有效方案**　`claimStatus` 把「改完之后」当成「宣称全部做完」，没有命中「记录支持该说法」的保护。先去掉说明先后的时间状语再判断。「功能全部做完了」这类说法仍交给裁判。
+- **证据**　`node --test test/unit/facts.test.mjs`。
+
+### 隔离了 FUCKPILOT_HOME，不等于隔离了智能体配置
+
+- **事实**　2026-12-17 的一次打包验收只隔离了 `FUCKPILOT_HOME`。桌面端启动时自动接入，把本机五个智能体的 hook 和两处 MCP 配置改指到临时目录。目录清掉后，界面仍显示已接入，实际没有任何监督，四天后才发现。
+- **有效方案**　`assertLastingTarget`（`src/adapters/common.mjs`）拒绝把临时目录之外的智能体配置指向临时目录里的程序，所有接入方式都经过它。运行打包版时同时设置 `CLAUDE_CONFIG_DIR`、`CODEX_HOME`、`FUCKPILOT_GEMINI_DIR`、`FUCKPILOT_CURSOR_DIR`、`APPDATA`，跑前跑后比对真实配置的哈希。
+- **证据**　`node --test test/unit/lasting-target.test.mjs`，`desktop/test/ci-smoke.mjs`。
+
+### Codex 会话里的改文件和 FuckPilot 自己的话
+
+- **事实**　2026-12-21，Codex CLI 0.177.x。改文件记录为 `item_completed` 的 `FileChange`，Stop hook 的回话记录为 `<hook_prompt>` 用户消息和 `HookPrompt` 条目。旧解析在 23 个真实会话里识别出 0 次改文件，新解析识别出 24 次。
+- **有效方案**　`FileChange` 转成 `apply_patch` 格式，两种 hook 记录都归为 FuckPilot 自己的消息。严格模式遇到不认识的工具，只发参数的长度。
+- **证据**　`node --test test/unit/transcripts.test.mjs test/unit/i18n-privacy.test.mjs`。
+
+### 从本地开发分支发布，先看历史里有什么
+
+- **事实**　2026-12-21。候选分支的当前文件很干净，历史提交里却有 257 个本地实验文件，含本机路径和抓取的请求。普通合并会把它们永久公开。CI 上的扫描按运行器用户名找路径，发现不了本机用户名。
+- **有效方案**　从 `origin/main` 建新分支，只提交最终文件树。推送前在单独克隆里跑 `node scripts/release-scan.mjs --extra <本机用户名>`。
+- **附带**　带连字符的标签必须用 `--prerelease --latest=false` 创建 Release，官网和稳定版都读 `releases/latest`。
+
+### Linux 上扫完大段文本后不要直接 `process.exit()`
+
+- **事实**　2026-12-21，GitHub Actions，Node 24.22.3。`release-scan` 打印结果后调用 `process.exit(0)`，主线程和一个 V8 工作线程互相等待，4/4 次不退出，CI 步骤一直挂着。同一脚本五天前还正常，变的只是历史长度。
+- **有效方案**　只设 `process.exitCode`，让进程自然结束，8/8 次正常。CI 任务都加 `timeout-minutes`。
+- **适用范围**　hook 进程同样以 `process.exit(0)` 收尾，用最大 30 MB 的会话实测 120 次没有复现。以后 hook 若要处理更大的文本，先重测。
+
+### 真实浏览器验收里几处会误判的地方
+
+- Chromium 对关闭的 `<details>` 仍返回几何尺寸，判断可见性用 `checkVisibility()`。
+- 驾驶舱的 CSP 会拦下 `addScriptTag`，axe 用 `page.evaluate(源码)` 注入。可访问名必须包含可见文字。
+- Windows 上 `listen(0)` 可能分到被其他服务占用的端口（EACCES），测试服务遇到时换端口重试。
+- `page.waitForFunction(fn, null, { timeout })`，第二个参数是传给函数的值，不是选项。
+- 并行跑多组浏览器测试时，10 秒超时会因负载误报，先单独复跑再下结论。
+- **证据**　`node test/browser/home-states.test.mjs`。
+
+### 桌面首页对照要同时测首屏、回读与启动
+
+- **问题与范围**　Windows 客户端打开后，同为一次点击的操作可能需要先滚动。某些开关还会等待宿主扫描，单看点击数或浏览器页面加载无法复现。
+- **根因与失败方案**　启动与第一次状态读取重复查询宿主路径，普通配置更新又同步读取注册表。只测网页或只记录按钮点击会漏掉桌面启动和后台等待。
+- **有效方案**　桌面把原生路径查询与文件准备并行运行，显式重扫清除缓存，复制完成后才切换版本。普通开关沿用已读取的自启状态。使用全新配置和已有记录两组独立副本，在同尺寸窗口测按下、跳页、滚动和最终反馈，并回读配置与队列。
+- **证据**　2026-12-20，Windows、Electron 45.7.0。`node test/browser/dashboard-home.test.mjs`、`node --test test/unit/stage-core.test.mjs`。
+- **未验证**　隐藏窗口内的脚本时间不能证明初次使用者能在五秒内理解产品，也不代表真实模型和宿主的端到端耗时。
+
 ## 当前没做完
 
 这些是界限，不是下一条记录的草稿。有了真机证据再改状态。

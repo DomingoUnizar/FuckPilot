@@ -49,6 +49,7 @@ try {
   const pageErrors = [];
   page.on('pageerror', (e) => pageErrors.push(e.message));
   await page.goto(baseUrl, { waitUntil: 'networkidle' });
+  await page.click('#workspace-tabs [data-tab-btn=activity]');
   await page.waitForSelector('#log li');
 
   const roastBtn = page.locator('[data-veto-record="ui-delivered"]');

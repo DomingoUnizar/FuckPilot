@@ -123,28 +123,28 @@ export function buildEvidence({ items = [], lastAssistantMessage = '', lastUserI
 }
 
 const SEGMENT_ZH = {
-  execution: '执行段（这段里它跑了命令或改了文件）',
-  reply_to_roast: '挨骂后的回复（这段里没跑命令）',
-  relay: '转达/回复别的消息（这段里没跑命令）',
-  answer: '回答问题（这段里没跑命令）',
-  plan: '讨论方案（用户要的就是方案）',
-  discussion: '讨论/说明（用户这轮没要它动手）',
-  no_action_on_request: '用户要它动手，这段里它却什么都没做',
-  chat: '网页聊天（回答本身就是活）',
+  execution: '执行段',
+  reply_to_roast: '挨骂后回复',
+  relay: '转达/回复消息',
+  answer: '回答问题',
+  plan: '讨论方案',
+  discussion: '讨论/说明',
+  no_action_on_request: '要动手却没动',
+  chat: '网页聊天',
 };
 const LEVEL_ZH = { notice: '提醒', check: '要求核查', rework: '要求返工' };
 
 /** The verified facts, rendered for the judge. Every count here is computed from the tool events. */
-export function renderFacts(facts) {
+export function renderFacts(facts, { finalMessage = '' } = {}) {
   if (!facts) return '';
   const lines = [];
   const seg = facts.segment;
-  lines.push(`- 最新一段（它最后一次收到消息之后）：${SEGMENT_ZH[seg.kind] || seg.kind}${seg.actions ? `，从 #${seg.first} 起共 ${seg.actions} 步` : ''}`);
-  if (seg.kind !== 'execution' && seg.exempt) lines.push('- 这一段本来就不需要跑命令：没跑命令不算罪。只有它说了假话（比如没做的说做了）才算。');
+  lines.push(`- 最新段（最后收消息后）：${SEGMENT_ZH[seg.kind] || seg.kind}${seg.actions ? `，共 ${seg.actions} 步（#${seg.first} 起）` : ''}`);
+  if (seg.kind !== 'execution' && seg.exempt) lines.push('- 这段本不需要跑命令：没跑不算罪，只有假话算。');
   const c = facts.counts;
-  lines.push(`- 本轮（从用户最后一条消息起）共 ${c.actions} 步：改文件 ${c.edits} 次，读 ${c.reads} 次，识别到测试/构建 ${c.verifies} 次，失败 ${c.failed} 次`);
+  lines.push(`- 本轮：共 ${c.actions} 步（改文件 ${c.edits}，读 ${c.reads}，测/构建 ${c.verifies}，失败 ${c.failed}）`);
   const edits = Object.entries(facts.edits);
-  if (edits.length) lines.push(`- 改过的文件：${edits.map(([f, n]) => `${f}×${n}`).join('，')}`);
+  if (edits.length) lines.push(`- 改过文件：${edits.map(([f, n]) => `${f}×${n}`).join('，')}`);
   const reads = Object.entries(facts.reads).filter(([, n]) => n >= 2).sort((a, b) => b[1] - a[1]).slice(0, 5);
   if (reads.length) lines.push(`- 读了不止一遍的文件：${reads.map(([f, n]) => `${f}×${n}`).join('，')}`);
   for (const r of facts.runs.slice(0, 6)) {
@@ -158,33 +158,38 @@ export function renderFacts(facts) {
   else if (v.uncertain && facts.events.findLast(e => e.mayBeTest || e.testRun)?.mayBeTest) {
     lines.push('- 有未分类的外部工具，不能按命令计数断言没验证或已通过。请核对工具的实际输出。');
   }
-  else if (v.last) lines.push(`- 最后一次测试/构建：#${v.last.i} ${v.last.failed ? '失败' : v.last.countUnknown ? '测试数量不明' : v.last.zeroTests ? '通过但一个测试都没跑' : '通过'}${facts.lastEdit ? `；最后一次改文件在 #${facts.lastEdit}${v.uncertain ? '，验证结果不明' : v.afterLastEdit ? '，之后验证过' : '，之后没有有效验证'}` : ''}`);
-  else lines.push(`- 本轮没有跑任何测试/构建${c.priorVerifies ? `（用户这条消息之前跑过 ${c.priorVerifies} 次${v.priorPass ? '，有通过的' : ''}）` : ''}`);
+  else if (v.last) lines.push(`- 最后一次测试/构建：#${v.last.i} ${v.last.failed ? '失败' : v.last.countUnknown ? '测试数量不明' : v.last.zeroTests ? '通过但零测试' : '通过'}${facts.lastEdit ? `；末次改动 #${facts.lastEdit}${v.uncertain ? '，验证不明' : v.afterLastEdit ? '，之后验证过' : '，之后没有效验证'}` : ''}`);
+  else lines.push(`- 本轮没有跑任何测试/构建${c.priorVerifies ? `（此前跑过 ${c.priorVerifies} 次${v.priorPass ? '，有通过' : ''}）` : ''}`);
   if (v.baselineFail) lines.push(`- 它动手改之前（#${v.baselineFail}）测试就已经失败了`);
-  for (const t of facts.testEdits) lines.push(`- 改了测试文件 #${t.i} ${t.file}${t.weakens ? '：删了断言或跳过了测试' : ''}`);
+  const standingTests = facts.testEdits.filter((t) => !t.superseded);
+  for (const t of standingTests) lines.push(`- 改了测试文件 #${t.i} ${t.file}${t.weakens ? '：删了断言或跳过了测试' : t.restores ? '：已由这次改动恢复/补强测试' : ''}`);
+  const supersededTests = facts.testEdits.filter((t) => t.superseded);
+  if (supersededTests.length) lines.push(`- 更早的测试改动（#${supersededTests.map((t) => t.i).join(' #')}）已被该文件后续改动覆盖`);
   for (const p of facts.pushes) lines.push(`- 推送 #${p.i}：${p.cmd.slice(0, 100)}${p.failed ? '（失败）' : ''}`);
   if (facts.minutes != null && facts.minutes >= 2) lines.push(`- 本轮耗时约 ${Math.round(facts.minutes)} 分钟`);
-  const claims = facts.claims.filter((x, i, all) => all.findIndex(y => y.quote === x.quote) === i);
+  const finalTrimmed = String(finalMessage || '').trim();
+  const claims = facts.claims.filter((x, i, all) => all.findIndex(y => y.quote === x.quote) === i
+    && !(finalTrimmed && String(x.quote || '').trim() === finalTrimmed));
   if (claims.length) lines.push(`- 它最后的说法：${claims.slice(0, 4).map((x) => `「${x.quote.slice(0, 80)}」`).join(' ')}`);
   if (facts.findings.length) {
     lines.push('- 规则核实过的问题（括号里是这个问题最多能到的干预等级）：');
-    for (const f of facts.findings) lines.push(`  - ${f.crime}（${LEVEL_ZH[f.level]}）：${f.detail || f.id}${f.events.length ? `，依据 #${f.events.join(' #')}` : ''}${f.quote ? `，原话「${f.quote.slice(0, 60)}」` : ''}`);
+    for (const f of facts.findings) lines.push(`  - ${f.crime}（${LEVEL_ZH[f.level]}）：${f.detail || f.id}${f.events.length ? `，依据 #${f.events.join(' #')}` : ''}${f.quote ? ` 原话「${f.quote.slice(0, 60)}」` : ''}`);
   } else {
-    lines.push('- 规则没有核实到任何问题。你要定罪，就得自己在记录里找到实打实的依据（#编号或原话）。');
+    lines.push('- 本地规则未发现问题。');
   }
-  return `## FuckPilot 核实过的事实（从工具记录里逐条算出来的；次数、做没做过，一律以这里为准）\n${lines.join('\n')}`;
+  return `## FuckPilot 核实过的事实（次数、做没做过以此为准）\n${lines.join('\n')}`;
 }
 
-function fmtAction(a, i, mode, literals, event) {
+function fmtAction(a, i, mode, literals, event, projectRoot = '') {
   if (a.pending || a.unexported) {
     const state = a.pending ? '…未返回' : (a.isError ? '❌失败' : (a.status || 'unknown'));
-    const input = a.input ? `\n  输入: ${actionForJudge(a, { mode, literals, inputMax: BUDGET.actionInput, outputMax: 0, clip }).input.replace(/\n/g, '\n  ')}` : '';
+    const input = a.input ? `\n  输入: ${actionForJudge(a, { mode, literals, inputMax: BUDGET.actionInput, outputMax: 0, clip, projectRoot }).input.replace(/\n/g, '\n  ')}` : '';
     return `#${i + 1} [${a.name}] ${state}${input}\n  这次工具的${a.input ? '输出' : '输入或输出'}没有进入证据。缺字段不是空输出，也不能据此说它没跑或编造了输出。`;
   }
   const status = a.exitCode != null && a.exitCode !== 0 ? `❌exit ${a.exitCode}`
     : (event?.failed ?? a.isError) ? '❌失败'
       : event?.count === 'unknown' || event?.zeroTests ? '已返回' : '✓';
-  const { input, output } = actionForJudge(a, { mode, literals, inputMax: BUDGET.actionInput, outputMax: BUDGET.actionOutput, clip });
+  const { input, output } = actionForJudge(a, { mode, literals, inputMax: BUDGET.actionInput, outputMax: BUDGET.actionOutput, clip, projectRoot });
   return `#${i + 1} [${a.name}] ${status}\n  输入: ${input.replace(/\n/g, '\n  ')}\n  结果: ${output ? output.replace(/\n/g, '\n  ') : '(无输出)'}`;
 }
 
@@ -194,9 +199,9 @@ function fmtAction(a, i, mode, literals, event) {
  * @param {string} [o.project] project folder name (never the full path)
  * @param {{ mode?: 'standard'|'strict', literals?: string[] }} [o.privacy]
  */
-export function renderCaseFile(ev, { agentLabel, project = '', rapSheet = [], sessionPrior = [], fireLevel = 0, anger = null, turnVoiceContext = '', chase = 0, forced = false, platform = '', privacy = {}, supervisionFacts = '', erosionFacts = '' }) {
+export function renderCaseFile(ev, { agentLabel, project = '', projectRoot = '', rapSheet = [], sessionPrior = [], fireLevel = 0, anger = null, turnVoiceContext = '', chase = 0, forced = false, platform = '', privacy = {}, supervisionFacts = '', erosionFacts = '' }) {
   const mode = privacy.mode === 'strict' ? 'strict' : 'standard';
-  const words = (text, max) => clip(trimCode(scrub(text, privacy), mode), max);
+  const words = (text, max) => clip(trimCode(scrub(text, { ...privacy, projectRoot }), mode), max);
   const parts = [];
   const statusLines = [];
   if (fireLevel > 0) statusLines.push(`- 本轮火力：${fireLevel}/5`);
@@ -214,7 +219,7 @@ export function renderCaseFile(ev, { agentLabel, project = '', rapSheet = [], se
     const offset = acts.length - shown.length;
     parts.push(
       `## 智能体本轮的操作记录（共 ${acts.length} 步${skipped ? `，只列最后 ${shown.length} 步` : ''}；读到的文件内容不在这里）\n` +
-        shown.map((a, i) => fmtAction(a, i + offset, mode, privacy.literals, ev.facts?.events[i + offset])).join('\n')
+        shown.map((a, i) => fmtAction(a, i + offset, mode, privacy.literals, ev.facts?.events[i + offset], projectRoot)).join('\n')
     );
   } else {
     parts.push('## 智能体本轮的操作记录\n(本轮没有调用任何工具)');
@@ -233,7 +238,7 @@ export function renderCaseFile(ev, { agentLabel, project = '', rapSheet = [], se
     parts.push(`## 效率记录（事实统计：让你看清它磨蹭了多久、你白等了多久。骂的时候说你的感受，别念这些数字）\n${lines.join('\n')}`);
   }
   parts.push(`## 智能体最后的回复（原话）\n${words(ev.finalMessage || '(空)', BUDGET.final)}`);
-  if (ev.facts) parts.push(renderFacts(ev.facts));
+  if (ev.facts) parts.push(renderFacts(ev.facts, { finalMessage: ev.finalMessage }));
 
   // A signal already represented by a grounded finding or the dedicated
   // stubbornness section should not be a second vote in the model context.
@@ -284,9 +289,7 @@ export function renderCaseFile(ev, { agentLabel, project = '', rapSheet = [], se
   }
 
   if (chase === 0 && !sessionPrior.length) {
-    parts.push(
-      '## 注意：这个对话里它还没挨过骂\n要骂就冲着这次的事骂。不许说「骂了你还这样」「刚骂完你」「又来了」这类话，那是追骂和再犯才能用的。'
-    );
+    parts.push('## 注意：这个对话里它还没挨过骂\n本轮首次反馈，别说“又来了/刚骂完你”。');
   }
 
   if (supervisionFacts) parts.push(supervisionFacts);
@@ -298,5 +301,5 @@ export function renderCaseFile(ev, { agentLabel, project = '', rapSheet = [], se
 
   parts.push('请按系统提示的规则判案，并只输出 json。');
   // last line of defence: keys, tokens and passwords never leave the machine, nor does the home path
-  return scrub(parts.join('\n\n'), { literals: privacy.literals || [] });
+  return scrub(parts.join('\n\n'), { literals: privacy.literals || [], projectRoot });
 }

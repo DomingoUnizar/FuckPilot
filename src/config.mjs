@@ -1,9 +1,8 @@
 import fs from 'node:fs';
 import { fpPaths } from './paths.mjs';
 import { readJSON, readJSONRecoverable, writeJSONAtomic, deepMerge, ensureDir } from './util.mjs';
-import { PERSONAS, FIRE_LEVELS, LANGUAGES, DEFAULT_PERSONA, allPersonas } from './catalog.mjs';
-import { SHARE_THEMES } from './share.mjs';
-import { sanitizeWebhooks } from './webhook.mjs';
+import { PERSONAS, FIRE_LEVELS, LANGUAGES, DEFAULT_PERSONA, allPersonas, SHARE_THEMES } from './catalog.mjs';
+import { sanitizeWebhooks } from './webhook-policy.mjs';
 import { DEFAULT_PROVIDER, PROVIDER_CATALOG, PROVIDER_IDS, defaultProviderProfiles, isProviderId } from './providers.mjs';
 import { sanitizePricing } from './pricing.mjs';
 import { configuredProviderChain, normalizeProviderBaseUrl } from './model-client.mjs';

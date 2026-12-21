@@ -226,6 +226,8 @@ async function switchToRecommended(ctx, providerId, model) {
     // No key yet: prefill the manual form, open it, and put the cursor on the key field.
     store.providerDraft = { ...makeDraft(store.state, providerId), model };
     store.providerAdvancedOpen = true;
+    const form = $('#provider-setup .provider-advanced');
+    if (form) form.open = true;
     store.recommendNotice = t('recNeedKey', { provider: info.label });
     renderProviderSetup(ctx);
     const keyInput = $('#provider-api-key');
@@ -284,12 +286,12 @@ export function renderProviderSetup(ctx) {
     .map((id) => providerInfo(store.state, id)?.label || id).join(' → ');
 
   root.innerHTML = `
-    <div class="provider-current">
+    <div class="provider-current" ${(store.state.key.configured ?? store.state.key.present) ? '' : 'hidden'}>
       <span class="pill">${esc(t('providerCurrent', { provider: active.label, model: active.model || '—' }))}</span>
       <span class="fine">${esc(currentFallbacks ? t('providerActiveFallbacks', { chain: currentFallbacks }) : t('providerNoFallbacks'))}</span>
     </div>
     ${renderRecommendation(ctx, disabled)}
-    <details class="provider-advanced" ${advOpen ? 'open' : ''}>
+    <details name="model-entry" class="provider-advanced" ${advOpen ? 'open' : ''}>
       <summary>${esc(t('advProviderSummary'))}</summary>
       <p class="sub">${esc(t('advProviderHint'))}</p>
       <div class="provider-grid">

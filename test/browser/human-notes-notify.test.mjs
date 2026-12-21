@@ -95,7 +95,7 @@ try {
   // click-through: notification goes away and the notes tab shows both agents
   await page.locator('#notes-notify-open').click();
   await notify.waitFor({ state: 'hidden' });
-  await page.waitForFunction(() => document.querySelector('[data-tab-btn="notes"]')?.getAttribute('aria-selected') === 'true');
+  await page.waitForFunction(() => document.body.dataset.tab === 'notes');
   assert.equal(await page.locator('.note-agent').count(), 2);
   assert.equal(await page.locator('#notes-badge').textContent(), '2');
 

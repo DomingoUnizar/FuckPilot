@@ -27,15 +27,21 @@ export function renderPauses(ctx) {
     const on = !p.pausedAgents.includes(a.id);
     return `<li class="pause-item"><span class="pause-name">${esc(a.name)}</span>${chip(on && p.enabled)}${button(`data-scope="agent" data-adapter="${esc(a.id)}" data-action="${on ? 'off' : 'on'}"`, on)}</li>`;
   }).join('');
-  const sessions = (state.sessions || []).slice(0, 6);
+  const sessions = [...(state.sessions || [])];
+  // A paused conversation can outlive the recent-session list.
+  for (const muted of p.mutedSessions) {
+    if (!sessions.some(s => s.key === muted.key)) sessions.push({ ...muted, muted: true });
+  }
   const sessionRows = sessions.map((s) => {
     const on = !s.muted;
     const agentOn = !p.pausedAgents.includes(s.adapter);
     const label = `${s.agentName || s.adapter}${s.title ? ` · ${s.title}` : s.cwd ? ` · ${s.cwd.split(/[\\/]/).filter(Boolean).pop()}` : ''}`;
-    return `<li class="pause-item"><span class="pause-name" title="${esc(s.key)}">${esc(label)}</span>${chip(on && agentOn && p.enabled)}${button(`data-scope="session" data-session="${esc(s.key)}" data-action="${on ? 'off' : 'on'}"`, on)}</li>`;
+    const time = s.lastSeen || s.mutedAt;
+    const hint = time ? i18n.formatDate(time, { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' }) : '';
+    return `<li class="pause-item"><span class="pause-name" title="${esc(s.key)}">${esc(label)}<small>${esc(hint)}</small></span>${chip(on && agentOn && p.enabled)}${button(`data-scope="session" data-session="${esc(s.key)}" data-action="${on ? 'off' : 'on'}"`, on)}</li>`;
   }).join('');
   el.innerHTML = `
-    <div class="pause-head"><span class="row-title">${esc(t('pauseTitle'))}</span>${p.enabled ? '' : `<span class="pause-note">${esc(t('pauseCoveredByGlobal'))}</span>`}</div>
+    ${p.enabled ? '' : `<p class="pause-note">${esc(t('pauseCoveredByGlobal'))}</p>`}
     <ul class="pause-list">
       <li class="pause-item"><span class="pause-name">${esc(t('pauseGlobal'))}</span>${chip(p.enabled)}${button('data-scope="global" data-action="' + (p.enabled ? 'off' : 'on') + '"', p.enabled)}</li>
     </ul>

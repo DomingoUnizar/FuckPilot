@@ -21,7 +21,7 @@ export function pauseJudgeQuota(state, key, delayMs) {
  * Decide whether we may call the judge for this turn. Pure function over state; mutates nothing.
  * @returns {{ ok: true, chain: number } | { ok: false, reason: string }}
  */
-export function checkGuards({ state, sessionKey, dedupeKey, config, continuation, forced = false, now = Date.now() }) {
+export function checkGuards({ state, sessionKey, dedupeKey, config, continuation, forced = false, local = false, now = Date.now() }) {
   const session = state.sessions[sessionKey] || {};
   if (dedupeKey && state.dedupe.includes(dedupeKey)) return { ok: false, reason: 'duplicate' };
 
@@ -38,7 +38,8 @@ export function checkGuards({ state, sessionKey, dedupeKey, config, continuation
   const recent = (session.roastTimes || []).filter((t) => t > hourAgo);
   if (recent.length >= config.maxRoastsPerSessionHour) return { ok: false, reason: 'session_hour_limit' };
 
-  const reason = budgetLimit(state.daily[localDate(now)], config);
+  // the daily cap is about paid calls; the local rules make none
+  const reason = local ? null : budgetLimit(state.daily[localDate(now)], config);
   return reason ? { ok: false, reason } : { ok: true, chain };
 }
 
@@ -87,9 +88,9 @@ export function modelBudget(config, { reserved = false } = {}) {
 }
 
 /** Reserve one API call before the request so parallel hooks cannot overshoot the daily cap. */
-export function reserveCall(state, { sessionKey, dedupeKey, now = Date.now() }) {
+export function reserveCall(state, { sessionKey, dedupeKey, local = false, now = Date.now() }) {
   const bucket = todayBucket(state, now);
-  bucket.calls++;
+  if (!local) bucket.calls++;
   if (dedupeKey) state.dedupe.push(dedupeKey);
   const s = (state.sessions[sessionKey] ||= {});
   s.lastJudgedAt = now;

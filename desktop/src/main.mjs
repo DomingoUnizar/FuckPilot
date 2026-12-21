@@ -225,11 +225,6 @@ app.on('will-quit', async () => {
 });
 
 function resolveWindowIcon() {
-  if (app.isPackaged) {
-    return process.platform === 'win32'
-      ? path.join(DESKTOP_DIR, 'assets', 'tray-active.ico')
-      : path.join(DESKTOP_DIR, 'assets', 'tray-active.png');
-  }
   return process.platform === 'win32'
     ? path.join(DESKTOP_DIR, 'build', 'icon.ico')
     : path.join(DESKTOP_DIR, 'build', 'icons', '256x256.png');
@@ -258,8 +253,8 @@ async function main() {
     { loadConfig, saveConfig, availableProviders },
     { fpPaths },
     { readState, readRecords, computeStats },
-    { HOOK_ADAPTERS, adapterStatus, shouldAutoWireAdapter },
-    { isValidNodeCommand, defaultScriptPath },
+    { HOOK_ADAPTERS, adapterStatus, shouldAutoWireAdapter, invalidateAdapterCache },
+    { isValidNodeCommand, defaultScriptPath, resetHostPaths },
     { currentAngerSummary },
     { loadVoiceProfile },
   ] = await Promise.all([
@@ -341,7 +336,13 @@ async function main() {
     }
   };
 
+  // Opening Settings and performing a rescan read the OS setting. Normal
+  // control changes must not run a synchronous registry query per refresh.
+  let autostart = getAutostartState({ app, desktopExecutable });
   const rescanAdapters = async () => {
+    autostart = getAutostartState({ app, desktopExecutable });
+    resetHostPaths();
+    invalidateAdapterCache();
     const cfg = loadConfig();
     const autoWire = cfg.autoWire !== false;
     const script = cfg.installedScript || defaultScriptPath();
@@ -370,7 +371,9 @@ async function main() {
 
   // Agents installed after FuckPilot (e.g. the user adds Cursor next week) get wired without
   // hunting for a "re-scan" button. Throttled so focus/blur loops never hammer agent config files.
-  let lastAutoRescanAt = 0;
+  // The initial install already scanned the hosts. Don't block the first
+  // focused frame repeating the same work. Manual rescan is never throttled.
+  let lastAutoRescanAt = Date.now();
   const autoRescanAdapters = async () => {
     if (isSmokeTest) return;
     const now = Date.now();
@@ -427,7 +430,7 @@ async function main() {
       coreDir,
       getState: getTrayState,
       getConfig: loadConfig,
-      getAutostart: () => getAutostartState({ app, desktopExecutable }),
+      getAutostart: () => autostart,
       getUpdateState: () => updateState,
       onOpenDashboard: showDashboard,
       onToggleEnabled: (enabled) => {
@@ -440,7 +443,7 @@ async function main() {
         trayCtrl?.refresh();
       },
       onToggleAutostart: async (enabled) => {
-        await setAutostart(enabled, { app, desktopExecutable, coreDir });
+        autostart = await setAutostart(enabled, { app, desktopExecutable, coreDir });
         trayCtrl?.refresh();
       },
       onCheckUpdate: async () => {
@@ -506,7 +509,7 @@ async function main() {
     ...initialBounds,
     minWidth: MIN_WINDOW_WIDTH,
     minHeight: MIN_WINDOW_HEIGHT,
-    backgroundColor: '#111113',
+    backgroundColor: '#0b0b0e',
     show: !isBackground && !isSmokeTest,
     title: desktopT(activeLocale)('window.mainTitle'),
     icon: resolveWindowIcon(),
@@ -573,22 +576,26 @@ async function main() {
     }
   });
 
-  ipcMain.handle('fp:get-info', () => ({
-    version: DESKTOP_VERSION,
-    platform: process.platform,
-    arch: process.arch,
-    isAppImage: Boolean(process.env.APPIMAGE),
-    isPackaged: Boolean(app.isPackaged),
-    port: srv.port,
-    autostart: getAutostartState({ app, desktopExecutable }),
-    updateState,
-    coreDir,
-    dataDir: fpPaths().home,
-    pet: petCtrl?.getStatus?.() || null,
-  }));
+  ipcMain.handle('fp:get-info', () => {
+    autostart = getAutostartState({ app, desktopExecutable });
+    return {
+      version: DESKTOP_VERSION,
+      platform: process.platform,
+      arch: process.arch,
+      isAppImage: Boolean(process.env.APPIMAGE),
+      isPackaged: Boolean(app.isPackaged),
+      port: srv.port,
+      autostart,
+      updateState,
+      coreDir,
+      dataDir: fpPaths().home,
+      pet: petCtrl?.getStatus?.() || null,
+    };
+  });
 
   ipcMain.handle('fp:set-autostart', async (_event, enabled) => {
     const actual = await setAutostart(Boolean(enabled), { app, desktopExecutable, coreDir });
+    autostart = actual;
     trayCtrl?.refresh();
     return { ok: true, enabled: actual };
   });
@@ -735,7 +742,7 @@ async function main() {
       resizable: false,
       title: desktopT(activeLocale)('window.petPreviewTitle'),
       icon: resolveWindowIcon(),
-      backgroundColor: '#111113',
+      backgroundColor: '#0b0b0e',
       webPreferences: {
         contextIsolation: true,
         nodeIntegration: false,

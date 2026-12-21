@@ -583,7 +583,7 @@ test('config & window bounds: sanitizes desktopWindowBounds and clamps off-scree
     getPrimaryDisplay: () => ({ workArea: { x: 0, y: 0, width: 1920, height: 1040 } }),
     getDisplayMatching: () => ({ workArea: { x: 0, y: 0, width: 1920, height: 1040 } }),
   };
-  assert.deepEqual(resolveMainWindowBounds(null, fakeScreen), { width: 780, height: 880 });
+  assert.deepEqual(resolveMainWindowBounds(null, fakeScreen), { width: 960, height: 812 });
   assert.deepEqual(
     resolveMainWindowBounds({ x: 3500, y: -300, width: 900, height: 900 }, fakeScreen),
     { x: 1920 - 900, y: 0, width: 900, height: 900 }

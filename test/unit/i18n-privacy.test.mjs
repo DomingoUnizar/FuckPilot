@@ -235,6 +235,33 @@ test('Codex: re-installing keeps an approved hook byte-identical, so Codex never
   assert.equal(moved.Stop[0].hooks[0].command, 'echo mine');
 });
 
+test('shortenPaths redacts JSON-escaped Windows user paths and describeEdit extracts Begin Patch file names without code', () => {
+  const escaped = '{"cwd":"C:\\\\Users\\\\alice\\\\repo","other":"C:\\\\Users\\\\bob\\\\app"}';
+  const redacted = shortenPaths(escaped, 'C:\\Users\\alice');
+  assert.ok(!redacted.includes('alice'));
+  assert.ok(!redacted.includes('bob'));
+  assert.match(redacted, /"cwd":"~\\\\repo"/);
+  assert.match(redacted, /"other":"C:\\\\Users\\\\<user>\\\\app"/);
+
+  const patchAction = {
+    name: 'apply_patch',
+    input: [
+      '*** Begin Patch',
+      '*** Update File: src/price.js',
+      '@@ -1,1 +1,1 @@',
+      '-const secretVal = 1;',
+      '+const secretVal = 2;',
+      '*** Add File: test/price.test.js',
+      "+it.skip('broken', () => {});",
+      '*** End Patch',
+    ].join('\n'),
+  };
+  const desc = describeEdit(patchAction);
+  assert.equal(desc, 'src/price.js, test/price.test.js（+2/−1 行，跳过了测试，改的是测试文件；代码未发送）');
+  assert.ok(!desc.includes('Begin Patch'));
+  assert.ok(!desc.includes('secretVal'));
+});
+
 test.after(async () => {
   await ds.close();
   env.cleanup();

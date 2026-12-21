@@ -38,7 +38,7 @@ try {
 
   // ---------- empty state first (calm, not a blank card) ----------
   await page.locator('[data-tab-btn="notes"]').click();
-  assert.equal(await page.locator('[data-tab-btn="notes"]').getAttribute('aria-selected'), 'true');
+  assert.equal(await page.locator('#inbox').getAttribute('aria-pressed'), 'true');
   await page.locator('#notes-card .notes-empty').waitFor();
   assert.match(await page.locator('#notes-card .notes-empty').textContent(), /都处理完了/);
   assert.equal(await page.locator('#notes-badge').isVisible(), false, 'no badge when nothing is open');
@@ -108,7 +108,7 @@ try {
   await jump.waitFor();
   assert.match(await jump.textContent(), /打开原会话/);
   await jump.click();
-  await page.waitForFunction(() => document.querySelector('[data-tab-btn="overview"]')?.getAttribute('aria-selected') === 'true');
+  await page.waitForFunction(() => document.body.dataset.tab === 'activity');
   assert.equal(await page.locator('#notes-card').isVisible(), false);
   assert.equal(await page.locator('#log-card').isVisible(), true);
   await page.locator('#log-focus:not([hidden])').waitFor();

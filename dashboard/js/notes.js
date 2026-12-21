@@ -84,6 +84,22 @@ function openNotesFromNotification(ctx, ids) {
   row.querySelector('summary')?.focus?.({ preventScroll: true });
 }
 
+// A single item takes the place of the last roast until the user resolves it.
+// Reuse the notification target so both routes reveal the exact same note.
+export function showHomeNote(ctx, available) {
+  const button = ctx.$('#home-attention');
+  const lead = available && ctx.store.state?.humanNotes?.find(note => note.status === 'open');
+  button.hidden = !lead;
+  if (!lead) {
+    button.onclick = null;
+    return false;
+  }
+  ctx.$('#attention-from').textContent = [ctx.i18n.t('tabNotes'), lead.agentName || lead.adapter].filter(Boolean).join(' · ');
+  ctx.$('#attention-subject').textContent = noteTitle(lead, ctx.i18n.t);
+  button.onclick = () => openNotesFromNotification(ctx, [lead.id]);
+  return true;
+}
+
 function fireSystemNotification(ctx, batch, body) {
   if (!noteAlertsEnabled(ctx)) return;
   const { t } = ctx.i18n;

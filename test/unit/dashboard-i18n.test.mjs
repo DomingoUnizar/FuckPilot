@@ -153,3 +153,24 @@ test('dashboard fallback structures and SHARE_THEMES include complete non-CJK Sp
     }
   }
 });
+
+test('local samples cover each built-in style, level and locale without consuming user text', async () => {
+  const { PERSONAS } = await import('../../src/catalog.mjs');
+  const { localLine } = await import('../../dashboard/js/local-demo.js');
+  for (const language of ['zh', 'en', 'es-ES', 'es-419']) {
+    for (const id of Object.keys(PERSONAS)) {
+      const levels = new Set();
+      for (let fire = 1; fire <= 5; fire++) {
+        const first = localLine(language, id, fire, 0);
+        const second = localLine(language, id, fire, 1);
+        assert.equal(first.known, id !== 'personal');
+        assert.ok(first.text && second.text);
+        assert.notEqual(first.text, second.text);
+        if (language !== 'zh') assert.doesNotMatch(first.text + second.text, CJK_RE);
+        levels.add(first.text);
+      }
+      assert.equal(levels.size, 5);
+    }
+    assert.equal(localLine(language, 'custom-voice', 3).known, false);
+  }
+});

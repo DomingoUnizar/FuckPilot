@@ -1,3 +1,4 @@
+import { goTo } from './dashboard-navigation.mjs';
 // Desktop lifecycle UI acceptance with a mocked preload bridge:
 // update availability notice, readable release notes, install hand-off states, auto-wire events and rescan feedback.
 import fs from 'node:fs';
@@ -152,7 +153,8 @@ try {
   await step('Auto-wired agent events and manual re-scan give clear toasts and refresh the dashboard', async () => {
     await p.evaluate(() => window.__desktopMock.adaptersCb?.({ wired: ['Codex'] }));
     await p.waitForFunction(() => /Connected: Codex/.test(document.querySelector('#toast')?.textContent || ''));
-    await p.waitForSelector('#desktop-onboarding:not([hidden])');
+    await goTo(p, 'agents');
+    await p.waitForSelector('#dt-rescan');
     await p.evaluate(() => { window.__desktopMock.rescanResult = { ok: true, wired: ['Cursor'] }; });
     const stateWait = p.waitForResponse((r) => r.url().endsWith('/api/state'));
     await p.locator('#dt-rescan').click();
@@ -170,7 +172,7 @@ try {
   });
 
   await step('Auto-connect toggle persists and a disconnected agent is marked as staying off', async () => {
-    await p.locator('[data-tab-btn="ecosystem"]').click();
+    await goTo(p, 'agents');
     await p.waitForSelector('#agents-card');
     assert.equal(await p.locator('#auto-wire').getAttribute('aria-checked'), 'true');
     const cfgSaved = p.waitForResponse((r) => r.url().endsWith('/api/config') && r.request().method() === 'POST');
@@ -180,7 +182,7 @@ try {
     await p.waitForFunction(() => /Auto-connect off/.test(document.querySelector('#toast')?.textContent || ''));
     await p.reload({ waitUntil: 'domcontentloaded' });
     await p.waitForSelector('#topbar');
-    await p.locator('[data-tab-btn="ecosystem"]').click();
+    await goTo(p, 'agents');
     await p.waitForSelector('#agents-card');
     await p.waitForFunction(() => document.querySelector('#auto-wire')?.getAttribute('aria-checked') === 'false');
     const wireBtn = p.locator('[data-adapter="cursor"][data-op="install"]');
@@ -195,6 +197,10 @@ try {
     await p.waitForTimeout(200);
     const overflow = await p.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
     assert.equal(overflow, 0, `expected 0px horizontal overflow, got ${overflow}`);
+    await goTo(p, 'desktop');
+    assert.equal(await p.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth), 0);
+    await goTo(p, 'overview');
+    assert.equal(await p.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth), 0);
     const shot = qaScreenshotPath('lifecycle-01-mobile-update-notice.png');
     if (shot) await p.screenshot({ path: shot, fullPage: false });
   });

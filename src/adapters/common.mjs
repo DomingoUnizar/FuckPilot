@@ -1,7 +1,8 @@
 // Helpers shared by the hook-based adapters: safe edits of agent config files, with backups.
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
-import { execFileSync } from 'node:child_process';
+import { execFile, execFileSync } from 'node:child_process';
 import { fpPaths } from '../paths.mjs';
 import { ensureDir, readJSON, writeJSONAtomic, toPortablePath } from '../util.mjs';
 
@@ -28,6 +29,30 @@ export function readConfigJSON(file) {
   return value;
 }
 
+function insideTemp(file) {
+  // the folder itself may be a link or an 8.3 short name, so compare resolved paths of what exists
+  const real = (p) => {
+    let head = path.resolve(p);
+    const tail = [];
+    while (!fs.existsSync(head) && path.dirname(head) !== head) { tail.unshift(path.basename(head)); head = path.dirname(head); }
+    try { head = fs.realpathSync.native(head); } catch {}
+    return path.join(head, ...tail);
+  };
+  const rel = path.relative(real(os.tmpdir()), real(file));
+  return !!rel && !rel.startsWith('..') && !path.isAbsolute(rel);
+}
+
+/**
+ * A hook outlives the program it calls. When that program runs from the system temp folder (a test run, an
+ * unpacked build), the folder is cleaned one day and every agent keeps calling a file that is gone: it looks
+ * connected and nobody watches it. So an agent's real config is never pointed at a script in temp. A config
+ * that lives in temp as well belongs to the same throwaway setup and is fine.
+ */
+export function assertLastingTarget(configFile, script) {
+  if (!script || !insideTemp(script) || insideTemp(configFile)) return;
+  throw Object.assign(new Error(`Not connecting ${configFile}: this copy of FuckPilot runs from the temp folder (${script}) and will disappear. Install FuckPilot first.`), { code: 'temporary_install' });
+}
+
 export function writeConfigJSON(file, value) {
   ensureDir(path.dirname(file));
   writeJSONAtomic(file, value);
@@ -47,9 +72,78 @@ export function whichNode() {
   }
 }
 
+// Discovery asks for the same five programs during wiring and on the first
+// dashboard read. Use one native search, preserving where.exe's PATH/PATHEXT order.
+const windowsHosts = ['claude', 'codex', 'cursor', 'gemini', 'orca'];
+let hostPaths;
+let lookupPending;
+
+export function resetHostPaths() {
+  hostPaths = undefined;
+  lookupPending = undefined;
+}
+
+function hostPathKey() {
+  return JSON.stringify([process.cwd(), process.env.PATH, process.env.PATHEXT]);
+}
+
+function rememberHostPaths(key, lines) {
+  const paths = new Map();
+  for (const raw of lines.split(/\r?\n/)) {
+    const file = raw.trim();
+    const name = path.win32.parse(file).name.toLowerCase();
+    if (windowsHosts.includes(name) && !paths.has(name)) paths.set(name, file);
+  }
+  hostPaths = { key, paths, until: Date.now() + 5000 };
+}
+
+// Let Windows do the search while the desktop prepares its files. The callback
+// is awaited before any adapter is wired. A search failure never prevents startup.
+export function prefetchHostPaths() {
+  if (process.platform !== 'win32') return;
+  const key = hostPathKey();
+  if (lookupPending?.key === key) return lookupPending.promise;
+  const lookup = { key };
+  lookupPending = lookup;
+  lookup.promise = new Promise(resolve => {
+    execFile('where.exe', windowsHosts, { encoding: 'utf8', windowsHide: true }, (error, output) => {
+      // Manual rescans invalidate in-flight results as well as cached entries.
+      if (lookupPending === lookup) {
+        if (!error || error.code === 1) rememberHostPaths(key, output || '');
+        lookupPending = undefined;
+      }
+      resolve();
+    });
+  });
+  return lookup.promise;
+}
+
+function windowsHostPath(cmd) {
+  const key = hostPathKey();
+  if (hostPaths?.key === key && hostPaths.until <= Date.now()) {
+    // Serve the previous PATH result during a background refresh instead of
+    // freezing all dashboard requests. Config files are still checked separately.
+    void prefetchHostPaths();
+  }
+  if (!hostPaths || hostPaths.key !== key) {
+    try {
+      rememberHostPaths(key, execFileSync('where.exe', windowsHosts, {
+        encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'], windowsHide: true,
+      }));
+    } catch (error) {
+      if (error.status !== 1) throw error;
+      rememberHostPaths(key, '');
+    }
+  }
+  return hostPaths.paths.get(cmd) || null;
+}
+
 export function which(cmd) {
   try {
     if (process.platform === 'win32') {
+      if (process.versions.electron && windowsHosts.includes(cmd)) {
+        try { return windowsHostPath(cmd); } catch { /* retry individually if the group search failed */ }
+      }
       const out = execFileSync('where.exe', [cmd], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'], windowsHide: true });
       return out.split(/\r?\n/).map((s) => s.trim()).filter(Boolean)[0] || null;
     }

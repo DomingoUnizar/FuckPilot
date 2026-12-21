@@ -11,6 +11,8 @@ desktop/stage/
 
 # RageRadar local runs
 .rageradar-data/
+# Isolated preview home for scripts/brand-preview.mjs
+.brand-preview/
 
 # Local design/audit archives kept on disk, not part of the release tree
 showcase/
@@ -18,3 +20,6 @@ security-audit/
 site-preview/
 site-v2/
 site-v3/
+
+# Local experiment raw runs (2026-12-17 token-overhead / version-compare) kept on disk, not part of the release tree
+experiments/
