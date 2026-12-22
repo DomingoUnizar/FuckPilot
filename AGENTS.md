@@ -38,6 +38,7 @@ Orca 终端若已有上表第一种 hook，仍走那种 hook，不要再读一�
 - v1.3.0-beta.1 验了什么、没验什么：[`docs/acceptance-v1.3.0-beta.1.md`](docs/acceptance-v1.3.0-beta.1.md)
 - 增益怎么证明、各宿主到了哪一级：[`docs/acceptance-efficacy.md`](docs/acceptance-efficacy.md)
 - 投递回执：[`docs/protocol/delivery.md`](docs/protocol/delivery.md)
+- 更新包签名、钥匙在哪、怎么换：[`docs/release-signing.md`](docs/release-signing.md)
 - 外部适配协议：[`docs/protocol/adapter-v1.md`](docs/protocol/adapter-v1.md)
 - Orca 当前行为与限制：[`docs/orca.md`](docs/orca.md)
 - AI 犯罪档案（本地长期行为档案）：[`docs/dossier.md`](docs/dossier.md)

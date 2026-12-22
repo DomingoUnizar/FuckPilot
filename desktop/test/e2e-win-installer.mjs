@@ -372,6 +372,8 @@ async function main() {
     const v2Name = path.basename(v2Installer);
     const v2Sha = sha256File(v2Installer);
     let serveWrongSha = true;
+    const sums = () => `${serveWrongSha ? '0'.repeat(64) : v2Sha}  ${v2Name}\n`;
+    const { privateKey, publicKey } = crypto.generateKeyPairSync('ed25519'); // stands in for the release key
     let feedPort = 0;
 
     const server = http.createServer((req, res) => {
@@ -391,14 +393,18 @@ async function main() {
               name: 'SHA256SUMS.txt',
               browser_download_url: `http://127.0.0.1:${feedPort}/SHA256SUMS.txt`,
             },
+            {
+              name: 'SHA256SUMS.txt.sig',
+              browser_download_url: `http://127.0.0.1:${feedPort}/SHA256SUMS.txt.sig`,
+            },
           ],
         }));
       }
       if (req.url === '/SHA256SUMS.txt') {
         res.writeHead(200, { 'Content-Type': 'text/plain' });
-        const sum = serveWrongSha ? '0'.repeat(64) : v2Sha;
-        return res.end(`${sum}  ${v2Name}\n`);
+        return res.end(sums());
       }
+      if (req.url === '/SHA256SUMS.txt.sig') return res.end(crypto.sign(null, Buffer.from(sums()), privateKey));
       if (req.url === `/asset/${v2Name}`) {
         res.writeHead(200, {
           'Content-Type': 'application/octet-stream',
@@ -416,7 +422,7 @@ async function main() {
 
     try {
       console.log('Phase 4a: verifying bad SHA-256 rejection');
-      const badUpdate = await checkForUpdates({ currentVersion: CURRENT_VERSION, platform: 'win32', arch: 'x64' });
+      const badUpdate = await checkForUpdates({ currentVersion: CURRENT_VERSION, platform: 'win32', arch: 'x64', publicKey });
       assert.equal(badUpdate.status, 'available');
       await assert.rejects(
         downloadAndApplyUpdate({ updateInfo: badUpdate, installDir, platform: 'win32' }),
@@ -435,7 +441,7 @@ async function main() {
       assert.ok(v1Pids.size > 0, 'v1 desktop app process not found before upgrade');
 
       serveWrongSha = false;
-      const goodUpdate = await checkForUpdates({ currentVersion: CURRENT_VERSION, platform: 'win32', arch: 'x64' });
+      const goodUpdate = await checkForUpdates({ currentVersion: CURRENT_VERSION, platform: 'win32', arch: 'x64', publicKey });
       assert.equal(goodUpdate.status, 'available');
       assert.equal(goodUpdate.sha256, v2Sha);
 

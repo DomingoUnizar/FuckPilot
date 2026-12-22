@@ -1,10 +1,17 @@
 // Test isolation: every test file gets its own fake home for FuckPilot and for each agent.
 // The DeepSeek double below exists only to exercise error paths and the hook contract offline;
 // real-model behaviour is covered by the e2e runs in test/e2e.
+import crypto from 'node:crypto';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import http from 'node:http';
+
+/** A throwaway release key: publicKey goes to checkForUpdates, sign(text) is the SHA256SUMS.txt.sig a fake release serves. */
+export function releaseKey() {
+  const { privateKey, publicKey } = crypto.generateKeyPairSync('ed25519');
+  return { publicKey, sign: (text) => crypto.sign(null, Buffer.from(text), privateKey) };
+}
 
 export function isolate(name) {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), `fp-${name}-`));

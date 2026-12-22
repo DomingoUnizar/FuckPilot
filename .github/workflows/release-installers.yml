@@ -25,6 +25,21 @@ jobs:
       - run: node --test --test-concurrency=1 "test/unit/*.test.mjs"
       - run: node scripts/release-scan.mjs
 
+  # Installed copies refuse an update that is not signed with the key they trust (docs/release-signing.md).
+  # Find a missing or wrong key here, not after a tag has been built.
+  signing-key:
+    if: github.repository == 'DomingoUnizar/FuckPilot' && github.event_name != 'pull_request'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: node desktop/scripts/sign-release.mjs --check
+        env:
+          FUCKPILOT_RELEASE_KEY: ${{ secrets.FUCKPILOT_RELEASE_KEY }}
+
   build-and-test:
     strategy:
       fail-fast: false
@@ -218,20 +233,34 @@ jobs:
             desktop/dist/*.deb
 
   release:
-    needs: [unit-tests, build-and-test]
+    needs: [unit-tests, build-and-test, signing-key]
     if: startsWith(github.ref, 'refs/tags/v')
     runs-on: ubuntu-24.04
     permissions:
       contents: write
     steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
       - uses: actions/download-artifact@v4
         with:
           path: release-assets
           merge-multiple: true
+      - name: Generate and sign SHA256SUMS.txt
+        env:
+          FUCKPILOT_RELEASE_KEY: ${{ secrets.FUCKPILOT_RELEASE_KEY }}
+        shell: bash
+        working-directory: release-assets
+        run: |
+          set -euo pipefail
+          sha256sum *.exe *.dmg *.AppImage *.deb > SHA256SUMS.txt
+          cat SHA256SUMS.txt
+          node ../desktop/scripts/sign-release.mjs SHA256SUMS.txt
       # A tag with a hyphen (v1.3.0-beta.1) is a pre-release: it must never become "Latest", because the
       # website and every stable install read releases/latest. The release stays a draft until all files are
       # up, so nobody sees half a release.
-      - name: Generate SHA256SUMS.txt and publish GitHub Release
+      - name: Publish GitHub Release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         shell: bash
@@ -239,8 +268,6 @@ jobs:
           set -euo pipefail
           TAG="${GITHUB_REF_NAME}"
           cd release-assets
-          sha256sum *.exe *.dmg *.AppImage *.deb > SHA256SUMS.txt
-          cat SHA256SUMS.txt
           case "$TAG" in *-*) KIND=(--prerelease --latest=false) ;; *) KIND=(--prerelease=false --latest) ;; esac
           if ! gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
             NOTES=(--generate-notes)
