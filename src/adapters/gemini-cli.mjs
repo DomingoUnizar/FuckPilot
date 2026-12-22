@@ -40,7 +40,8 @@ export function install(opts = {}) {
   const file = configPath();
   const settings = readConfigJSON(file);
   const backup = backupFile(file);
-  const cmd = opts.command || hookCommand(id, opts);
+  // Gemini CLI runs hook commands through PowerShell on Windows and bash elsewhere.
+  const cmd = opts.command || hookCommand(id, { ...opts, shell: process.platform === 'win32' ? 'powershell' : 'posix' });
   settings.hooks = upsertMatcherHooks(settings.hooks, {
     AfterAgent: { matcher: '*', name: 'fuckpilot', command: cmd, timeout: 120000 },
     AfterTool: { matcher: '*', name: 'fuckpilot', command: cmd, timeout: 60000 },

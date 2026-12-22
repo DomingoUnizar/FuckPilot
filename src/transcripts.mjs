@@ -534,6 +534,34 @@ export function transcriptReceiptCount(adapter, file, message) {
   return count;
 }
 
+/**
+ * Gemini CLI used to write one JSON document with a `messages` array. It now appends one record per line: a message
+ * repeats with the same id when it gains tool results (the last one counts), and $rewindTo drops everything from
+ * that message on. $patch only shortens or compacts old history, so the original evidence is kept.
+ */
+function geminiMessages(lines) {
+  if (lines.length === 1 && Array.isArray(lines[0]?.messages)) return lines[0].messages;
+  const byId = new Map();
+  for (const l of lines) {
+    if (typeof l?.$rewindTo === 'string') {
+      const ids = [...byId.keys()];
+      for (const id of ids.slice(Math.max(0, ids.indexOf(l.$rewindTo)))) byId.delete(id);
+    } else if (typeof l?.id === 'string' && ['user', 'gemini'].includes(l.type) && !l.message) byId.set(l.id, l);
+  }
+  return [...byId.values()];
+}
+
+/**
+ * Gemini CLI hands its hook everything it said since the user's prompt, joined together. A false claim it has already
+ * taken back would stay in there and get it roasted again, so use the last reply from its session file when that
+ * file is up to date. Chunks are joined with spaces, hence the comparison without whitespace.
+ */
+export function geminiLastReply(items, saidSoFar) {
+  const last = items.findLast((i) => i.kind === 'assistant')?.text || '';
+  const bare = (s) => String(s || '').replace(/\s+/g, '');
+  return last && bare(saidSoFar).endsWith(bare(last)) ? last : saidSoFar;
+}
+
 export function parseTranscript(adapter, file) {
   const lines = readJSONLTail(file, MAX_TAIL_BYTES, { document: adapter === 'gemini-cli' });
   if (adapter === 'claude-code') return parseClaudeCode(lines);
@@ -545,29 +573,28 @@ export function parseTranscript(adapter, file) {
   if (adapter === 'codex') return parseCodex(lines);
   if (adapter === 'antigravity') return parseAntigravity(lines);
   if (adapter === 'gemini-cli') {
-    const cc = parseClaudeCode(lines);
-    if (cc.items.length > 0) return cc;
-    if (lines.length === 1 && Array.isArray(lines[0]?.messages)) {
-      const items = [];
-      let model = null;
-      for (const m of lines[0].messages) {
-        if (!m || typeof m !== 'object') continue;
-        if (m.model) model = m.model;
-        const text = textOf(m.content ?? m.text);
-        if (m.type === 'user' || m.role === 'user') {
-          if (text.trim()) items.push({ kind: 'user', text, human: !isFP(text), fromFuckPilot: isFP(text) });
-        } else if (m.type === 'gemini' || m.type === 'model' || m.role === 'model' || m.role === 'assistant') {
-          if (text.trim()) items.push({ kind: 'assistant', text });
-          for (const call of m.toolCalls || []) {
-            const response = Array.isArray(call.result) ? call.result.find((r) => r.functionResponse)?.functionResponse?.response : call.result;
-            items.push({ kind: 'tool', id: call.id, name: call.name, input: summarizeInput(call.args), ...readRange(call.name, call.args),
-              ...toolResult(response ?? call.result, { name: call.name, status: call.status }), pending: !call.result && !['error', 'cancelled', 'denied', 'success'].includes(call.status) });
-          }
+    const messages = geminiMessages(lines);
+    if (!messages.length) return parseClaudeCode(lines);
+    const items = [];
+    let model = null;
+    for (const m of messages) {
+      if (!m || typeof m !== 'object') continue;
+      if (m.model) model = m.model;
+      const text = textOf(m.content ?? m.text);
+      if (m.type === 'user' || m.role === 'user') {
+        // Gemini CLI opens every chat with a context block of its own, written as a user message
+        if (/^\s*<session_context>/.test(text)) continue;
+        if (text.trim()) items.push({ kind: 'user', text, human: !isFP(text), fromFuckPilot: isFP(text) });
+      } else if (m.type === 'gemini' || m.type === 'model' || m.role === 'model' || m.role === 'assistant') {
+        if (text.trim()) items.push({ kind: 'assistant', text });
+        for (const call of m.toolCalls || []) {
+          const response = Array.isArray(call.result) ? call.result.find((r) => r.functionResponse)?.functionResponse?.response : call.result;
+          items.push({ kind: 'tool', id: call.id, name: call.name, input: summarizeInput(call.args), ...readRange(call.name, call.args),
+            ...toolResult(response ?? call.result, { name: call.name, status: call.status }), pending: !call.result && !['error', 'cancelled', 'denied', 'success'].includes(call.status) });
         }
       }
-      return { items, model };
     }
-    return { items: [], model: null };
+    return { items, model };
   }
   return { items: [], model: null };
 }
