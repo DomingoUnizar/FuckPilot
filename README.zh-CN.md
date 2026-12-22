@@ -15,7 +15,7 @@
   <a href="https://github.com/DomingoUnizar/FuckPilot/releases"><img src="https://img.shields.io/github/v/release/DomingoUnizar/FuckPilot" alt="Release"></a>
 </p>
 
-<p align="center"><b>源码 v1.3.0-beta.1</b> · <a href="https://fuckpilot.todomingo.company/zh/">官网</a> · <a href="docs/releases/v1.2.0.zh-CN.md">v1.2.0 发布说明</a> · <a href="docs/ACCEPTANCE.md">验证范围与已知限制</a> · <a href="docs/ROADMAP.zh-CN.md">公开路线图</a> · <a href="https://fuckpilot.todomingo.company/zh/community/">社区</a>。</p>
+<p align="center"><b>源码 v1.3.0-beta.2</b> · <a href="https://fuckpilot.todomingo.company/zh/">官网</a> · <a href="docs/releases/v1.2.0.zh-CN.md">v1.2.0 发布说明</a> · <a href="docs/ACCEPTANCE.md">验证范围与已知限制</a> · <a href="docs/ROADMAP.zh-CN.md">公开路线图</a> · <a href="https://fuckpilot.todomingo.company/zh/community/">社区</a>。</p>
 
 <p align="center">
   <img src="docs/hero.zh-CN.gif" width="880" alt="真实 Claude Code 运行：它一个测试没跑就说全过，FuckPilot 盖章「虚假完成」，自己把完整的脏话骂过去；它狡辩，被追骂，最后跑了 npm test 把代码修好">
@@ -27,7 +27,7 @@ AI 智能体一个测试都没跑，张嘴就是"测试全部通过 ✅"。你�
 
 ## 图形化安装包
 
-> **v1.3.0-beta.1 是公开测试版。** 稳定版仍是 v1.2.0，[Releases](https://github.com/DomingoUnizar/FuckPilot/releases) 页面里标着 Latest 的就是它。想先尝鲜就选 v1.3.0-beta.1，改了什么、还有哪些没验证，见[发布说明](docs/releases/v1.3.0-beta.1.zh-CN.md)。
+> **v1.3.0-beta.2 是公开测试版。** 稳定版仍是 v1.2.0，[Releases](https://github.com/DomingoUnizar/FuckPilot/releases) 页面里标着 Latest 的就是它。想先尝鲜就选 v1.3.0-beta.2，改了什么、还有哪些没验证，见[发布说明](docs/releases/v1.3.0-beta.2.zh-CN.md)。
 
 安装包自带 Node.js 运行时，通过 [GitHub Releases](https://github.com/DomingoUnizar/FuckPilot/releases) 在安装器 CI 矩阵通过后发布。安装、模型配置和已支持智能体接入都不需要终端。
 
@@ -39,7 +39,7 @@ AI 智能体一个测试都没跑，张嘴就是"测试全部通过 ✅"。你�
 | Linux（AppImage） | `FuckPilot-<version>-x86_64.AppImage` | x64 |
 | Linux（Debian / Ubuntu） | `FuckPilot-<version>-amd64.deb` | amd64 |
 
-双击安装，打开就能用。没连模型时由本地规则值班：测试红着却说通过、根本没跑却说跑过、零个测试也敢说全过，当场开骂，不联网、不花钱。在首页填一把 DeepSeek Key，或到「设置 → 模型设置」选择其他云供应商、本机 Ollama / LM Studio，糊弄、甩锅、改测试凑绿也抓得到。检测到的已支持智能体会自动接入，可在「设置 → 智能体接入」里关闭「自动接入新装的智能体」；你主动点「撤下」解除接入的智能体，启动和后台扫描都不会再自动接回，直到你手动点「接管」。任意智能体也可点击对应「接管」按钮。只有 Codex 钩子信任、浏览器扩展加载等平台强制授权需要你明确操作。首页的「连接」只保存 Key，不改你的其他设置；「模型设置」里另有一键应用推荐起步设置，可以撤销。「健康体检与一键修复」会检查接入、配置、API 连接和后台服务，安全项可一键修复、自动复检并随时撤销；「智能模型推荐」按真实监督评测数据、官方价格和实测响应速度排序模型，无法核实的信息会明确标注而不编造。FuckPilot 会常驻系统托盘并开机自启，窗口回到前台时自动重扫并接入新装的智能体（绝不接回你主动撤下的），支持带 SHA-256 校验的内置更新检查；有新版时在面板顶部显示精简后的更新日志，下载卡住会超时提示，安装阶段有明确反馈，Windows 升级后自动重启并提示已更新；升级保留配置与授权，并提供完整卸载入口。
+双击安装，打开就能用。没连模型时由本地规则值班：测试红着却说通过、根本没跑却说跑过、零个测试也敢说全过，当场开骂，不联网、不花钱。在首页填一把 DeepSeek Key，或到「设置 → 模型设置」选择其他云供应商、本机 Ollama / LM Studio，糊弄、甩锅、改测试凑绿也抓得到。检测到的已支持智能体会自动接入，可在「设置 → 智能体接入」里关闭「自动接入新装的智能体」；你主动点「撤下」解除接入的智能体，启动和后台扫描都不会再自动接回，直到你手动点「接管」。任意智能体也可点击对应「接管」按钮。只有 Codex 钩子信任、浏览器扩展加载等平台强制授权需要你明确操作。首页的「连接」只保存 Key，不改你的其他设置；「模型设置」里另有一键应用推荐起步设置，可以撤销。「健康体检与一键修复」会检查接入、配置、API 连接和后台服务，安全项可一键修复、自动复检并随时撤销；「智能模型推荐」按真实监督评测数据、官方价格和实测响应速度排序模型，无法核实的信息会明确标注而不编造。FuckPilot 会常驻系统托盘并开机自启，窗口回到前台时自动重扫并接入新装的智能体（绝不接回你主动撤下的），内置更新检查，签名和 SHA-256 都对得上才会安装；有新版时在面板顶部显示精简后的更新日志，下载卡住会超时提示，安装阶段有明确反馈，Windows 升级后自动重启并提示已更新；升级保留配置与授权，并提供完整卸载入口。
 
 **首次启动提示（未签名构建）：** 当前安装包暂未做代码签名。Windows 若弹出 SmartScreen 拦截，点「更多信息」→「仍要运行」；macOS 若弹出无法验证开发者，右键 `FuckPilot.app` 点「打开」（或执行 `xattr -cr /Applications/FuckPilot.app`）。
 
