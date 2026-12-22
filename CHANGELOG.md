@@ -2,15 +2,17 @@
 
 All notable changes to FuckPilot are documented in this file.
 
-## Unreleased
+## v1.3.0-beta.2
+
+Public beta, 2026-12-22. v1.2.0 stays the stable release. Notes: [English](docs/releases/v1.3.0-beta.2.md), [简体中文](docs/releases/v1.3.0-beta.2.zh-CN.md), [Español](docs/releases/v1.3.0-beta.2.es.md). What was checked and what was not: [acceptance record](docs/acceptance-v1.3.0-beta.2.md).
 
 ### New
 
-- Updates are signed. Every release from the next one on carries `SHA256SUMS.txt.sig`, made with one fixed key, and the app installs an update only when that signature, the version and the file hash all match. Until now the hash list came from the same page as the installer, so whoever could replace one could replace both. [How it works and what it does not cover](docs/release-signing.md).
+- Updates are signed. Every release from this one on carries `SHA256SUMS.txt.sig`, made with one fixed key, and the app installs an update only when that signature, the version and the file hash all match. Until now the hash list came from the same page as the installer, so whoever could replace one could replace both. [How it works and what it does not cover](docs/release-signing.md). The step from v1.3.0-beta.1 to this version is still checked by hash alone, because beta.1 does not know signatures.
 
 ### Fixed
 
-- Gemini CLI on Windows: FuckPilot never started. Gemini CLI runs hooks in PowerShell, where the quoted command was a syntax error nobody was told about.
+- Gemini CLI on Windows: with the desktop app, FuckPilot never started. Gemini CLI runs hooks in PowerShell, where the quoted command was a syntax error nobody was told about. Opening this version repairs a hook that is already connected.
 - Gemini CLI: its current session files were read as empty, so a red test reported as green went through. They are read line by line now. Gemini CLI also hands the hook everything said since your prompt, so an agent that had already admitted the mistake was roasted again for the old sentence; only its last reply counts now.
 - Claude Code on Windows without Git Bash: the hook command is written for PowerShell, which Claude Code uses there.
 
