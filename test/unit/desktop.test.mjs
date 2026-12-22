@@ -5,7 +5,7 @@ import fs from 'node:fs';
 import http from 'node:http';
 import os from 'node:os';
 import path from 'node:path';
-import { isolate } from './helpers.mjs';
+import { isolate, releaseKey } from './helpers.mjs';
 
 const env = isolate('desktop');
 const prevEnv = {
@@ -73,6 +73,8 @@ test('syncRuntime copies node binary, skips when SHA-256 matches, and sets POSIX
   assert.equal(second.copied, false);
   assert.equal(second.nodeBin, first.nodeBin);
 });
+
+const key = releaseKey();
 
 test('updater compareVersions orders prerelease, release, and v-prefixed versions', () => {
   assert.equal(compareVersions('0.1.0-alpha', '0.1.0') < 0, true);
@@ -175,6 +177,10 @@ test('updater checkForUpdates and downloadAndApplyUpdate verify SHA-256 and reje
             name: 'SHA256SUMS.txt',
             browser_download_url: `http://127.0.0.1:${serverPort}/SHA256SUMS.txt`,
           },
+          {
+            name: 'SHA256SUMS.txt.sig',
+            browser_download_url: `http://127.0.0.1:${serverPort}/SHA256SUMS.txt.sig`,
+          },
         ],
       }));
     }
@@ -182,6 +188,7 @@ test('updater checkForUpdates and downloadAndApplyUpdate verify SHA-256 and reje
       res.writeHead(200, { 'Content-Type': 'text/plain' });
       return res.end(`${validSha}  ${assetName}\n`);
     }
+    if (req.url === '/SHA256SUMS.txt.sig') return res.end(key.sign(`${validSha}  ${assetName}\n`));
     if (req.url === `/asset/${assetName}`) {
       const buf = serveTampered ? tamperedPayload : validPayload;
       res.writeHead(200, { 'Content-Type': 'application/octet-stream', 'Content-Length': String(buf.length) });
@@ -205,6 +212,7 @@ test('updater checkForUpdates and downloadAndApplyUpdate verify SHA-256 and reje
   try {
     const info = await checkForUpdates({
       currentVersion: '0.1.0-alpha',
+      publicKey: key.publicKey,
       platform: 'win32',
       arch: 'x64',
       isAppImage: false,
@@ -290,6 +298,7 @@ test('updater checkForUpdates handles array releases feeds with draft/prerelease
           assets: [
             { name: asset030Beta, browser_download_url: `http://127.0.0.1:${serverPort}/asset/${asset030Beta}` },
             { name: 'SHA256SUMS.txt', browser_download_url: `http://127.0.0.1:${serverPort}/sums-beta` },
+            { name: 'SHA256SUMS.txt.sig', browser_download_url: `http://127.0.0.1:${serverPort}/sums-beta.sig` },
           ],
         },
         {
@@ -301,6 +310,7 @@ test('updater checkForUpdates handles array releases feeds with draft/prerelease
           assets: [
             { name: asset020, browser_download_url: `http://127.0.0.1:${serverPort}/asset/${asset020}` },
             { name: 'SHA256SUMS.txt', browser_download_url: `http://127.0.0.1:${serverPort}/sums-stable` },
+            { name: 'SHA256SUMS.txt.sig', browser_download_url: `http://127.0.0.1:${serverPort}/sums-stable.sig` },
           ],
         },
       ]));
@@ -313,6 +323,8 @@ test('updater checkForUpdates handles array releases feeds with draft/prerelease
       res.writeHead(200, { 'Content-Type': 'text/plain' });
       return res.end(`${sha030Beta}  ${asset030Beta}\n`);
     }
+    if (req.url === '/sums-stable.sig') return res.end(key.sign(`${sha020}  ${asset020}\n`));
+    if (req.url === '/sums-beta.sig') return res.end(key.sign(`${sha030Beta}  ${asset030Beta}\n`));
     res.writeHead(404);
     res.end();
   });
@@ -324,6 +336,7 @@ test('updater checkForUpdates handles array releases feeds with draft/prerelease
   try {
     const stableInfo = await checkForUpdates({
       currentVersion: '0.1.0',
+      publicKey: key.publicKey,
       platform: 'win32',
       arch: 'x64',
       isAppImage: false,
@@ -335,6 +348,7 @@ test('updater checkForUpdates handles array releases feeds with draft/prerelease
 
     const preInfo = await checkForUpdates({
       currentVersion: '0.1.0-alpha',
+      publicKey: key.publicKey,
       platform: 'win32',
       arch: 'x64',
       isAppImage: false,
@@ -347,6 +361,7 @@ test('updater checkForUpdates handles array releases feeds with draft/prerelease
     feedMode = 'empty';
     const emptyInfo = await checkForUpdates({
       currentVersion: '0.1.0-alpha',
+      publicKey: key.publicKey,
       platform: 'win32',
       arch: 'x64',
       isAppImage: false,
@@ -628,6 +643,10 @@ test('updater retries once on transient network errors, reports bytesPerSec, and
             name: 'SHA256SUMS.txt',
             browser_download_url: `http://127.0.0.1:${serverPort}/SHA256SUMS.txt`,
           },
+          {
+            name: 'SHA256SUMS.txt.sig',
+            browser_download_url: `http://127.0.0.1:${serverPort}/SHA256SUMS.txt.sig`,
+          },
         ],
       }));
     }
@@ -635,6 +654,7 @@ test('updater retries once on transient network errors, reports bytesPerSec, and
       res.writeHead(200, { 'Content-Type': 'text/plain' });
       return res.end(`${validSha}  ${assetName}\n`);
     }
+    if (req.url === '/SHA256SUMS.txt.sig') return res.end(key.sign(`${validSha}  ${assetName}\n`));
     if (req.url === `/asset/${assetName}`) {
       assetAttempts++;
       if (!dropMidStream && assetAttempts === 1) {
@@ -666,6 +686,7 @@ test('updater retries once on transient network errors, reports bytesPerSec, and
   try {
     const info = await checkForUpdates({
       currentVersion: '0.3.0',
+      publicKey: key.publicKey,
       platform: 'win32',
       arch: 'x64',
       isAppImage: false,

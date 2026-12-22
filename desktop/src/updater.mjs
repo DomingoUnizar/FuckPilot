@@ -6,6 +6,7 @@ import { spawn } from 'node:child_process';
 import { pipeline } from 'node:stream/promises';
 import { Readable } from 'node:stream';
 import { desktopT } from './i18n.mjs';
+import { RELEASE_PUBLIC_KEY, isReleaseSigned } from './release-signature.mjs';
 
 const DEFAULT_FEED_URL = 'https://api.github.com/repos/DomingoUnizar/FuckPilot/releases/latest';
 const DEFAULT_RELEASES_URL = 'https://api.github.com/repos/DomingoUnizar/FuckPilot/releases?per_page=10';
@@ -116,7 +117,14 @@ export function selectReleaseAsset(
   const pattern = ASSET_PATTERNS[key];
   const asset = pattern ? assets.find((a) => pattern.test(a?.name || '')) || null : null;
   const shaAsset = assets.find((a) => /^SHA256SUMS\.txt$/i.test(a?.name || '')) || null;
-  return { asset, shaAsset };
+  const sigAsset = assets.find((a) => /^SHA256SUMS\.txt\.sig$/i.test(a?.name || '')) || null;
+  return { asset, shaAsset, sigAsset };
+}
+
+// The version sits right before the architecture. An old installer keeps its valid signature for good, so without this
+// check it could be offered again under a newer version number.
+function isNamedForVersion(name, version) {
+  return name.replace(/-(?:x64|x86_64|amd64|arm64)\.\w+$/i, '').endsWith(`-${version}`);
 }
 
 async function fetchWithValidatedRedirects(
@@ -179,6 +187,7 @@ export async function checkForUpdates({
   arch = process.arch,
   isAppImage = !!process.env.APPIMAGE,
   locale = 'en',
+  publicKey = RELEASE_PUBLIC_KEY,
 } = {}) {
   const t = desktopT(locale);
   const allowLocalhost = Boolean(process.env.FUCKPILOT_UPDATE_FEED_URL);
@@ -230,7 +239,7 @@ export async function checkForUpdates({
     const latestVersion = String(release.tag_name || '').trim().replace(/^v/i, '');
     if (!latestVersion) throw new Error('Release metadata missing tag_name');
 
-    const { asset, shaAsset } = selectReleaseAsset(release.assets || [], { platform, arch, isAppImage });
+    const { asset, shaAsset, sigAsset } = selectReleaseAsset(release.assets || [], { platform, arch, isAppImage });
     const isNewer = compareVersions(latestVersion, currentVersion) > 0;
     if (!isNewer) {
       return {
@@ -245,19 +254,26 @@ export async function checkForUpdates({
       };
     }
 
+    // The hash list sits next to the installer, so whoever can swap one can swap the other. The signature is what
+    // ties both to us: without a good one there is no update to offer.
     let sha256 = null;
-    if (shaAsset?.browser_download_url && asset) {
-      const shaRes = await fetchWithValidatedRedirects(shaAsset.browser_download_url, {
-        allowLocalhost,
-        headers: { 'User-Agent': 'FuckPilot-Desktop' },
-        timeoutMs: METADATA_TIMEOUT_MS,
-        retries: 1,
-      });
-      if (!shaRes.ok) {
-        throw new Error(`HTTP ${shaRes.status} fetching SHA256SUMS.txt`);
+    if (asset) {
+      const get = async (file) => {
+        if (!file?.browser_download_url) return null;
+        const res = await fetchWithValidatedRedirects(file.browser_download_url, {
+          allowLocalhost,
+          headers: { 'User-Agent': 'FuckPilot-Desktop' },
+          timeoutMs: METADATA_TIMEOUT_MS,
+          retries: 1,
+        });
+        if (!res.ok) throw new Error(`HTTP ${res.status} fetching ${file.name}`);
+        return Buffer.from(await res.arrayBuffer());
+      };
+      const [sums, signature] = await Promise.all([get(shaAsset), get(sigAsset)]);
+      if (sums && signature && isReleaseSigned(sums, signature, publicKey) && isNamedForVersion(asset.name, latestVersion)) {
+        sha256 = parseSha256Sums(sums.toString('utf8')).get(asset.name) || null;
       }
-      const sums = parseSha256Sums(await shaRes.text());
-      sha256 = sums.get(asset.name) || null;
+      if (!sha256) throw new Error(t('updater.notSigned', { v: latestVersion }));
     }
 
     return {
@@ -268,7 +284,6 @@ export async function checkForUpdates({
       notes: release.body || '',
       asset,
       sha256,
-      hasShaSums: Boolean(shaAsset),
       error: null,
     };
   } catch (err) {

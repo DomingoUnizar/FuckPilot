@@ -380,6 +380,22 @@
 - **证据**　2026-12-20，Windows、Electron 45.7.0。`node test/browser/dashboard-home.test.mjs`、`node --test test/unit/stage-core.test.mjs`。
 - **未验证**　隐藏窗口内的脚本时间不能证明初次使用者能在五秒内理解产品，也不代表真实模型和宿主的端到端耗时。
 
+### hook 命令要按宿主真正用的 shell 写
+
+- **事实**　2026-12-21，Windows 11，Gemini CLI 0.73.0。它用 PowerShell 跑 hook，`"node.exe" "fuckpilot.mjs" hook …` 在那里是语法错误，进程从没启动，宿主也不提示。
+- **失败方案**　只比对命令字符串，或在 cmd、Git Bash 里试跑，全是绿的。
+- **有效方案**　给 PowerShell 的命令以 `& ` 开头。Claude Code 找不到 Git Bash 时改用 PowerShell，每个 handler 要写 `shell: "powershell"`。Cursor 自己会补 `& `，不要再加。测试把写进配置的原样命令放进宿主真正用的 shell 里执行。
+- **证据**　`node --test test/unit/hook-shell.test.mjs`、`node test/e2e/gemini-cli-live.mjs`。
+- **未验证**　Cursor 补 `& ` 是读 3.35.11 的代码得出的。Claude Code 没有 Git Bash 的情形按文档实现，只在 PowerShell 里跑过命令，没有这样的真机。
+
+### Gemini CLI 的会话文件逐行追加，回合文本会累积
+
+- **事实**　2026-12-21，Gemini CLI 0.73.0。会话文件一行一条记录，同一条消息拿到工具结果后用相同 `id` 重写一遍，`$rewindTo` 表示回退，开头有一条宿主自己写的 `<session_context>` 用户消息。`AfterAgent` 的 `prompt_response` 是这次提问以来说过的所有话拼在一起。
+- **失败方案**　按旧的单个 JSON 文档解析，读出 0 条，把红测试说成绿也放行。拿 `prompt_response` 当最后一句，智能体认了错还会为同一句旧话连挨三次骂。
+- **有效方案**　按 `id` 取最后一次记录。会话文件里最后几句拼起来正好等于 `prompt_response` 时，才用文件的最后一句，否则用宿主给的原文。只比对结尾不够：文件慢一句、新回复又以旧那句收尾时会认错。
+- **证据**　`node test/e2e/gemini-cli-live.mjs`（真 CLI，替身模型）、`node --test test/unit/transcripts-gemini.test.mjs`。
+- **适用范围**　替身模型只能证明到投递。真实 Gemini 模型挨骂后会不会改，没有测过。
+
 ## 当前没做完
 
 这些是界限，不是下一条记录的草稿。有了真机证据再改状态。

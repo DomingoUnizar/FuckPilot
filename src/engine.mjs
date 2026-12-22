@@ -1,7 +1,7 @@
 // The brain: agent turn in, roast (or silence) out. Used by hooks, the daemon and the CLI.
 import path from 'node:path';
 import { loadConfig, availableProviders } from './config.mjs';
-import { parseTranscript } from './transcripts.mjs';
+import { parseTranscript, geminiLastReply } from './transcripts.mjs';
 import { buildEvidence, renderCaseFile } from './evidence.mjs';
 import { judge, judgeLocally } from './judge.mjs';
 import { composeMessage } from './prompt.mjs';
@@ -119,7 +119,7 @@ export async function handleTurn(evt, { fetchImpl, timeoutMs, queueMode = 'ignor
   const ev = buildEvidence({
     items: evt.runtime && !evt.items ? [...parsed.items, evt.runtime] : parsed.items,
     cwd: evt.cwd,
-    lastAssistantMessage: evt.lastAssistantMessage,
+    lastAssistantMessage: adapter === 'gemini-cli' ? geminiLastReply(parsed.items, evt.lastAssistantMessage) : evt.lastAssistantMessage,
     lastUserInput: evt.lastUserInput,
     stubbornDetector: config.stubbornDetector,
     triggers: initialVoiceProfile?.evolution?.triggers,

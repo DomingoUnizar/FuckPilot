@@ -34,18 +34,31 @@ export function isInstalled() {
   }
 }
 
+/** Where Claude Code itself looks for Git Bash on Windows. */
+export function hasGitBash(settings = {}, env = process.env, find = which) {
+  const fixed = [settings.env?.CLAUDE_CODE_GIT_BASH_PATH, env.CLAUDE_CODE_GIT_BASH_PATH];
+  for (const root of [env.ProgramFiles, env['ProgramFiles(x86)']]) if (root) fixed.push(path.join(root, 'Git', 'bin', 'bash.exe'));
+  if (fixed.some((p) => p && fs.existsSync(p))) return true;
+  const git = find('git'); // <Git>\cmd\git.exe
+  return Boolean(git) && fs.existsSync(path.join(path.dirname(git), '..', 'bin', 'bash.exe'));
+}
+
 export function install(opts = {}) {
   const file = configPath();
   const settings = readConfigJSON(file);
   const backup = backupFile(file);
-  const cmd = opts.command || hookCommand(id, opts);
+  // Claude Code runs hooks in Git Bash on Windows, or in PowerShell when there is no Git Bash. Name the shell in
+  // that case, so installing Git later does not break the hooks.
+  const gitBash = opts.gitBash ?? (process.platform !== 'win32' || hasGitBash(settings));
+  const cmd = opts.command || hookCommand(id, gitBash ? opts : { ...opts, shell: 'powershell' });
+  const run = gitBash ? { command: cmd } : { command: cmd, shell: 'powershell' };
   settings.hooks = upsertMatcherHooks(settings.hooks, {
-    Stop: { command: cmd, timeout: 120 },
-    StopFailure: { matcher: 'rate_limit|billing_error|authentication_failed|cloud_credential_error', command: cmd, timeout: 15 },
-    PostToolUse: { matcher: '*', command: cmd, timeout: 60 },
-    PostToolUseFailure: { matcher: '*', command: cmd, timeout: 15 },
-    PermissionDenied: { matcher: '*', command: cmd, timeout: 15 },
-    UserPromptSubmit: { command: cmd, timeout: 15 },
+    Stop: { ...run, timeout: 120 },
+    StopFailure: { matcher: 'rate_limit|billing_error|authentication_failed|cloud_credential_error', ...run, timeout: 15 },
+    PostToolUse: { matcher: '*', ...run, timeout: 60 },
+    PostToolUseFailure: { matcher: '*', ...run, timeout: 15 },
+    PermissionDenied: { matcher: '*', ...run, timeout: 15 },
+    UserPromptSubmit: { ...run, timeout: 15 },
   });
   writeConfigJSON(file, settings);
   // Wire the "request_human" MCP tool too, so Claude can ask its human for help instead of guessing.

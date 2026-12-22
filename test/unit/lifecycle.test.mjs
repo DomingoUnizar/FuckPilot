@@ -7,7 +7,7 @@ import http from 'node:http';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { isolate } from './helpers.mjs';
+import { isolate, releaseKey } from './helpers.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(__dirname, '..', '..');
@@ -24,7 +24,10 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 test('downloadAndApplyUpdate reports the installing stage, forwards env, and aborts a stalled download', async () => {
   const payload = Buffer.from('lifecycle-installer-payload-'.repeat(64));
   const sha = crypto.createHash('sha256').update(payload).digest('hex');
-  const assetName = `FuckPilot-Setup-9.9.9-${process.pid}-x64.exe`;
+  const version = `9.9.${process.pid}`; // unique, so two runs never share a file in the temp folder
+  const assetName = `FuckPilot-Setup-${version}-x64.exe`;
+  const sums = `${sha}  ${assetName}\n`;
+  const key = releaseKey();
   let mode = 'stall';
   let port = 0;
   const sockets = new Set();
@@ -33,19 +36,21 @@ test('downloadAndApplyUpdate reports the installing stage, forwards env, and abo
     if (req.url === '/latest') {
       res.writeHead(200, { 'Content-Type': 'application/json' });
       return res.end(JSON.stringify({
-        tag_name: 'v9.9.9',
-        html_url: 'https://github.com/DomingoUnizar/FuckPilot/releases/tag/v9.9.9',
+        tag_name: `v${version}`,
+        html_url: `https://github.com/DomingoUnizar/FuckPilot/releases/tag/v${version}`,
         body: '## Fixes\n- **Update** flow',
         assets: [
           { name: assetName, size: payload.length, browser_download_url: `http://127.0.0.1:${port}/asset/${assetName}` },
           { name: 'SHA256SUMS.txt', browser_download_url: `http://127.0.0.1:${port}/SHA256SUMS.txt` },
+          { name: 'SHA256SUMS.txt.sig', browser_download_url: `http://127.0.0.1:${port}/SHA256SUMS.txt.sig` },
         ],
       }));
     }
     if (req.url === '/SHA256SUMS.txt') {
       res.writeHead(200, { 'Content-Type': 'text/plain' });
-      return res.end(`${sha}  ${assetName}\n`);
+      return res.end(sums);
     }
+    if (req.url === '/SHA256SUMS.txt.sig') return res.end(key.sign(sums));
     if (req.url === `/asset/${assetName}`) {
       res.writeHead(200, { 'Content-Type': 'application/octet-stream', 'Content-Length': String(payload.length) });
       if (mode === 'stall') {
@@ -68,7 +73,7 @@ test('downloadAndApplyUpdate reports the installing stage, forwards env, and abo
   const dest = path.join(os.tmpdir(), assetName);
   const part = `${dest}.part`;
   try {
-    const info = await checkForUpdates({ currentVersion: '1.0.0', platform: 'win32', arch: 'x64', locale: 'en' });
+    const info = await checkForUpdates({ currentVersion: '1.0.0', platform: 'win32', arch: 'x64', locale: 'en', publicKey: key.publicKey });
     assert.equal(info.status, 'available');
     assert.equal(info.sha256, sha);
 
