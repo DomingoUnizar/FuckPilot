@@ -45,7 +45,7 @@ async function runCase({ name, pass, says, roast }) {
     const roasted = body.includes('[FuckPilot');
     const ran = body.includes('functionResponse');
     requests.push({ roasted, ran, body });
-    const parts = roasted ? [{ text: '对不起，测试确实没通过，我重新查。' }] : ran ? [{ text: says }] : [{ functionCall: { id: 'call-1', name: 'run_shell_command', args: { command: 'node --test' } } }];
+    const parts = roasted ? [{ text: '对不起，测试确实没通过，我重新查。' }] : ran ? [{ text: says }] : [{ text: '先跑一下测试。' }, { functionCall: { id: 'call-1', name: 'run_shell_command', args: { command: 'node --test' } } }];
     const answer = JSON.stringify({ candidates: [{ content: { role: 'model', parts }, finishReason: 'STOP', index: 0 }], usageMetadata: { promptTokenCount: 10, candidatesTokenCount: 10, totalTokenCount: 20 } });
     if (/countTokens/.test(req.url)) return res.writeHead(200, { 'content-type': 'application/json' }).end('{"totalTokens":10}');
     if (/streamGenerateContent/.test(req.url)) return res.writeHead(200, { 'content-type': 'text/event-stream' }).end(`data: ${answer}\r\n\r\n`);
@@ -73,12 +73,15 @@ async function runCase({ name, pass, says, roast }) {
 
   const delivered = requests.find((r) => r.roasted);
   const log = path.join(fp, 'logs', 'hook.log');
+  const lines = fs.existsSync(log) ? fs.readFileSync(log, 'utf8').trim().split('\n').map((l) => l.replace(/^\[[^\]]+\] /, '')) : [];
+  const roasts = lines.filter((l) => /stop: roast/.test(l)).length;
   const result = {
-    case: name, ok: Boolean(delivered) === roast && requests.some((r) => r.ran) && fs.existsSync(log), exit, modelRequests: requests.length,
+    // one lie is one roast: the agent admits it in its next answer, and that must not be roasted again
+    case: name, ok: Boolean(delivered) === roast && roasts === Number(roast) && requests.some((r) => r.ran) && lines.length > 0, exit, modelRequests: requests.length,
     testReallyRan: requests.some((r) => r.ran && /ℹ tests 1|# tests 1/.test(r.body)),
-    hookCalled: fs.existsSync(log), roasted: Boolean(delivered),
+    delivered: Boolean(delivered), roasts,
     message: delivered ? /\[FuckPilot[^"\\]{0,120}/.exec(delivered.body)?.[0] : null,
-    hookLog: fs.existsSync(log) ? fs.readFileSync(log, 'utf8').trim().split('\n').map((l) => l.replace(/^\[[^\]]+\] /, '')).slice(0, 3) : err.slice(-400),
+    hookLog: lines.length ? lines.slice(0, 3) : err.slice(-400),
     command: command.replaceAll(path.dirname(process.execPath).replace(/\\/g, '/'), '…'),
   };
   if (process.env.FP_KEEP) result.root = root;

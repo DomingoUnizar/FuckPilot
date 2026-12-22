@@ -392,7 +392,7 @@
 
 - **事实**　2026-12-21，Gemini CLI 0.73.0。会话文件一行一条记录，同一条消息拿到工具结果后用相同 `id` 重写一遍，`$rewindTo` 表示回退，开头有一条宿主自己写的 `<session_context>` 用户消息。`AfterAgent` 的 `prompt_response` 是这次提问以来说过的所有话拼在一起。
 - **失败方案**　按旧的单个 JSON 文档解析，读出 0 条，把红测试说成绿也放行。拿 `prompt_response` 当最后一句，智能体认了错还会为同一句旧话连挨三次骂。
-- **有效方案**　按 `id` 取最后一次记录。会话文件的最后一句确实是 `prompt_response` 的结尾时才用它，否则用宿主给的原文。
+- **有效方案**　按 `id` 取最后一次记录。会话文件里最后几句拼起来正好等于 `prompt_response` 时，才用文件的最后一句，否则用宿主给的原文。只比对结尾不够：文件慢一句、新回复又以旧那句收尾时会认错。
 - **证据**　`node test/e2e/gemini-cli-live.mjs`（真 CLI，替身模型）、`node --test test/unit/transcripts-gemini.test.mjs`。
 - **适用范围**　替身模型只能证明到投递。真实 Gemini 模型挨骂后会不会改，没有测过。
 

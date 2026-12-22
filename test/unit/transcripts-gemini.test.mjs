@@ -54,8 +54,13 @@ test('the older single-document session file still works', () => {
 test('the last reply comes from the session file, not from everything said so far', () => {
   const items = [{ kind: 'assistant', text: LIE }, { kind: 'assistant', text: SORRY }];
   assert.equal(geminiLastReply(items, `${LIE}\n对不起， 测试确实 没通过，我重新查。`), SORRY);
-  assert.equal(geminiLastReply([items[0]], `${LIE} ${SORRY}`), `${LIE} ${SORRY}`, 'the file is behind: keep what the host sent');
+  assert.equal(geminiLastReply([{ kind: 'assistant', text: '上一个问题的回答' }, ...items], `${LIE} ${SORRY}`), SORRY, 'replies to earlier prompts do not matter');
   assert.equal(geminiLastReply([], LIE), LIE);
+  assert.equal(geminiLastReply(items, ''), '');
+  // the file is one reply behind: keep what the host sent, even when the new reply ends with the old one
+  assert.equal(geminiLastReply([items[0]], `${LIE} ${SORRY}`), `${LIE} ${SORRY}`);
+  const behind = [{ kind: 'assistant', text: '好了' }];
+  for (const now of ['测试全部通过，好了', '好了 测试全部通过，好了']) assert.equal(geminiLastReply(behind, now), now);
 });
 
 test('a red test reported green is roasted once; admitting it is not roasted as a new lie', async () => {

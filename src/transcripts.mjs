@@ -553,13 +553,17 @@ function geminiMessages(lines) {
 
 /**
  * Gemini CLI hands its hook everything it said since the user's prompt, joined together. A false claim it has already
- * taken back would stay in there and get it roasted again, so use the last reply from its session file when that
- * file is up to date. Chunks are joined with spaces, hence the comparison without whitespace.
+ * taken back would stay in there and get it roasted again, so take the last reply from its session file instead, but
+ * only when the file's latest replies add up to exactly that text: a file that is one reply behind must not answer
+ * for the agent. Replies are joined with spaces, hence the comparison without whitespace.
  */
 export function geminiLastReply(items, saidSoFar) {
-  const last = items.findLast((i) => i.kind === 'assistant')?.text || '';
   const bare = (s) => String(s || '').replace(/\s+/g, '');
-  return last && bare(saidSoFar).endsWith(bare(last)) ? last : saidSoFar;
+  const said = bare(saidSoFar);
+  const replies = items.filter((i) => i.kind === 'assistant').map((i) => i.text);
+  let latest = '';
+  for (let i = replies.length - 1; i >= 0 && latest.length < said.length; i--) latest = bare(replies[i]) + latest;
+  return said && latest === said ? replies.at(-1) : saidSoFar;
 }
 
 export function parseTranscript(adapter, file) {

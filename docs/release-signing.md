@@ -27,6 +27,8 @@
 
 ## 手动核对
 
+需要 OpenSSL 3 或更新的版本。
+
 ```
 curl -LO https://github.com/DomingoUnizar/FuckPilot/releases/download/<标签>/SHA256SUMS.txt
 curl -LO https://github.com/DomingoUnizar/FuckPilot/releases/download/<标签>/SHA256SUMS.txt.sig
