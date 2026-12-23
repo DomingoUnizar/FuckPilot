@@ -742,6 +742,7 @@ try {
       const snapPage = await context.newPage();
       attachWatchers(snapPage);
       await snapPage.goto(`http://127.0.0.1:${snapSrv.address().port}/`, { waitUntil: 'networkidle' });
+      await snapPage.waitForSelector('body.ready'); // on a busy computer the network is quiet before the page is drawn
       assert.equal(await snapPage.locator('#anger-pct').textContent(), '0%');
       assert.equal(await snapPage.locator('#quick-roast').isDisabled(), true);
 
