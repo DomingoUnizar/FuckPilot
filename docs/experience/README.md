@@ -418,6 +418,15 @@
 - **证据**　2026-12-23，Windows 11，Node 24.22。`node --test test/unit/adapters.test.mjs test/unit/quality-phase2.test.mjs`、`node test/browser/dashboard-home.test.mjs`。
 - **适用范围**　桌面版早就在后台找，没有这个卡顿。锁的问题两个版本都有。
 
+### 一行安装命令要照 `irm | iex` 的读法测
+
+- **问题**　README 里的 Windows 一行命令，开头就冒红字，说 `#` 不是命令。能装完，但看着像坏了。从 v1.1.0 起就有，两个测试一直是绿的。
+- **根因**　脚本里有中文和西语，PowerShell 5.1 读本地文件要靠开头的 BOM 认编码。`irm` 却把 BOM 原样交给 `iex`，和第一个 `#` 连成了一个命令名。测试用 `Get-Content` 和 `& 文件` 读脚本，BOM 会被自动去掉，所以看不见。
+- **失败方案**　只去掉 BOM。从网上装没事了，存成文件再运行，在中文 Windows 上会直接报语法错误。
+- **有效方案**　脚本只留 ASCII，别的字写成 `\uXXXX`，用 `[regex]::Unescape` 还原。测试照 `irm` 的样子把全部字节交给 `iex`，并要求错误输出为空。
+- **证据**　2026-12-23，Windows 11，PowerShell 5.1。`node --test test/unit/cli-i18n.test.mjs`、`powershell -NoProfile -File test/e2e/install-oneliner.ps1`。
+- **适用范围**　PowerShell 7 没有试过。
+
 ## 当前没做完
 
 这些是界限，不是下一条记录的草稿。有了真机证据再改状态。

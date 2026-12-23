@@ -209,11 +209,9 @@ test('installer.mjs emits localized logs in Spanish', async () => {
   assert.ok(logs.some((l) => l.includes('prompt de personalidad:')));
 });
 
-test('install.ps1 has UTF-8 BOM and detects zh, en, es-ES, es-419 locales', (t) => {
-  const rawBytes = fs.readFileSync(PS1);
-  assert.equal(rawBytes[0], 0xef);
-  assert.equal(rawBytes[1], 0xbb);
-  assert.equal(rawBytes[2], 0xbf);
+test('install.ps1 runs from the web and from a file, and detects zh, en, es-ES, es-419 locales', (t) => {
+  const strange = fs.readFileSync(PS1, 'utf8').split('\n').findIndex((line) => /[^\x00-\x7f]/.test(line));
+  assert.equal(strange, -1, `install.ps1 line ${strange + 1} is not plain ASCII, the top of the file says why`);
 
   if (process.platform !== 'win32') {
     t.skip('PowerShell 5.1 integration test runs on Windows');
@@ -227,13 +225,15 @@ test('install.ps1 has UTF-8 BOM and detects zh, en, es-ES, es-419 locales', (t) 
 
     // Piped output is encoded with the console code page (936 on Chinese Windows,
     // 437 on CI). Ask for UTF-8 so the assertion checks the script, not the machine.
-    // The script is still parsed by PowerShell 5.1 from its own bytes, so the BOM is
-    // what is being tested.
-    const runPs = (uiLang) =>
-      spawnSync(
+    const file = `'${PS1.replace(/'/g, "''")}'`;
+    const fromFile = `& ${file}`;
+    // What `irm` hands on: every byte of the file, a byte order mark included.
+    const fromWeb = `[Text.Encoding]::UTF8.GetString([IO.File]::ReadAllBytes(${file})) | Invoke-Expression`;
+    const greets = (run, uiLang, text) => {
+      const out = spawnSync(
         'powershell.exe',
         ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-Command',
-          `[Console]::OutputEncoding = [Text.Encoding]::UTF8; & '${PS1.replace(/'/g, "''")}'; exit $LASTEXITCODE`],
+          `[Console]::OutputEncoding = [Text.Encoding]::UTF8; ${run}; exit $LASTEXITCODE`],
         {
           env: {
             ...process.env,
@@ -244,29 +244,20 @@ test('install.ps1 has UTF-8 BOM and detects zh, en, es-ES, es-419 locales', (t) 
           encoding: 'utf8',
         }
       );
+      assert.equal(out.stderr, '');
+      assert.equal(out.status, 0);
+      assert.match(out.stdout, text);
+    };
 
-    const zhOut = runPs('zh-CN');
-    assert.equal(zhOut.status, 0, zhOut.stderr);
-    assert.match(zhOut.stdout, /自动化一切，包括你的愤怒/);
-
-    const esOut = runPs('es-ES');
-    assert.equal(esOut.status, 0, esOut.stderr);
-    assert.match(esOut.stdout, /Automatiza todo\. Incluso tu rabia/);
-
-    const caOut = runPs('ca-ES');
-    assert.equal(caOut.status, 0, caOut.stderr);
-    assert.match(caOut.stdout, /Automatiza todo\. Incluso tu rabia/);
-
-    const mxOut = runPs('es-MX');
-    assert.equal(mxOut.status, 0, mxOut.stderr);
-    assert.match(mxOut.stdout, /Automatiza todo\. Incluso tu rabia/);
-
-    const enOut = runPs('en-US');
-    assert.equal(enOut.status, 0, enOut.stderr);
-    assert.match(enOut.stdout, /Automate everything\. Even your rage/);
+    greets(fromWeb, 'zh-CN', /自动化一切，包括你的愤怒/);
+    greets(fromFile, 'zh-CN', /自动化一切，包括你的愤怒/);
+    greets(fromWeb, 'es-ES', /Automatiza todo\. Incluso tu rabia[^]*Tú programas/);
+    greets(fromFile, 'ca-ES', /Automatiza todo\. Incluso tu rabia[^]*Tú programas/);
+    greets(fromFile, 'es-MX', /Automatiza todo\. Incluso tu rabia[^]*Tú programas/);
+    greets(fromWeb, 'en-US', /Automate everything\. Even your rage/);
 
     // Verify exact locale normalization table via Resolve-FuckPilotUiLocale
-    const psRaw = fs.readFileSync(PS1, 'utf8').replace(/^\uFEFF/, '');
+    const psRaw = fs.readFileSync(PS1, 'utf8');
     const fnEnd = psRaw.indexOf('$UiLocale = Resolve-FuckPilotUiLocale');
     const fnOnly = psRaw.slice(0, fnEnd);
     const probePs = spawnSync(

@@ -2,6 +2,12 @@
 
 All notable changes to FuckPilot are documented in this file.
 
+## Unreleased
+
+### Fixed
+
+- The one-line installer for Windows no longer starts with a red error. It installed all the same, but Windows PowerShell has shown that error since v1.1.0. The installer is read from `main`, so this needs no new version.
+
 ## v1.3.0-beta.3
 
 Public beta, 2026-12-23. v1.2.0 stays the stable release. Notes: [English](docs/releases/v1.3.0-beta.3.md), [简体中文](docs/releases/v1.3.0-beta.3.zh-CN.md), [Español](docs/releases/v1.3.0-beta.3.es.md). What was checked and what was not: [acceptance record](docs/acceptance-v1.3.0-beta.3.md).

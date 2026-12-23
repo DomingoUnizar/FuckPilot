@@ -24,7 +24,8 @@ try {
   $env:FUCKPILOT_INSTALL_ARGS = '--no-autostart --no-start --no-key-prompt'
   $env:FUCKPILOT_NO_PATH = '1'
 
-  Get-Content -Raw (Join-Path $src 'scripts\install.ps1') | Invoke-Expression
+  # every byte, like irm: Get-Content would drop a byte order mark, and with it the error users get to see
+  [Text.Encoding]::UTF8.GetString([IO.File]::ReadAllBytes((Join-Path $src 'scripts\install.ps1'))) | Invoke-Expression
 
   $checks = [ordered]@{
     'app copied'                 = Test-Path (Join-Path $root 'fp\app\bin\fuckpilot.mjs')
