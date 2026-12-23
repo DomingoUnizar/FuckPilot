@@ -62,8 +62,7 @@ test('Claude Code: refuses to touch a settings file that is not a JSON object', 
 test('Codex: creates hooks.json with Stop/PostToolUse/UserPromptSubmit, and removes the file it created', () => {
   const file = codex.configPath();
   assert.equal(fs.existsSync(file), false);
-  const r = codex.install({ command: `node "${SCRIPT}" hook codex` });
-  assert.match(r.note, /\/hooks/);
+  codex.install({ command: `node "${SCRIPT}" hook codex` });
   const doc = read(file);
   assert.equal(doc.hooks.Stop[0].hooks[0].timeout, 120);
   assert.equal(doc.hooks.PostToolUse[0].matcher, '*');

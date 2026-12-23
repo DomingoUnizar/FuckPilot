@@ -17,6 +17,7 @@ try {
   $env:FUCKPILOT_HOME = Join-Path $root 'fp'
   $env:CLAUDE_CONFIG_DIR = Join-Path $root 'claude'
   $env:CODEX_HOME = Join-Path $root 'codex'
+  $env:FUCKPILOT_CODEX_PROGRAM = Join-Path $repo 'test\fake-codex.mjs'
   $env:FUCKPILOT_GEMINI_DIR = Join-Path $root 'gemini'
   $env:FUCKPILOT_SOURCE = $src
   $env:FUCKPILOT_INSTALL_ARGS = '--no-autostart --no-start --no-key-prompt'
@@ -30,6 +31,7 @@ try {
     'Claude Code hooks written'  = (Get-Content -Raw (Join-Path $root 'claude\settings.json')) -match 'hook claude-code'
     'Claude settings kept'       = (Get-Content -Raw (Join-Path $root 'claude\settings.json')) -match '"theme"'
     'Codex hooks written'        = (Get-Content -Raw (Join-Path $root 'codex\hooks.json')) -match 'hook codex'
+    'Codex allows them'          = @(Select-String -Path (Join-Path $root 'codex\config.toml') -Pattern '^trusted_hash').Count -eq 3
     'Antigravity hook written'   = (Get-Content -Raw (Join-Path $root 'gemini\config\hooks.json')) -match 'hook antigravity'
     'fuckpilot command shim'     = Test-Path (Join-Path $root 'fp\bin\fuckpilot.cmd')
   }

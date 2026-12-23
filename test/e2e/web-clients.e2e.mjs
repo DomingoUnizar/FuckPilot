@@ -24,6 +24,8 @@ for (const k of Object.keys(env)) if (/TOKEN|KEY|CREDENTIAL|SECRET|PASSWORD/i.te
 const key=getApiKey('deepseek').key;
 if (!key || new URL(loadConfig().providers.deepseek.baseUrl).origin !== 'https://api.deepseek.com') throw Error('Real judge required');
 process.env.FUCKPILOT_HOME = path.join(run, 'fp');
+process.env.FUCKPILOT_ORCA_BIN = 'off';
+process.env.FUCKPILOT_CODEX_PROGRAM = 'off';
 process.env.DEEPSEEK_API_KEY = key;
 process.env.FUCKPILOT_NO_REVIVE='1';
 saveConfig({ daemon:'off', fireLevel:1, judgeMode:'suspicious', maxChase:0, dailyCallLimit:12, uiLanguage:'zh' });

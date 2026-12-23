@@ -186,18 +186,24 @@ test('install asks which agents to wire, wires only those, and says how to undo'
   fs.writeFileSync(wrap, "process.stdin.isTTY = true; process.argv.splice(1, 1); await import(new URL('file:///' + process.argv[1].replace(/\\\\/g, '/')).href);\n");
   fs.writeFileSync(path.join(env.claude, 'settings.json'), '{}');
   fs.writeFileSync(path.join(env.codex, 'config.toml'), '');
-  const out = await new Promise((resolve) => {
+  const install = (codexProgram) => new Promise((resolve) => {
     const child = spawn(process.execPath, [wrap, SCRIPT, 'install', '--dev', '--no-autostart', '--no-start', '--no-key-prompt', '--no-extension-prompt', '--no-open'],
-      { env: { ...process.env, ...env.env, FUCKPILOT_UI_LANG: 'en' } });
+      { env: { ...process.env, ...env.env, FUCKPILOT_UI_LANG: 'en', FUCKPILOT_CODEX_PROGRAM: codexProgram } });
     let text = '';
     child.stdout.on('data', (d) => (text += d));
     child.on('close', () => resolve(text));
     child.stdin.end('codex\n');
   });
+  // hooks that Codex does not run are not a connection, and the screen says what is left to do
+  const alone = await install('off');
+  assert.match(alone, /Codex\s+one step left/);
+  assert.match(alone, /Settings › Hooks/);
+  const out = await install(fileURLToPath(new URL('../fake-codex.mjs', import.meta.url)));
   assert.match(out, /Wire FuckPilot into these agents\?/);
   assert.match(out, /1\. Claude Code/);
   assert.match(out, /Claude Code\s+skipped by your choice/);
   assert.match(out, /✅ Codex\s+wired/);
+  assert.match(out, /Allowed the 3 FuckPilot hooks in Codex/);
   assert.match(out, /fuckpilot uninstall/);
   assert.equal(fs.existsSync(path.join(env.claude, 'settings.json')) && JSON.parse(fs.readFileSync(path.join(env.claude, 'settings.json'), 'utf8')).hooks, undefined);
   assert.ok(fs.existsSync(path.join(env.codex, 'hooks.json')));

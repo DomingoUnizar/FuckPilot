@@ -185,6 +185,7 @@ test('a missing tool body only blocks "no test ran" when that tool could have be
 });
 
 test('install writes only the FuckPilot marker', () => {
+  assert.equal(orca.detect().present, false, 'a test never finds the Orca of this computer');
   const bin = path.join(env.root, 'orca.exe');
   fs.writeFileSync(bin, 'not-orca');
   process.env.FUCKPILOT_ORCA_BIN = bin;

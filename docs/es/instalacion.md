@@ -93,9 +93,9 @@ export PATH="$HOME/.local/bin:$PATH"
 
 **Forzar idioma del instalador:** si tu terminal está en inglés pero quieres ver el instalador en español, exporta `FUCKPILOT_UI_LANG=es-ES` o `FUCKPILOT_UI_LANG=es-419` antes de ejecutarlo.
 
-**Permisos manuales únicos por herramienta:**
+**Permisos por herramienta:**
 
-- **Codex / ChatGPT Work:** ejecuta `/hooks` en la CLI de Codex o abre *Ajustes › Hooks* (*Settings › Hooks*) en la app de escritorio para aprobar los hooks la primera vez.
+- **Codex / ChatGPT Work:** FuckPilot permite sus propios hooks en Codex al instalarse. Si el panel dice «Falta un paso», ejecuta `/hooks` en la CLI de Codex o abre *Ajustes › Hooks* (*Settings › Hooks*) en la app de escritorio y permítelos una vez.
 - **Navegador (ChatGPT, Claude, Gemini, DeepSeek):** ejecuta `fuckpilot extension` (o usa el botón del panel), activa el `"Modo de desarrollador"` (*Developer mode*) en `chrome://extensions` o `edge://extensions` y arrastra la carpeta que se abre dentro de la ventana (o usa `"Cargar descomprimida"` / *Load unpacked*).
 
 ---

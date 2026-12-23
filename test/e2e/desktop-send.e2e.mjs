@@ -29,6 +29,8 @@ try {
   assert.ok(path.relative(path.join(REPO, 'test-results'), dir).match(/^live-clients[\\/]desktop-[a-z0-9]+$/i));
   assert.notEqual(path.resolve(fpHome()), path.join(dir,'fp'));
   process.env.FUCKPILOT_HOME = path.join(dir, 'fp');
+  process.env.FUCKPILOT_ORCA_BIN = 'off';
+  process.env.FUCKPILOT_CODEX_PROGRAM = 'off';
   check('isolated_official_provider', !!key && new URL(loadConfig().providers.deepseek.baseUrl).origin === 'https://api.deepseek.com');
   process.env.DEEPSEEK_API_KEY = key;
   const target = readState().sessions['antigravity:' + id];

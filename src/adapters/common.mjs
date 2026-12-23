@@ -345,7 +345,6 @@ function tokenizeCommand(cmd) {
 }
 
 function probeNodeMajorVersion(exe) {
-  if (!fs.existsSync(exe)) return false;
   if (process.platform === 'win32' && /\.(cmd|bat)$/i.test(exe)) {
     if (/[%"&|<>^;\r\n\0]/.test(exe)) return false;
     const inner = `"${exe}" -p "process.versions.node.split(String.fromCharCode(46))[0]"`;
@@ -376,14 +375,16 @@ export function isValidNodeCommand(cmd, expectedScript, opts = {}) {
     if (normalizeCommandPath(scriptRef) !== normalizeCommandPath(expectedScript)) return false;
     const resolveNodeOnPath = typeof opts.whichNode === 'function' ? opts.whichNode : whichNode;
     const exe = /^node(?:\.exe)?$/i.test(exeToken) ? resolveNodeOnPath() : exeToken;
-    if (!exe) return false;
+    if (!exe || !fs.existsSync(exe)) return false;
     const cacheKey = normalizeCommandPath(exe);
     if (nodeVersionCache.has(cacheKey)) return nodeVersionCache.get(cacheKey);
     let ok = false;
     try {
       ok = probeNodeMajorVersion(exe);
-    } catch {
-      ok = false;
+    } catch (err) {
+      // Right after sign-in or under full load any program can take this long to start. That is no verdict on the
+      // command, and remembering it as one would keep every agent "broken" until FuckPilot is restarted.
+      if (err.code === 'ETIMEDOUT') return true;
     }
     nodeVersionCache.set(cacheKey, ok);
     return ok;

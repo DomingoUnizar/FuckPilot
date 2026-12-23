@@ -183,7 +183,7 @@ export function publicState({ ttsStatus = null, locale = null } = {}) {
   const today = state.daily[todayDate] || { calls: 0, costUSD: 0, roasts: 0, passes: 0, inputTokens: 0, outputTokens: 0 };
   const webSeen = state.counters.webSeen || {};
   const adapters = adapterStatus().map((a) => (a.kind === 'browser'
-    ? { ...a, lastSeen: webSeen[a.id] || 0, installed: !!webSeen[a.id] }
+    ? { ...a, lastSeen: webSeen[a.id] || 0, installed: !!webSeen[a.id], connected: !!webSeen[a.id] }
     : { ...a, optedOut: isAdapterOptedOut(a.id, config) }));
   const anger = angerSnapshot(config, state, voiceProfile);
   const sessions = Object.entries(state.sessions)

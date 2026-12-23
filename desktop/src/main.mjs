@@ -253,7 +253,8 @@ async function main() {
     { loadConfig, saveConfig, availableProviders },
     { fpPaths },
     { readState, readRecords, computeStats },
-    { HOOK_ADAPTERS, adapterStatus, shouldAutoWireAdapter, invalidateAdapterCache },
+    { adapterStatus, connectNewAdapters, invalidateAdapterCache },
+    { syncCodexApproval },
     { isValidNodeCommand, defaultScriptPath, resetHostPaths },
     { currentAngerSummary },
     { loadVoiceProfile },
@@ -263,6 +264,7 @@ async function main() {
     importCore('src/paths.mjs'),
     importCore('src/store.mjs'),
     importCore('src/adapters/index.mjs'),
+    importCore('src/codex-approval.mjs'),
     importCore('src/adapters/common.mjs'),
     importCore('src/anger.mjs'),
     importCore('src/voice.mjs'),
@@ -339,7 +341,7 @@ async function main() {
   // Opening Settings and performing a rescan read the OS setting. Normal
   // control changes must not run a synchronous registry query per refresh.
   let autostart = getAutostartState({ app, desktopExecutable });
-  const rescanAdapters = async () => {
+  const rescanAdapters = async ({ clicked = false } = {}) => {
     autostart = getAutostartState({ app, desktopExecutable });
     resetHostPaths();
     invalidateAdapterCache();
@@ -351,20 +353,12 @@ async function main() {
       nodeOnPath: null,
       nodePath: cfg.installedRuntime || bundledNode,
     };
-    const wired = [];
-    if (autoWire) {
-      for (const a of Object.values(HOOK_ADAPTERS)) {
-        try {
-          if (a.detect().present && !a.isInstalled() && shouldAutoWireAdapter(a.id, cfg)) {
-            const perAdapter = a.id === 'codex'
-              ? { ...opts, preserveValid: (h) => isValidNodeCommand(h?.command, script) }
-              : opts;
-            a.install(perAdapter);
-            wired.push(a.name || a.id);
-          }
-        } catch {}
-      }
-    }
+    const wired = await connectNewAdapters({
+      options: (id) => (id === 'codex' ? { ...opts, preserveValid: (h) => isValidNodeCommand(h?.command, script) } : opts),
+    });
+    // The server keeps an eye on Codex by itself; a click should not have to wait for its next look.
+    if (clicked) await syncCodexApproval();
+    invalidateAdapterCache();
     trayCtrl?.refresh();
     return { adapters: adapterStatus(), wired, autoWire };
   };
@@ -450,7 +444,7 @@ async function main() {
         await runUpdateCheck({ notify: true });
         showDashboard();
       },
-      onRescan: rescanAdapters,
+      onRescan: () => rescanAdapters({ clicked: true }),
       onOpenCommunity: showCommunity,
       onTogglePet: (enabled) => {
         saveConfig({ desktopPet: Boolean(enabled) });
@@ -657,7 +651,7 @@ async function main() {
   });
 
   ipcMain.handle('fp:rescan-agents', async () => {
-    const { adapters, wired, autoWire } = await rescanAdapters();
+    const { adapters, wired, autoWire } = await rescanAdapters({ clicked: true });
     return { ok: true, adapters, wired, autoWire };
   });
 
@@ -707,11 +701,6 @@ async function main() {
 
   ipcMain.handle('fp:ack-onboarding', () => {
     saveConfig({ onboardingDone: true });
-    return { ok: true };
-  });
-
-  ipcMain.handle('fp:ack-codex-trust', () => {
-    saveConfig({ codexTrustAcknowledged: true });
     return { ok: true };
   });
 
@@ -781,12 +770,14 @@ async function main() {
     } catch {}
 
     const petReady = Boolean(petCtrl && typeof petCtrl.getStatus === 'function' && petCtrl.getStatus());
+    const codex = await syncCodexApproval();
 
     const report = {
       ok: Boolean(preloadOk && pingOk && petReady),
       preloadOk: Boolean(preloadOk),
       pingOk,
       petReady,
+      codex: codex?.state,
       trayCreated,
       autostartRegistered: getAutostartState({ app, desktopExecutable }),
       port: srv.port,

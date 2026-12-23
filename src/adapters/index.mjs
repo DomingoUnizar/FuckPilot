@@ -8,6 +8,7 @@ import * as orca from './orca.mjs';
 import { claudeDir, codexDir, geminiDir, cursorDir } from '../paths.mjs';
 import { assertLastingTarget, defaultScriptPath, isValidNodeCommand } from './common.mjs';
 import { loadConfig, saveConfig } from '../config.mjs';
+import { codexApproval, syncCodexApproval } from '../codex-approval.mjs';
 
 /** Options passed to adapter.install(); shared by dashboard routes, repair and quick setup. */
 export function adapterInstallOptions(adapterId, cfg, { preserveCodex = false } = {}) {
@@ -108,6 +109,33 @@ export function getHookAdapter(id) {
   return a;
 }
 
+/**
+ * Connect an agent, all the way: Codex also has to allow our hooks before it runs them. Every button, command and
+ * automatic scan comes through here. `asked`: the user clicked for this agent, so it may undo a switch-off in Codex.
+ */
+export async function connectAdapter(id, opts = {}, { asked = false } = {}) {
+  const result = getHookAdapter(id).install(opts);
+  if (id === 'codex') result.approval = await syncCodexApproval({ enable: asked, ...(opts.script ? { script: opts.script } : {}) });
+  invalidateAdapterCache();
+  return result;
+}
+
+/** Connect every agent on this computer that is not connected yet and that the user has not turned away. Returns the names. */
+export async function connectNewAdapters({ options, onError = () => {} } = {}) {
+  const cfg = loadConfig();
+  const wired = [];
+  for (const a of Object.values(HOOK_ADAPTERS)) {
+    try {
+      if (!a.detect().present || a.isInstalled() || !shouldAutoWireAdapter(a.id, cfg)) continue;
+      const { approval } = await connectAdapter(a.id, options?.(a.id) || adapterInstallOptions(a.id, cfg, { preserveCodex: true }));
+      if (!approval || approval.state === 'approved') wired.push(a.name || a.id);
+    } catch (err) {
+      onError(a.id, err);
+    }
+  }
+  return wired;
+}
+
 function envCacheKey() {
   return [claudeDir(), codexDir(), geminiDir(), cursorDir()].join('|');
 }
@@ -124,9 +152,12 @@ export function adapterStatus() {
     let installed = false;
     try { det = a.detect(); } catch {}
     try { installed = a.isInstalled(); } catch {}
-    out.push({ id: a.id, name: a.name, kind: a.kind, present: !!det.present, installed, configPath: det.configPath || '' });
+    // installed: our hooks are in place. connected: the agent really runs them, which with Codex is Codex's word.
+    const approval = a.id === 'codex' && installed ? codexApproval() : null;
+    const connected = installed && (!approval || approval.state === 'approved');
+    out.push({ id: a.id, name: a.name, kind: a.kind, present: !!det.present, installed, connected, ...(approval ? { approval: { state: approval.state, hooks: approval.hooks } } : {}), configPath: det.configPath || '' });
   }
-  for (const a of Object.values(WEB_ADAPTERS)) out.push({ id: a.id, name: a.name, kind: a.kind, present: true, installed: null, hosts: a.hosts });
+  for (const a of Object.values(WEB_ADAPTERS)) out.push({ id: a.id, name: a.name, kind: a.kind, present: true, installed: null, connected: null, hosts: a.hosts });
   statusCache = { key, expiresAt: now + ADAPTER_CACHE_TTL_MS, value: out };
   return out.map((item) => ({ ...item, ...(item.hosts ? { hosts: [...item.hosts] } : {}) }));
 }

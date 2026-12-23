@@ -1,21 +1,24 @@
 // One-click repair: turn doctor findings into explicit, reversible fix items.
 // Safe fixes run after a single click; riskier fixes (resetting a corrupt config, copying a
 // detected credential) require explicit confirmation and explain their impact first.
-// Every touched file is snapshotted under ~/.fuckpilot/backups/<journal>/ before it changes,
-// so the whole repair can be rolled back and re-verified.
+// The whole repair can be rolled back and re-verified. Files are snapshotted under ~/.fuckpilot/backups/<journal>/
+// before they change. An agent's settings also belong to the agent and the user, who keep writing to them, so undoing
+// takes our part out again, or puts the old file back only when nobody wrote to it since.
 import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import { fpPaths, geminiDir } from './paths.mjs';
 import { loadConfig, saveConfig, saveProviderApiKey, detectKeys, detectedKey, DEFAULT_CONFIG } from './config.mjs';
-import { ensureDir, readJSON, writeJSONAtomic } from './util.mjs';
+import { ensureDir, fileDigest, readJSON, writeJSONAtomic } from './util.mjs';
 import { runDoctor } from './doctor.mjs';
-import { HOOK_ADAPTERS, invalidateAdapterCache, adapterInstallOptions } from './adapters/index.mjs';
+import { HOOK_ADAPTERS, connectAdapter, invalidateAdapterCache, adapterInstallOptions } from './adapters/index.mjs';
+import { codexStep } from './codex-approval.mjs';
 import { defaultScriptPath } from './adapters/common.mjs';
 import { appScript, daemonInfo, startDaemon, stopDaemon, ping } from './installer.mjs';
 import { verifyKey } from './deepseek.mjs';
 import { providerInfo } from './providers.mjs';
 import { serverT } from './i18n/server.mjs';
+import { createCliT } from './i18n/cli.mjs';
 import { resolveUiLocale } from './i18n/index.mjs';
 
 const MAX_JOURNALS = 20;
@@ -36,8 +39,8 @@ export function findExistingScript(cfg = loadConfig()) {
   return '';
 }
 
-/** Every file an adapter's install/uninstall may touch, for snapshotting and rollback. */
-export function adapterFiles(a) {
+/** The files that hold an agent's hooks. */
+function adapterFiles(a) {
   const out = [];
   try {
     if (typeof a.configPaths === 'function') {
@@ -67,11 +70,11 @@ function snapshotter(journal) {
   const seen = new Set();
   return {
     backupDir,
-    file(p) {
+    file(p, agent = '') {
       const abs = path.resolve(p);
       if (seen.has(abs)) return;
       seen.add(abs);
-      const entry = { kind: 'file', file: abs, existed: fs.existsSync(abs), backup: null };
+      const entry = { kind: 'file', file: abs, existed: fs.existsSync(abs), backup: null, ...(agent ? { agent } : {}) };
       if (entry.existed) {
         ensureDir(backupDir);
         const backup = path.join(backupDir, `${String(journal.entries.length).padStart(2, '0')}-${path.basename(abs)}.bak`);
@@ -79,6 +82,11 @@ function snapshotter(journal) {
         entry.backup = backup;
       }
       journal.entries.push(entry);
+    },
+    /** Call before connecting an agent. */
+    agent(a) {
+      if (a.kind === 'hook' && !a.isInstalled()) this.record({ kind: 'agent', id: a.id });
+      else for (const file of adapterFiles(a)) this.file(file, a.id);
     },
     record(entry) { journal.entries.push(entry); },
   };
@@ -97,6 +105,7 @@ export function beginRepairJournal(items = []) {
     journal,
     snap: snapshotter(journal),
     finish(extra = {}) {
+      for (const entry of journal.entries) if (entry.agent) entry.after = fileDigest(entry.file);
       Object.assign(journal, extra);
       saveJournal(journal);
       return journal;
@@ -273,6 +282,18 @@ export async function planRepairs({ verifyRemote = true, locale = null, doctor =
       }
       continue;
     }
+    if (code === 'codex_not_approved' && scriptCandidate) {
+      add(fixableItem({
+        id: `rewire:${issue.adapter}`,
+        code,
+        severity: issue.severity,
+        title: t('repairItemCodexTitle'),
+        detail: issue.message,
+        target: issue.path,
+        impact: [t('repairItemCodexImpact')],
+      }));
+      continue;
+    }
     if (code === 'adapter_config_invalid') {
       add(manualItem(code, t('repairManualAdapterConfigTitle', { name: issue.adapter || '' }), t('repairManualAdapterConfigDetail', { path: issue.path || '' }), { severity: 'error', target: issue.adapter || issue.path || '' }));
       continue;
@@ -378,9 +399,9 @@ async function applyItem(item, ctx) {
       let installed = false;
       try { installed = a.kind === 'hook' && a.isInstalled(); } catch {}
       if (!installed) continue;
-      for (const file of adapterFiles(a)) snap.file(file);
+      snap.agent(a);
       try {
-        a.install(adapterInstallOptions(a.id, nextCfg, { preserveCodex: true }));
+        await connectAdapter(a.id, adapterInstallOptions(a.id, nextCfg, { preserveCodex: true }));
         rewired.push(a.name);
       } catch {}
     }
@@ -390,7 +411,7 @@ async function applyItem(item, ctx) {
     const a = HOOK_ADAPTERS[arg];
     if (!a) throw new Error(t('repairRewireUnsupported', { name: String(arg || '') }));
     if (a.kind !== 'hook') {
-      for (const file of adapterFiles(a)) snap.file(file);
+      snap.agent(a);
       a.install();
       return { message: t('repairRewired', { name: a.name }) };
     }
@@ -405,8 +426,9 @@ async function applyItem(item, ctx) {
       saveConfig({ installedScript: findExistingScript(cfg) });
       nextCfg = loadConfig();
     }
-    for (const file of adapterFiles(a)) snap.file(file);
-    a.install(adapterInstallOptions(a.id, nextCfg, { preserveCodex: true }));
+    snap.agent(a);
+    const { approval } = await connectAdapter(a.id, adapterInstallOptions(a.id, nextCfg, { preserveCodex: true }), { asked: true });
+    if (approval && approval.state !== 'approved') throw new Error(codexStep(approval.state, createCliT(loc)));
     return { message: t('repairRewired', { name: a.name }) };
   }
   if (op === 'start_daemon') {
@@ -476,14 +498,7 @@ export async function applyRepairs({ ids = null, confirm = false, verifyRemote =
     };
   }
 
-  const journal = {
-    id: `rp_${Date.now().toString(36)}_${crypto.randomBytes(3).toString('hex')}`,
-    at: Date.now(),
-    items: selected.map((i) => ({ id: i.id, code: i.code, risk: i.risk })),
-    entries: [],
-    rolledBack: false,
-  };
-  const snap = snapshotter(journal);
+  const { snap, finish } = beginRepairJournal(selected.map((i) => ({ id: i.id, code: i.code, risk: i.risk })));
   const results = [];
   for (const item of selected) {
     try {
@@ -500,9 +515,7 @@ export async function applyRepairs({ ids = null, confirm = false, verifyRemote =
   const afterKeys = new Set(verification.issues.map(issueKey));
   let resolvedCount = 0;
   for (const k of beforeKeys) if (!afterKeys.has(k)) resolvedCount += 1;
-  journal.afterOk = verification.ok;
-  journal.resolvedCount = resolvedCount;
-  saveJournal(journal);
+  const journal = finish({ afterOk: verification.ok, resolvedCount });
 
   const anyOk = results.some((r) => r.ok);
   return {
@@ -529,9 +542,19 @@ export async function rollbackRepair({ journalId = null, verifyRemote = true, lo
 
   const restored = [];
   const errors = [];
+  const changed = [];
   for (const entry of [...journal.entries].reverse()) {
     try {
-      if (entry.kind === 'file') {
+      if (entry.kind === 'agent') {
+        const a = HOOK_ADAPTERS[entry.id];
+        if (!a.isInstalled()) continue;
+        a.uninstall();
+        restored.push(a.name);
+      } else if (entry.kind === 'file') {
+        if (entry.after !== undefined && fileDigest(entry.file) !== entry.after) {
+          changed.push(path.basename(entry.file));
+          throw new Error('changed since');
+        }
         if (entry.existed) {
           if (!entry.backup || !fs.existsSync(entry.backup)) throw new Error(`missing backup for ${entry.file}`);
           ensureDir(path.dirname(entry.file));
@@ -562,6 +585,7 @@ export async function rollbackRepair({ journalId = null, verifyRemote = true, lo
     restored,
     errors,
     verification,
-    message: errors.length ? t('repairRollbackPartial', { count: errors.length }) : t('repairRolledBack'),
+    message: !errors.length ? t('repairRolledBack')
+      : t('repairRollbackPartial', { count: errors.length }) + (changed.length ? t('repairKeptChanged', { files: changed.join(', ') }) : ''),
   };
 }

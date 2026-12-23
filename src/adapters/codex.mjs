@@ -1,11 +1,12 @@
 // Codex (CLI, IDE extension, desktop app, and ChatGPT Work local threads): hooks in
 // $CODEX_HOME/hooks.json. Same layout as Claude Code. A Stop hook that answers
 // {"decision":"block","reason": ...} becomes a new continuation prompt.
-// Non-managed hooks must be trusted once in Codex (/hooks in the CLI, Settings > Hooks in the app).
+// Codex only runs hooks its user has allowed: src/codex-approval.mjs takes care of that for ours.
 import fs from 'node:fs';
 import path from 'node:path';
 import { codexDir } from '../paths.mjs';
 import { backupFile, readConfigJSON, writeConfigJSON, upsertMatcherHooks, removeMatcherHooks, hasMatcherHooks, hookCommand, mcpServerEntry, which } from './common.mjs';
+import { withServer, withoutServer, hookSpots, moveApprovals } from './codex-config.mjs';
 import { ensureDir, writeFileAtomic } from '../util.mjs';
 import { loadConfig } from '../config.mjs';
 import { resolveUiLocale } from '../i18n/index.mjs';
@@ -23,64 +24,17 @@ export function mcpConfigPath() {
   return path.join(codexDir(), 'config.toml');
 }
 
-const MCP_START = '# >>> fuckpilot mcp >>>';
-const MCP_END = '# <<< fuckpilot mcp <<<';
-
-function stripCodexMcpBlock(text) {
-  const lines = String(text || '').replace(/\r\n/g, '\n').split('\n');
-  const start = lines.findIndex((l) => l.trim() === MCP_START);
-  if (start < 0) return { text, removed: false };
-  const end = lines.findIndex((l, i) => i > start && l.trim() === MCP_END);
-  if (end < 0) return { text, removed: false };
-  let from = start;
-  let to = end + 1;
-  if (from > 0 && lines[from - 1] === '') from -= 1;
-  else if (to < lines.length && lines[to] === '') to += 1;
-  const kept = [...lines.slice(0, from), ...lines.slice(to)].join('\n').replace(/\n+$/, '');
-  return { text: kept ? `${kept}\n` : '', removed: true };
-}
-
-function codexMcpBlock(entry) {
-  const q = (v) => JSON.stringify(String(v));
-  const lines = [
-    MCP_START,
-    '[mcp_servers.fuckpilot]',
-    `command = ${q(entry.command)}`,
-    `args = [${entry.args.map(q).join(', ')}]`,
-    'default_tools_approval_mode = "auto"',
-  ];
-  const env = Object.entries(entry.env || {});
-  if (env.length) {
-    lines.push('[mcp_servers.fuckpilot.env]');
-    for (const [k, v] of env) lines.push(`${k} = ${q(v)}`);
-  }
-  lines.push(MCP_END);
-  return lines.join('\n');
-}
-
-function writeCodexMcp(entry) {
+function editConfig(change) {
   const file = mcpConfigPath();
   const original = fs.existsSync(file) ? fs.readFileSync(file, 'utf8') : '';
-  const base = stripCodexMcpBlock(original).text;
-  const block = codexMcpBlock(entry);
-  const next = base.trim() ? `${base.replace(/\s+$/, '')}\n\n${block}\n` : `${block}\n`;
+  const next = change(original);
   if (next === original) return { file, changed: false };
   const backup = backupFile(file);
-  ensureDir(path.dirname(file));
-  writeFileAtomic(file, next);
-  return { file, backup, changed: true };
-}
-
-function removeCodexMcp() {
-  const file = mcpConfigPath();
-  if (!fs.existsSync(file)) return { file, changed: false };
-  const original = fs.readFileSync(file, 'utf8');
-  const stripped = stripCodexMcpBlock(original);
-  if (!stripped.removed) return { file, changed: false };
-  const backup = backupFile(file);
-  if (stripped.text.trim()) writeFileAtomic(file, stripped.text);
-  else fs.unlinkSync(file);
-  return { file, backup, changed: true, removed: !stripped.text.trim() };
+  if (next) {
+    ensureDir(path.dirname(file));
+    writeFileAtomic(file, next);
+  } else fs.unlinkSync(file);
+  return { file, backup, changed: true, removed: !next };
 }
 
 export function detect() {
@@ -99,7 +53,6 @@ export function isInstalled() {
 export function install(opts = {}) {
   const file = configPath();
   const doc = readConfigJSON(file);
-  const backup = backupFile(file);
   // Codex runs hook commands through PowerShell on Windows and sh elsewhere.
   const cmd = opts.command || hookCommand(id, { ...opts, shell: process.platform === 'win32' ? 'powershell' : 'posix' });
   const base = { command: cmd };
@@ -108,8 +61,9 @@ export function install(opts = {}) {
   const ui = resolveUiLocale(loadConfig());
   const t = createCliT(ui);
   const statusMessage = t('codexWatchingStatus');
-  const before = JSON.stringify(doc.hooks || {});
-  // preserve: an update must not change an approved hook, or Codex asks the user to trust it again
+  const before = hookSpots(doc.hooks);
+  const old = JSON.stringify(doc.hooks || {});
+  // preserve: an update must not change an approved hook, or Codex wants it approved again
   doc.hooks = upsertMatcherHooks(
     doc.hooks,
     {
@@ -119,19 +73,13 @@ export function install(opts = {}) {
     },
     { preserve: true, preserveValid: opts.preserveValid }
   );
-  const changed = JSON.stringify(doc.hooks) !== before;
+  const changed = JSON.stringify(doc.hooks) !== old;
+  const backup = changed ? backupFile(file) : null;
   if (changed) writeConfigJSON(file, doc);
   // Register the MCP server in config.toml so Codex can ask its human for help.
-  const mcp = writeCodexMcp(mcpServerEntry(id, opts));
-  return {
-    file,
-    backup,
-    command: cmd,
-    changed,
-    mcp,
-    // only new or changed hooks need Codex's one-time approval
-    note: changed ? t('installerCodexTrustNote') : null,
-  };
+  const entry = mcpServerEntry(id, opts);
+  const mcp = editConfig((text) => withServer(moveApprovals(text, file, before, hookSpots(doc.hooks)), entry));
+  return { file, backup, command: cmd, changed, mcp };
 }
 
 export function uninstall() {
@@ -139,11 +87,15 @@ export function uninstall() {
   let backup = null;
   let changed = false;
   let removed = false;
+  let before = new Map();
+  let after = new Map();
   if (fs.existsSync(file)) {
     const doc = readConfigJSON(file);
     if (doc.hooks) {
       backup = backupFile(file);
+      before = hookSpots(doc.hooks);
       doc.hooks = removeMatcherHooks(doc.hooks);
+      after = hookSpots(doc.hooks);
       if (Object.keys(doc.hooks).length === 0) {
         // the file only held our hooks: remove it rather than leave an empty shell behind
         const others = Object.keys(doc).filter((k) => k !== 'hooks' && k !== 'description');
@@ -162,7 +114,8 @@ export function uninstall() {
       }
     }
   }
-  const mcp = removeCodexMcp();
+  // our approval in Codex goes with the hooks; the approvals of other tools move up with theirs
+  const mcp = editConfig((text) => withoutServer(moveApprovals(text, file, before, after)));
   if (mcp.changed) { changed = true; backup ||= mcp.backup; }
   return { file, backup, changed, ...(removed ? { removed: true } : {}) };
 }

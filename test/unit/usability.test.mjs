@@ -15,6 +15,7 @@ import { isolate } from './helpers.mjs';
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 const env = isolate('usability');
+process.env.FUCKPILOT_CODEX_PROGRAM = path.join(repoRoot, 'test', 'fake-codex.mjs'); // a Codex that answers, as on the user's computer
 for (const k of ['CODEX_DEEPSEEK_OFFICIAL_API_KEY', 'DEEPSEEK_OFFICIAL_API_KEY', 'OPENAI_API_KEY', 'ANTHROPIC_API_KEY', 'GEMINI_API_KEY', 'GOOGLE_API_KEY', 'OPENROUTER_API_KEY', 'FUCKPILOT_CUSTOM_API_KEY', 'FUCKPILOT_HOOK_SCRIPT', 'FUCKPILOT_ORCA_BIN']) {
   delete process.env[k];
 }
@@ -156,10 +157,19 @@ test('quick setup preset: valid defaults, wires detected agents, verifies, and r
   assert.ok(Array.isArray(claudeDoc.hooks?.Stop));
   assert.equal(result.message, `All checks passed — you are ready (wired ${wiredIds.length} new agent(s))`);
 
+  // the agents and the user keep writing to these files: an undo takes our part out and nothing else
+  const codexConfig = path.join(env.codex, 'config.toml');
+  assert.match(fs.readFileSync(codexConfig, 'utf8'), /trusted_hash/);
+  assert.match(fs.readFileSync(path.join(env.claude, '.claude.json'), 'utf8'), /fuckpilot/);
+  fs.appendFileSync(codexConfig, "\n[projects.'/work']\ntrust_level = \"trusted\"\n");
+  fs.writeFileSync(settingsFile, JSON.stringify({ ...claudeDoc, permissions: { allow: ['Bash(ls)'] } }));
+
   const rollback = await rollbackRepair({ journalId: result.journalId, locale: 'en', verifyRemote: false });
   assert.equal(rollback.ok, true);
-  assert.equal(JSON.parse(fs.readFileSync(settingsFile, 'utf8')).theme, 'dark');
+  assert.deepEqual(JSON.parse(fs.readFileSync(settingsFile, 'utf8')), { theme: 'dark', permissions: { allow: ['Bash(ls)'] } });
+  assert.equal(fs.existsSync(path.join(env.claude, '.claude.json')), false, 'it only held our MCP server');
   assert.equal(fs.existsSync(path.join(env.codex, 'hooks.json')), false);
+  assert.equal(fs.readFileSync(codexConfig, 'utf8').trim(), "[projects.'/work']\ntrust_level = \"trusted\"");
   const restored = loadConfig();
   assert.deepEqual(JSON.parse(fs.readFileSync(geminiSettings, 'utf8')), { fixture: 'preserve' });
   assert.equal(restored.fireLevel, 5);
@@ -248,6 +258,15 @@ test('repair: broken hook command is rewired, verified and undone byte-for-byte'
   const rolled = await rollbackRepair({ journalId: applied.journalId, locale: 'en', verifyRemote: false });
   assert.equal(rolled.ok, true);
   assert.deepEqual(JSON.parse(fs.readFileSync(settingsFile, 'utf8')), original, 'settings restored exactly');
+
+  // somebody changed the file after the repair: the old copy would take that away again
+  const second = await applyRepairs({ locale: 'en', ids: ['rewire:claude-code'], confirm: false, verifyRemote: false });
+  const newer = JSON.stringify({ ...JSON.parse(fs.readFileSync(settingsFile, 'utf8')), theme: 'dark' });
+  fs.writeFileSync(settingsFile, newer);
+  const partly = await rollbackRepair({ journalId: second.journalId, locale: 'en', verifyRemote: false });
+  assert.equal(partly.ok, false);
+  assert.match(partly.message, /settings\.json was changed again since/);
+  assert.equal(fs.readFileSync(settingsFile, 'utf8'), newer);
 });
 
 test('repair: missing installed script is relinked, wired hooks rewritten, verified and undone', async () => {

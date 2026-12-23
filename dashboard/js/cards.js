@@ -1,4 +1,5 @@
 import { paintHome, paintPersonas, configured, homeState, nextExample, judgeErrorTitle } from './home.js';
+import { approvalNote, isConnected, isStuck } from './agents.js';
 import { socialCaption } from './moment-ink.js';
 import { extractMomentContent, locFieldFromCard } from './moment-kit.js';
 import { siteRageUrl } from './community-data.js';
@@ -125,7 +126,6 @@ export function bindDesktopActions(ctx) {
     } catch { toast(t('requestFailed'), 'err'); }
     finally { button.disabled = false; await load(); }
   };
-  $('#dt-codex-ack').onchange = e => save({ codexTrustAcknowledged: e.target.checked });
   $('#dt-ext-open').onclick = async event => {
     const button = event.currentTarget;
     button.disabled = true;
@@ -2679,8 +2679,6 @@ export function renderAgents(ctx) {
   const { t, esc, ago } = i18n;
   const state = store.state;
   $('#dt-rescan').hidden = !ctx.DESKTOP || !LIVE;
-  $('#codex-trust').hidden = !ctx.DESKTOP || !LIVE || !state.adapters.some(a => a.id === 'codex' && a.installed);
-  $('#dt-codex-ack').checked = !!state.config.codexTrustAcknowledged;
   const autoWire = state.config?.autoWire !== false;
   const aw = $('#auto-wire');
   if (aw) {
@@ -2703,9 +2701,16 @@ export function renderAgents(ctx) {
       const on = a.lastSeen && Date.now() - a.lastSeen < 7 * 86400e3;
       return `<li><div><div class="nm">${esc(a.name)} <span class="tag ${on ? 'pass' : 'grey'}">${esc(on ? t('online') : t('offline'))}</span></div><div class="path">${esc((a.hosts || []).join(' · '))}${on ? ` · ${esc(ago(a.lastSeen))}` : ''}</div></div><span></span></li>`;
     }
-    const tag = a.installed ? `<span class="tag pass">${esc(t('wired'))}</span>` : a.present ? `<span class="tag">${esc(a.optedOut ? t('notWiredKept') : t('notWired'))}</span>` : `<span class="tag grey">${esc(t('notFound'))}</span>`;
-    const btn = LIVE && (a.present || a.installed) ? `<button type="button" class="btn small ${a.installed ? 'ghost' : ''}" data-adapter="${a.id}" data-op="${a.installed ? 'uninstall' : 'install'}">${esc(a.installed ? t('unwire') : t('wire'))}</button>` : '<span></span>';
-    const note = a.id === 'codex' && a.installed ? `<div class="note">${esc(t('codexTrust'))}</div>` : '';
+    const stuck = isStuck(a);
+    const tag = stuck ? `<span class="tag">${esc(t('almostWired'))}</span>`
+      : a.approval?.state === 'checking' ? `<span class="tag grey">${esc(t('codexChecking'))}</span>`
+      : a.installed ? `<span class="tag pass">${esc(t('wired'))}</span>` : a.present ? `<span class="tag">${esc(a.optedOut ? t('notWiredKept') : t('notWired'))}</span>` : `<span class="tag grey">${esc(t('notFound'))}</span>`;
+    const button = (op, label) => `<button type="button" class="btn small ${op === 'uninstall' ? 'ghost' : ''}" data-adapter="${a.id}" data-op="${op}">${esc(t(label))}</button>`;
+    const btn = LIVE && (a.present || a.installed)
+      ? `<div class="ops">${stuck ? button('install', a.approval?.state === 'disabled' ? 'codexEnable' : 'codexRetry') : ''}${a.installed ? button('uninstall', 'unwire') : button('install', 'wire')}</div>`
+      : '<span></span>';
+    const said = a.installed && a.approval ? approvalNote(t, a.approval) : '';
+    const note = said ? `<div class="note${stuck ? '' : ' ok'}">${esc(said)}</div>` : '';
     return `<li><div><div class="nm">${esc(a.name)} ${tag}</div><div class="path">${esc(a.configPath || '')}</div>${note}</div>${btn}</li>`;
   });
   // Nothing to connect yet: say what to install instead of leaving a wall of "not installed".
@@ -2714,7 +2719,10 @@ export function renderAgents(ctx) {
   for (const b of document.querySelectorAll('#agents [data-adapter][data-op]')) {
     b.onclick = async () => {
       b.disabled = true;
-      try { await api(`/api/adapters/${b.dataset.adapter}/${b.dataset.op}`, {}); } finally { await load(); }
+      try {
+        const { result } = await api(`/api/adapters/${b.dataset.adapter}/${b.dataset.op}`, {});
+        if (result?.approval && result.approval.state !== 'approved') toast(approvalNote(t, result.approval), 'err');
+      } finally { await load(); }
     };
   }
   const extOn = state.adapters.some((a) => a.kind === 'browser' && a.lastSeen);
@@ -3242,7 +3250,7 @@ export function renderHealth(ctx) {
       docBox.innerHTML = '';
     } else {
       const r = docReport;
-      const wiredCount = (r.adapters || []).filter((a) => a.installed).length;
+      const wiredCount = (r.adapters || []).filter(isConnected).length;
       const totalAdapters = (r.adapters || []).length;
       const issueHtml = Array.isArray(r.issues) && r.issues.length
         ? `<ul class="eco-doctor-issues">${r.issues.slice(0, 6).map((i) => `<li>[${esc(i.severity)}] ${esc(i.message)}</li>`).join('')}</ul>`

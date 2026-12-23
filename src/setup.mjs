@@ -4,8 +4,8 @@
 import fs from 'node:fs';
 import { fpPaths } from './paths.mjs';
 import { loadConfig, saveConfig } from './config.mjs';
-import { HOOK_ADAPTERS, invalidateAdapterCache, adapterInstallOptions, shouldAutoWireAdapter } from './adapters/index.mjs';
-import { adapterFiles, beginRepairJournal, findExistingScript } from './repair.mjs';
+import { HOOK_ADAPTERS, connectAdapter, invalidateAdapterCache, adapterInstallOptions, shouldAutoWireAdapter } from './adapters/index.mjs';
+import { beginRepairJournal, findExistingScript } from './repair.mjs';
 import { appScript, startDaemon, ping } from './installer.mjs';
 import { runDoctor } from './doctor.mjs';
 import { serverT } from './i18n/server.mjs';
@@ -71,17 +71,17 @@ export async function applyQuickSetup({
       saveConfig({ installedScript: script });
       cfg = loadConfig();
     }
-    const validById = new Map((before.adapters || []).map((a) => [a.id, a.valid]));
+    const found = new Map((before.adapters || []).map((a) => [a.id, a]));
     for (const a of Object.values(HOOK_ADAPTERS)) {
       try {
         if (a.kind === 'hook' && !script) continue;
         const installedNow = a.isInstalled();
-        const broken = validById.get(a.id) === false;
+        const broken = found.get(a.id)?.valid === false || found.get(a.id)?.connected === false;
         if (!a.detect().present || (installedNow && !broken)) continue;
         if (!shouldAutoWireAdapter(a.id, cfg)) continue;
-        for (const file of adapterFiles(a)) snap.file(file);
-        a.install(adapterInstallOptions(a.id, cfg, { preserveCodex: true }));
-        wired.push({ id: a.id, name: a.name });
+        snap.agent(a);
+        const { approval } = await connectAdapter(a.id, adapterInstallOptions(a.id, cfg, { preserveCodex: true }));
+        if (!approval || approval.state === 'approved') wired.push({ id: a.id, name: a.name });
       } catch {
         // One stubborn host config must not abort the whole setup; doctor reports it afterwards.
       }

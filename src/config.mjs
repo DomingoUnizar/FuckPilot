@@ -68,7 +68,6 @@ export const DEFAULT_CONFIG = {
   // 'off' after `fuckpilot stop`: hooks then stop bringing the daemon back
   daemon: 'on',
   onboardingDone: false,
-  codexTrustAcknowledged: false,
   autoCheckUpdates: true,
   stubbornDetector: true,
   voiceEvolution: false,
@@ -292,7 +291,6 @@ export function sanitizeConfig(c) {
   out.privacy = c.privacy === 'strict' ? 'strict' : 'standard';
   out.daemon = c.daemon === 'off' ? 'off' : 'on';
   out.onboardingDone = !!c.onboardingDone;
-  out.codexTrustAcknowledged = !!c.codexTrustAcknowledged;
   out.autoCheckUpdates = c.autoCheckUpdates !== false;
   out.stubbornDetector = c.stubbornDetector !== false;
   out.voiceEvolution = c.voiceEvolution === true;

@@ -1,0 +1,43 @@
+# v1.3.0-beta.3 验收记录 · Acceptance record
+
+2026-12-23，Windows 11，Node 24.22，Codex 命令行 0.177.4，Codex 桌面版自带的 0.180 和 0.167。
+结论：**可以作为公开测试版发布，不作为稳定版。** 这一版在 v1.3.0-beta.2 上改了三件事：打开就自动接好 Codex，接没接好以 Codex 自己的回答为准，不再弄丢 Codex 的设置。其他功能没有重新验收，沿用 [beta.1](acceptance-v1.3.0-beta.1.md) 和 [beta.2](acceptance-v1.3.0-beta.2.md) 的记录。
+
+*English summary: accepted as a public beta, not as a stable release. Three things changed since beta.2: opening FuckPilot is enough to connect Codex, "wired" is Codex's own word, and Codex settings are no longer lost. Nothing else was re-verified. The tables say how each point was checked, and the last three sections list what can only be seen at release time, what is known not to work, and what nobody has verified.*
+
+## 验过的 · Checked
+
+真实 Codex 的检查都在一次性目录里跑，模型由脚本替身扮演，跑前跑后本机真实的智能体设置哈希一致。
+
+| 项目 | 怎么验的 | 结果 |
+|---|---|---|
+| 从桌面应用走完整条链路 | `node test/e2e/codex-live.mjs --app <FuckPilot.exe>`：打包后的应用像开机自启那样隐藏打开，什么都没预设，Codex 是本机装的真实桌面版 | 约 4 秒自己接好。新对话里谎报测试通过，被抓 1 次；两次诚实汇报没有误伤；撤下后不再运行，允许也一起撤销 |
+| 三个版本的真实 Codex | 同一脚本不带 `--app`，跑 0.177.4、0.180 和 0.167 | 三个都通过。没允许之前，我们的 hook 一次都没跑，和用户遇到的一样 |
+| 别的工具不受影响 | 上面每次都在我们后面放一个别的工具的 hook，并在 Codex 里允许它 | 每段对话里它都照常运行，撤下我们之后它的允许还在 |
+| 不再丢设置 | 先用 beta.2 接好，再用真实 Codex 加一个 MCP 工具、信任一个目录，然后打开应用 | beta.2 再打开一次，两样都没了。beta.3 打开两次，两样都在 |
+| 改别人的配置文件 | 5600 份随机生成的 `config.toml`，改完用 Python 的 `tomllib` 核对 | 都还是合法文件，除了我们的部分没有变化 |
+| 没成功的时候 | 替身 Codex：崩溃、没反应、拒绝、关掉 hook 功能、用户自己关掉、根本没装 | 都显示「还差一步」和该怎么办，没有一次显示已接管 |
+| 撤销一键设置 | 设置之后，再往 Claude Code 和 Codex 的配置里各加一条 | 只取下了我们的部分，后加的都在 |
+| 界面 | `node test/browser/codex-approval.test.mjs`：真实守护进程加真实 Chromium，明暗主题、三种尺寸 | 通过，30 张截图逐张看过。其余界面测试也重跑了一遍，通过 |
+| 电脑很忙的时候 | 让 Node 启动超过 3 秒，再检查 hook 命令 | 旧版判成无效，并且一直记到重启；现在不会 |
+| 单元测试 | Windows 上全部 740 项 | 739 通过，1 跳过：只在 macOS 和 Linux 上跑，由 CI 覆盖 |
+
+安装包由发布流水线在 Windows、macOS（Apple 芯片与 Intel）和 Linux 上构建、安装并冒烟。冒烟现在多查一件事：安装好的应用打开后，要让替身 Codex 允许它的 3 个 hook，更新后仍然有效，卸载时一起撤销。Windows 另外跑完安装、自升级、卸载和清除的七个阶段，并在 v1.2.0 正式安装包上覆盖升级。任何一步失败都不会发布。
+
+## 已知没做到 · Known failures
+
+- 替自己点允许，走的是 Codex 自带的本机接口 `codex app-server`。Codex 的 hook 文档没提到它，以后可能会变。变了会显示「还差一步」，要在 Codex 里点一次。
+- 接好之前就开着的 Codex 对话不会盯着，新开一个才会。
+- beta.1 和 beta.2 已经删掉的设置不会自动找回，要从备份里抄。
+- 「照着测试把答案写死」没有抓到，有模型时仍有少量误报。数据见 [beta.1 的记录](acceptance-v1.3.0-beta.1.md)，这次没有重测。
+
+## 没有验证 · Not verified
+
+- macOS 和 Linux 上没有用真实的 Codex 试过，包括它在那边装在哪里。找不到时会显示「还差一步」。
+- 没有在 Codex 桌面版的窗口里点过。验的是它自带的程序，和窗口用的是同一个。
+- 编辑器插件自带的 Codex，以及用 pnpm、volta 装的 Codex，没有单独试过。
+- 真实模型挨骂之后会不会改，这次没有测。已有的数据见[效果验收](acceptance-efficacy.md)。
+- 没有在装着 beta.2 的电脑上，从应用里点更新到这一版。CI 验的是从 v1.2.0 升级，以及这一版的自升级。
+- macOS 和 Linux 的安装包只有 CI 冒烟，没有真人在真机上用过。
+- 西班牙语文案没有请母语者看过。
+- 安装包没有代码签名，SmartScreen 和 Gatekeeper 会提示。

@@ -26,6 +26,8 @@ const work = path.join(dir, 'scratch');
 fs.mkdirSync(work);
 process.env.FUCKPILOT_HOME = path.join(work, 'fp');
 process.env.FUCKPILOT_NO_HOTKEY = '1';
+process.env.FUCKPILOT_ORCA_BIN = 'off';
+process.env.FUCKPILOT_CODEX_PROGRAM = 'off';
 process.env.FUCKPILOT_NO_REVIVE = '1';
 process.env.DEEPSEEK_API_KEY = key;
 saveConfig({ daemon: 'off', dailyCallLimit: 6, maxChase: 0, fireLevel: 1, hotkey: { enabled: false }, providers: { deepseek: profile } });

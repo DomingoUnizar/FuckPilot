@@ -7,7 +7,8 @@ import crypto from 'node:crypto';
 import { spawn, execFileSync } from 'node:child_process';
 import { fpPaths, PACKAGE_ROOT, BUNDLED_PROMPT } from './paths.mjs';
 import { ensureDir, readJSON, writeJSONAtomic, isPidAlive, appendLog, sleepSync } from './util.mjs';
-import { HOOK_ADAPTERS, shouldAutoWireAdapter, recordAdapterWired } from './adapters/index.mjs';
+import { HOOK_ADAPTERS, connectAdapter, shouldAutoWireAdapter, recordAdapterWired } from './adapters/index.mjs';
+import { codexStep } from './codex-approval.mjs';
 import { isValidNodeCommand, prefetchHostPaths } from './adapters/common.mjs';
 import { saveConfig, saveApiKey, loadConfig } from './config.mjs';
 import { resolveUiLocale } from './i18n/index.mjs';
@@ -410,13 +411,16 @@ export async function install({
           adapterOpts.preserveValid = (h) => isValidNodeCommand(h?.command, script);
         }
       }
-      const r = a.install(adapterOpts);
+      // The desktop app opens its window first; its server settles things with Codex right after.
+      const r = installMode === 'desktop' ? a.install(adapterOpts) : await connectAdapter(a.id, adapterOpts, { asked: Boolean(explicitAdapters) });
       // An explicit Wire choice (install --adapters / Wire button) overrides a previous disconnect.
       if (explicitAdapters && explicitAdapters.includes(a.id)) recordAdapterWired(a.id);
-      const note = a.id === 'codex' && r.note ? t('installerCodexTrustNote') : r.note;
-      summary.adapters.push({ id: a.id, name: a.name, installed: true, file: r.file, backup: r.backup, note });
+      const connected = !r.approval || r.approval.state === 'approved';
+      const note = connected ? r.note : codexStep(r.approval.state, t);
+      summary.adapters.push({ id: a.id, name: a.name, installed: true, connected, file: r.file, backup: r.backup, note });
       if (note) summary.notes.push(note);
       log(t('installerLogAdapterWired', { name: a.name, file: r.file }));
+      if (r.approval?.state === 'approved') log(t('codexAllowed', { count: r.approval.hooks }));
     } catch (err) {
       summary.adapters.push({ id: a.id, name: a.name, installed: false, error: err.message });
       log(t('installerLogAdapterFailed', { name: a.name, error: err.message }));

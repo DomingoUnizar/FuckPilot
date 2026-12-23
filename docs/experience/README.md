@@ -343,6 +343,7 @@
 
 - **事实**　2026-12-17 的一次打包验收只隔离了 `FUCKPILOT_HOME`。桌面端启动时自动接入，把本机五个智能体的 hook 和两处 MCP 配置改指到临时目录。目录清掉后，界面仍显示已接入，实际没有任何监督，四天后才发现。
 - **有效方案**　`assertLastingTarget`（`src/adapters/common.mjs`）拒绝把临时目录之外的智能体配置指向临时目录里的程序，所有接入方式都经过它。运行打包版时同时设置 `CLAUDE_CONFIG_DIR`、`CODEX_HOME`、`FUCKPILOT_GEMINI_DIR`、`FUCKPILOT_CURSOR_DIR`、`APPDATA`，跑前跑后比对真实配置的哈希。
+- **补充**　2026-12-23：测试里直接 `startServer` 也会启动 Orca 监听，去读本机真实的聊天。`isolate()` 现在设 `FUCKPILOT_ORCA_BIN=off` 和 `FUCKPILOT_CODEX_PROGRAM=off`，自己搭环境的脚本要照样设。
 - **证据**　`node --test test/unit/lasting-target.test.mjs`，`desktop/test/ci-smoke.mjs`。
 
 ### Codex 会话里的改文件和 FuckPilot 自己的话
@@ -395,6 +396,17 @@
 - **有效方案**　按 `id` 取最后一次记录。会话文件里最后几句拼起来正好等于 `prompt_response` 时，才用文件的最后一句，否则用宿主给的原文。只比对结尾不够：文件慢一句、新回复又以旧那句收尾时会认错。
 - **证据**　`node test/e2e/gemini-cli-live.mjs`（真 CLI，替身模型）、`node --test test/unit/transcripts-gemini.test.mjs`。
 - **适用范围**　替身模型只能证明到投递。真实 Gemini 模型挨骂后会不会改，没有测过。
+
+### Codex 没允许的 hook 不会跑，也不会说
+
+- **事实**　2026-12-23，Windows 11，Codex 0.167、0.177.4、0.180。没被允许的 hook，Codex 直接跳过。允许记在 `config.toml` 的 `[hooks.state.'<hooks.json>:stop:0:0']`，位置在名字里，内容用 hash 核对。新的允许只对新开的对话生效。
+- **失败方案**　写进 `hooks.json` 就算「已接管」。真机脚本又一直带 `--dangerously-bypass-hook-trust`，所以没人发现用户那里一次都没跑过。
+- **有效方案**　用 `codex app-server` 的 `hooks/list` 取 hash，`config/batchWrite` 写允许，再 `hooks/list` 核对，以它的回答为准。只批和安装命令完全一致的那几个。加上 `-c features.plugins=false`，否则光问一句它就开始下载插件列表。
+- **附带**　检查 hook 命令时会启动一次 Node。刚开机时超过 3 秒很常见，那只说明电脑忙，不能当成「命令无效」，更不能记住。
+- **附带**　`config.toml` 是大家共用的。Codex 会把新设置插在我们的结束注释前面，所以两条注释之间不等于全是我们的。取下自己的 hook 时，排在后面的位置会变，别人的允许要跟着改名。
+- **证据**　`node test/e2e/codex-live.mjs`（真 Codex，替身模型）、`node --test test/unit/codex-config.test.mjs test/unit/codex-approval.test.mjs`、`node test/browser/codex-approval.test.mjs`。
+- **推测**　Codex 的 hook 文档没提这个接口，以后可能会变。变了界面会显示「还差一步」。
+- **适用范围**　没有在 macOS 和 Linux 的真实 Codex 上试过。
 
 ## 当前没做完
 

@@ -298,7 +298,6 @@ try {
       openExternal: async () => ({ ok: true }),
       uninstall: async () => ({ removed: true }),
       ackOnboarding: async () => ({ ok: true }),
-      ackCodexTrust: async () => ({ ok: true }),
       setPet: async () => ({ ok: true, pet: null }),
       resetPetPosition: async () => ({ ok: true, pet: null }),
       openPetPreview: async () => ({ ok: true }),

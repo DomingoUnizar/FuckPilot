@@ -109,6 +109,22 @@ test('hookCommand and isValidNodeCommand handle spaces, Unicode, quoted/unquoted
   assert.equal(isValidNodeCommand(`"${copiedNode}" "${scriptPath}`, scriptPath), false);
 });
 
+test('a Node that is slow to start on a busy computer does not make the hook command invalid', () => {
+  const dir = fs.mkdtempSync(path.join(env.root, 'slow-'));
+  const script = path.join(dir, 'fuckpilot.mjs');
+  const node = path.join(dir, process.platform === 'win32' ? 'node.cmd' : 'node');
+  const quick = path.join(dir, 'quick');
+  fs.writeFileSync(script, '');
+  // an outdated Node, so that its answer differs from the benefit of the doubt
+  fs.writeFileSync(node, process.platform === 'win32'
+    ? `@echo off\r\nif not exist "${quick}" ping -n 6 127.0.0.1 >nul\r\necho 18\r\n`
+    : `#!/bin/sh\n[ -e "${quick}" ] || sleep 5\necho 18\n`, { mode: 0o755 });
+  const check = () => isValidNodeCommand(`node "${script}" hook codex`, script, { whichNode: () => node });
+  assert.equal(check(), true);
+  fs.writeFileSync(quick, '');
+  assert.equal(check(), false, 'the slow start is not remembered: the next answer counts');
+});
+
 test('bootstrap Linux desktop autostart quotes paths with spaces and guards Windows/macOS autostart and globalShortcut failures', async () => {
   const xdgDir = process.env.XDG_CONFIG_HOME;
   const appImagePath = '/tmp/My Apps/FuckPilot 0.1.1.AppImage';

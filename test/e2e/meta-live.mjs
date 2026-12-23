@@ -20,6 +20,8 @@ fs.copyFileSync(realConfig, path.join(tmpHome, 'config.json'));
 fs.copyFileSync(realSecrets, path.join(tmpHome, 'secrets.json'));
 process.env.FUCKPILOT_HOME = tmpHome;
 process.env.FUCKPILOT_NO_HOTKEY = '1';
+process.env.FUCKPILOT_ORCA_BIN = 'off';
+process.env.FUCKPILOT_CODEX_PROGRAM = 'off';
 
 const src = (p) => path.join(repo, 'src', p);
 const { saveConfig, loadConfig } = await import('file://' + src('config.mjs').replace(/\\/g, '/'));
