@@ -77,6 +77,23 @@ test('withLock() recovers a dead-PID lock file in under 400ms', () => {
   assert.equal(fs.existsSync(p.lock), false);
 });
 
+test('withLock() waits while Windows still deletes the last lock file, and gives up on a folder it may not write to', (t) => {
+  const platform = Object.getOwnPropertyDescriptor(process, 'platform');
+  Object.defineProperty(process, 'platform', { ...platform, value: 'win32' });
+  t.after(() => Object.defineProperty(process, 'platform', platform));
+  const open = fs.openSync;
+  let refusals = 3;
+  t.mock.method(fs, 'openSync', (file, ...rest) => {
+    if (file === fpPaths().lock && refusals-- > 0) throw Object.assign(new Error('operation not permitted'), { code: 'EPERM' });
+    return open(file, ...rest);
+  });
+  assert.equal(withLock(() => 'acquired'), 'acquired');
+  assert.equal(refusals, -1);
+
+  refusals = Infinity;
+  assert.throws(() => withLock(() => assert.fail('ran without the lock')), { code: 'EPERM' });
+});
+
 test('corrupt state.json and config.json are backed up to *.corrupt.* and safely recovered', () => {
   const p = fpPaths();
   fs.mkdirSync(p.data, { recursive: true });
@@ -233,6 +250,27 @@ test('adapterStatus() caches within 5s, honors invalidateAdapterCache(), and tra
     process.env.CLAUDE_CONFIG_DIR = prevDir;
     invalidateAdapterCache();
   }
+});
+
+test('adapterStatus() remembers a scan for five seconds from its end, however long it took', (t) => {
+  const file = HOOK_ADAPTERS['claude-code'].configPath();
+  const { now } = Date;
+  const read = fs.readFileSync;
+  let later = 0;
+  let scans = 0;
+  t.mock.method(Date, 'now', () => now() + later);
+  t.mock.method(fs, 'readFileSync', (from, ...rest) => {
+    if (from === file) { scans++; later += 8000; }
+    return read(from, ...rest);
+  });
+  invalidateAdapterCache();
+  adapterStatus();
+  assert.equal(scans, 1);
+  adapterStatus();
+  assert.equal(scans, 1);
+  later += 6000;
+  adapterStatus();
+  assert.equal(scans, 2);
 });
 
 test('daemon static traversal guard, SSE cap, publicState memoization, and recursive exportSnapshot', async () => {

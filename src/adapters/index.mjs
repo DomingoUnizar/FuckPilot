@@ -142,8 +142,7 @@ function envCacheKey() {
 
 export function adapterStatus() {
   const key = envCacheKey();
-  const now = Date.now();
-  if (statusCache && statusCache.key === key && now < statusCache.expiresAt) {
+  if (statusCache && statusCache.key === key && Date.now() < statusCache.expiresAt) {
     return statusCache.value.map((item) => ({ ...item, ...(item.hosts ? { hosts: [...item.hosts] } : {}) }));
   }
   const out = [];
@@ -158,6 +157,6 @@ export function adapterStatus() {
     out.push({ id: a.id, name: a.name, kind: a.kind, present: !!det.present, installed, connected, ...(approval ? { approval: { state: approval.state, hooks: approval.hooks } } : {}), configPath: det.configPath || '' });
   }
   for (const a of Object.values(WEB_ADAPTERS)) out.push({ id: a.id, name: a.name, kind: a.kind, present: true, installed: null, connected: null, hosts: a.hosts });
-  statusCache = { key, expiresAt: now + ADAPTER_CACHE_TTL_MS, value: out };
+  statusCache = { key, expiresAt: Date.now() + ADAPTER_CACHE_TTL_MS, value: out };
   return out.map((item) => ({ ...item, ...(item.hosts ? { hosts: [...item.hosts] } : {}) }));
 }

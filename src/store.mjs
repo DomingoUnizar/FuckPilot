@@ -13,13 +13,17 @@ const LOCK_DEAD_PID_MIN_AGE_MS = 100;
 export function withLock(fn, lockFile = fpPaths().lock) {
   ensureDir(path.dirname(lockFile));
   const deadline = Date.now() + 8000;
+  let refused = 0;
   let fd = null;
   while (fd === null) {
     try {
       fd = fs.openSync(lockFile, 'wx');
       fs.writeSync(fd, String(process.pid));
     } catch (err) {
-      if (err.code !== 'EEXIST') throw err;
+      // Windows answers EPERM instead of EEXIST for a moment while it deletes the last holder's file.
+      // A folder we may not write to answers the same, but does not stop: give up after a second.
+      refused = process.platform === 'win32' && err.code === 'EPERM' ? refused + 1 : 0;
+      if (err.code !== 'EEXIST' && (!refused || refused > 50)) throw err;
       try {
         const st = fs.statSync(lockFile);
         const age = Date.now() - st.mtimeMs;

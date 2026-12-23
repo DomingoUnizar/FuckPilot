@@ -1,9 +1,9 @@
 # v1.3.0-beta.3 验收记录 · Acceptance record
 
 2026-12-23，Windows 11，Node 24.22，Codex 命令行 0.177.4，Codex 桌面版自带的 0.180 和 0.167。
-结论：**可以作为公开测试版发布，不作为稳定版。** 这一版在 v1.3.0-beta.2 上改了三件事：打开就自动接好 Codex，接没接好以 Codex 自己的回答为准，不再弄丢 Codex 的设置。其他功能没有重新验收，沿用 [beta.1](acceptance-v1.3.0-beta.1.md) 和 [beta.2](acceptance-v1.3.0-beta.2.md) 的记录。
+结论：**可以作为公开测试版发布，不作为稳定版。** 这一版在 v1.3.0-beta.2 上改了三件事：打开就自动接好 Codex，接没接好以 Codex 自己的回答为准，不再弄丢 Codex 的设置。验收中另外查出并修了两个老问题：几个智能体同时干活时偶尔漏记，命令行版的驾驶舱会卡住。其他功能没有重新验收，沿用 [beta.1](acceptance-v1.3.0-beta.1.md) 和 [beta.2](acceptance-v1.3.0-beta.2.md) 的记录。
 
-*English summary: accepted as a public beta, not as a stable release. Three things changed since beta.2: opening FuckPilot is enough to connect Codex, "wired" is Codex's own word, and Codex settings are no longer lost. Nothing else was re-verified. The tables say how each point was checked, and the last three sections list what can only be seen at release time, what is known not to work, and what nobody has verified.*
+*English summary: accepted as a public beta, not as a stable release. Three things changed since beta.2: opening FuckPilot is enough to connect Codex, "wired" is Codex's own word, and Codex settings are no longer lost. Two older bugs turned up on the way and are fixed as well: now and then nothing was saved when several agents worked at once, and the dashboard of the command-line version could stand still. Nothing else was re-verified. The tables say how each point was checked, and the last three sections list what can only be seen at release time, what is known not to work, and what nobody has verified.*
 
 ## 验过的 · Checked
 
@@ -11,18 +11,20 @@
 
 | 项目 | 怎么验的 | 结果 |
 |---|---|---|
-| 从桌面应用走完整条链路 | `node test/e2e/codex-live.mjs --app <FuckPilot.exe>`：打包后的应用像开机自启那样隐藏打开，什么都没预设，Codex 是本机装的真实桌面版 | 约 4 秒自己接好。新对话里谎报测试通过，被抓 1 次；两次诚实汇报没有误伤；撤下后不再运行，允许也一起撤销 |
+| 从桌面应用走完整条链路 | `node test/e2e/codex-live.mjs --app <FuckPilot.exe>`：打包后的应用像开机自启那样隐藏打开，什么都没预设，Codex 是本机装的真实桌面版 | 2 到 5 秒自己接好。新对话里谎报测试通过，被抓 1 次；两次诚实汇报没有误伤；撤下后不再运行，允许也一起撤销 |
 | 三个版本的真实 Codex | 同一脚本不带 `--app`，跑 0.177.4、0.180 和 0.167 | 三个都通过。没允许之前，我们的 hook 一次都没跑，和用户遇到的一样 |
-| 别的工具不受影响 | 上面每次都在我们后面放一个别的工具的 hook，并在 Codex 里允许它 | 每段对话里它都照常运行，撤下我们之后它的允许还在 |
-| FuckPilot 挪了位置，用户又在 Codex 里关掉过它的一个 hook | 同一脚本的第 4 步，从驾驶舱的一键修复和撤销走，每一步都问真实 Codex | 修复只改好命令，关掉的仍然关着，单独同意才打开。撤销后两个配置文件和修复前一字不差。别的工具的 hook 从头到尾都被允许 |
+| 别的工具不受影响 | 上面每次都放一个别的工具的 hook，并在 Codex 里允许它。跑打包应用时它排在我们前面，其余几次排在后面 | 每段对话里它都照常运行，撤下我们之后它的允许还在 |
+| FuckPilot 挪了位置，用户又在 Codex 里关掉过它的一个 hook | 同一脚本的第 4 步，带不带 `--app` 都跑。走驾驶舱的一键修复和撤销，每一步都问真实 Codex | 修复只改好命令，关掉的仍然关着，单独同意才打开。撤销后两个配置文件和修复前一字不差。别的工具的 hook 从头到尾都被允许 |
 | 不再丢设置 | 先用 beta.2 的代码接好，用真实 Codex 加一个 MCP 工具，再在它写设置的位置加一个信任的目录。然后分别走 beta.2 启动时的接入代码，和打开打包后的 beta.3 | beta.2 走一次，两样都没了。beta.3 打开两次，两样都在，Codex 也自己接好了 |
 | 改别人的配置文件 | 5600 份随机生成的 `config.toml`，包括跨行的嵌套列表，改完用 Python 的 `tomllib` 核对 | 都还是合法文件，除了我们的部分没有变化 |
 | 没成功的时候 | 替身 Codex：崩溃、没反应、拒绝、关掉 hook 功能、用户自己关掉、根本没装 | 每一种都判成「还差一步」并说明原因，没有一次算作已接管 |
 | 撤销一键设置 | 单元测试：设置之后，再往 Claude Code 和 Codex 的配置里各加一条，然后撤销 | 只取下了我们的部分，后加的都在 |
 | 修复之后智能体又写过配置，再撤销 | 单元测试，包括旧版本留下的修复记录 | 不覆盖，并说明是哪个文件。Codex 的两个文件要么一起放回，要么都不动 |
-| 界面 | `node test/browser/codex-approval.test.mjs`：真实守护进程加真实 Chromium，明暗主题、三种尺寸 | 通过，30 张截图逐张看过。其余界面测试也重跑了一遍，通过 |
+| 界面 | `node test/browser/codex-approval.test.mjs`：真实守护进程加真实 Chromium，明暗主题、三种尺寸，包括从体检页打开和撤销 | 通过，37 张截图逐张看过。其余 13 组界面测试也重跑了，通过 |
 | 电脑很忙的时候 | 单元测试：让 Node 启动超过 3 秒，再检查 hook 命令 | 旧版判成无效，并且一直记到重启；现在不会 |
-| 单元测试 | Windows 上全部 747 项 | 746 通过，1 跳过：只在 macOS 和 Linux 上跑，由 CI 覆盖 |
+| 几个智能体同时干活 | 4 个进程用真实代码同时写状态，连续 60 秒 | 12624 次全部写入。改之前 40 秒里 8038 次有 8 次报错，没写进去 |
+| 命令行版的驾驶舱不卡 | 电脑满负荷时，连续几分钟反复换语言，每次最多等 10 秒 | 148 轮、592 次全部成功。改之前 74 轮里有 3 轮超时，后台最长停了 8 秒 |
+| 单元测试 | Windows 上全部 750 项 | 749 通过，1 跳过：只在 macOS 和 Linux 上跑，由 CI 覆盖 |
 
 安装包由发布流水线在 Windows、macOS（Apple 芯片与 Intel）和 Linux 上构建、安装并冒烟。冒烟现在多查一件事：安装好的应用打开后，要让替身 Codex 允许它的 3 个 hook，更新后仍然有效，卸载时一起撤销。Windows 另外跑完安装、自升级、卸载和清除的七个阶段，并在 v1.2.0 正式安装包上覆盖升级。任何一步失败都不会发布。
 

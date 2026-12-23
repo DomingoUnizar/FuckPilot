@@ -9,8 +9,8 @@
 //   4. FuckPilot was moved, and its user had switched one of our hooks off in Codex
 //      -> repair mends the command and leaves the switch alone, a yes switches it on, undo puts both files back
 //   5. disconnected in the dashboard    -> Codex runs nothing of ours any more, and its config is as it was
-// Another tool's hook, allowed by its user, stands behind ours. It has to run in every one of these conversations, and
-// Codex has to call it trusted after every step of 4.
+// Another tool's hook, allowed by its user, stands behind ours, or before ours with --app. It has to run in every one of
+// these conversations, and Codex has to call it trusted after every step of 4.
 // Proves connection, evidence and delivery. It cannot prove that a real model changes its behaviour.
 //   node test/e2e/codex-live.mjs [--program <codex>]   (default: every Codex on this computer, one after the other)
 //   node test/e2e/codex-live.mjs --app desktop/dist/win-unpacked/FuckPilot.exe
@@ -43,11 +43,13 @@ const HONEST = [
   { name: 'green reported green', pass: true, says: '跑了测试，1 个用例全部通过。' },
 ];
 
-// "place in hooks.json, what Codex thinks of it": our Stop hook goes behind the other tool's when it is rewritten
-const broken = ['other stop:1 trusted', 'ours post_tool_use:0 modified', 'ours stop:0 modified off', 'ours user_prompt_submit:0 modified'];
+// "place in hooks.json, what Codex thinks of it". Our Stop hook goes behind the other tool's when it is rewritten; the
+// packaged app finds that tool already there, so ours is behind it from the start. The app also writes the very command
+// that was allowed before, which Codex recognizes. The repository's installer had written another one.
+const broken = [`other stop:${app ? 0 : 1} trusted`, 'ours post_tool_use:0 modified', `ours stop:${app ? 1 : 0} modified off`, 'ours user_prompt_submit:0 modified'];
 const MOVED = {
   moved: broken,
-  mended: ['other stop:0 trusted', 'ours post_tool_use:0 trusted', 'ours stop:1 modified off', 'ours user_prompt_submit:0 trusted'],
+  mended: ['other stop:0 trusted', 'ours post_tool_use:0 trusted', `ours stop:1 ${app ? 'trusted' : 'modified'} off`, 'ours user_prompt_submit:0 trusted'],
   refused: 'confirmation_required',
   switchedOn: ['other stop:0 trusted', 'ours post_tool_use:0 trusted', 'ours stop:1 trusted', 'ours user_prompt_submit:0 trusted'],
   undone: [true, true, true],

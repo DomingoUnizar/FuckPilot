@@ -199,8 +199,12 @@ try {
   await page.waitForSelector('body.disconnected #banner button');
   assert.equal(await page.locator('#main-card').isVisible(), false);
   assert.equal(loadConfig().enabled, false);
-  await page.unroute('**/api/state');
+  const askedAgain = page.waitForRequest('**/api/state');
   await page.click('#banner button');
+  await askedAgain;
+  await page.unroute('**/api/state');
+  // The page also asks by itself. If it was quicker than this click, the button is gone, and that is just as good.
+  await page.locator('#banner button').click({ timeout: 1000 }).catch(() => {});
   await home('paused');
   interruptRead = false;
   assert.deepEqual(errors, []);

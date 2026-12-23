@@ -8,7 +8,7 @@ import { createCliT } from './i18n/cli.mjs';
 import { daemonInfo, ping } from './installer.mjs';
 import { HOOK_ADAPTERS, WEB_ADAPTERS, isAdapterOptedOut } from './adapters/index.mjs';
 import { currentCodexApproval, codexStep } from './codex-approval.mjs';
-import { defaultScriptPath, isOurCommand, isValidNodeCommand, readConfigJSON } from './adapters/common.mjs';
+import { defaultScriptPath, isOurCommand, isValidNodeCommand, prefetchHostPaths, readConfigJSON } from './adapters/common.mjs';
 import { probeProvider } from './model-client.mjs';
 import { detectSystemTts } from './tts.mjs';
 import { listInstalledPersonas } from './workshop.mjs';
@@ -76,6 +76,7 @@ function runRedactionSelfTest() {
 export async function runDoctor({ verifyRemote = false, locale = null } = {}) {
   const p = fpPaths();
   let t = createCliT(locale || resolveUiLocale(loadConfig()));
+  await prefetchHostPaths(); // an agent installed a minute ago has to be found now, not at the second try
   const issues = [];
   const version = readPackageVersion();
   const nodeVersion = process.versions.node;

@@ -2,13 +2,15 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
+import childProcess from 'node:child_process';
+import { syncBuiltinESMExports } from 'node:module';
 import { isolate } from './helpers.mjs';
 
 const env = isolate('adapters');
 const claude = await import('../../src/adapters/claude-code.mjs');
 const codex = await import('../../src/adapters/codex.mjs');
 const antigravity = await import('../../src/adapters/antigravity.mjs');
-const { hookCommand } = await import('../../src/adapters/common.mjs');
+const { hookCommand, which, prefetchHostPaths, resetHostPaths } = await import('../../src/adapters/common.mjs');
 
 const read = (f) => JSON.parse(fs.readFileSync(f, 'utf8'));
 const SCRIPT = 'C:/Users/x/.fuckpilot/app/bin/fuckpilot.mjs';
@@ -153,6 +155,44 @@ test('hook outputs match each agent\'s contract', () => {
   const atPrompt = JSON.parse(codex.midTurnOutput('m', 'UserPromptSubmit'));
   assert.equal(atPrompt.hookSpecificOutput.additionalContext, 'm');
   assert.equal(JSON.parse(claude.midTurnOutput('m', 'PostToolUse')).hookSpecificOutput.additionalContext, 'm');
+});
+
+test('after the first time the search for an agent runs in the background', { skip: process.platform !== 'win32' && 'where.exe is Windows only', timeout: 60_000 }, async (t) => {
+  const dir = path.join(env.root, 'programs');
+  const [codexCmd, geminiCmd] = ['codex.cmd', 'gemini.cmd'].map((name) => path.join(dir, name));
+  fs.mkdirSync(dir);
+  fs.writeFileSync(codexCmd, '');
+  const { PATH } = process.env;
+  const { execFileSync } = childProcess;
+  let waited = 0;
+  childProcess.execFileSync = (...args) => { waited++; return execFileSync(...args); };
+  syncBuiltinESMExports();
+  process.env.PATH = [dir, path.join(process.env.SystemRoot, 'System32')].join(path.delimiter);
+  t.after(() => {
+    childProcess.execFileSync = execFileSync;
+    syncBuiltinESMExports();
+    process.env.PATH = PATH;
+    resetHostPaths();
+  });
+  let later = 0;
+  const { now } = Date;
+  t.mock.method(Date, 'now', () => now() + later);
+
+  resetHostPaths();
+  assert.deepEqual([which('codex'), which('gemini')], [codexCmd, null]);
+  assert.equal(waited, 2);
+
+  fs.unlinkSync(codexCmd);
+  later = 6000;
+  assert.equal(which('codex'), codexCmd, 'the known answer counts until the new one is there');
+  while (which('codex')) await new Promise((r) => setTimeout(r, 20));
+
+  // somebody asks on purpose: found at the first try
+  fs.writeFileSync(geminiCmd, '');
+  later = 12_000;
+  await prefetchHostPaths();
+  assert.equal(which('gemini'), geminiCmd);
+  assert.equal(waited, 2, 'nothing was held up again');
 });
 
 test.after(() => env.cleanup());

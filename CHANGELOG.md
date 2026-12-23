@@ -18,6 +18,8 @@ Public beta, 2026-12-23. v1.2.0 stays the stable release. Notes: [English](docs/
 - Undoing the one-click setup or a repair no longer overwrites what you or the agent changed in its settings meanwhile, and it also takes out our MCP server in Codex and Claude Code.
 - On a busy computer, for example right after sign-in, Node can take longer than three seconds to start. FuckPilot took that for a broken hook command, remembered it until it was restarted, and rewrote Codex hooks that were fine, so Codex wanted them approved again.
 - The one-click setup and the health check are faster on Windows when FuckPilot was installed from the command line. They asked Windows about twenty times where Node is, up to half a second each.
+- Several agents that finish a step in the same moment: on Windows FuckPilot now and then failed to save what it had just seen, because the system was still deleting the lock file of the one before. It waits for that now.
+- Installed from the command line on Windows, the dashboard no longer stands still while FuckPilot looks for installed agents: about a second each time, up to eight on a busy computer. The desktop app did not have this.
 - Connecting an agent that is already connected no longer writes a backup when nothing changes.
 
 ## v1.3.0-beta.2
