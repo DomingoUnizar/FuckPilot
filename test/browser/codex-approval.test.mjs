@@ -102,6 +102,27 @@ try {
   await page.waitForFunction(() => document.querySelector('#main-card').dataset.home !== 'connect');
   await page.locator('#home-codex', { hasText: zh.homeCodex }).waitFor();
   await look('home with another agent');
+
+  // the health check may switch it on, but not along with everything else: the box is empty, and undo switches it off again
+  await goTo(page, 'health');
+  await page.click('#eco-doctor-btn');
+  const box = page.locator('[data-repair-id="rewire:codex"]');
+  await box.waitFor();
+  assert.equal(await box.isChecked(), false);
+  assert.match(await page.locator('.repair-item', { has: box }).textContent(), /是你在 Codex 里把它们关掉的，这会重新打开/);
+  await look('health check');
+  if (out) await page.locator('.repair-item', { has: box }).screenshot({ path: path.join(out, 'health-check-codex.png') });
+  const others = page.locator('#repair-box input[data-repair-id]:checked');
+  while (await others.count()) await others.first().click();
+  await box.check();
+  await page.click('#repair-apply');
+  await page.locator('#repair-rollback').waitFor();
+  assert.doesNotMatch(fs.readFileSync(TOML, 'utf8'), /enabled = false/);
+  await page.click('#repair-rollback');
+  await box.waitFor();
+  assert.match(fs.readFileSync(TOML, 'utf8'), /enabled = false/);
+
+  await goTo(page, 'overview');
   await page.click('#home-codex');
   await row.getByRole('button', { name: zh.codexEnable }).click();
   await shows(zh.wired, zh.codexAllowed.replace('{n}', '3'));

@@ -179,6 +179,18 @@ export const codexStep = (state, t) => t(STEPS[state] || 'codexUnknown');
 let asking = false;
 const watching = new Set(); // whoever shows the answer on screen, told after every question no matter who asked it
 
+function lastAnswer() {
+  const hooks = hookCount();
+  if (!hooks) return null;
+  const now = files();
+  const saved = readJSON(fpPaths().codexApproval, null);
+  const last = saved?.hooks === now.hooks ? saved : null;
+  let state = last?.state || 'unknown';
+  // A Codex we cannot ask may still run our hooks. One that ran since they were installed is proof enough.
+  if (state === 'unknown' && Object.values(readState().sessions || {}).some((s) => s.adapter === 'codex' && s.lastSeen > now.at)) state = 'approved';
+  return { state, hooks, current: last?.config === now.config };
+}
+
 /**
  * Codex's last word on our hooks, or null while they are not installed.
  *   approved  Codex runs them
@@ -189,16 +201,8 @@ const watching = new Set(); // whoever shows the answer on screen, told after ev
  *   checking  being asked right now
  */
 export function codexApproval() {
-  const hooks = hookCount();
-  if (!hooks) return null;
-  const now = files();
-  const saved = readJSON(fpPaths().codexApproval, null);
-  const last = saved?.hooks === now.hooks ? saved : null;
-  let state = last?.state || 'unknown';
-  // A Codex we cannot ask may still run our hooks. One that ran since they were installed is proof enough.
-  if (state === 'unknown' && Object.values(readState().sessions || {}).some((s) => s.adapter === 'codex' && s.lastSeen > now.at)) state = 'approved';
-  if (asking && state !== 'approved') state = 'checking';
-  return { state, hooks, current: last?.config === now.config };
+  const last = lastAnswer();
+  return last && asking && last.state !== 'approved' ? { ...last, state: 'checking' } : last;
 }
 
 async function sync(options) {
@@ -244,10 +248,10 @@ export function syncCodexApproval({ approve = true, enable = false, script = loa
   return turn;
 }
 
-/** Codex's word as of now. Changes nothing, and only asks when one of the two files changed since the last answer. */
+/** Codex's word as of now, never "checking". Changes nothing, and only asks when one of the two files changed since the last answer. */
 export async function currentCodexApproval() {
-  const known = codexApproval();
-  return known && !known.current ? syncCodexApproval({ approve: false }) : known;
+  const last = lastAnswer();
+  return last && !last.current ? syncCodexApproval({ approve: false }) : last;
 }
 
 /** While FuckPilot runs: ask at once when one of the two files changed, and now and then after a failure. */

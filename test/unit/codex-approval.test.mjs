@@ -140,6 +140,17 @@ test('a repair switches on again what the user switched off only after a yes to 
   assert.equal(row().connected, true);
 });
 
+test('the health check knows the last answer, also while Codex is being asked again', async () => {
+  await connectAdapter('codex', OPTS);
+  switchOffInCodex();
+  await syncCodexApproval();
+  answers('slow');
+  const asking = syncCodexApproval();
+  await until(() => row().approval.state === 'checking');
+  assert.equal((await currentCodexApproval()).state, 'disabled');
+  await asking;
+});
+
 test('undoing a repair puts the approvals back with the hooks, so the hooks of other tools keep running', async () => {
   saveConfig({ installedScript: SCRIPT });
   await connectAdapter('codex', OPTS);
