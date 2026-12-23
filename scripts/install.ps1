@@ -1,4 +1,4 @@
-﻿# FuckPilot installer for Windows.
+# FuckPilot installer for Windows.
 #   irm https://raw.githubusercontent.com/DomingoUnizar/FuckPilot/main/scripts/install.ps1 | iex
 # Downloads the latest source, wires every AI agent it finds, starts the background daemon and asks for
 # your DeepSeek API key once. Undo with: fuckpilot uninstall
@@ -10,6 +10,9 @@
 #   FUCKPILOT_INSTALL_ARGS  extra flags for `fuckpilot install`, e.g. "--no-autostart"
 #   FUCKPILOT_NO_PATH       set to 1 to leave PATH alone
 #   FUCKPILOT_UI_LANG       override UI locale (zh | en | es-ES | es-419)
+#
+# Keep this file plain ASCII and write other characters as \uXXXX. With a byte order mark, `irm | iex` greets people with
+# an error, because PowerShell takes the mark for a command. Without one, PowerShell 5.1 garbles a saved copy.
 $ErrorActionPreference = 'Stop'
 $Repo = if ($env:FUCKPILOT_REPO) { $env:FUCKPILOT_REPO } else { 'DomingoUnizar/FuckPilot' }
 $Ref = if ($env:FUCKPILOT_REF) { $env:FUCKPILOT_REF } else { 'main' }
@@ -40,41 +43,41 @@ $UiLocale = Resolve-FuckPilotUiLocale
 $Messages = switch ($UiLocale) {
   'zh' {
     @{
-      Banner1 = '  FuckPilot  -  自动化一切，包括你的愤怒。'
-      Banner2 = '               你负责提需求，AI 负责掉链子，剩下的交给我们。'
-      NeedNode = 'FuckPilot 需要 Node.js 20 或更高版本。'
-      InstallNodePrompt = '现在用 winget 安装 Node.js LTS 吗？[Y/n]'
-      InstallNodeHelp = '请先从 https://nodejs.org 安装 Node.js 20+，然后再运行本脚本。'
-      Downloading = "正在下载 $Repo@$Ref ..."
-      DownloadFailed = '下载 FuckPilot 失败，请检查网络或代理后重试'
-      InstallFailed = 'fuckpilot install 执行失败'
-      AddedPath = '已将 {0} 加入用户 PATH（新开终端生效）。'
+      Banner1 = '  FuckPilot  -  \u81ea\u52a8\u5316\u4e00\u5207\uff0c\u5305\u62ec\u4f60\u7684\u6124\u6012\u3002'
+      Banner2 = '               \u4f60\u8d1f\u8d23\u63d0\u9700\u6c42\uff0cAI \u8d1f\u8d23\u6389\u94fe\u5b50\uff0c\u5269\u4e0b\u7684\u4ea4\u7ed9\u6211\u4eec\u3002'
+      NeedNode = 'FuckPilot \u9700\u8981 Node.js 20 \u6216\u66f4\u9ad8\u7248\u672c\u3002'
+      InstallNodePrompt = '\u73b0\u5728\u7528 winget \u5b89\u88c5 Node.js LTS \u5417\uff1f[Y/n]'
+      InstallNodeHelp = '\u8bf7\u5148\u4ece https://nodejs.org \u5b89\u88c5 Node.js 20+\uff0c\u7136\u540e\u518d\u8fd0\u884c\u672c\u811a\u672c\u3002'
+      Downloading = "\u6b63\u5728\u4e0b\u8f7d $Repo@$Ref ..."
+      DownloadFailed = '\u4e0b\u8f7d FuckPilot \u5931\u8d25\uff0c\u8bf7\u68c0\u67e5\u7f51\u7edc\u6216\u4ee3\u7406\u540e\u91cd\u8bd5'
+      InstallFailed = 'fuckpilot install \u6267\u884c\u5931\u8d25'
+      AddedPath = '\u5df2\u5c06 {0} \u52a0\u5165\u7528\u6237 PATH\uff08\u65b0\u5f00\u7ec8\u7aef\u751f\u6548\uff09\u3002'
     }
   }
   'es-ES' {
     @{
       Banner1 = '  FuckPilot  -  Automatiza todo. Incluso tu rabia.'
-      Banner2 = '               Tú programas. La IA mete la pata. Nosotros hacemos el resto.'
+      Banner2 = '               T\u00fa programas. La IA mete la pata. Nosotros hacemos el resto.'
       NeedNode = 'FuckPilot necesita Node.js 20 o superior.'
-      InstallNodePrompt = '¿Instalar Node.js LTS con winget ahora? [S/n]'
+      InstallNodePrompt = '\u00bfInstalar Node.js LTS con winget ahora? [S/n]'
       InstallNodeHelp = 'Instala Node.js 20+ desde https://nodejs.org y vuelve a ejecutarlo.'
       Downloading = "Descargando $Repo@$Ref ..."
-      DownloadFailed = 'No se pudo descargar FuckPilot. Revisa la conexión o el proxy e inténtalo de nuevo.'
+      DownloadFailed = 'No se pudo descargar FuckPilot. Revisa la conexi\u00f3n o el proxy e int\u00e9ntalo de nuevo.'
       InstallFailed = 'fuckpilot install ha petado'
-      AddedPath = 'Se ha añadido {0} a tu PATH (las terminales nuevas lo cargarán).'
+      AddedPath = 'Se ha a\u00f1adido {0} a tu PATH (las terminales nuevas lo cargar\u00e1n).'
     }
   }
   'es-419' {
     @{
       Banner1 = '  FuckPilot  -  Automatiza todo. Incluso tu rabia.'
-      Banner2 = '               Tú programas. La IA mete la pata. Nosotros hacemos el resto.'
+      Banner2 = '               T\u00fa programas. La IA mete la pata. Nosotros hacemos el resto.'
       NeedNode = 'FuckPilot necesita Node.js 20 o superior.'
-      InstallNodePrompt = '¿Instalar Node.js LTS con winget ahora? [S/n]'
+      InstallNodePrompt = '\u00bfInstalar Node.js LTS con winget ahora? [S/n]'
       InstallNodeHelp = 'Instala Node.js 20+ desde https://nodejs.org y vuelve a ejecutarlo.'
       Downloading = "Descargando $Repo@$Ref ..."
-      DownloadFailed = 'No se pudo descargar FuckPilot. Revisa la conexión o el proxy e inténtalo de nuevo.'
-      InstallFailed = 'fuckpilot install falló'
-      AddedPath = 'Se agregó {0} a tu PATH (las terminales nuevas lo cargarán).'
+      DownloadFailed = 'No se pudo descargar FuckPilot. Revisa la conexi\u00f3n o el proxy e int\u00e9ntalo de nuevo.'
+      InstallFailed = 'fuckpilot install fall\u00f3'
+      AddedPath = 'Se agreg\u00f3 {0} a tu PATH (las terminales nuevas lo cargar\u00e1n).'
     }
   }
   default {
@@ -91,6 +94,7 @@ $Messages = switch ($UiLocale) {
     }
   }
 }
+foreach ($name in @($Messages.Keys)) { $Messages[$name] = [regex]::Unescape($Messages[$name]) }
 
 function Test-Node {
   $cmd = Get-Command node -ErrorAction SilentlyContinue
