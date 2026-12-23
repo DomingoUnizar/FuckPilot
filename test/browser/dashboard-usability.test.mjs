@@ -17,6 +17,7 @@ delete process.env.DEEPSEEK_OFFICIAL_API_KEY;
 delete process.env.CODEX_DEEPSEEK_OFFICIAL_API_KEY;
 
 const repo = path.resolve(import.meta.dirname, '../..');
+process.env.FUCKPILOT_CODEX_PROGRAM = path.join(repo, 'test', 'fake-codex.mjs'); // a Codex that answers, as on the user's computer
 const scriptPath = path.join(repo, 'bin', 'fuckpilot.mjs');
 const SK = ['sk', 'usabilitybrowserkey1234567890'].join('-');
 const ENV_SK = ['sk', 'envdetectedkey1234567890abcd'].join('-');

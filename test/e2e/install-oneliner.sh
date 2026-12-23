@@ -9,7 +9,7 @@ git -C "$repo" archive --format=tar --prefix=fuckpilot-main/ HEAD | tar -x -C "$
 src="$root/fuckpilot-main"
 mkdir -p "$root/fp" "$root/claude" "$root/codex" "$root/gemini/antigravity" "$root/gemini/config"
 echo '{"theme":"dark"}' > "$root/claude/settings.json"
-export FUCKPILOT_HOME="$root/fp" CLAUDE_CONFIG_DIR="$root/claude" CODEX_HOME="$root/codex" FUCKPILOT_GEMINI_DIR="$root/gemini"
+export FUCKPILOT_HOME="$root/fp" CLAUDE_CONFIG_DIR="$root/claude" CODEX_HOME="$root/codex" FUCKPILOT_GEMINI_DIR="$root/gemini" FUCKPILOT_CURSOR_DIR="$root/cursor"
 export FUCKPILOT_CODEX_PROGRAM="$repo/test/fake-codex.mjs"
 export FUCKPILOT_SOURCE="$src" FUCKPILOT_INSTALL_ARGS="--no-autostart --no-start --no-key-prompt" FUCKPILOT_NO_PATH=1
 

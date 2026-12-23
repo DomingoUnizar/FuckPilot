@@ -17,6 +17,7 @@ Public beta, 2026-12-23. v1.2.0 stays the stable release. Notes: [English](docs/
 - Disconnecting or updating FuckPilot no longer makes Codex forget the approvals of other tools' hooks that stand behind ours in `~/.codex/hooks.json`.
 - Undoing the one-click setup or a repair no longer overwrites what you or the agent changed in its settings meanwhile, and it also takes out our MCP server in Codex and Claude Code.
 - On a busy computer, for example right after sign-in, Node can take longer than three seconds to start. FuckPilot took that for a broken hook command, remembered it until it was restarted, and rewrote Codex hooks that were fine, so Codex wanted them approved again.
+- The one-click setup and the health check are faster on Windows when FuckPilot was installed from the command line. They asked Windows about twenty times where Node is, up to half a second each.
 - Connecting an agent that is already connected no longer writes a backup when nothing changes.
 
 ## v1.3.0-beta.2

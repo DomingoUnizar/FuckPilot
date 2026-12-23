@@ -19,6 +19,7 @@ try {
   $env:CODEX_HOME = Join-Path $root 'codex'
   $env:FUCKPILOT_CODEX_PROGRAM = Join-Path $repo 'test\fake-codex.mjs'
   $env:FUCKPILOT_GEMINI_DIR = Join-Path $root 'gemini'
+  $env:FUCKPILOT_CURSOR_DIR = Join-Path $root 'cursor'
   $env:FUCKPILOT_SOURCE = $src
   $env:FUCKPILOT_INSTALL_ARGS = '--no-autostart --no-start --no-key-prompt'
   $env:FUCKPILOT_NO_PATH = '1'

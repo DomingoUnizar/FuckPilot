@@ -58,8 +58,17 @@ export function writeConfigJSON(file, value) {
   writeJSONAtomic(file, value);
 }
 
-/** Where `node` resolves on PATH, or null. */
+// A health check asks for Node once per hook command, and Windows can take half a second to answer.
+let knownNode;
+
+/** Where `node` resolves on PATH, or null. Remembered for five seconds. */
 export function whichNode() {
+  const key = hostPathKey();
+  if (knownNode?.key !== key || knownNode.until <= Date.now()) knownNode = { key, file: findNode(), until: Date.now() + 5000 };
+  return knownNode.file;
+}
+
+function findNode() {
   try {
     if (process.platform === 'win32') {
       const out = execFileSync('where.exe', ['node'], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'], windowsHide: true });
