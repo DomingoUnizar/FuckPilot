@@ -39,7 +39,7 @@ export function findExistingScript(cfg = loadConfig()) {
   return '';
 }
 
-/** The files that hold an agent's hooks. */
+/** The files an agent's adapter changes. */
 function adapterFiles(a) {
   const out = [];
   try {
@@ -52,6 +52,7 @@ function adapterFiles(a) {
     const single = typeof a.configPath === 'function' ? a.configPath() : '';
     for (const p of String(single || '').split(' + ')) if (p) out.push(p);
   } catch {}
+  if (a.mcpConfigPath) out.push(a.mcpConfigPath());
   if (a.id === 'antigravity') {
     const root = path.join(geminiDir(), 'config');
     out.push(path.join(root, 'config.json'), path.join(root, 'sidecars', 'fuckpilot-delivery', 'sidecar.json'));
@@ -68,28 +69,53 @@ function adapterFiles(a) {
 function snapshotter(journal) {
   const backupDir = path.join(fpPaths().backups, journal.id);
   const seen = new Set();
+  let copies = 0;
+  const copy = (file) => {
+    const existed = fs.existsSync(file);
+    if (!existed) return { file, existed, backup: null };
+    ensureDir(backupDir);
+    const backup = path.join(backupDir, `${String(copies++).padStart(2, '0')}-${path.basename(file)}.bak`);
+    fs.copyFileSync(file, backup);
+    return { file, existed, backup };
+  };
   return {
     backupDir,
-    file(p, agent = '') {
+    file(p) {
       const abs = path.resolve(p);
       if (seen.has(abs)) return;
       seen.add(abs);
-      const entry = { kind: 'file', file: abs, existed: fs.existsSync(abs), backup: null, ...(agent ? { agent } : {}) };
-      if (entry.existed) {
-        ensureDir(backupDir);
-        const backup = path.join(backupDir, `${String(journal.entries.length).padStart(2, '0')}-${path.basename(abs)}.bak`);
-        fs.copyFileSync(abs, backup);
-        entry.backup = backup;
-      }
-      journal.entries.push(entry);
+      journal.entries.push({ kind: 'file', ...copy(abs) });
     },
-    /** Call before connecting an agent. */
-    agent(a) {
-      if (a.kind === 'hook' && !a.isInstalled()) this.record({ kind: 'agent', id: a.id });
-      else for (const file of adapterFiles(a)) this.file(file, a.id);
+    /** Do `change`, which connects or repairs this agent, so that it can be undone. */
+    async agent(a, change) {
+      if (a.kind === 'hook' && !a.isInstalled()) {
+        journal.entries.push({ kind: 'agent', id: a.id });
+        return change();
+      }
+      const before = adapterFiles(a).map((file) => ({ ...copy(file), was: fileDigest(file) }));
+      try {
+        return await change();
+      } finally {
+        const changed = [];
+        for (const { was, ...saved } of before) {
+          const after = fileDigest(saved.file);
+          if (after !== was) changed.push({ ...saved, after });
+          else if (saved.backup) fs.rmSync(saved.backup, { force: true });
+        }
+        // Codex keeps its approvals in one file, by the place each hook has in the other: put back both or neither
+        const together = a.id === 'codex' ? [changed] : changed.map((file) => [file]);
+        for (const files of together) if (files.length) journal.entries.push({ kind: 'files', files });
+      }
     },
     record(entry) { journal.entries.push(entry); },
   };
+}
+
+/** Somebody wrote to this file of an agent after we did. Versions before beta.3 noted no digest, only when they were done. */
+function changedSince({ file, after }, journal) {
+  if (after !== undefined) return fileDigest(file) !== after;
+  const at = (f) => fs.statSync(f, { throwIfNoEntry: false })?.mtimeMs || 0;
+  return file !== path.resolve(fpPaths().config) && at(file) > at(journalPath(journal.id));
 }
 
 /** Start a journal shared by repair and quick setup, so both can be rolled back the same way. */
@@ -105,7 +131,6 @@ export function beginRepairJournal(items = []) {
     journal,
     snap: snapshotter(journal),
     finish(extra = {}) {
-      for (const entry of journal.entries) if (entry.agent) entry.after = fileDigest(entry.file);
       Object.assign(journal, extra);
       saveJournal(journal);
       return journal;
@@ -283,6 +308,7 @@ export async function planRepairs({ verifyRemote = true, locale = null, doctor =
       continue;
     }
     if (code === 'codex_not_approved' && scriptCandidate) {
+      const switchedOff = issue.state === 'disabled';
       add(fixableItem({
         id: `rewire:${issue.adapter}`,
         code,
@@ -291,6 +317,7 @@ export async function planRepairs({ verifyRemote = true, locale = null, doctor =
         detail: issue.message,
         target: issue.path,
         impact: [t('repairItemCodexImpact')],
+        ...(switchedOff ? { risk: 'caution', requiresConfirm: true, riskNote: t('repairItemCodexSwitchedOff') } : {}),
       }));
       continue;
     }
@@ -399,9 +426,8 @@ async function applyItem(item, ctx) {
       let installed = false;
       try { installed = a.kind === 'hook' && a.isInstalled(); } catch {}
       if (!installed) continue;
-      snap.agent(a);
       try {
-        await connectAdapter(a.id, adapterInstallOptions(a.id, nextCfg, { preserveCodex: true }));
+        await snap.agent(a, () => connectAdapter(a.id, adapterInstallOptions(a.id, nextCfg, { preserveCodex: true })));
         rewired.push(a.name);
       } catch {}
     }
@@ -411,8 +437,7 @@ async function applyItem(item, ctx) {
     const a = HOOK_ADAPTERS[arg];
     if (!a) throw new Error(t('repairRewireUnsupported', { name: String(arg || '') }));
     if (a.kind !== 'hook') {
-      snap.agent(a);
-      a.install();
+      await snap.agent(a, () => a.install());
       return { message: t('repairRewired', { name: a.name }) };
     }
     let nextCfg = cfg;
@@ -426,8 +451,9 @@ async function applyItem(item, ctx) {
       saveConfig({ installedScript: findExistingScript(cfg) });
       nextCfg = loadConfig();
     }
-    snap.agent(a);
-    const { approval } = await connectAdapter(a.id, adapterInstallOptions(a.id, nextCfg, { preserveCodex: true }), { asked: true });
+    // only a yes to exactly this switches on again what the user switched off in Codex
+    const asked = item.requiresConfirm;
+    const { approval } = await snap.agent(a, () => connectAdapter(a.id, adapterInstallOptions(a.id, nextCfg, { preserveCodex: true }), { asked }));
     if (approval && approval.state !== 'approved') throw new Error(codexStep(approval.state, createCliT(loc)));
     return { message: t('repairRewired', { name: a.name }) };
   }
@@ -550,19 +576,22 @@ export async function rollbackRepair({ journalId = null, verifyRemote = true, lo
         if (!a.isInstalled()) continue;
         a.uninstall();
         restored.push(a.name);
-      } else if (entry.kind === 'file') {
-        if (entry.after !== undefined && fileDigest(entry.file) !== entry.after) {
-          changed.push(path.basename(entry.file));
+      } else if (entry.kind === 'file' || entry.kind === 'files') {
+        const files = entry.files || [entry];
+        const newer = files.filter((f) => changedSince(f, journal)).map((f) => path.basename(f.file));
+        if (newer.length) {
+          changed.push(...newer);
           throw new Error('changed since');
         }
-        if (entry.existed) {
-          if (!entry.backup || !fs.existsSync(entry.backup)) throw new Error(`missing backup for ${entry.file}`);
-          ensureDir(path.dirname(entry.file));
-          fs.copyFileSync(entry.backup, entry.file);
-          restored.push(path.basename(entry.file));
-        } else if (fs.existsSync(entry.file)) {
-          fs.rmSync(entry.file, { force: true });
-          restored.push(path.basename(entry.file));
+        const lost = files.find((f) => f.existed && !(f.backup && fs.existsSync(f.backup)));
+        if (lost) throw new Error(`missing backup for ${lost.file}`);
+        for (const { file, existed, backup } of files) {
+          if (existed) {
+            ensureDir(path.dirname(file));
+            fs.copyFileSync(backup, file);
+          } else if (fs.existsSync(file)) fs.rmSync(file, { force: true });
+          else continue;
+          restored.push(path.basename(file));
         }
       } else if (entry.kind === 'daemon_started') {
         const info = daemonInfo();
@@ -571,7 +600,7 @@ export async function rollbackRepair({ journalId = null, verifyRemote = true, lo
         saveProviderApiKey(entry.provider, '');
       }
     } catch (err) {
-      errors.push({ entry: entry.file || entry.kind, error: err?.message || String(err) });
+      errors.push({ entry: entry.file || entry.files?.[0].file || entry.kind, error: err?.message || String(err) });
     }
   }
   journal.rolledBack = true;

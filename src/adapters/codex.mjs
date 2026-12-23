@@ -76,9 +76,16 @@ export function install(opts = {}) {
   const changed = JSON.stringify(doc.hooks) !== old;
   const backup = changed ? backupFile(file) : null;
   if (changed) writeConfigJSON(file, doc);
+  // A hook of ours under a new command is still the same hook: when its user switched it off in Codex, it stays off.
+  const after = hookSpots(doc.hooks);
+  const event = (spot) => spot.split(':')[0];
+  for (const spot of [...after].filter(([hook]) => !before.has(hook)).map(([, s]) => s)) {
+    const old = [...before].find(([hook, was]) => !after.has(hook) && event(was) === event(spot));
+    if (old) after.set(old[0], spot);
+  }
   // Register the MCP server in config.toml so Codex can ask its human for help.
   const entry = mcpServerEntry(id, opts);
-  const mcp = editConfig((text) => withServer(moveApprovals(text, file, before, hookSpots(doc.hooks)), entry));
+  const mcp = editConfig((text) => withServer(moveApprovals(text, file, before, after), entry));
   return { file, backup, command: cmd, changed, mcp };
 }
 

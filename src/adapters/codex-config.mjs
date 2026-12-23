@@ -20,32 +20,38 @@ function readKey(key) {
   return /^["']/.test(key) ? key.slice(1, -1) : key;
 }
 
-/** The quotes of a """ or ''' text that is still open after this line, or ''. */
-function openText(line, open) {
+/** What this line leaves open for the next one: the quotes of a """ or ''' text, and the number of lists. */
+function openAfter(line, { quotes, lists }) {
   let rest = line;
   for (;;) {
-    if (open) {
-      const end = (open === '"""' ? /^(?:[^\\]|\\.)*?"""/ : /^.*?'''/).exec(rest);
-      if (!end) return open;
+    if (quotes) {
+      const end = (quotes === '"""' ? /^(?:[^\\]|\\.)*?"""/ : /^.*?'''/).exec(rest);
+      if (!end) return { quotes, lists };
       rest = rest.slice(end[0].length);
     }
-    const next = /"""|'''|#|"(?:[^"\\]|\\.)*"|'[^']*'/.exec(rest);
-    if (!next || next[0] === '#') return '';
+    const next = /"""|'''|[#[\]]|"(?:[^"\\]|\\.)*"|'[^']*'/.exec(rest);
+    if (!next || next[0] === '#') return { quotes: '', lists };
     rest = rest.slice(next.index + next[0].length);
-    open = ['"""', "'''"].includes(next[0]) ? next[0] : '';
+    quotes = ['"""', "'''"].includes(next[0]) ? next[0] : '';
+    if (next[0] === '[') lists += 1;
+    else if (next[0] === ']' && lists) lists -= 1;
   }
 }
+
+// ["a"] or [1] alone on a line of a list is one of its elements. [name] cannot be: there the list was never closed.
+const ELEMENT = /^\s*\[+\s*(?:["'+\d-]|(?:true|false|inf|nan)\b)/;
 
 /** All tables as line ranges [from, to). Comments and blank lines in front of a table are not part of the one before. */
 function tables(lines) {
   const out = [];
-  let open = '';
+  const nothing = { quotes: '', lists: 0 };
+  let open = nothing;
   lines.forEach((raw, i) => {
     const line = raw.replace(/\r$/, '');
-    const name = open ? null : TABLE.exec(line)?.[1].match(KEYS).map(readKey);
+    const name = open.quotes || (open.lists && ELEMENT.test(line)) ? null : TABLE.exec(line)?.[1].match(KEYS).map(readKey);
     if (name) out.push({ name, from: i, to: i + 1 });
-    else if (out.length && (open || !/^\s*(?:#|$)/.test(line))) out.at(-1).to = i + 1;
-    open = openText(line, open);
+    else if (out.length && (open.quotes || !/^\s*(?:#|$)/.test(line))) out.at(-1).to = i + 1;
+    open = name ? nothing : openAfter(line, open);
   });
   return out;
 }

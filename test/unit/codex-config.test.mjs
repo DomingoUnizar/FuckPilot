@@ -119,6 +119,22 @@ test('text that only looks like our entry is not touched', () => {
   assert.equal(read(), original);
 });
 
+test('a line of a list that looks like a heading does not end our server', () => {
+  const rest = 'mine = [\n  ["a"],\n  [1.5],\n  ["b"]\n]\nenabled = false\n';
+  fs.writeFileSync(TOML, `[mcp_servers.fuckpilot]\n${rest}command = "old"\n\n[tui]\ntheme = "dark"\n`);
+  install();
+  assert.ok(read().includes(rest));
+  assert.doesNotMatch(read(), /"old"/);
+  codex.uninstall();
+  assert.equal(read().trim(), '[tui]\ntheme = "dark"');
+});
+
+test('behind a list that somebody forgot to close, our server is still found', () => {
+  fs.writeFileSync(TOML, 'notify = [\n  "a"\n\n[mcp_servers.fuckpilot]\ncommand = "old"\n');
+  install();
+  assert.equal(read().match(/^\[mcp_servers\.fuckpilot\]$/gm).length, 1, 'twice would keep Codex from starting after the list is closed');
+});
+
 // ---- approvals -------------------------------------------------------------------------------
 const approval = (event, spot, hash, file = HOOKS, quote = "'") => `[hooks.state.${quote}${quote === '"' ? JSON.stringify(file).slice(1, -1) : file}:${event}:${spot}${quote}]\ntrusted_hash = "sha256:${hash}"\n`;
 const theirHook = (command) => ({ hooks: [{ type: 'command', command }] });
@@ -158,11 +174,22 @@ test('an update that has to rewrite our hooks keeps the approvals of the others 
   const doc = JSON.parse(fs.readFileSync(HOOKS, 'utf8'));
   doc.hooks.Stop.push(theirHook('orca stop'));
   fs.writeFileSync(HOOKS, JSON.stringify(doc));
-  fs.writeFileSync(TOML, [approval('stop', '0:0', 'ours'), approval('stop', '1:0', 'orca-stop')].join('\n'));
+  const ours = `${approval('stop', '0:0', 'ours')}enabled = false\n`;
+  fs.writeFileSync(TOML, [ours, approval('stop', '1:0', 'orca-stop')].join('\n'));
   install();
-  assert.match(read(), /sha256:ours/, 'the same hook keeps its approval');
+  assert.ok(read().includes(ours), 'the same hook keeps its approval');
   install(path.join(env.root, 'new place', 'fuckpilot.mjs'));
-  assert.doesNotMatch(read(), /sha256:ours/, 'the old approval does not fit the new hook');
-  const orca = ourSpot('Stop') === 0 ? '1:0' : '0:0';
-  assert.ok(read().includes(approval('stop', orca, 'orca-stop')));
+  assert.equal(ourSpot('Stop'), 1);
+  assert.ok(read().includes(approval('stop', '0:0', 'orca-stop')));
+  assert.ok(read().includes(`${approval('stop', '1:0', 'ours')}enabled = false\n`), 'switched off stays switched off; Codex sees that the old hash does not fit the new command');
+});
+
+test('two old hooks of ours become one with one approval: the same name twice would break the file', () => {
+  install(path.join(env.root, 'old place', 'fuckpilot.mjs'));
+  const doc = JSON.parse(fs.readFileSync(HOOKS, 'utf8'));
+  doc.hooks.Stop.push(theirHook('orca stop'), structuredClone(doc.hooks.Stop[0]));
+  fs.writeFileSync(HOOKS, JSON.stringify(doc));
+  fs.writeFileSync(TOML, ['0:0', '1:0', '2:0'].map((spot, i) => approval('stop', spot, ['ours', 'orca-stop', 'ours-again'][i])).join('\n'));
+  install();
+  assert.deepEqual(read().match(/:stop:\d:0|sha256:.*(?=")/g), [':stop:1:0', 'sha256:ours', ':stop:0:0', 'sha256:orca-stop']);
 });

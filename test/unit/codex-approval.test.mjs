@@ -20,9 +20,10 @@ fs.writeFileSync(SCRIPT, '');
 
 const codex = await import('../../src/adapters/codex.mjs');
 const { adapterStatus, connectAdapter, connectNewAdapters, invalidateAdapterCache, HOOK_ADAPTERS } = await import('../../src/adapters/index.mjs');
-const { codexApproval, codexPrograms, currentCodexApproval, syncCodexApproval, watchCodexApproval } = await import('../../src/codex-approval.mjs');
+const { codexApproval, codexPrograms, currentCodexApproval, syncCodexApproval, talk, watchCodexApproval } = await import('../../src/codex-approval.mjs');
 const { updateState } = await import('../../src/store.mjs');
 const { runDoctor } = await import('../../src/doctor.mjs');
+const { applyRepairs, planRepairs, rollbackRepair } = await import('../../src/repair.mjs');
 const { saveConfig } = await import('../../src/config.mjs');
 after(() => env.cleanup());
 
@@ -107,12 +108,62 @@ test('a Codex we cannot ask counts as connected once it has run our hooks', asyn
 
 test('what the user switched off in Codex stays off until the user clicks', async () => {
   await connectAdapter('codex', OPTS);
-  fs.writeFileSync(TOML, fs.readFileSync(TOML, 'utf8').replace(/(:stop:0:0'\]\ntrusted_hash = .*\n)/, '$1enabled = false\n'));
+  switchOffInCodex();
   assert.equal((await syncCodexApproval()).state, 'disabled');
   assert.equal((await connectAdapter('codex', OPTS)).approval.state, 'disabled', 'an update does not switch it on');
+  breakOurHooks();
+  assert.equal((await connectAdapter('codex', OPTS)).approval.state, 'disabled', 'neither does an update that moves FuckPilot');
   assert.equal(row().connected, false);
   assert.equal((await connectAdapter('codex', OPTS, { asked: true })).approval.state, 'approved');
   assert.doesNotMatch(fs.readFileSync(TOML, 'utf8'), /enabled = false/);
+});
+
+// what Codex itself says about a hook
+const inCodex = async (command) => (await talk((await codexPrograms())[0], 5000, (call) => call('hooks/list', { cwds: [env.root] }))).data[0].hooks.find((h) => command.test(h.command));
+const switchOffInCodex = () => fs.writeFileSync(TOML, fs.readFileSync(TOML, 'utf8').replace(/(:stop:0:0'\]\ntrusted_hash = .*\n)/, '$1enabled = false\n'));
+const breakOurHooks = () => fs.writeFileSync(HOOKS, fs.readFileSync(HOOKS, 'utf8').replace(/([\\/]+)app([\\/]+)bin([\\/]+)fuckpilot/g, '$1gone$2bin$3fuckpilot'));
+
+test('a repair switches on again what the user switched off only after a yes to exactly that', async () => {
+  saveConfig({ installedScript: SCRIPT });
+  await connectAdapter('codex', OPTS);
+  switchOffInCodex();
+  breakOurHooks();
+  const repair = (confirm) => applyRepairs({ ids: ['rewire:codex'], confirm, verifyRemote: false, locale: 'en' });
+  const item = async () => (await planRepairs({ verifyRemote: false, locale: 'en' })).items.find((i) => i.id === 'rewire:codex');
+  assert.deepEqual([(await item()).code, (await item()).requiresConfirm], ['invalid_hook_command', false]);
+  assert.match((await repair(false)).results[0].message, /switched the FuckPilot hooks off in Codex/, 'the command is repaired, the switch-off stays');
+  assert.equal((await inCodex(/fuckpilot/)).enabled, false);
+  assert.deepEqual([(await item()).code, (await item()).requiresConfirm, (await item()).riskNote], ['codex_not_approved', true, 'You switched them off in Codex. This switches them back on.']);
+  assert.equal((await repair(false)).code, 'confirmation_required');
+  assert.equal((await inCodex(/fuckpilot/)).enabled, false);
+  assert.equal((await repair(true)).ok, true);
+  assert.equal(row().connected, true);
+});
+
+test('undoing a repair puts the approvals back with the hooks, so the hooks of other tools keep running', async () => {
+  saveConfig({ installedScript: SCRIPT });
+  await connectAdapter('codex', OPTS);
+  editHooks((hooks) => hooks.Stop.push({ hooks: [{ type: 'command', command: 'orca hook stop' }] }));
+  const orca = async () => { const { key, trustStatus } = await inCodex(/^orca/); return `${key.split(':').slice(-3).join(':')} ${trustStatus}`; };
+  const { key, currentHash } = await inCodex(/^orca/);
+  fs.appendFileSync(TOML, `\n[hooks.state.'${key}']\ntrusted_hash = "${currentHash}"\n`); // allowed by hand
+  breakOurHooks();
+  const before = [HOOKS, TOML].map((f) => fs.readFileSync(f, 'utf8'));
+  assert.equal(await orca(), 'stop:1:0 trusted');
+  const repair = () => applyRepairs({ ids: ['rewire:codex'], verifyRemote: false, locale: 'en' });
+  const { journalId } = await repair();
+  assert.equal(await orca(), 'stop:0:0 trusted', 'it moved up, and its approval with it');
+  assert.equal((await rollbackRepair({ journalId, verifyRemote: false, locale: 'en' })).ok, true);
+  assert.deepEqual([HOOKS, TOML].map((f) => fs.readFileSync(f, 'utf8')), before);
+  assert.equal(await orca(), 'stop:1:0 trusted');
+
+  // Codex wrote to its config since: neither file goes back, or hooks and approvals would not fit each other
+  const second = await repair();
+  fs.appendFileSync(TOML, "\n[projects.'/work']\ntrust_level = \"trusted\"\n");
+  const undone = await rollbackRepair({ journalId: second.journalId, verifyRemote: false, locale: 'en' });
+  assert.match(undone.message, /config\.toml was changed again since/);
+  assert.equal(await orca(), 'stop:0:0 trusted');
+  assert.equal(row().connected, true);
 });
 
 test('disconnecting takes the approval back, and a new connection asks again', async () => {

@@ -258,6 +258,7 @@ test('repair: broken hook command is rewired, verified and undone byte-for-byte'
   const rolled = await rollbackRepair({ journalId: applied.journalId, locale: 'en', verifyRemote: false });
   assert.equal(rolled.ok, true);
   assert.deepEqual(JSON.parse(fs.readFileSync(settingsFile, 'utf8')), original, 'settings restored exactly');
+  assert.equal(fs.existsSync(path.join(env.claude, '.claude.json')), false, 'the MCP server the repair added is gone too');
 
   // somebody changed the file after the repair: the old copy would take that away again
   const second = await applyRepairs({ locale: 'en', ids: ['rewire:claude-code'], confirm: false, verifyRemote: false });
@@ -267,6 +268,27 @@ test('repair: broken hook command is rewired, verified and undone byte-for-byte'
   assert.equal(partly.ok, false);
   assert.match(partly.message, /settings\.json was changed again since/);
   assert.equal(fs.readFileSync(settingsFile, 'utf8'), newer);
+});
+
+test('undo of a repair made by an older version does not overwrite newer settings either', async () => {
+  wipe();
+  const settingsFile = path.join(env.claude, 'settings.json');
+  const backup = path.join(env.fp, 'old.bak');
+  const journalFile = path.join(env.fp, 'repairs', 'rp_old.json');
+  fs.mkdirSync(path.dirname(journalFile), { recursive: true });
+  const undo = async (changedAfterwards) => {
+    fs.writeFileSync(backup, '{"theme":"old"}');
+    fs.writeFileSync(settingsFile, '{"theme":"now"}');
+    fs.writeFileSync(journalFile, JSON.stringify({ id: 'rp_old', at: Date.now(), items: [], entries: [{ kind: 'file', file: settingsFile, existed: true, backup }], rolledBack: false }));
+    const done = new Date(Date.now() - 60000);
+    fs.utimesSync(journalFile, done, done);
+    const written = new Date(done.getTime() + (changedAfterwards ? 30000 : -30000));
+    fs.utimesSync(settingsFile, written, written);
+    const result = await rollbackRepair({ journalId: 'rp_old', locale: 'en', verifyRemote: false });
+    return [result.ok, JSON.parse(fs.readFileSync(settingsFile, 'utf8')).theme];
+  };
+  assert.deepEqual(await undo(false), [true, 'old']);
+  assert.deepEqual(await undo(true), [false, 'now']);
 });
 
 test('repair: missing installed script is relinked, wired hooks rewritten, verified and undone', async () => {

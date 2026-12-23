@@ -283,7 +283,7 @@ export async function runDoctor({ verifyRemote = false, locale = null } = {}) {
     const approval = a.id === 'codex' && installed && valid ? await currentCodexApproval() : null;
     const connected = installed && valid !== false && (!approval || approval.state === 'approved');
     if (approval && !connected) {
-      issues.push({ severity: 'warning', code: 'codex_not_approved', adapter: a.id, path: det.configPath || '', message: codexStep(approval.state, t) });
+      issues.push({ severity: 'warning', code: 'codex_not_approved', adapter: a.id, state: approval.state, path: det.configPath || '', message: codexStep(approval.state, t) });
     }
 
     adapters.push({

@@ -79,8 +79,7 @@ export async function applyQuickSetup({
         const broken = found.get(a.id)?.valid === false || found.get(a.id)?.connected === false;
         if (!a.detect().present || (installedNow && !broken)) continue;
         if (!shouldAutoWireAdapter(a.id, cfg)) continue;
-        snap.agent(a);
-        const { approval } = await connectAdapter(a.id, adapterInstallOptions(a.id, cfg, { preserveCodex: true }));
+        const { approval } = await snap.agent(a, () => connectAdapter(a.id, adapterInstallOptions(a.id, cfg, { preserveCodex: true })));
         if (!approval || approval.state === 'approved') wired.push({ id: a.id, name: a.name });
       } catch {
         // One stubborn host config must not abort the whole setup; doctor reports it afterwards.

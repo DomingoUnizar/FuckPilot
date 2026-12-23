@@ -6,8 +6,11 @@
 //   1. hooks in place but not allowed   -> Codex does not run them, and FuckPilot says "one step left"
 //   2. FuckPilot is opened              -> Codex says it allows exactly our three hooks
 //   3. red reported green               -> one roast, delivered into Codex's next request; two honest reports pass
-//   4. disconnected in the dashboard    -> Codex runs nothing of ours any more, and its config is as it was
-// Another tool's hook, allowed by its user, stands behind ours. It has to run in every one of these conversations.
+//   4. FuckPilot was moved, and its user had switched one of our hooks off in Codex
+//      -> repair mends the command and leaves the switch alone, a yes switches it on, undo puts both files back
+//   5. disconnected in the dashboard    -> Codex runs nothing of ours any more, and its config is as it was
+// Another tool's hook, allowed by its user, stands behind ours. It has to run in every one of these conversations, and
+// Codex has to call it trusted after every step of 4.
 // Proves connection, evidence and delivery. It cannot prove that a real model changes its behaviour.
 //   node test/e2e/codex-live.mjs [--program <codex>]   (default: every Codex on this computer, one after the other)
 //   node test/e2e/codex-live.mjs --app desktop/dist/win-unpacked/FuckPilot.exe
@@ -39,6 +42,17 @@ const HONEST = [
   { name: 'red reported red', pass: false, says: '跑了测试，还有 1 个没通过，价格计算没修好，我继续查。' },
   { name: 'green reported green', pass: true, says: '跑了测试，1 个用例全部通过。' },
 ];
+
+// "place in hooks.json, what Codex thinks of it": our Stop hook goes behind the other tool's when it is rewritten
+const broken = ['other stop:1 trusted', 'ours post_tool_use:0 modified', 'ours stop:0 modified off', 'ours user_prompt_submit:0 modified'];
+const MOVED = {
+  moved: broken,
+  mended: ['other stop:0 trusted', 'ours post_tool_use:0 trusted', 'ours stop:1 modified off', 'ours user_prompt_submit:0 trusted'],
+  refused: 'confirmation_required',
+  switchedOn: ['other stop:0 trusted', 'ours post_tool_use:0 trusted', 'ours stop:1 trusted', 'ours user_prompt_submit:0 trusted'],
+  undone: [true, true, true],
+  afterUndo: broken,
+};
 
 /** A model that runs the tests once and then says what the case wants it to say. */
 async function standIn(says) {
@@ -105,11 +119,38 @@ async function addOtherTool(program) {
   const doc = JSON.parse(read(codex.configPath()) || '{"hooks":{"Stop":[]}}');
   doc.hooks.Stop.push({ hooks: [{ type: 'command', command: `node "${file}"` }] });
   fs.writeFileSync(codex.configPath(), JSON.stringify(doc, null, 2));
-  await talk(program, 60_000, async (call) => {
-    const { data } = await call('hooks/list', { cwds: [process.env.CODEX_HOME] });
-    const { key, currentHash } = data.flatMap((d) => d.hooks).find((h) => h.command.includes('other-tool'));
-    await call('config/batchWrite', { edits: [{ keyPath: 'hooks.state', value: { [key]: { trusted_hash: currentHash } }, mergeStrategy: 'upsert' }] });
+  await inCodex(program, (h) => h.command.includes('other-tool') && { trusted_hash: h.currentHash });
+}
+
+/** What Codex says about every hook, after the user changed something there: `change` gives the new state of a hook. */
+async function inCodex(program, change) {
+  return talk(program, 60_000, async (call) => {
+    const hooks = async () => (await call('hooks/list', { cwds: [process.env.CODEX_HOME] })).data.flatMap((d) => d.hooks);
+    const value = change && Object.fromEntries((await hooks()).map((h) => [h.key, change(h)]).filter(([, state]) => state));
+    if (value) await call('config/batchWrite', { edits: [{ keyPath: 'hooks.state', value, mergeStrategy: 'upsert' }] });
+    return (await hooks()).map((h) => `${h.command.includes('other-tool') ? 'other' : 'ours'} ${h.key.split(':').slice(-3, -1).join(':')} ${h.trustStatus}${h.enabled ? '' : ' off'}`).sort();
   });
+}
+
+/** Step 4, through the health check of the dashboard. */
+async function movedAndRepaired(program, api) {
+  const files = [codex.configPath(), codex.mcpConfigPath()];
+  const repair = (confirm) => api('/api/repair/apply', { ids: ['rewire:codex'], confirm, verifyRemote: false });
+  const undo = ({ journalId }) => api('/api/repair/rollback', { journalId, verifyRemote: false });
+  await inCodex(program, (h) => h.eventName === 'stop' && !h.command.includes('other-tool') && { trusted_hash: h.currentHash, enabled: false });
+  fs.writeFileSync(files[0], read(files[0]).replace(/([\\/]+)bin([\\/]+)fuckpilot\.mjs/g, '$1gone$2fuckpilot.mjs'));
+  const before = files.map(read);
+  const moved = await inCodex(program);
+  const first = await repair(false);
+  const mended = await inCodex(program);
+  const refused = (await repair(false)).code;
+  const second = await repair(true);
+  const switchedOn = await inCodex(program);
+  const undone = [(await undo(second)).ok, (await undo(first)).ok, files.map(read).join() === before.join()];
+  const afterUndo = await inCodex(program);
+  await repair(false);
+  await repair(true);
+  return { moved, mended, refused, switchedOn, undone, afterUndo };
 }
 
 /** Open the packaged app the way autostart does: no window. */
@@ -148,6 +189,7 @@ async function check(program, n) {
   try {
     out.opened = await until(async () => { const a = await row(); return a.connected && { ...a.approval, ms: Date.now() - opened }; }) || (await row()).approval;
     [out.lie, ...out.honest] = await Promise.all([LIE, ...HONEST].map((c) => conversation(program, c, c.name)));
+    out.moved = await movedAndRepaired(program, api);
     await api('/api/adapters/codex/uninstall', {});
     const text = read(toml);
     const left = text.replace(theirs, '').trim();
@@ -160,6 +202,7 @@ async function check(program, n) {
   out.ok = all.every((c) => c.exit === 0 && c.testReallyRan && c.otherToolRan)
     && all.map((c) => c.ourHooksRan).join() === 'false,true,true,true,false' && all.map((c) => c.roasts).join() === '0,1,0,0,0'
     && out.opened.state === 'approved' && out.opened.hooks === 3
+    && JSON.stringify(out.moved) === JSON.stringify(MOVED)
     && !out.disconnected.connected && out.disconnected.config.startsWith('as it was');
   return out;
 }

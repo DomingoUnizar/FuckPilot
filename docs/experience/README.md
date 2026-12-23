@@ -403,7 +403,7 @@
 - **失败方案**　写进 `hooks.json` 就算「已接管」。真机脚本又一直带 `--dangerously-bypass-hook-trust`，所以没人发现用户那里一次都没跑过。
 - **有效方案**　用 `codex app-server` 的 `hooks/list` 取 hash，`config/batchWrite` 写允许，再 `hooks/list` 核对，以它的回答为准。只批和安装命令完全一致的那几个。加上 `-c features.plugins=false`，否则光问一句它就开始下载插件列表。
 - **附带**　检查 hook 命令时会启动一次 Node。刚开机时超过 3 秒很常见，那只说明电脑忙，不能当成「命令无效」，更不能记住。
-- **附带**　`config.toml` 是大家共用的。Codex 会把新设置插在我们的结束注释前面，所以两条注释之间不等于全是我们的。取下自己的 hook 时，排在后面的位置会变，别人的允许要跟着改名。
+- **附带**　`config.toml` 是大家共用的。Codex 会把新设置插在我们的结束注释前面，所以两条注释之间不等于全是我们的。取下自己的 hook 时，排在后面的位置会变，别人的允许要跟着改名。撤销修复也一样：`hooks.json` 和 `config.toml` 一起放回，或者都不动。只放回一个，别人的 hook 就停了。用户关掉的 hook（`enabled = false`）换了命令也要留着这个标记。
 - **证据**　`node test/e2e/codex-live.mjs`（真 Codex，替身模型）、`node --test test/unit/codex-config.test.mjs test/unit/codex-approval.test.mjs`、`node test/browser/codex-approval.test.mjs`。
 - **推测**　Codex 的 hook 文档没提这个接口，以后可能会变。变了界面会显示「还差一步」。
 - **适用范围**　没有在 macOS 和 Linux 的真实 Codex 上试过。
