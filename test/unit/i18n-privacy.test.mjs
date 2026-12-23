@@ -227,7 +227,6 @@ test('Codex: re-installing keeps an approved hook byte-identical, so Codex never
   const before = fs.readFileSync(file, 'utf8');
   const again = codex.install(opts);
   assert.equal(again.changed, false);
-  assert.equal(again.note, null);
   assert.equal(fs.readFileSync(file, 'utf8'), before);
   // a moved app (new command) does rewrite it, in place
   const moved = upsertMatcherHooks(JSON.parse(before).hooks, { Stop: { command: 'node "/new/fuckpilot.mjs" hook codex' } }, { preserve: true });

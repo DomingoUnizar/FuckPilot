@@ -7,7 +7,8 @@ import { resolveUiLocale } from './i18n/index.mjs';
 import { createCliT } from './i18n/cli.mjs';
 import { daemonInfo, ping } from './installer.mjs';
 import { HOOK_ADAPTERS, WEB_ADAPTERS, isAdapterOptedOut } from './adapters/index.mjs';
-import { defaultScriptPath, isOurCommand, isValidNodeCommand, readConfigJSON } from './adapters/common.mjs';
+import { currentCodexApproval, codexStep } from './codex-approval.mjs';
+import { defaultScriptPath, isOurCommand, isValidNodeCommand, prefetchHostPaths, readConfigJSON } from './adapters/common.mjs';
 import { probeProvider } from './model-client.mjs';
 import { detectSystemTts } from './tts.mjs';
 import { listInstalledPersonas } from './workshop.mjs';
@@ -75,6 +76,7 @@ function runRedactionSelfTest() {
 export async function runDoctor({ verifyRemote = false, locale = null } = {}) {
   const p = fpPaths();
   let t = createCliT(locale || resolveUiLocale(loadConfig()));
+  await prefetchHostPaths(); // an agent installed a minute ago has to be found now, not at the second try
   const issues = [];
   const version = readPackageVersion();
   const nodeVersion = process.versions.node;
@@ -278,12 +280,20 @@ export async function runDoctor({ verifyRemote = false, locale = null } = {}) {
       });
     }
 
+    // Hooks that Codex does not run are not a connection, however right they are.
+    const approval = a.id === 'codex' && installed && valid ? await currentCodexApproval() : null;
+    const connected = installed && valid !== false && (!approval || approval.state === 'approved');
+    if (approval && !connected) {
+      issues.push({ severity: 'warning', code: 'codex_not_approved', adapter: a.id, state: approval.state, path: det.configPath || '', message: codexStep(approval.state, t) });
+    }
+
     adapters.push({
       id: a.id,
       name: a.name,
       kind: a.kind,
       present: Boolean(det.present),
       installed,
+      connected,
       optedOut,
       valid,
       configPath: det.configPath || '',

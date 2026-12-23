@@ -2,6 +2,26 @@
 
 All notable changes to FuckPilot are documented in this file.
 
+## v1.3.0-beta.3
+
+Public beta, 2026-12-23. v1.2.0 stays the stable release. Notes: [English](docs/releases/v1.3.0-beta.3.md), [简体中文](docs/releases/v1.3.0-beta.3.zh-CN.md), [Español](docs/releases/v1.3.0-beta.3.es.md). What was checked and what was not: [acceptance record](docs/acceptance-v1.3.0-beta.3.md).
+
+### New
+
+- Codex works as soon as FuckPilot is opened. Codex only runs hooks that were allowed, so FuckPilot now allows its own three through Codex's local interface and shows that in the agent list. Hooks of other tools are never touched, hooks the user switched off in Codex stay off until the user clicks, and disconnecting takes the approval back.
+- "Wired" means that Codex runs the hooks, by Codex's own word. Otherwise the dashboard, `fuckpilot status`, `install` and `doctor` say "one step left" and name the step. Until now they said "wired" although Codex ran nothing. The tick box "I approved the hook in Codex" is gone.
+
+### Fixed
+
+- Codex settings no longer disappear. Codex writes new sections of `~/.codex/config.toml` in front of FuckPilot's closing comment, and beta.1 and beta.2 replaced everything between their two comments at every start of the desktop app: MCP servers added later, trusted projects and approvals of other hooks. FuckPilot now edits only its own entry and leaves every other byte as it is. Earlier contents are in `~/.fuckpilot/backups`.
+- Disconnecting or updating FuckPilot no longer makes Codex forget the approvals of other tools' hooks that stand behind ours in `~/.codex/hooks.json`.
+- Undoing the one-click setup or a repair no longer overwrites what you or the agent changed in its settings meanwhile, and it also takes out our MCP server in Codex and Claude Code.
+- On a busy computer, for example right after sign-in, Node can take longer than three seconds to start. FuckPilot took that for a broken hook command, remembered it until it was restarted, and rewrote Codex hooks that were fine, so Codex wanted them approved again.
+- The one-click setup and the health check are faster on Windows when FuckPilot was installed from the command line. They asked Windows about twenty times where Node is, up to half a second each.
+- Several agents that finish a step in the same moment: on Windows FuckPilot now and then failed to save what it had just seen, because the system was still deleting the lock file of the one before. It waits for that now.
+- Installed from the command line on Windows, the dashboard no longer stands still while FuckPilot looks for installed agents: about a second each time, up to eight on a busy computer. The desktop app did not have this.
+- Connecting an agent that is already connected no longer writes a backup when nothing changes.
+
 ## v1.3.0-beta.2
 
 Public beta, 2026-12-22. v1.2.0 stays the stable release. Notes: [English](docs/releases/v1.3.0-beta.2.md), [简体中文](docs/releases/v1.3.0-beta.2.zh-CN.md), [Español](docs/releases/v1.3.0-beta.2.es.md). What was checked and what was not: [acceptance record](docs/acceptance-v1.3.0-beta.2.md).

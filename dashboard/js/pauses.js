@@ -1,13 +1,15 @@
 // Pause state at all three levels (global switch, per agent, per session), live, with one-click
 // pause/resume. Pausing cancels the roasts still waiting in that scope on the daemon side.
 
+import { isConnected } from './agents.js';
+
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 
 /** How many things are paused below the global switch. */
 export function partialPauses(state) {
   const p = state?.pauses;
   if (!p) return 0;
-  const wired = new Set((state.adapters || []).filter((a) => a.installed).map((a) => a.id));
+  const wired = new Set((state.adapters || []).filter(isConnected).map((a) => a.id));
   return p.pausedAgents.filter((id) => wired.has(id)).length + p.mutedSessions.length;
 }
 
@@ -22,7 +24,7 @@ export function renderPauses(ctx) {
   const button = (attrs, on) => LIVE
     ? `<button class="btn small ghost pause-btn" type="button" ${attrs}>${esc(on ? t('pauseAction') : t('resumeAction'))}</button>`
     : '';
-  const agents = (state.adapters || []).filter((a) => a.installed);
+  const agents = (state.adapters || []).filter(isConnected);
   const agentRows = agents.map((a) => {
     const on = !p.pausedAgents.includes(a.id);
     return `<li class="pause-item"><span class="pause-name">${esc(a.name)}</span>${chip(on && p.enabled)}${button(`data-scope="agent" data-adapter="${esc(a.id)}" data-action="${on ? 'off' : 'on'}"`, on)}</li>`;

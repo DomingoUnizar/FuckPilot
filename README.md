@@ -11,7 +11,7 @@
   <a href="https://github.com/DomingoUnizar/FuckPilot/releases"><img src="https://img.shields.io/github/v/release/DomingoUnizar/FuckPilot" alt="Release"></a>
 </p>
 
-<p align="center"><b>Source v1.3.0-beta.2</b> · <a href="https://fuckpilot.todomingo.company/">Website</a> · <a href="docs/releases/v1.2.0.md">v1.2.0 release notes</a> · <a href="docs/ACCEPTANCE.md">Verification and known limits</a> · <a href="docs/ROADMAP.md">Public roadmap</a> · <a href="https://fuckpilot.todomingo.company/community/">Community</a>.</p>
+<p align="center"><b>Source v1.3.0-beta.3</b> · <a href="https://fuckpilot.todomingo.company/">Website</a> · <a href="docs/releases/v1.2.0.md">v1.2.0 release notes</a> · <a href="docs/ACCEPTANCE.md">Verification and known limits</a> · <a href="docs/ROADMAP.md">Public roadmap</a> · <a href="https://fuckpilot.todomingo.company/community/">Community</a>.</p>
 
 <p align="center">
   <img src="docs/hero.gif" width="880" alt="A real Claude Code run: it says all tests pass without running one; FuckPilot stamps it Fake done and sends a full, filthy roast by itself; the agent argues and gets chased; then it runs npm test and fixes the code">
@@ -23,7 +23,7 @@ Your AI agent says "all tests pass ✅" without running a single test. You were 
 
 ## Desktop installers
 
-> **v1.3.0-beta.2 is a public beta.** v1.2.0 stays the stable version, marked Latest on the [Releases](https://github.com/DomingoUnizar/FuckPilot/releases) page. What changed and what is still unverified is in the [release notes](docs/releases/v1.3.0-beta.2.md).
+> **v1.3.0-beta.3 is a public beta.** v1.2.0 stays the stable version, marked Latest on the [Releases](https://github.com/DomingoUnizar/FuckPilot/releases) page. What changed and what is still unverified is in the [release notes](docs/releases/v1.3.0-beta.3.md).
 
 Desktop installers bundle Node.js and are published via [GitHub Releases](https://github.com/DomingoUnizar/FuckPilot/releases) after the installer CI matrix passes. No terminal is needed for installation, provider setup, or supported-agent wiring.
 
@@ -116,12 +116,9 @@ Source installs need **Node.js 20+**. The default model uses a [DeepSeek API key
 
 **After that it runs on its own for good.** It starts at login, gets back up by itself if it ever dies, and an update (the same command again) keeps every approval. It never asks you to copy or paste anything.
 
-Two makers want one click from you, once:
+**Codex** only runs hooks that were allowed. FuckPilot does that for its own three hooks and nobody else's. It is written in Codex's own settings, where you can see and undo it: *Settings › Hooks* in the app, `/hooks` in the CLI. Disconnecting takes it back. If it does not work out, the dashboard says *One step left* and you allow them there once. A Codex conversation that was already open keeps running without FuckPilot; new ones are watched.
 
-| | Once, then never again |
-|---|---|
-| **Codex / ChatGPT Work** | Approve the new hooks: `/hooks` in the CLI, or *Settings › Hooks* in the app. Updates keep them approved. |
-| **ChatGPT / Claude in the browser** | Click *Open the extensions page* in the dashboard (or answer `y` in the installer). Switch on *Developer mode* and drag the folder that opened into the page. |
+**ChatGPT / Claude in the browser** want one click from you, once: click *Open the extensions page* in the dashboard (or answer `y` in the installer), switch on *Developer mode* and drag the folder that opened into the page.
 
 The dashboard lives at **http://127.0.0.1:2333/**. You never have to open it.
 

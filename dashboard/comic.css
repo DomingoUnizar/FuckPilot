@@ -463,7 +463,6 @@ body:not(:is([data-tab="moments"], [data-tab="workshop"], [data-tab="community"]
 #persona-card #home-tuning { margin-top: 14px; }
 #persona-card .persona-list { margin-top: 14px; }
 #dt-ext-open { margin-top: 14px; }
-#codex-trust { margin-block: 12px; }
 #blocker-notices summary { cursor: pointer; font-weight: 600; }
 #blocker-notices details[open] summary { margin-bottom: 10px; }
 #section-tabs button { white-space: nowrap; }

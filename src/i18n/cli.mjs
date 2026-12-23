@@ -9,6 +9,7 @@ const zh = {
 
   installHeader: '🔥 FuckPilot — 让 AI 去骂 AI。\n   安装中…\n',
   adapterWired: '已接管',
+  adapterAlmostWired: '还差一步',
   adapterNotFound: '没装',
   dashboardLabel: '驾驶舱',
   installFoundKey: '\n这台电脑上已经有一把 DeepSeek Key：{source}（{masked}）。就用它？[Y/n] ',
@@ -267,8 +268,11 @@ const zh = {
   installerAdapterSkipped: '本机未检测到',
   installerLogAdapterWired: '{name}: 已写入 hook 到 {file}',
   installerLogAdapterFailed: '{name}: 失败 {error}',
-  installerCodexTrustNote:
-    'Codex 要你点一次信任：CLI 里输入 /hooks，桌面版在 设置 › Hooks 里点信任。以后更新不用再点。',
+  codexAllowed: '已在 Codex 里允许 FuckPilot 的 {count} 个 hook（撤下或卸载时一起撤销）',
+  codexPending: 'Codex 还没允许 FuckPilot 的 hook，所以它干活 FuckPilot 看不到。在 Codex 里点一次允许：桌面版打开 设置 › Hooks，命令行输入 /hooks。',
+  codexDisabled: '你在 Codex 里关掉了 FuckPilot 的 hook，所以它干活 FuckPilot 看不到。想重新打开：fuckpilot install --adapters codex',
+  codexOff: 'Codex 没加载 FuckPilot 的 hook：它的 hooks 功能关着，或者公司只允许指定的 hook。看看 ~/.codex/config.toml 里的 hooks 开关。',
+  codexUnknown: '没问到 Codex，不确定它有没有允许 FuckPilot 的 hook。打开 Codex 看一眼，没允许就点允许：桌面版 设置 › Hooks，命令行输入 /hooks。',
   codexWatchingStatus: 'FuckPilot 正在盯着这一轮',
 
   hookStatusRoasted: '🔥 FuckPilot 正在向 {agent} 提交反馈（{crimes}）',
@@ -301,6 +305,7 @@ const en = {
 
   installHeader: '🔥 FuckPilot — Let AI insult AI.\n   Installing…\n',
   adapterWired: 'wired',
+  adapterAlmostWired: 'one step left',
   adapterNotFound: 'not found',
   dashboardLabel: 'Dashboard',
   installFoundKey: '\nFound a DeepSeek key on this machine: {source} ({masked}). Use it? [Y/n] ',
@@ -558,8 +563,11 @@ You make the requests. The agent does the work. FuckPilot does the yelling.
   installerAdapterSkipped: 'not found on this machine',
   installerLogAdapterWired: '{name}: hooks written to {file}',
   installerLogAdapterFailed: '{name}: FAILED {error}',
-  installerCodexTrustNote:
-    'Codex asks you to approve the hooks once: /hooks in the CLI, or Settings › Hooks in the app. Updates keep them approved.',
+  codexAllowed: 'Allowed the {count} FuckPilot hooks in Codex (taken back when you disconnect or uninstall)',
+  codexPending: 'Codex has not allowed the FuckPilot hooks yet, so FuckPilot cannot see it work. Allow them once in Codex: Settings › Hooks in the app, /hooks in the CLI.',
+  codexDisabled: 'You switched the FuckPilot hooks off in Codex, so FuckPilot cannot see it work. To switch them back on: fuckpilot install --adapters codex',
+  codexOff: 'Codex does not load the FuckPilot hooks: its hooks feature is off, or only managed hooks are permitted. Check the hooks setting in ~/.codex/config.toml.',
+  codexUnknown: 'Codex did not answer, so it is not certain that it allowed the FuckPilot hooks. Have a look in Codex and allow them if needed: Settings › Hooks in the app, /hooks in the CLI.',
   codexWatchingStatus: 'FuckPilot is watching this turn',
 
   hookStatusRoasted: '🔥 FuckPilot submitting feedback to {agent} ({crimes})',
@@ -592,6 +600,7 @@ const es = {
 
   installHeader: '🔥 FuckPilot — Deja que la IA insulte a la IA.\n   Instalando…\n',
   adapterWired: 'conectado',
+  adapterAlmostWired: 'falta un paso',
   adapterNotFound: 'no encontrado',
   dashboardLabel: 'Panel',
   installFoundKey: '\nYa hay una clave de API (API key) de DeepSeek en este equipo: {source} ({masked}). ¿La usamos? [S/n] ',
@@ -849,8 +858,11 @@ Tú pides. El agente trabaja. FuckPilot se encarga de echar la bronca.
   installerAdapterSkipped: 'no encontrado en este equipo',
   installerLogAdapterWired: '{name}: hooks escritos en {file}',
   installerLogAdapterFailed: '{name}: FALLÓ {error}',
-  installerCodexTrustNote:
-    'Codex te pide aprobar los hooks una vez: /hooks en la CLI o Ajustes › Hooks en la app. Las actualizaciones conservan el permiso.',
+  codexAllowed: 'Permitidos en Codex los {count} hooks de FuckPilot (el permiso se retira al desconectar o desinstalar)',
+  codexPending: 'Codex todavía no permite los hooks de FuckPilot, así que FuckPilot no ve su trabajo. Permítelos una vez en Codex: Ajustes › Hooks en la app, /hooks en la CLI.',
+  codexDisabled: 'Los hooks de FuckPilot están desactivados en Codex, así que FuckPilot no ve su trabajo. Para volver a activarlos: fuckpilot install --adapters codex',
+  codexOff: 'Codex no carga los hooks de FuckPilot: su función de hooks está apagada o solo se permiten hooks administrados. Revisa el ajuste de hooks en ~/.codex/config.toml.',
+  codexUnknown: 'Codex no respondió, así que no es seguro que permita los hooks de FuckPilot. Míralo en Codex y permítelos si hace falta: Ajustes › Hooks en la app, /hooks en la CLI.',
   codexWatchingStatus: 'FuckPilot está vigilando este turno',
 
   hookStatusRoasted: '🔥 FuckPilot envía comentarios a {agent} ({crimes})',

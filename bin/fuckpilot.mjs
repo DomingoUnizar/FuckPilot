@@ -126,9 +126,10 @@ async function main(cmd, args) {
       });
       console.log('');
       for (const a of summary.adapters) {
-        const state = a.installed ? t('adapterWired') : a.error ? a.error : t('adapterNotFound');
+        const stuck = a.installed && a.connected === false;
+        const state = stuck ? t('adapterAlmostWired') : a.installed ? t('adapterWired') : a.error ? a.error : t('adapterNotFound');
         const shown = !a.installed && !a.error && offered.includes(a.id) ? t('installConsentSkipped') : state;
-        console.log(`  ${a.installed ? '✅' : a.error ? '❌' : '➖'} ${a.name.padEnd(12)} ${shown}${a.installed && a.file ? `  ${a.file}` : ''}`);
+        console.log(`  ${stuck ? '⚠️ ' : a.installed ? '✅' : a.error ? '❌' : '➖'} ${a.name.padEnd(12)} ${shown}${a.installed && a.file ? `  ${a.file}` : ''}`);
       }
       console.log(t('installUndoHeader'));
       console.log(t('installUndoPause'));
@@ -243,6 +244,7 @@ async function main(cmd, args) {
     }
     case 'status': {
       const { adapterStatus } = await import('../src/adapters/index.mjs');
+      const { currentCodexApproval, codexStep } = await import('../src/codex-approval.mjs');
       const { readState } = await import('../src/store.mjs');
       const { blockedResult } = await import('../src/blockers.mjs');
       const { activeJudgeQuota, judgeQuotaKey } = await import('../src/guard.mjs');
@@ -261,15 +263,17 @@ async function main(cmd, args) {
       const st = readState();
       const { muteSummary } = await import('../src/mute.mjs');
       const mutes = muteSummary(c, st);
+      await currentCodexApproval();
       for (const a of adapterStatus()) {
         if (a.kind === 'browser') continue;
         const paused = a.installed && mutes.pausedAgents.includes(a.id);
         const state = a.installed
-          ? t('adapterWired') + (paused ? ` · ⚪ ${t('statusAgentPaused')}` : '')
+          ? t(a.connected ? 'adapterWired' : 'adapterAlmostWired') + (paused ? ` · ⚪ ${t('statusAgentPaused')}` : '')
           : a.present
             ? t('adapterFoundNotWired')
             : t('adapterNotInstalled');
-        console.log(`  ${paused ? '⏸️ ' : a.installed ? '✅' : a.present ? '⚠️ ' : '➖'} ${a.name.padEnd(12)} ${state}  ${a.configPath}`);
+        console.log(`  ${paused ? '⏸️ ' : a.connected ? '✅' : a.present || a.installed ? '⚠️ ' : '➖'} ${a.name.padEnd(12)} ${state}  ${a.configPath}`);
+        if (a.installed && !a.connected) console.log(`     ${codexStep(a.approval?.state, t)}`);
       }
       if (mutes.mutedSessions.length) {
         console.log(t('statusMutedSessions'));
@@ -377,15 +381,17 @@ async function main(cmd, args) {
       );
       for (const a of report.adapters) {
         if (a.kind === 'browser') continue;
-        const badge = a.installed ? (a.valid === false ? '❌' : '✅') : a.present ? '⚠️ ' : '➖';
+        const badge = a.installed ? (a.valid === false ? '❌' : a.connected ? '✅' : '⚠️ ') : a.present ? '⚠️ ' : '➖';
         const state = a.installed
           ? a.valid === false
             ? t('adapterInvalidHook')
-            : t('adapterWired')
+            : t(a.connected ? 'adapterWired' : 'adapterAlmostWired')
           : a.present
             ? t('adapterFoundNotWired')
             : t('adapterNotInstalled');
         console.log(`  ${badge} ${a.name.padEnd(12)} ${state}  ${a.configPath}`);
+        const step = report.issues.find((i) => i.code === 'codex_not_approved' && i.adapter === a.id);
+        if (step) console.log(`     ${step.message}`);
       }
       for (const issue of report.issues) {
         if (issue.severity === 'error') console.log(`  ❌ [${issue.code}] ${issue.message}`);

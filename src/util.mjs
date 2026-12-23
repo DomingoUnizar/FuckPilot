@@ -69,6 +69,11 @@ export function sha1(text) {
   return crypto.createHash('sha1').update(String(text)).digest('hex');
 }
 
+/** Fingerprint of a file's content, '' when there is no such file. */
+export function fileDigest(file) {
+  try { return crypto.createHash('sha256').update(fs.readFileSync(file)).digest('hex'); } catch { return ''; }
+}
+
 /** Stable session key shared by hooks, daemon, and engine without importing the engine in hot paths. */
 export function sessionKeyOf(adapter, sessionId) {
   return `${adapter}:${sessionId || 'default'}`;

@@ -58,8 +58,17 @@ export function writeConfigJSON(file, value) {
   writeJSONAtomic(file, value);
 }
 
-/** Where `node` resolves on PATH, or null. */
+// A health check asks for Node once per hook command, and Windows can take half a second to answer.
+let knownNode;
+
+/** Where `node` resolves on PATH, or null. Remembered for five seconds. */
 export function whichNode() {
+  const key = hostPathKey();
+  if (knownNode?.key !== key || knownNode.until <= Date.now()) knownNode = { key, file: findNode(), until: Date.now() + 5000 };
+  return knownNode.file;
+}
+
+function findNode() {
   try {
     if (process.platform === 'win32') {
       const out = execFileSync('where.exe', ['node'], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'], windowsHide: true });
@@ -72,8 +81,9 @@ export function whichNode() {
   }
 }
 
-// Discovery asks for the same five programs during wiring and on the first
-// dashboard read. Use one native search, preserving where.exe's PATH/PATHEXT order.
+// The agents' programs. Windows takes about 200 ms to find one, and seconds when it is busy, and the list of agents on the
+// dashboard asks for all of them. So only the first search for a program is waited for: after five seconds the known
+// answer still counts, and one search for all of them runs in the background. where.exe's PATH/PATHEXT order decides.
 const windowsHosts = ['claude', 'codex', 'cursor', 'gemini', 'orca'];
 let hostPaths;
 let lookupPending;
@@ -87,21 +97,18 @@ function hostPathKey() {
   return JSON.stringify([process.cwd(), process.env.PATH, process.env.PATHEXT]);
 }
 
-function rememberHostPaths(key, lines) {
-  const paths = new Map();
-  for (const raw of lines.split(/\r?\n/)) {
-    const file = raw.trim();
-    const name = path.win32.parse(file).name.toLowerCase();
-    if (windowsHosts.includes(name) && !paths.has(name)) paths.set(name, file);
-  }
-  hostPaths = { key, paths, until: Date.now() + 5000 };
+function rememberHostPaths(key, names, lines) {
+  if (hostPaths?.key !== key) hostPaths = { key, files: new Map() };
+  const files = lines.split(/\r?\n/).map((s) => s.trim());
+  for (const name of names) hostPaths.files.set(name, files.find((f) => path.win32.parse(f).name.toLowerCase() === name) || null);
+  hostPaths.until = Date.now() + 5000;
 }
 
-// Let Windows do the search while the desktop prepares its files. The callback
-// is awaited before any adapter is wired. A search failure never prevents startup.
+/** Find all of them without holding anything up, unless that was done just now. A search failure never prevents anything. */
 export function prefetchHostPaths() {
   if (process.platform !== 'win32') return;
   const key = hostPathKey();
+  if (hostPaths?.key === key && hostPaths.until > Date.now() && windowsHosts.every((name) => hostPaths.files.has(name))) return;
   if (lookupPending?.key === key) return lookupPending.promise;
   const lookup = { key };
   lookupPending = lookup;
@@ -109,7 +116,7 @@ export function prefetchHostPaths() {
     execFile('where.exe', windowsHosts, { encoding: 'utf8', windowsHide: true }, (error, output) => {
       // Manual rescans invalidate in-flight results as well as cached entries.
       if (lookupPending === lookup) {
-        if (!error || error.code === 1) rememberHostPaths(key, output || '');
+        if (!error || error.code === 1) rememberHostPaths(key, windowsHosts, output || '');
         lookupPending = undefined;
       }
       resolve();
@@ -118,34 +125,27 @@ export function prefetchHostPaths() {
   return lookup.promise;
 }
 
+function searchWindows(cmd) {
+  try {
+    return execFileSync('where.exe', [cmd], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'], windowsHide: true });
+  } catch (error) {
+    if (error.status === 1) return ''; // not found
+    throw error;
+  }
+}
+
 function windowsHostPath(cmd) {
   const key = hostPathKey();
-  if (hostPaths?.key === key && hostPaths.until <= Date.now()) {
-    // Serve the previous PATH result during a background refresh instead of
-    // freezing all dashboard requests. Config files are still checked separately.
-    void prefetchHostPaths();
-  }
-  if (!hostPaths || hostPaths.key !== key) {
-    try {
-      rememberHostPaths(key, execFileSync('where.exe', windowsHosts, {
-        encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'], windowsHide: true,
-      }));
-    } catch (error) {
-      if (error.status !== 1) throw error;
-      rememberHostPaths(key, '');
-    }
-  }
-  return hostPaths.paths.get(cmd) || null;
+  if (hostPaths?.key !== key || !hostPaths.files.has(cmd)) rememberHostPaths(key, [cmd], searchWindows(cmd));
+  else if (hostPaths.until <= Date.now()) void prefetchHostPaths();
+  return hostPaths.files.get(cmd);
 }
 
 export function which(cmd) {
   try {
     if (process.platform === 'win32') {
-      if (process.versions.electron && windowsHosts.includes(cmd)) {
-        try { return windowsHostPath(cmd); } catch { /* retry individually if the group search failed */ }
-      }
-      const out = execFileSync('where.exe', [cmd], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'], windowsHide: true });
-      return out.split(/\r?\n/).map((s) => s.trim()).filter(Boolean)[0] || null;
+      if (windowsHosts.includes(cmd)) return windowsHostPath(cmd);
+      return searchWindows(cmd).split(/\r?\n/).map((s) => s.trim()).filter(Boolean)[0] || null;
     }
     const out = execFileSync('sh', ['-c', `command -v ${cmd}`], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] });
     return out.trim() || null;
@@ -345,7 +345,6 @@ function tokenizeCommand(cmd) {
 }
 
 function probeNodeMajorVersion(exe) {
-  if (!fs.existsSync(exe)) return false;
   if (process.platform === 'win32' && /\.(cmd|bat)$/i.test(exe)) {
     if (/[%"&|<>^;\r\n\0]/.test(exe)) return false;
     const inner = `"${exe}" -p "process.versions.node.split(String.fromCharCode(46))[0]"`;
@@ -376,14 +375,16 @@ export function isValidNodeCommand(cmd, expectedScript, opts = {}) {
     if (normalizeCommandPath(scriptRef) !== normalizeCommandPath(expectedScript)) return false;
     const resolveNodeOnPath = typeof opts.whichNode === 'function' ? opts.whichNode : whichNode;
     const exe = /^node(?:\.exe)?$/i.test(exeToken) ? resolveNodeOnPath() : exeToken;
-    if (!exe) return false;
+    if (!exe || !fs.existsSync(exe)) return false;
     const cacheKey = normalizeCommandPath(exe);
     if (nodeVersionCache.has(cacheKey)) return nodeVersionCache.get(cacheKey);
     let ok = false;
     try {
       ok = probeNodeMajorVersion(exe);
-    } catch {
-      ok = false;
+    } catch (err) {
+      // Right after sign-in or under full load any program can take this long to start. That is no verdict on the
+      // command, and remembering it as one would keep every agent "broken" until FuckPilot is restarted.
+      if (err.code === 'ETIMEDOUT') return true;
     }
     nodeVersionCache.set(cacheKey, ok);
     return ok;

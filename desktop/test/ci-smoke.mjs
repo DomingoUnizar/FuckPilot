@@ -4,6 +4,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { execFileSync, spawnSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
 
 function parseArgs(argv) {
   const out = {
@@ -173,6 +174,8 @@ async function main() {
       FUCKPILOT_HOME: fpDir,
       CLAUDE_CONFIG_DIR: claudeDir,
       CODEX_HOME: codexDir,
+      FUCKPILOT_CODEX_PROGRAM: fileURLToPath(new URL('../../test/fake-codex.mjs', import.meta.url)),
+      FUCKPILOT_ORCA_BIN: 'off',
       FUCKPILOT_GEMINI_DIR: geminiDir,
       FUCKPILOT_CURSOR_DIR: cursorDir,
       APPDATA: appDataDir,
@@ -212,6 +215,10 @@ async function main() {
     const codexDoc = JSON.parse(fs.readFileSync(codexFile, 'utf8'));
     const codexStopCmd = codexDoc.hooks.Stop[0].hooks[0].command;
     assert.ok(codexStopCmd.replace(/\\/g, '/').includes(normNode), `Codex hook missing bundled node: ${codexStopCmd}`);
+    // opening the app is enough: it has Codex allow the three hooks, and an uninstall takes that back
+    const codexApprovals = () => fs.readFileSync(path.join(codexDir, 'config.toml'), 'utf8').match(/^trusted_hash/gm)?.length || 0;
+    assert.equal(report1.codex, 'approved');
+    assert.equal(codexApprovals(), 3);
 
     const geminiDoc = JSON.parse(fs.readFileSync(path.join(geminiDir, 'config', 'hooks.json'), 'utf8'));
     assert.deepEqual(geminiDoc.mine, preGemini.mine);
@@ -254,6 +261,7 @@ async function main() {
       assert.equal(JSON.parse(fs.readFileSync(secretsPath, 'utf8')).deepseekApiKey, 'sk-testkeytestkeytestkey');
       assert.equal(fs.readFileSync(roastsPath, 'utf8'), roastSample);
       assert.equal(sha256File(codexFile), codexHashBeforeUpgrade, 'Codex hooks.json must stay byte-identical across upgrade');
+      assert.equal(report2.codex, 'approved');
       const backups = fs.readdirSync(path.join(fpDir, 'prompts')).filter((f) => f.endsWith('.bak.md'));
       assert.ok(backups.length >= 1, 'Expected customized prompt backup during upgrade');
       activeExec = opts.upgradeExec;
@@ -263,6 +271,7 @@ async function main() {
     assert.deepEqual(JSON.parse(fs.readFileSync(path.join(claudeDir, 'settings.json'), 'utf8')), preClaude);
     assert.deepEqual(JSON.parse(fs.readFileSync(path.join(geminiDir, 'config', 'hooks.json'), 'utf8')), preGemini);
     assert.equal(fs.existsSync(codexFile), false);
+    assert.equal(fs.existsSync(path.join(codexDir, 'config.toml')), false, 'Codex config held only our entries');
     assert.equal(fs.existsSync(path.join(fpDir, 'app')), false);
     assert.equal(fs.existsSync(path.join(fpDir, 'runtime')), false);
     assert.equal(fs.existsSync(path.join(fpDir, 'bin')), false);

@@ -8,7 +8,8 @@ import { loadConfig, getTtsApiKey } from '../config.mjs';
 import { readState, readRecords, updateState, isCountedRoast } from '../store.mjs';
 import { changeDelivery, reconcileDeliveries, canRetry, circuitOpen, recordKey } from '../delivery.mjs';
 import { optedOut } from '../privacy.mjs';
-import { HOOK_ADAPTERS, WEB_ADAPTERS } from '../adapters/index.mjs';
+import { HOOK_ADAPTERS, WEB_ADAPTERS, invalidateAdapterCache } from '../adapters/index.mjs';
+import { watchCodexApproval } from '../codex-approval.mjs';
 import { handleTurn, enqueue, enqueueLocked } from '../engine.mjs';
 import { startOrcaWatcher } from '../orca-watch.mjs';
 import { antigravitySurface, desktopReady, sendDesktop } from '../antigravity-sidecar.mjs';
@@ -413,11 +414,19 @@ export async function startServer({ port: wantedPort, quiet = false, enableHotke
     process.on('SIGTERM', () => process.exit(0));
   }
   const orcaWatcher = startOrcaWatcher({ log });
+  const codexWatcher = watchCodexApproval({
+    onAnswer: () => {
+      invalidateAdapterCache();
+      broadcast('config', {});
+      onStateChange?.();
+    },
+  });
   const close = () =>
     new Promise((r) => {
       clearInterval(watcher);
       clearInterval(pauseWatcher);
       try { orcaWatcher.stop(); } catch {}
+      codexWatcher.stop();
       try { ttsCtrl.stop(); } catch {}
       process.off('exit', cleanup);
       cleanup();

@@ -18,7 +18,7 @@ const app = path.join(root, 'install');
 const home = dir('fp');
 const claude = dir('claude');
 const env = {
-  ...process.env, FUCKPILOT_HOME: home, CLAUDE_CONFIG_DIR: claude, CODEX_HOME: dir('codex'), FUCKPILOT_GEMINI_DIR: dir('gemini'),
+  ...process.env, FUCKPILOT_HOME: home, CLAUDE_CONFIG_DIR: claude, CODEX_HOME: dir('codex'), FUCKPILOT_CODEX_PROGRAM: 'off', FUCKPILOT_ORCA_BIN: 'off', FUCKPILOT_GEMINI_DIR: dir('gemini'),
   FUCKPILOT_CURSOR_DIR: dir('cursor'), FUCKPILOT_NO_AUTOSTART: '1', FUCKPILOT_NO_HOTKEY: '1', FUCKPILOT_ALLOW_MULTI_INSTANCE: '1', FUCKPILOT_PORT: '23971',
 };
 const json = (file) => JSON.parse(fs.readFileSync(file, 'utf8'));

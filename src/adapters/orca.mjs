@@ -79,6 +79,7 @@ function screenReader(bin) {
 
 export function resolveOrcaBin(env = process.env, exists = fs.existsSync) {
   const pinned = env.FUCKPILOT_ORCA_BIN;
+  if (pinned === 'off') return null; // for tests: they must not read or answer the chats of this computer
   if (pinned && exists(pinned)) return pinned;
   const candidates = [];
   if (process.platform === 'win32' && env.LOCALAPPDATA) {

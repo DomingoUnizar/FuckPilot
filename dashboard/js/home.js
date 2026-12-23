@@ -1,6 +1,7 @@
 import { localLine } from './local-demo.js';
 import { MASCOT_MOODS } from './mascot.js';
 import { partialPauses } from './pauses.js';
+import { isConnected, isStuck } from './agents.js';
 import { showHomeNote } from './notes.js';
 
 // Presentation only. The daemon owns routing, delivery and the decision to run a judge.
@@ -29,7 +30,7 @@ export function homeState(state, { live = true } = {}) {
     if (error.status === 429) return 'rate';
     return [401, 403].includes(error.status) ? 'credentials' : 'error';
   }
-  const sources = state.adapters?.filter(a => a.installed || (a.kind === 'browser' && a.lastSeen)) || [];
+  const sources = state.adapters?.filter(a => isConnected(a) || a.approval?.state === 'checking' || (a.kind === 'browser' && a.lastSeen)) || [];
   const recent = state.sessions?.filter(s => s.lastSeen > state.now - 3 * 3600000) || [];
   const active = state.quickTargets?.length || recent.length;
   if (!sources.length && !active) return 'connect';
@@ -51,6 +52,8 @@ export function judgeErrorTitle(t, status) {
   return t('deliveryGenerateErrorOther', { status });
 }
 
+const stuck = (state) => state.adapters?.find(isStuck);
+
 // [status pill, pose, explanation, action label, action target]. He is on the user's side: smug by
 // default, and the angry poses only show up while a roast has just gone out (see petSnapshot).
 function sceneCopy(mode, ctx) {
@@ -63,7 +66,8 @@ function sceneCopy(mode, ctx) {
       ? ['homeLocal', duty, t('homeLocalInfo'), 'homeChoose', 'model']
       : ['homeLocal', duty, t('homeLocalInfo')];
     case 'model': return ['directOffline', 'pilot-0', t('homeModel'), 'homeChoose', 'model'];
-    case 'connect': return configured(state)
+    case 'connect': if (stuck(state)) return ['directWaiting', 'inspect', t('homeCodexInfo'), 'homeCodex', 'agents'];
+      return configured(state)
       ? ['directWaiting', 'inspect', t('homeConnectInfo'), 'homeSelectAgent', 'agents']
       : ['directWaiting', 'pilot-0', t('homeConnectAny'), 'homeSelectAgent', 'agents'];
     case 'muted': return ['homeMuted', 'hold', '', 'navPauses', 'pauses'];
@@ -128,6 +132,8 @@ export function paintHome(ctx, mode) {
   const pauses = $('#home-pauses');
   pauses.hidden = !partial || mode === 'muted';
   pauses.textContent = t('homePartial', { n: partial });
+  const codex = $('#home-codex');
+  codex.hidden = !stuck(state) || ['connect', 'paused', 'snapshot'].includes(mode);
   const action = $('#home-action');
   action.hidden = !label;
   action.textContent = label ? t(label) : '';
@@ -136,7 +142,7 @@ export function paintHome(ctx, mode) {
     else navigateTo('model', mode === 'credentials' ? '#provider-api-key' : '#provider-id', { focus: true });
   };
   $('#home-intro').textContent = info || '';
-  $('#service-note').hidden = !info && action.hidden && pauses.hidden;
+  $('#service-note').hidden = !info && action.hidden && pauses.hidden && codex.hidden;
   $('#choose-provider').onclick = () => navigateTo('model', '#provider-id', { focus: true });
   const demo = $('#try');
   demo.textContent = t(store.tryBusy ? 'trying' : ready ? 'directLiveTry' : 'directMore');

@@ -29,8 +29,10 @@ export function isolate(name) {
   process.env.CODEX_HOME = dirs.codex;
   process.env.FUCKPILOT_GEMINI_DIR = dirs.gemini;
   process.env.FUCKPILOT_CURSOR_DIR = dirs.cursor;
-  // tests never start a background daemon from a hook
+  // tests never start a background daemon from a hook, and never talk to the Codex or Orca installed on this computer
   process.env.FUCKPILOT_NO_REVIVE = '1';
+  process.env.FUCKPILOT_CODEX_PROGRAM = 'off';
+  process.env.FUCKPILOT_ORCA_BIN = 'off';
   delete process.env.DEEPSEEK_API_KEY;
   return {
     ...dirs,
@@ -42,6 +44,8 @@ export function isolate(name) {
       FUCKPILOT_CURSOR_DIR: dirs.cursor,
       FUCKPILOT_NO_HOTKEY: '1',
       FUCKPILOT_NO_REVIVE: '1',
+      FUCKPILOT_CODEX_PROGRAM: 'off',
+      FUCKPILOT_ORCA_BIN: 'off',
     },
     cleanup: () => fs.rmSync(root, { recursive: true, force: true }),
   };

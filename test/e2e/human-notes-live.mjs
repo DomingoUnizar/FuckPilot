@@ -173,10 +173,12 @@ function codexArgs(cmd, { proj, home, hookCmd, prompt, resumeId = null, extra = 
 
 /** Run a throwaway dashboard server against `home` and a headless browser with captured system notifications. */
 async function withDashboard(home, fn) {
-  const KEYS = ['FUCKPILOT_HOME', 'FUCKPILOT_NO_HOTKEY', 'FUCKPILOT_NO_REVIVE', 'FUCKPILOT_NO_DESKTOP_REVIVE', 'FUCKPILOT_PORT'];
+  const KEYS = ['FUCKPILOT_HOME', 'FUCKPILOT_NO_HOTKEY', 'FUCKPILOT_NO_REVIVE', 'FUCKPILOT_NO_DESKTOP_REVIVE', 'FUCKPILOT_PORT', 'FUCKPILOT_ORCA_BIN', 'FUCKPILOT_CODEX_PROGRAM'];
   const saved = Object.fromEntries(KEYS.map((k) => [k, process.env[k]]));
   process.env.FUCKPILOT_HOME = home;
   process.env.FUCKPILOT_NO_HOTKEY = '1';
+  process.env.FUCKPILOT_ORCA_BIN = 'off';
+  process.env.FUCKPILOT_CODEX_PROGRAM = 'off';
   process.env.FUCKPILOT_NO_REVIVE = '1';
   process.env.FUCKPILOT_NO_DESKTOP_REVIVE = '1';
   delete process.env.FUCKPILOT_PORT;

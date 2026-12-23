@@ -1,3 +1,5 @@
+import { isConnected } from './agents.js';
+
 // The first nine destinations retain existing hashes and number shortcuts.
 export const SHORTCUTS = ['overview', 'voice', 'moments', 'companion', 'ecosystem', 'community', 'meta', 'notes', 'all'];
 const groups = {
@@ -180,7 +182,7 @@ export function paintNavigation(ctx) {
   if (tab === 'all' || tab === 'ecosystem') renderIndex(ctx, tab === 'all');
   if (tab === 'ecosystem' && store.state) {
     const state = store.state;
-    const count = state.adapters.filter(a => a.installed).length;
+    const count = state.adapters.filter(isConnected).length;
     const provider = state.modelProviders?.find(p => p.id === state.config.provider);
     const model = state.key.configured ?? state.key.present;
     const hints = {

@@ -5,7 +5,8 @@ import { loadConfig, saveConfig, getApiKey, getProviderApiKey, providerStatuses,
 import { readState, readRecords, updateState, setMomentPinned, isConfirmed, isCountedRoast, confirmationTime } from '../store.mjs';
 import { randomUUID } from 'node:crypto';
 import { transition, changeDelivery, circuitOpen, recordKey } from '../delivery.mjs';
-import { adapterStatus, invalidateAdapterCache, HOOK_ADAPTERS, WEB_ADAPTERS, adapterInstallOptions, shouldAutoWireAdapter, recordAdapterUnwired, recordAdapterWired } from '../adapters/index.mjs';
+import { adapterStatus, invalidateAdapterCache, HOOK_ADAPTERS, WEB_ADAPTERS, adapterInstallOptions, connectAdapter, connectNewAdapters, recordAdapterUnwired, recordAdapterWired } from '../adapters/index.mjs';
+import { syncCodexApproval } from '../codex-approval.mjs';
 import { handleTurn, hasQueued, takeQueued, sessionKeyOf, enqueue } from '../engine.mjs';
 import { setMute, publicMuteSummary, sessionKeyForRef } from '../mute.mjs';
 import { vetoVerdict, vetoMessage } from '../override.mjs';
@@ -53,7 +54,7 @@ const CONFIG_KEYS = [
   'enabled', 'fireLevel', 'angerMode', 'persona', 'language', 'minSeverity', 'maxChase', 'maxReworkPerTurn',
   'sessionCooldownSec', 'maxRoastsPerSessionHour', 'dailyCallLimit', 'dailyBudgetUSD', 'dailyTokenLimit', 'fallbackProviders',
   'judgeMode', 'adapters', 'autoWire', 'unwiredAdapters', 'hotkey', 'uiLanguage', 'spanishVariant', 'spanishSlang', 'privacy', 'onboardingDone',
-  'codexTrustAcknowledged', 'autoCheckUpdates',
+  'autoCheckUpdates',
   'stubbornDetector', 'voiceEvolution', 'desktopPet', 'desktopPetClickThrough', 'desktopPetPosition', 'desktopWindowBounds',
   'shareTheme', 'tts', 'webhooks',
 ];
@@ -1183,28 +1184,18 @@ export async function handleApiRequest({
   }
   if (route === 'POST /api/adapters/rescan') {
     resetHostPaths();
-    const cfg = loadConfig();
-    const wired = [];
-    for (const a of Object.values(HOOK_ADAPTERS)) {
-      try {
-        if (a.detect().present && !a.isInstalled() && shouldAutoWireAdapter(a.id, cfg)) {
-          a.install(adapterInstallOpts(a.id, cfg, { preserveCodex: true }));
-          wired.push(a.name || a.id);
-        }
-      } catch (err) {
-        log(`adapter rescan (${a.id}) failed: ${err.message}`);
-      }
-    }
+    const wired = await connectNewAdapters({ onError: (id, err) => log(`adapter rescan (${id}) failed: ${err.message}`) });
+    await syncCodexApproval();
     invalidateAdapterCache();
     onStateChange?.();
-    return json(res, 200, { ok: true, adapters: adapterStatus(), wired, autoWire: cfg.autoWire !== false });
+    return json(res, 200, { ok: true, adapters: adapterStatus(), wired, autoWire: loadConfig().autoWire !== false });
   }
   const m = /^POST \/api\/adapters\/([a-z-]+)\/(install|uninstall)$/.exec(route);
   if (m) {
     const a = HOOK_ADAPTERS[m[1]];
     if (!a) return json(res, 404, { error: tFor()('errUnknownAdapter'), code: 'unknown_adapter' });
     const cfg = loadConfig();
-    const r = m[2] === 'install' ? a.install(adapterInstallOpts(a.id, cfg)) : a.uninstall();
+    const r = m[2] === 'install' ? await connectAdapter(a.id, adapterInstallOpts(a.id, cfg), { asked: true }) : a.uninstall();
     if (m[2] === 'install') recordAdapterWired(m[1]);
     else recordAdapterUnwired(m[1]);
     invalidateAdapterCache();

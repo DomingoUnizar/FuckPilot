@@ -15,7 +15,7 @@
   <a href="https://github.com/DomingoUnizar/FuckPilot/releases"><img src="https://img.shields.io/github/v/release/DomingoUnizar/FuckPilot" alt="Release"></a>
 </p>
 
-<p align="center"><b>源码 v1.3.0-beta.2</b> · <a href="https://fuckpilot.todomingo.company/zh/">官网</a> · <a href="docs/releases/v1.2.0.zh-CN.md">v1.2.0 发布说明</a> · <a href="docs/ACCEPTANCE.md">验证范围与已知限制</a> · <a href="docs/ROADMAP.zh-CN.md">公开路线图</a> · <a href="https://fuckpilot.todomingo.company/zh/community/">社区</a>。</p>
+<p align="center"><b>源码 v1.3.0-beta.3</b> · <a href="https://fuckpilot.todomingo.company/zh/">官网</a> · <a href="docs/releases/v1.2.0.zh-CN.md">v1.2.0 发布说明</a> · <a href="docs/ACCEPTANCE.md">验证范围与已知限制</a> · <a href="docs/ROADMAP.zh-CN.md">公开路线图</a> · <a href="https://fuckpilot.todomingo.company/zh/community/">社区</a>。</p>
 
 <p align="center">
   <img src="docs/hero.zh-CN.gif" width="880" alt="真实 Claude Code 运行：它一个测试没跑就说全过，FuckPilot 盖章「虚假完成」，自己把完整的脏话骂过去；它狡辩，被追骂，最后跑了 npm test 把代码修好">
@@ -27,7 +27,7 @@ AI 智能体一个测试都没跑，张嘴就是"测试全部通过 ✅"。你�
 
 ## 图形化安装包
 
-> **v1.3.0-beta.2 是公开测试版。** 稳定版仍是 v1.2.0，[Releases](https://github.com/DomingoUnizar/FuckPilot/releases) 页面里标着 Latest 的就是它。想先尝鲜就选 v1.3.0-beta.2，改了什么、还有哪些没验证，见[发布说明](docs/releases/v1.3.0-beta.2.zh-CN.md)。
+> **v1.3.0-beta.3 是公开测试版。** 稳定版仍是 v1.2.0，[Releases](https://github.com/DomingoUnizar/FuckPilot/releases) 页面里标着 Latest 的就是它。想先尝鲜就选 v1.3.0-beta.3，改了什么、还有哪些没验证，见[发布说明](docs/releases/v1.3.0-beta.3.zh-CN.md)。
 
 安装包自带 Node.js 运行时，通过 [GitHub Releases](https://github.com/DomingoUnizar/FuckPilot/releases) 在安装器 CI 矩阵通过后发布。安装、模型配置和已支持智能体接入都不需要终端。
 
@@ -119,12 +119,9 @@ curl -fsSL https://raw.githubusercontent.com/DomingoUnizar/FuckPilot/main/script
 
 **之后就永久自动运行。** 开机自己启动，万一挂了自己爬起来，更新（再跑一次同一条命令）也不用重新授权。它从来不会让你复制粘贴任何东西。
 
-有两个地方厂商要求你点一次，只点一次：
+**Codex** 只跑被允许过的 hook。FuckPilot 会替自己的 3 个 hook 点好允许，别的工具的一概不碰。这笔授权写在 Codex 自己的设置里，你随时能看到和撤销：桌面版 *设置 › Hooks*，CLI 输入 `/hooks`。撤下 FuckPilot 时会一起撤销。万一没成功，驾驶舱会写「还差一步」，去那里点一次允许就行。接好之前就开着的 Codex 对话不受监督，新开的才会盯着。
 
-| | 只要一次 |
-|---|---|
-| **Codex / ChatGPT Work** | 信任新钩子：CLI 里输入 `/hooks`，桌面版打开 *设置 › Hooks*。以后更新不用再点。 |
-| **浏览器里的 ChatGPT / Claude** | 在驾驶舱里点「打开扩展页和扩展文件夹」（或者安装时回答 `y`），打开「开发者模式」，把弹出来的文件夹拖进页面。 |
+**浏览器里的 ChatGPT / Claude** 要你亲手点一次，只点一次：在驾驶舱里点「打开扩展页和扩展文件夹」（或者安装时回答 `y`），打开「开发者模式」，把弹出来的文件夹拖进页面。
 
 驾驶舱在 **http://127.0.0.1:2333/**，不看也完全没关系。
 
