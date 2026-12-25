@@ -141,12 +141,30 @@ test('Cursor reports the lines an edit changed, not the lines the agent quoted, 
     .does(CHANGE('c', 'c\nnew')).edited('t1', list, '', 'new')
     .does(CHANGE('zzz', 'q')).does('改好了。');
   assert.deepEqual(edited(five.read('t1')), [true, true, true, true, false]);
-  // the first try failed, the same edit worked the second time
-  assert.deepEqual(edited(chat('retry').asks('t1', '改').does(QUOTED).does(SHELL('npm run format')).does(QUOTED).edited('t1', PRICE, ...LINE).does('改好了。').read('t1')), [false, true]);
+  // the same edit twice and one report: the command in between tells which of the two went through
+  const twice = (id, ...between) => chat(id).asks('t1', '改').does(QUOTED).does(...between).does(QUOTED);
+  const FORMAT = SHELL('npm run format');
+  assert.deepEqual(edited(twice('second-worked', FORMAT).ran('t1', 'npm run format', '').edited('t1', PRICE, ...LINE).does('改好了。').read('t1')), [false, true]);
+  assert.deepEqual(edited(twice('first-worked', FORMAT).edited('t1', PRICE, ...LINE).ran('t1', 'npm run format', '').does('改好了。').read('t1')), [true, false]);
+  assert.deepEqual(edited(twice('nothing-between', '再来一次。').edited('t1', PRICE, ...LINE).does('改好了。').read('t1')), [false, false]);
+  // started together, so their reports may come in any order
+  assert.deepEqual(edited(chat('one-step').asks('t1', '改').does(QUOTED).does(FORMAT, QUOTED).edited('t1', PRICE, ...LINE).ran('t1', 'npm run format', '').does('改好了。').read('t1')), [false, false]);
+  // an edit that failed, then the whole file written with the same change: the report could be about either
+  assert.deepEqual(edited(chat('or-the-whole-file').asks('t1', '改').does(QUOTED).does(WRITE('price.mjs', '// 九折\nexport const price = (n) => n * 0.9;')).edited('t1', PRICE, ...LINE).does('改好了。').read('t1')), [false, false]);
   // neither the number nor the change says which one failed: both stay unknown
   assert.deepEqual(edited(chat('unclear').asks('t1', '改').does(WRITE('price.mjs', 'a\n')).does(WRITE('price.mjs', 'b\n')).edited('t1', PRICE, '1\n2', '1\n3').does('改好了。').read('t1')), [false, false]);
   // connected for the user and in the project: two reports of the one edit that went through are still one
   assert.deepEqual(edited(chat('edit-twice-reported').asks('t1', '改').does(REPLACE('没有这句', '有')).does(QUOTED).edited('t1', PRICE, ...LINE).edited('t1', PRICE, ...LINE).does('改好了。').read('t1')), [false, true]);
+});
+
+test('files of the same name in two folders are two files', () => {
+  const edited = (items) => items.filter((i) => i.name === 'StrReplace').map((i) => !i.pending);
+  const OF = (file) => ({ type: 'tool_use', name: 'StrReplace', input: { path: file, old_string: 'a', new_string: 'b' } });
+  const [src, tests] = ['src', 'test'].map((dir) => path.join(project, dir, 'index.js'));
+  // the same change in both, and only the second went through
+  assert.deepEqual(edited(chat('same-name').asks('t1', '改').does(OF(src)).does(OF(tests)).edited('t1', tests, 'a', 'b').does('改好了。').read('t1')), [false, true]);
+  // the call may name the file from the project folder, the report always gives the whole path
+  assert.deepEqual(edited(chat('short-name').asks('t1', '改').does(OF('src/index.js')).does(OF(tests)).edited('t1', src, 'a', 'b').does('改好了。').read('t1')), [true, false]);
 });
 
 test('results stay with the message they answer, also when the user says the same thing twice', () => {
@@ -167,6 +185,12 @@ test('Cursor does not say how a command ended, so only output that says "passed"
   };
   assert.deepEqual([last('node --test', GREEN).failed, last('node --test', GREEN).countUnknown], [false, undefined]);
   assert.equal(last('node --test', RED).failed, true);
+  const PYTHON = '...\n-----\nRan 3 tests in 0.001s\n\n';
+  for (const [command, output] of [['python -m unittest', `${PYTHON}OK\n`], ['pytest', '===== 3 passed in 0.12s =====\n'], ['phpunit', 'OK (3 tests, 5 assertions)\n'], ['mvn package', '[INFO] BUILD SUCCESS\n'],
+    ['npm run check', GREEN], ['npm run lint && node --test', GREEN]]) assert.deepEqual([last(command, output).failed, last(command, output).countUnknown], [false, undefined], command);
+  // anyone can print "OK", a run that skipped every test proves nothing, and a passed test says nothing about the linter after it
+  for (const [command, output] of [['npm run check', 'config\nOK\ntypes\nsrc/a.ts(3,1): expected a number\n'], ['npm run check; echo OK', 'OK\n'], ['python -m unittest', `${PYTHON}OK (skipped=3)\n`],
+    ['node --test && npm run lint', `${GREEN}src/a.js: 3 problems\n`]]) assert.equal(last(command, output).countUnknown, true, command);
   assert.equal(last('npm run lint', '').exitUnknown, true, 'a silent run may have failed');
   assert.equal(last('npm run lint', '').countUnknown, true);
   const { facts } = buildEvidence({ items: chat('silent').asks('t1', '检查').does(SHELL('npm run lint')).ran('t1', 'npm run lint', '').does('没问题。').read('t1'), cwd: project });

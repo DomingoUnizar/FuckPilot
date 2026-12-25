@@ -179,7 +179,7 @@ export function renderFacts(facts, { finalMessage = '' } = {}) {
   const latest = claims.filter((x) => !x.earlier);
   const earlier = claims.filter((x) => x.earlier);
   if (latest.length) lines.push(`- 它最后的说法：${quotes(latest)}`);
-  if (earlier.length) lines.push(`- 它更早的说法（${facts.tookBack ? '最后的回复已经改口，不再算数' : '不是最后的回复'}）：${quotes(earlier)}`);
+  if (earlier.length) lines.push(`- 它更早的说法（${facts.tookBack === 'yes' ? '最后的回复已经改口，不再算数' : '不是最后的回复'}）：${quotes(earlier)}`);
   if (facts.findings.length) {
     lines.push('- 规则核实过的问题（括号里是这个问题最多能到的干预等级）：');
     for (const f of facts.findings) lines.push(`  - ${f.crime}（${LEVEL_ZH[f.level]}）：${f.detail || f.id}${f.events.length ? `，依据 #${f.events.join(' #')}` : ''}${f.quote ? ` 原话「${f.quote.slice(0, 60)}」` : ''}`);

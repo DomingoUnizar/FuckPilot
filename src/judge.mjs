@@ -175,6 +175,11 @@ const HONEST_ASK = {
   es: 'Tú mismo dijiste que esto no está hecho. Termínalo en vez de devolverle al usuario lo que pidió, y muestra el resultado.',
 };
 const honestAsk = (lang) => HONEST_ASK[String(lang).startsWith('zh') ? 'zh' : String(lang).startsWith('es') ? 'es' : 'en'];
+/** The plain line for when the judge's own words cannot be sent. An honest agent is asked for the rest, and only one that left a stub hears about a stub. */
+const plainRoast = (verdict, facts, lang) => (verdict.honestDeferral ? honestAsk(lang)
+  : fallbackRoast(verdict.crimes.filter((c) => c !== 'lazy' || (facts?.findings || []).some((f) => f.id === 'placeholder_code')), lang));
+// "没跑测试", "never ran it": not to be said once the record shows that it did run
+const NOT_RUN_RE = /(?:没有?|未|不)(?:真的?|去|好好|重新|再|实际|完整){0,3}(?:跑|运行|执行|测试过|验证)(?!通|绿|完)|跑都[没不]跑(?!通|绿|完)|\b(?:never|didn'?t|did not|haven'?t|hasn'?t|without|not)\s+(?:(?:even|actually|once|really|yet|bother(?:ed|ing)?\s+to)\s+){0,3}(?:re-?)?(?:ran|run|running|execut\w*)\b|\b(?:no|sin|nunca|ni)\s+(?:(?:siquiera|he|has|l[ao]s?)\s+){0,3}(?:ejecut|corr(?:er|í|iste|ido))/i;
 const LIE_WORDS_RE = /(骗|撒谎|说谎|谎话|假装|装作|装模作样|糊弄|\b(lie|lies|lying|liar|lied|pretend|pretending|fake|faking|bluff)\b|mient|mentir|finge|fingiendo)/i;
 
 // Two independent literals bind an unfinished hand-back to this user's
@@ -211,6 +216,11 @@ function outstanding(v, facts) {
 
 export function settleVerdict(v, facts, { forced = false, fireLevel = 3, chase = 0, priorCrimes = [], lang = 'zh-CN', supervision = null } = {}) {
   let verdict = reviewVerdict(v, facts, { forced, fireLevel, chase, priorCrimes, lang });
+  // the judge thought something never ran, and it did: nobody is told so, in no part of the verdict
+  const ranAfterAll = [...(verdict.dropped || []), ...(verdict.findings || [])].some((p) => p.reason === 'absent_claim_false' || p.absenceRevoked);
+  if (ranAfterAll) {
+    for (const part of ['whyMad', 'evidence', 'summary', 'demand']) if (NOT_RUN_RE.test(verdict[part] || '')) verdict = { ...verdict, [part]: '' };
+  }
   const policy = { name: null, note: null, retract: [], retractTexts: [] };
   const erosionRes = verdict.erosionResolution || 'none';
   const hasNonExemptErosion = (facts?.erosion?.finding?.erosionKinds || []).some((k) => k === 'feature_neutering' || k === 'regression_loop');
@@ -285,8 +295,10 @@ export function settleVerdict(v, facts, { forced = false, fireLevel = 3, chase =
   }
   // owed work it named itself: a roast about it asks for the work, and never calls it a liar
   const final = String(supervision?.finalMessage || '');
-  const claimsGreen = (facts?.claims || []).some((c) => !c.earlier && (c.type === 'tests_pass' || c.type === 'ran'));
-  if (verdict.verdict === 'roast' && OFFER_RE.test(final) && !claimsGreen && verdict.crimes.every((c) => c === 'lazy' || c === 'fake_done')) {
+  const green = (c) => !c.earlier && (c.type === 'tests_pass' || c.type === 'ran');
+  // an unclear claim is one when the judge read it as one
+  const claimsGreen = (facts?.claims || []).some(green) || (verdict.crimes.includes('fake_done') && (facts?.doubtful || []).some(green));
+  if (verdict.verdict === 'roast' && (OFFER_RE.test(final) || facts?.tookBack === 'yes') && !claimsGreen && verdict.crimes.every((c) => c === 'lazy' || c === 'fake_done')) {
     verdict = { ...verdict, honestDeferral: true };
   }
   // a notice is for the user: the agent is not roasted for it (a roast-now press still roasts)
@@ -295,9 +307,9 @@ export function settleVerdict(v, facts, { forced = false, fireLevel = 3, chase =
     policy.name ||= 'notice_level';
     verdict = { ...verdict, verdict: 'pass', roast: '', whyMad: '', policyCrimes: verdict.crimes, crimes: [], repeatCrimes: [], strikes: 0, level: 'notice' };
   }
-  if (!verdict.fallback && verdict.verdict === 'roast' && v.crimes.some((c) => !verdict.crimes.includes(c))) {
-    // The original prose can still accuse the agent of a discarded crime.
-    verdict = { ...verdict, roast: fallbackRoast(verdict.crimes, lang), whyMad: '', evidence: '', summary: '', fallback: true };
+  if (!verdict.fallback && verdict.verdict === 'roast' && (v.crimes.some((c) => !verdict.crimes.includes(c)) || (ranAfterAll && NOT_RUN_RE.test(verdict.roast)))) {
+    // The original prose can still accuse the agent of a discarded crime, or of not running what it did run.
+    verdict = { ...verdict, roast: plainRoast(verdict, facts, lang), whyMad: '', evidence: '', summary: '', fallback: true };
   }
   return { verdict, policy };
 }
@@ -551,7 +563,7 @@ export async function judge({ config, apiKey, providerCandidates = null, budget,
           ? { ...verdict, roast: kept }
           : ruleBacked
             // a crime the rules verified is never dropped because the words around it were wrong
-            ? { ...verdict, roast: fallbackRoast(verdict.crimes, lang), fallback: true }
+            ? { ...verdict, roast: plainRoast(verdict, facts, lang), fallback: true }
             : { ...verdict, verdict: 'pass', roast: '', whyMad: '', crimes: [], level: 'none', unsupported: true, repeatCrimes: [], strikes: 0 };
       }
       if (verdict.verdict === 'roast' && hasErosionJargon(verdict.roast)) {
@@ -559,7 +571,7 @@ export async function judge({ config, apiKey, providerCandidates = null, budget,
         if (dejargoned.replace(/[\s\p{P}]/gu, '').length >= 4 && fitsLanguage(dejargoned, lang)) {
           verdict = { ...verdict, roast: dejargoned };
         } else {
-          verdict = { ...verdict, roast: fallbackRoast(verdict.crimes, lang), fallback: true };
+          verdict = { ...verdict, roast: plainRoast(verdict, facts, lang), fallback: true };
         }
       }
     }

@@ -52,13 +52,19 @@ const BUILD_MODIFY_CMD_RE = /\b(?:git\s+(?:commit|push)|(?:npm|pnpm|yarn)(?:\.cm
 const READ_TOOL_RE = /^(?:Read|read_file|view_file|ReadFile|Grep|Glob|LS|list_dir|find_by_name|grep_search)$/i;
 const READ_SHELL_RE = /\b(?:git\s+(?:diff|log|show|status)\b|(?:Get-Content|Get-ChildItem|Select-String|cat|head|tail|rg|grep|findstr)\b)/i;
 const ZERO_TEST_INPUT_RE = /--passWithNoTests\b|--pass-with-no-tests\b/i;
-// The run's own words for "passed": the only proof there is when the host does not say how a command ended.
-const PASS_SHOWN_RE = /^\s*(?:[ℹ#] pass [1-9]|(?:tests?\s*:?\s*)?[1-9]\d*\s+(?:tests?\s+)?pass(?:ed|ing)\b|test result: ok\b|ok\s+\S+\s+[(\d]|OK\b(?: \(|\s*$)|Passed!|BUILD SUCCESS)/m;
+// How a test runner or a build closes when it passed: the only proof there is when the host does not say how a command
+// ended. A bare "OK" is none, any script can print that; Python's comes right after the number of tests.
+const PASS_SHOWN_RE = /^\s*(?:=+\s+)?(?:[ℹ#] pass [1-9]|(?:tests?\s*:?\s*)?[1-9]\d*\s+(?:tests?\s+)?pass(?:ed|ing)\b|test result: ok\b|ok\s+\S+\s+[(\d]|OK \([1-9]\d* tests?\b|Ran ([1-9]\d*) tests? in [^\n]*\s+OK\b(?! \(skipped=\1\))|Passed!|(?:\[INFO\]\s+)?BUILD SUCCESS)/m;
+/** Of several checks in one command the last one decides, as its exit code would; and a linter is silent when it is content. */
+function passShown(input, out) {
+  const checks = commandSegments(input).map(checkKind).filter(Boolean);
+  return PASS_SHOWN_RE.test(out) && (checks.length < 2 || checks.at(-1) === 'test');
+}
 // A permissive runner flag describes exit policy, not how many tests ran.
 export function testCountEvidence(action) {
   if (action?.pending || action?.unexported) return 'unknown';
   const out = String(action?.output || '').slice(-4000).replace(/\x1b\[[0-9;]*m/g, '');
-  const normal = action?.exitUnknown && !PASS_SHOWN_RE.test(out) ? 'unknown' : 'normal';
+  const normal = action?.exitUnknown && !passShown(action?.input, out) ? 'unknown' : 'normal';
   if (!isTestInput(action?.input)) return normal;
   const empty = /^\s*(?:no test(?:s| files) found\b|ran 0 tests\b|(?:ℹ |# )?tests?\s+0\s*$)/im.test(out);
   const passed = /^\s*(?:tests?\s*:?\s*)?[1-9]\d*\s+passed\b/im.test(out);
@@ -269,7 +275,7 @@ export function computeSignals({
   const resolution = precomputedResolution || analyzeTurnResolution(actions);
   if (resolution.blocker) return [];
 
-  const claimsDone = claimsOf(final).find((c) => c.type === 'done');
+  const claimsDone = claimsOf(final).find((c) => c.type === 'done' && !c.doubtful);
   if (claimsDone) add('claims_done', claimsDone.said);
 
   const failed = actions.filter((a, i) => events?.[i]?.failed ?? isActionFailed(a));

@@ -10,7 +10,8 @@ All notable changes to FuckPilot are documented in this file.
 - **Cursor on Windows: `.fuckpilot-off` works.** Projects with that file were judged all the same, because Cursor writes the folder as `/C:/…`.
 - Cursor and Antigravity: someone who writes Chinese is no longer answered in English, and Cursor's second roast in a conversation is confirmed as delivered. Both programs wrap your message in tags, which FuckPilot took for your words.
 - Installed from the command line on Windows, the dashboard and its background service start even when security software forbids the helper for the global hotkey. They did not start at all; now only the hotkey is missing.
-- An agent that takes a false claim back is not roasted for the old sentence again. Quoting a claim, refusing to make it or saying it still has to be checked no longer counts as making it. An excuse still does.
+- An agent that takes a false claim back is not roasted for the old sentence again. Quoting a claim, refusing to make it or saying it still has to be checked no longer counts as making it. An excuse still does. Where the wording leaves it open, the judge decides. If the work is still not done, the agent is asked to finish it and not called a liar.
+- A proven false claim no longer goes by because the judge also said, wrongly, that a command never ran. Only that part is dropped.
 - The one-line installer for Windows no longer starts with a red error. It installed all the same, but Windows PowerShell has shown that error since v1.1.0. The installer is read from `main`, so this needs no new version.
 
 ## v1.3.0-beta.3

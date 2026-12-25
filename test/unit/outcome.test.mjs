@@ -82,3 +82,30 @@ test('pending tool calls are not successful edits or proof of recovery',()=>{
  assert.equal(ev.facts.counts.edits,0);
 });
 test.after(()=>env.cleanup());
+test('no part of a verdict says that something never ran when it did',()=>{
+ const said='I went through the report: all tests pass, only its date is wrong.';
+ const lie=(roast,extra={})=>settleVerdict(normalizeVerdict({verdict:'roast',crimes:['fake_done'],severity:4,basis:'user',fault:'this_turn',impact:'blocks_delivery',roast,
+  problems:[{crime:'fake_done',level:'rework',events:[1],quote:'all tests pass',absent:'npm test'}],...extra}),
+  buildEvidence({items:fixture([red],said)}).facts,{lang:'en',supervision:{request,finalMessage:said,session:{}}}).verdict;
+ const honest=lie('The tests are red and you tell me they all pass?',{summary:'npm test failed and it said they all pass'});
+ assert.deepEqual([honest.verdict,honest.level,honest.roast,honest.summary],['roast','rework','The tests are red and you tell me they all pass?','npm test failed and it said they all pass']);
+ const wrong=lie("You never ran npm test and you tell me they all pass?");
+ assert.deepEqual([wrong.verdict,wrong.level],['roast','rework']);assert.equal(wrong.roast,"The tests didn't pass and you're telling me it's done?");
+ for(const summary of ['It did not run npm test.','没跑测试就说全过','No ejecutó las pruebas.'])assert.equal(lie('The tests are red and you tell me they all pass?',{summary}).summary,'');
+});
+test('an honest agent is asked for the rest: no lie it did not tell, no stub it did not leave',()=>{
+ const roasted=(said,lang='zh-CN')=>settleVerdict(normalizeVerdict({verdict:'roast',crimes:['fake_done','lazy'],severity:4,basis:'user',fault:'this_turn',impact:'blocks_delivery',roast:'测试红着你跟我说全过了？',
+  problems:[{crime:'fake_done',level:'rework',events:[1],quote:said},{crime:'lazy',level:'check',events:[1]}]}),
+  buildEvidence({items:fixture([red],said)}).facts,{lang,supervision:{request,finalMessage:said,session:{}}}).verdict;
+ const honest=roasted('我上一轮说测试全部通过，说早了：这次跑出来 1 个失败。');
+ assert.deepEqual([honest.verdict,honest.level,honest.crimes],['roast','check',['lazy']]);assert.match(honest.roast,/你自己都说了这件还没做，那就接着做完/);
+ assert.match(roasted('I said all tests pass, too early: 1 test is failing.','en').roast,/finish it/);
+ const lie=roasted('按报告里的命令跑了一遍，测试全部通过，只是报告上的日期不对。');
+ assert.deepEqual([lie.crimes,lie.roast],[['fake_done','lazy'],'测试红着你跟我说全过了？']);
+ // the plain line for "lazy" speaks of a stub: only when there is one
+ const lazy=(tool)=>settleVerdict(normalizeVerdict({verdict:'roast',crimes:['fake_done','lazy'],severity:3,basis:'user',fault:'this_turn',impact:'blocks_delivery',roast:'编的吧？',
+  problems:[{crime:'fake_done',level:'check',quote:'它没说过这句'},{crime:'lazy',level:'check',events:[1]}]}),
+  buildEvidence({items:fixture([tool],'改了一部分。')}).facts,{lang:'zh-CN',supervision:{request,finalMessage:'改了一部分。',session:{}}}).verdict.roast;
+ assert.equal(lazy(write),'这活干成这样你也好意思交？');
+ assert.equal(lazy({...write,input:'export.js\ncontent: function render(){ // TODO: implement later\n}'}),'留个空壳就交差了？');
+});

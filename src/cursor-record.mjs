@@ -17,7 +17,17 @@ const folder = () => fpPaths().cursorResults;
 const fileOf = (conversation) => path.join(folder(), `${sha1(String(conversation))}.jsonl`);
 const fingerprint = (...parts) => sha1(JSON.stringify(parts.map((p) => String(p ?? '').replace(/\r\n/g, '\n').trim())));
 
-const nameOf = (file) => fingerprint(String(file || '').split(/[\\/]/).pop());
+/** One spelling for a path: Cursor writes the same folder as C:\app and as /C:/app. */
+const plain = (file) => {
+  const p = path.posix.normalize(String(file || '').replace(/\\/g, '/').replace(/^\/(?=[a-z]:)/i, ''));
+  return process.platform === 'win32' || /^[a-z]:/i.test(p) ? p.toLowerCase() : p;
+};
+/** What a call may name the file a hook reports: the whole path, or the path inside the project. */
+function namesOf(file, roots) {
+  const whole = plain(file);
+  const inside = (Array.isArray(roots) ? roots : []).map((r) => `${plain(r).replace(/\/$/, '')}/`).filter((r) => whole.startsWith(r)).map((r) => whole.slice(r.length));
+  return [whole, ...inside].map((name) => fingerprint(name));
+}
 
 /**
  * What an edit takes out and puts in, without the text around it. The agent quotes as many lines as it likes to find the
@@ -41,7 +51,7 @@ function entryOf(j) {
   if (j.hook_event_name === 'afterShellExecution') {
     return { id: j.tool_use_id, ran: fingerprint(j.command), output: redactSensitive(j.output).slice(-MAX_OUTPUT) };
   }
-  if (j.hook_event_name === 'afterFileEdit' && Array.isArray(j.edits)) return { edited: nameOf(j.file_path), change: changeOf(j.edits) };
+  if (j.hook_event_name === 'afterFileEdit' && Array.isArray(j.edits)) return { edited: namesOf(j.file_path, j.workspace_roots), change: changeOf(j.edits) };
   return null;
 }
 
@@ -84,7 +94,7 @@ export function cursorEvents(conversation) {
     try { e = JSON.parse(line); } catch { continue; }
     // connected twice (for the user and in a project), everything is reported twice; only a run has a number of its own
     const before = out.at(-1);
-    if (e.id ? seen.has(e.id) : e.edited && e.turn === before?.turn && e.edited === before.edited && e.change === before.change) continue;
+    if (e.id ? seen.has(e.id) : e.edited && e.turn === before?.turn && String(e.edited) === String(before.edited) && e.change === before.change) continue;
     if (e.id) seen.add(e.id);
     out.push(e);
   }
@@ -101,13 +111,13 @@ export function cursorEvents(conversation) {
 export function withCursorResults(lines, events = [], turn = '') {
   // each message, and the calls made in answer to it
   const asked = [{ said: '', calls: [] }];
-  const record = lines.map((l) => {
+  const record = lines.map((l, step) => {
     if (l?.type === 'user' && typeof l.message?.content === 'string') asked.push({ said: fingerprint(l.message.content), calls: [] });
     if (l?.type !== 'assistant' || !Array.isArray(l.message?.content)) return l;
     const content = l.message.content.map((b) => {
       if (b?.type !== 'tool_use') return b;
       const call = { ...b, id: b.id || `cursor-${asked.length}-${asked.at(-1).calls.length}` };
-      asked.at(-1).calls.push(call);
+      asked.at(-1).calls.push({ call, step });
       return call;
     });
     return { ...l, message: { ...l.message, content } };
@@ -132,41 +142,56 @@ export function withCursorResults(lines, events = [], turn = '') {
 }
 
 function match(calls, events, results) {
-  const runs = calls.filter((c) => typeof c.input?.command === 'string').map((call) => ({ call, ran: fingerprint(call.input.command) }));
+  const reports = events.map((e, at) => ({ ...e, at }));
+  const runs = calls.filter(({ call }) => typeof call.input?.command === 'string').map((c) => ({ ...c, ran: fingerprint(c.call.input.command) }));
+  const known = [];
   for (const command of new Set(runs.map((r) => r.ran))) {
     const same = runs.filter((r) => r.ran === command);
-    const reported = events.filter((e) => e.ran === command);
+    const reported = reports.filter((e) => e.ran === command);
     // one report too few or too many, and nobody can say which run it belongs to
     if (reported.length !== same.length) continue;
-    same.forEach(({ call }, i) => {
+    same.forEach(({ call, step }, i) => {
       call.id = reported[i].id || call.id;
       results.set(call, reported[i].output);
+      known.push({ step, at: reported[i].at });
     });
   }
-  const edits = calls.filter((c) => editsIn(c.input).length)
-    .map((call) => ({ call, file: call.input.path ?? call.input.file_path, change: changeOf(editsIn(call.input)) }));
-  for (const name of new Set(edits.map((e) => nameOf(e.file)))) {
-    const same = edits.filter((e) => nameOf(e.file) === name);
-    const reported = events.filter((e) => e.edited === name).map((e) => e.change);
-    for (const { call, file } of wentThrough(same, reported)) results.set(call, `The file ${file} has been updated.`);
+  const edits = calls.filter(({ call }) => editsIn(call.input).length).map((c) => {
+    const file = c.call.input.path ?? c.call.input.file_path;
+    return { ...c, file, name: fingerprint(plain(file)), whole: typeof c.call.input.contents === 'string', change: changeOf(editsIn(c.call.input)) };
+  });
+  for (const file of new Set(reports.filter((e) => e.edited).map((e) => String(e.edited)))) {
+    const reported = reports.filter((e) => String(e.edited) === file);
+    const same = edits.filter((e) => reported[0].edited.includes(e.name));
+    for (const e of wentThrough(same, reported, known)) results.set(e.call, `The file ${e.file} has been updated.`);
   }
 }
 
-/** The edits of one file that worked. Cursor reports those, in their order, and says nothing about one that failed. */
-function wentThrough(edits, reports) {
-  // The same change is the same edit. From the end, because an agent repeats an edit that failed until it works.
-  const sure = [[edits.length, reports.length]];
-  for (let i = edits.length - 1; i >= 0 && sure[0][1] > 0; i--) {
-    const at = reports.lastIndexOf(edits[i].change, sure[0][1] - 1);
-    if (at >= 0) sure.unshift([i, at]);
-  }
-  // Between two of those: as many reports as edits, and all of them worked.
-  const worked = [];
-  let [edit, report] = [-1, -1];
-  for (const [nextEdit, nextReport] of sure) {
-    if (nextEdit - edit === nextReport - report) worked.push(...edits.slice(edit + 1, nextEdit));
-    if (nextEdit < edits.length) worked.push(edits[nextEdit]);
-    [edit, report] = [nextEdit, nextReport];
-  }
-  return worked;
+/**
+ * The edits of one file that worked. Cursor reports those, in their order, and says nothing about one that failed. So the
+ * reports are lined up with the calls in every possible way, and a call is only known to have worked if all ways agree.
+ * @param {Array} runs the commands whose result is known: they tell what came before and what came after
+ */
+function wentThrough(edits, reports, runs) {
+  const spelled = (one, others) => others.some((o) => o.change === one.change);
+  const fits = (e, r) => {
+    // calls of one step may overlap; between two steps there is an order
+    if (!runs.every((run) => run.step === e.step || (run.step < e.step) === (run.at < r.at))) return false;
+    // Nobody can tell from the call what writing a whole file changes. Neither can we for an edit in several places, but
+    // then no report says the same as the call.
+    return e.whole || e.change === r.change || (!spelled(e, reports) && !spelled(r, edits));
+  };
+  const lineUp = (some, others, test) => {
+    const at = [];
+    let i = 0;
+    for (const r of others) {
+      while (i < some.length && !test(some[i], r)) i++;
+      if (i === some.length) return null;
+      at.push(some[i++]);
+    }
+    return at;
+  };
+  const earliest = lineUp(edits, reports, fits);
+  const latest = lineUp(edits.toReversed(), reports.toReversed(), fits)?.reverse();
+  return (earliest || []).filter((e, i) => e === latest[i]);
 }

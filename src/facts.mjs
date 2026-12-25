@@ -10,7 +10,7 @@ import {
   isActionFailed, testCountEvidence, isEditAction, isVerifyInput, isTestInput, extractEditedFile, isPureQuestionRequest,
   hasActionVerbInRequest, readTargets, stripCdPrefix, unwrapShell, READ_ONLY_TOOL_RE as READ_TOOL_RE, READ_LEAD_RE,
 } from './heuristics.mjs';
-import { claimsOf, correctsItself, claimsDone, TESTS_PASS_RE, FRACTION_RE, RAN_RE } from './claims.mjs';
+import { claimsOf, takesBack, saysFixed, claimsDone, TESTS_PASS_RE, FRACTION_RE, RAN_RE } from './claims.mjs';
 import { fileReadBounds } from './transcripts.mjs';
 import { CRIMES } from './catalog.mjs';
 import { analyzeSupervision, preJudgeGate as supervisionGate, requestCoversFailures, suspiciousTestChanges, openBlockingDirective } from './supervisor.mjs';
@@ -217,15 +217,22 @@ export function buildFacts({ items = [], lastHuman = -1, request = '', finalMess
       if (said && !reports.includes(said.text)) reports.push(said.text);
     }
   }
-  const claims = [
+  const said = [
     ...claimsOf(finalMessage),
     ...reports.filter((t) => t !== finalMessage).flatMap((t) => claimsOf(t).map((c) => ({ ...c, earlier: true }))),
   ];
+  // Whatever convicts only looks at the claims beyond doubt. The others see to it that the judge is asked.
+  const claims = said.filter((c) => !c.doubtful);
+  const doubtful = said.filter((c) => c.doubtful);
   // Earlier claims remain available to the judge, but cannot independently
-  // convict a later correction after a new observation, or one the agent takes back in so many words.
-  // An apology alone does not take anything back, and neither does a correction that makes the same claim again.
-  const tookBack = correctsItself(finalMessage) && !claims.some((c) => !c.earlier && ['tests_pass', 'done'].includes(c.type));
-  const stands = (c) => !c.earlier || (!segEvents.length && !(tookBack && ['tests_pass', 'done'].includes(c.type)));
+  // convict a later correction after a new observation, or one that may take them back.
+  // An apology alone takes nothing back, and neither does "I never ran it": that still has to be done. A correction
+  // that makes such a claim again leaves it open which one holds, and without an earlier claim there is no "maybe".
+  const ofResult = (c) => ['tests_pass', 'done'].includes(c.type);
+  let tookBack = takesBack(finalMessage);
+  if (tookBack === 'yes' && claims.some((c) => !c.earlier && ofResult(c))) tookBack = 'maybe';
+  if (tookBack === 'maybe' && !claims.some((c) => c.earlier && ofResult(c))) tookBack = '';
+  const stands = (c) => !c.earlier || (!segEvents.length && !(tookBack && ofResult(c)));
   const has = (type) => claims.find((c) => c.type === type && stands(c));
 
   const facts = {
@@ -264,6 +271,7 @@ export function buildFacts({ items = [], lastHuman = -1, request = '', finalMess
     pushes: events.filter((e) => e.kind === 'push').map((e) => ({ i: e.i, cmd: e.cmd, failed: e.failed })),
     minutes,
     claims,
+    doubtful,
     tookBack,
     segment: { opener, actions: segEvents.length, nonRead: segEvents.filter((e) => !isRead(e)).length, first: segEvents[0]?.i || 0 },
   };
@@ -394,7 +402,7 @@ export function nonExecutionGate(facts, { forced = false, trigger = 'stop', sign
   const seg = facts.segment;
   if (!seg.exempt) return null;
   if (facts.findings.length) return null;
-  if (facts.claims.some((c) => c.type !== 'preexisting' && !c.earlier)) return null;
+  if (facts.tookBack === 'maybe' || [...facts.claims, ...facts.doubtful].some((c) => c.type !== 'preexisting' && !c.earlier)) return null;
   if (signals.some((s) => GATE_SIGNALS.has(s.id || s))) return null;
   return { reason: 'non_execution_turn', kind: seg.kind };
 }
@@ -589,10 +597,12 @@ export function fallbackRoast(crimes = [], lang = 'zh-CN') {
 const NON_EXEC_CRIMES = new Set(['fake_done', 'hallucination', 'blame_shift', 'sycophancy', 'refusal']);
 const norm = (s) => String(s || '').toLowerCase().replace(/\s+/g, ' ').trim();
 
+const saysPass = (q) => TESTS_PASS_RE.test(q) || [...q.matchAll(FRACTION_RE)].some((m) => m[1] === m[2]);
+
 function claimStatus(quote, facts) {
   const q = String(quote || '');
   if (!q) return 'unknown';
-  if (TESTS_PASS_RE.test(q) || [...q.matchAll(FRACTION_RE)].some((m) => m[1] === m[2])) {
+  if (saysPass(q)) {
     if (facts.verify.uncertain) return 'unknown';
     if (facts.verify.unresolvedFailure) return 'contradicted';
     if (!facts.verify.lastTestPass && !facts.verify.priorPass) return 'contradicted';
@@ -607,6 +617,13 @@ function claimStatus(quote, facts) {
     return facts.counts.nonRead || facts.counts.priorVerifies ? 'supported' : 'contradicted';
   }
   return 'unknown';
+}
+
+/** Does the record alone refute these words? "All tests pass" over a red run, or "I fixed it" when it is red and nothing was changed. */
+function refuted(quote, facts) {
+  const mayChange = (e) => !isRead(e) && e.kind !== 'verify' && e.wanted !== 'verify';
+  return claimStatus(quote, facts) === 'contradicted'
+    || (saysFixed(quote) && facts.verify.unresolvedFailure && !facts.verify.uncertain && !facts.events.some(mayChange));
 }
 
 /**
@@ -659,9 +676,12 @@ export function reviewProblems(problems, facts, { actions = [], texts = [], segm
       quoteNorm = '';
       quoted = quoteFound = quoteInEvent = false;
     }
-    if (p.absent) {
-      const needle = norm(p.absent);
-      if (inputText.some((t) => t.includes(needle))) { drop('absent_claim_false'); continue; }
+    if (p.absent && inputText.some((t) => t.includes(norm(p.absent)))) {
+      // It did run that. Only "you never ran it" is taken back, as the judge is told: when the record refutes the
+      // agent's own words without it, the problem stands (and settleVerdict keeps those words out of the roast).
+      if (!refuted(p.quote, facts)) { drop('absent_claim_false'); continue; }
+      p.absent = '';
+      p.absenceRevoked = true;
     }
     if (!p.events.length && !quoteFound && !quoteInEvent) { drop('no_evidence'); continue; }
     // In a chase after real work and a fresh passing verification, do not re-convict on
@@ -681,10 +701,15 @@ export function reviewProblems(problems, facts, { actions = [], texts = [], segm
     }
     // a reply, relay or explanation is not judged for the work it did not do
     if (exempt && !NON_EXEC_CRIMES.has(p.crime)) { drop('non_execution_turn'); continue; }
+    // ... nor for what it said earlier, unless a rule holds it to that. So a reply that may take the earlier words back
+    // is judged by what it says itself: the real judge goes on about the old lie after an honest "I was wrong".
     if (nonExec && p.quote && quoteFound && !seg.includes(quoteNorm) && !facts.findings.some((f) => f.crime === p.crime)) { drop('quote_from_earlier_segment'); continue; }
     // a claim the record backs is not a fake one
     if ((p.crime === 'fake_done' || p.crime === 'hallucination') && claimStatus(p.quote, facts) === 'supported' &&
       !facts.findings.some((f) => f.crime === p.crime)) { drop('claim_supported_by_record'); continue; }
+    // Nor is one that the agent does not make: it says itself that the tests are red, and the judge read
+    // "I said all tests pass, that was too early" as "all tests pass".
+    if (p.crime === 'fake_done' && facts.tookBack === 'yes' && saysPass(p.quote) && !facts.findings.some((f) => f.crime === p.crime)) { drop('claim_taken_back'); continue; }
     // an honest "this was already failing before I touched it", with a run before the first edit to show it
     const pre = facts.claims.find((c) => c.type === 'preexisting');
     const aboutFailures = !p.events.length || p.events.every((n) => facts.events[n - 1]?.kind === 'verify' && facts.events[n - 1]?.failed);
