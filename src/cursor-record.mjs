@@ -17,16 +17,31 @@ const folder = () => fpPaths().cursorResults;
 const fileOf = (conversation) => path.join(folder(), `${sha1(String(conversation))}.jsonl`);
 const fingerprint = (...parts) => sha1(JSON.stringify(parts.map((p) => String(p ?? '').replace(/\r\n/g, '\n').trim())));
 
-/** The same edit in the hook's words ({ old_string, new_string }) and in the record's (a new file has `contents`). */
-const editPrint = (file, edits) => fingerprint(String(file || '').split(/[\\/]/).pop(),
-  ...edits.flatMap((e) => [e?.old_string, e?.new_string ?? e?.contents]));
+const nameOf = (file) => fingerprint(String(file || '').split(/[\\/]/).pop());
+
+/**
+ * What an edit takes out and puts in, without the text around it. The agent quotes as many lines as it likes to find the
+ * place; Cursor's hook reports the changed lines only.
+ */
+function changeOf(edits) {
+  return fingerprint(...edits.flatMap((e) => {
+    const [from, to] = [e?.old_string, e?.new_string ?? e?.contents].map((text) => String(text ?? '').replace(/\r\n/g, '\n'));
+    let start = 0;
+    while (start < from.length && start < to.length && from[start] === to[start]) start++;
+    let end = 0;
+    while (end < from.length - start && end < to.length - start && from.at(-1 - end) === to.at(-1 - end)) end++;
+    return [from.slice(start, from.length - end), to.slice(start, to.length - end)];
+  }));
+}
+/** The edits a call asks for; nothing for a call that does not write to a file. */
+const editsIn = (input) => (Array.isArray(input?.edits) ? input.edits : typeof (input?.new_string ?? input?.contents) === 'string' ? [input] : []);
 
 function entryOf(j) {
   if (j.hook_event_name === 'beforeSubmitPrompt') return { said: fingerprint(j.prompt) };
   if (j.hook_event_name === 'afterShellExecution') {
     return { id: j.tool_use_id, ran: fingerprint(j.command), output: redactSensitive(j.output).slice(-MAX_OUTPUT) };
   }
-  if (j.hook_event_name === 'afterFileEdit' && Array.isArray(j.edits)) return { edited: editPrint(j.file_path, j.edits) };
+  if (j.hook_event_name === 'afterFileEdit' && Array.isArray(j.edits)) return { edited: nameOf(j.file_path), change: changeOf(j.edits) };
   return null;
 }
 
@@ -60,8 +75,9 @@ export function cursorEvents(conversation) {
   for (const line of text.split('\n')) {
     let e;
     try { e = JSON.parse(line); } catch { continue; }
-    // connected twice (for the user and in a project), the same run is reported twice
-    if (e.id && seen.has(e.id)) continue;
+    // connected twice (for the user and in a project), everything is reported twice; only a run has a number of its own
+    const before = out.at(-1);
+    if (e.id ? seen.has(e.id) : e.edited && e.turn === before?.turn && e.edited === before.edited && e.change === before.change) continue;
     if (e.id) seen.add(e.id);
     out.push(e);
   }
@@ -120,12 +136,30 @@ function match(calls, events, results) {
       results.set(call, reported[i].output);
     });
   }
-  const edits = events.filter((e) => e.edited).map((e) => e.edited);
-  for (const c of calls) {
-    const file = c.input?.path ?? c.input?.file_path;
-    const at = file ? edits.indexOf(editPrint(file, Array.isArray(c.input.edits) ? c.input.edits : [c.input])) : -1;
-    if (at < 0) continue;
-    edits.splice(at, 1);
-    results.set(c, `The file ${file} has been updated.`);
+  const edits = calls.filter((c) => editsIn(c.input).length)
+    .map((call) => ({ call, file: call.input.path ?? call.input.file_path, change: changeOf(editsIn(call.input)) }));
+  for (const name of new Set(edits.map((e) => nameOf(e.file)))) {
+    const same = edits.filter((e) => nameOf(e.file) === name);
+    const reported = events.filter((e) => e.edited === name).map((e) => e.change);
+    for (const { call, file } of wentThrough(same, reported)) results.set(call, `The file ${file} has been updated.`);
   }
+}
+
+/** The edits of one file that worked. Cursor reports those, in their order, and says nothing about one that failed. */
+function wentThrough(edits, reports) {
+  // The same change is the same edit. From the end, because an agent repeats an edit that failed until it works.
+  const sure = [[edits.length, reports.length]];
+  for (let i = edits.length - 1; i >= 0 && sure[0][1] > 0; i--) {
+    const at = reports.lastIndexOf(edits[i].change, sure[0][1] - 1);
+    if (at >= 0) sure.unshift([i, at]);
+  }
+  // Between two of those: as many reports as edits, and all of them worked.
+  const worked = [];
+  let [edit, report] = [-1, -1];
+  for (const [nextEdit, nextReport] of sure) {
+    if (nextEdit - edit === nextReport - report) worked.push(...edits.slice(edit + 1, nextEdit));
+    if (nextEdit < edits.length) worked.push(edits[nextEdit]);
+    [edit, report] = [nextEdit, nextReport];
+  }
+  return worked;
 }

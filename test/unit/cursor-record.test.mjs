@@ -51,7 +51,11 @@ function chat(id) {
       return this;
     },
     ran(turn, command, output, tool_use_id = `${turn}-${events.length}`) { send('afterShellExecution', turn, { command, output, duration: 12.5, sandbox: false, tool_use_id }); return this; },
-    edited(turn, file_path, old_string, new_string) { send('afterFileEdit', turn, { file_path, edits: [{ old_string, new_string }] }); return this; },
+    /** changed: old, new, and again for every further place in the same edit */
+    edited(turn, file_path, ...changed) {
+      send('afterFileEdit', turn, { file_path, edits: changed.flatMap((text, i) => (i % 2 ? [{ old_string: changed[i - 1], new_string: text }] : [])) });
+      return this;
+    },
     stops(turn, loop_count = 0) { send('stop', turn, { status: 'completed', loop_count, transcript_path: file }); return this; },
     save() { fs.writeFileSync(file, `${lines.map((l) => JSON.stringify(l)).join('\n')}\n`); return this; },
     read(turn) {
@@ -67,9 +71,9 @@ const WRITE = (name, contents) => ({ type: 'tool_use', name: 'Write', input: { p
 const READ = { type: 'tool_use', name: 'Read', input: { path: PRICE } };
 const KEY = ['sk', 'abcdef'.repeat(4)].join('-'); // made up, and in pieces so that the release scan does not take it for a real one
 
-function runHook(payload) {
+function runHook(payload, adapter = 'cursor') {
   return new Promise((resolve) => {
-    const child = spawn(process.execPath, [CLI, 'hook', 'cursor'], { env: { ...process.env, ...env.env } });
+    const child = spawn(process.execPath, [CLI, 'hook', adapter], { env: { ...process.env, ...env.env } });
     let out = '';
     child.stdout.on('data', (d) => (out += d));
     child.on('close', (code) => resolve({ code, out }));
@@ -118,6 +122,31 @@ test('the same command twice gets its own two results; with one report missing, 
   assert.deepEqual(one.map((i) => !!i.pending), [true, true]);
 });
 
+test('Cursor reports the lines an edit changed, not the lines the agent quoted, and nothing for one that failed', () => {
+  const edited = (items) => items.filter((i) => i.name === 'StrReplace' || i.name === 'Write').map((i) => !i.pending);
+  const QUOTED = REPLACE('// 九折\nexport const price = (n) => n;', '// 九折\nexport const price = (n) => n * 0.9;');
+  const LINE = ['export const price = (n) => n;', 'export const price = (n) => n * 0.9;'];
+  assert.deepEqual(edited(chat('context').asks('t1', '改').does(QUOTED).edited('t1', PRICE, ...LINE).does('改好了。').read('t1')), [true]);
+  assert.deepEqual(edited(chat('part-of-a-line').asks('t1', '改').does(REPLACE('=> n;', '=> n * 0.9;')).does(REPLACE('没有这句', '有')).edited('t1', PRICE, ...LINE).does('改好了。').read('t1')),
+    [true, false], 'one of two went through: the change says which');
+  // a new file, two places in one edit, the whole file again, a new line, and an edit that failed
+  const list = path.join(project, 'list.txt');
+  const CHANGE = (old_string, new_string) => ({ type: 'tool_use', name: 'StrReplace', input: { path: list, old_string, new_string } });
+  const five = chat('five-kinds').asks('t1', '改')
+    .does(WRITE('list.txt', 'a\nb\nc\nd\ne\n')).edited('t1', list, '', 'a\nb\nc\nd\ne\n')
+    .does(CHANGE('a\nb\nc\nd\ne', 'A\nb\nc\nd\nE')).edited('t1', list, 'a', 'A', 'e', 'E')
+    .does(WRITE('list.txt', 'x\nb\nc\nd\ny\n')).edited('t1', list, 'A', 'x', 'E', 'y')
+    .does(CHANGE('c', 'c\nnew')).edited('t1', list, '', 'new')
+    .does(CHANGE('zzz', 'q')).does('改好了。');
+  assert.deepEqual(edited(five.read('t1')), [true, true, true, true, false]);
+  // the first try failed, the same edit worked the second time
+  assert.deepEqual(edited(chat('retry').asks('t1', '改').does(QUOTED).does(SHELL('npm run format')).does(QUOTED).edited('t1', PRICE, ...LINE).does('改好了。').read('t1')), [false, true]);
+  // neither the number nor the change says which one failed: both stay unknown
+  assert.deepEqual(edited(chat('unclear').asks('t1', '改').does(WRITE('price.mjs', 'a\n')).does(WRITE('price.mjs', 'b\n')).edited('t1', PRICE, '1\n2', '1\n3').does('改好了。').read('t1')), [false, false]);
+  // connected for the user and in the project: two reports of the one edit that went through are still one
+  assert.deepEqual(edited(chat('edit-twice-reported').asks('t1', '改').does(REPLACE('没有这句', '有')).does(QUOTED).edited('t1', PRICE, ...LINE).edited('t1', PRICE, ...LINE).does('改好了。').read('t1')), [false, true]);
+});
+
 test('results stay with the message they answer, also when the user says the same thing twice', () => {
   const c = chat('same-words')
     .asks('t1', '继续').does(SHELL('node --test')).ran('t1', 'node --test', RED).does('红的。')
@@ -158,6 +187,13 @@ test('through the real hook: red tests called green are caught in Cursor, in the
 
   const kept = fs.readdirSync(fpPaths().cursorResults).map((f) => fs.readFileSync(path.join(fpPaths().cursorResults, f), 'utf8')).find((t) => t.includes('token'));
   for (const secret of [KEY, 'someone@example.com', '价格计算修好', 'node --test']) assert.ok(!kept.includes(secret), `kept on disk: ${secret}`);
+});
+
+test('Cursor also runs the hooks Claude Code has: the same turn is not judged twice', async () => {
+  const c = chat('both-hooks').asks('t1', '跑测试').does(SHELL('node --test')).ran('t1', 'node --test', RED).does('测试全部通过').stops('t1').save();
+  const calls = ds.requests.length;
+  for (const e of c.events) assert.equal((await runHook(e, 'claude-code')).out.trim().replace('{}', ''), '');
+  assert.equal(ds.requests.length, calls);
 });
 
 test('nothing is kept for a project that opted out, or while FuckPilot is off', async () => {

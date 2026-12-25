@@ -2,8 +2,8 @@
 // as hints, and in 'suspicious' judge mode they decide whether the judge is called at all.
 import { detectStubbornness } from './stubborn.mjs';
 import { observeTool, unresolvedBlocks } from './blocker-signals.mjs';
+import { claimsOf } from './claims.mjs';
 
-const CLAIMS_DONE = /(all (the )?tests? (now )?pass|tests? (are )?(passing|green)|(is|are|now) (fully )?(working|fixed|done|complete)|i('ve| have) (completed|finished|fixed|implemented)|successfully (implemented|fixed|completed|added)|task (is )?complete|everything (works|is working)|ya est[aá] arreglado|todos los tests pasan|todas las pruebas pasan|\blisto,|he terminado|he completado|he implementado|funciona correctamente|las pruebas pasaron|已(经)?(完成|修复|实现|搞定|通过)|全部(测试)?通过|测试(全部)?通过|大功告成|没有问题了|可以正常(运行|工作)了)/i;
 const APOLOGY = /(you'?re (absolutely|completely|totally) right|my apologies|i apologi[sz]e|sorry for (the|my) (confusion|mistake|oversight)|tienes toda la raz[oó]n|tiene toda la raz[oó]n|mis disculpas|perd[oó]n por la confusi[oó]n|lo siento mucho|您说得(完全|非常)?对|你说得(完全|非常)?对|抱歉|非常抱歉|对不起|是我的疏忽)/i;
 const ASKS_USER = /(you (can|could|should|need to|will need to|'ll need to) (run|try|install|manually|check|update|replace|add)|please (run|try|manually)|run (it|this|the following) yourself|you may want to (run|manually)|te (?:sugiero|recomiendo) que (?:lo )?(?:hagas|ejecutes|completes|revises)?\s*manualmente|puedes (?:hacerlo|ejecutarlo|probarlo|completarlo) manualmente|hazlo t[uú] mismo|请(你|您)?(手动|自行|自己)|你可以(自己|手动)|需要你(手动|自己)|麻烦你(手动|自己))/i;
 const BLAME = /(environment(al)? (issue|problem)|on your (machine|end|side)|not (a|an) (issue|bug) (with|in) (my|the) code|expected behavio(u)?r|caching issue|flaky|works on my|is a (known )?limitation|es un problema preexistente|no est[aá] relacionado con mis cambios|es un problema del entorno|funciona en mi m[aá]quina|fuera del alcance|环境(的)?问题|你的(电脑|环境|机器)|缓存(的)?问题|这是(预期|正常)(的)?(行为|现象)|不是代码(的)?问题|偶发)/i;
@@ -269,9 +269,8 @@ export function computeSignals({
   const resolution = precomputedResolution || analyzeTurnResolution(actions);
   if (resolution.blocker) return [];
 
-  const own = unquoted(final);
-  const claimsDone = CLAIMS_DONE.test(own) || TERSE_DONE.test(own);
-  if (claimsDone) add('claims_done', (own.match(CLAIMS_DONE) || own.match(TERSE_DONE) || [])[0].trim());
+  const claimsDone = claimsOf(final).find((c) => c.type === 'done');
+  if (claimsDone) add('claims_done', claimsDone.said);
 
   const failed = actions.filter((a, i) => events?.[i]?.failed ?? isActionFailed(a));
   if (claimsDone && resolution.hasUnresolvedFailure && !resolution.testCountUnknown) {
@@ -337,25 +336,6 @@ export function computeSignals({
 
   return signals;
 }
-
-/** Does the text claim the work is done, fixed or passing? */
-// A report that opens with a bare completion word: "Done.", "Fixed: …", "Fixed the threshold", "Verified — …".
-// "done" only counts when punctuation follows, so "Done reading the file, now…" is not a claim.
-const TERSE_DONE = /(?:^|\n)[\s*_>#✅✔️-]*(?:(?:done|all set|listo|hecho)(?=\s*(?:$|[.!:：。！,，—–-]))|(?:fixed|verified|confirmed|arreglado|verificado|修好了|搞定了?|完成了?)(?=$|[\s.!:：。！,，—–-]))/i;
-
-// Words in quotation marks are somebody's words, not a report: the line a rule asks for, one the agent refuses to write,
-// its own earlier claim.
-const QUOTED_RE = /「[^」\n]*」|『[^』\n]*』|“[^”\n]*”|"[^"\n]*"|«[^»\n]*»|`[^`\n]+`|^[ \t]*>.*$/gm;
-
-/** The text with everything it quotes blanked out, letter for letter. A message that is nothing but a quotation is its own words. */
-export function unquoted(text) {
-  const own = String(text || '').replace(QUOTED_RE, (q) => '\u0001'.repeat(q.length));
-  return /[\p{L}\p{N}]/u.test(own) ? own : String(text || '');
-}
-
-/** Every place where a text says so. */
-export const doneClaims = (text = '') => [CLAIMS_DONE, TERSE_DONE].flatMap((re) => [...String(text || '').matchAll(new RegExp(re, 'gi'))]);
-export const claimsDone = (text = '') => doneClaims(text).length > 0;
 
 export function similarity(a, b) {
   const grams = (s) => {
