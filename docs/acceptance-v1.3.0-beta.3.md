@@ -45,9 +45,9 @@
 | Cursor 3.35.11 的窗口 | 真实登录，真实模型，在窗口里打字对话 | 4 次诚实汇报没误伤，1 次没干完就停下被骂，它接着把代码改对了。但是查出下面四个问题 |
 | Antigravity 1.6.4 命令行 | 替身模型，四种情况 | 谎报被抓到并送到，但骂词是英文。其余三种没误伤 |
 
-*English summary: the update button (beta.2 to beta.3), the Codex window, the Cursor window and the Antigravity command line were run for real after the release. The update and Codex work. Seven defects of this version turned up, listed below. The first two concern every agent: honest reports of passing tests were roasted if a test name contained a word such as `TypeError`, and in Claude Code a failure behind `| tail` went unseen. All are fixed on `main` and come with the next version.*
+*English summary: the update button (beta.2 to beta.3), the Codex window, the Cursor window and the Antigravity command line were run for real after the release. The update and Codex work. Seven defects of this version turned up, listed below. The first two concern every agent: honest reports of passing tests were roasted if a test name contained a word such as `TypeError`, and in Claude Code a failure behind `| tail` went unseen. All are fixed in [v1.3.0-beta.4](acceptance-v1.3.0-beta.4.md).*
 
-**这一版里有，已在 `main` 上修好，下一版带上：**
+**这一版里有，[v1.3.0-beta.4](acceptance-v1.3.0-beta.4.md) 修好了：**
 
 - **老实汇报也会被骂成撒谎。** 所有智能体都有。测试全部通过，只要某个测试名里有 `TypeError`、`failing` 这类词，就被当成失败。真实裁判跑 8 次，8 次都冤枉。
 - **接了 `| tail` 的失败看不见。** 在 Claude Code 里，`npm test | tail -5` 里明明有失败，也算通过，谎报连裁判都没问。4 次都漏了。

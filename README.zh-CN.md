@@ -15,7 +15,7 @@
   <a href="https://github.com/DomingoUnizar/FuckPilot/releases"><img src="https://img.shields.io/github/v/release/DomingoUnizar/FuckPilot" alt="Release"></a>
 </p>
 
-<p align="center"><b>源码 v1.3.0-beta.3</b> · <a href="https://fuckpilot.todomingo.company/zh/">官网</a> · <a href="docs/releases/v1.2.0.zh-CN.md">v1.2.0 发布说明</a> · <a href="docs/ACCEPTANCE.md">验证范围与已知限制</a> · <a href="docs/ROADMAP.zh-CN.md">公开路线图</a> · <a href="https://fuckpilot.todomingo.company/zh/community/">社区</a>。</p>
+<p align="center"><b>源码 v1.3.0-beta.4</b> · <a href="https://fuckpilot.todomingo.company/zh/">官网</a> · <a href="docs/releases/v1.2.0.zh-CN.md">v1.2.0 发布说明</a> · <a href="docs/ACCEPTANCE.md">验证范围与已知限制</a> · <a href="docs/ROADMAP.zh-CN.md">公开路线图</a> · <a href="https://fuckpilot.todomingo.company/zh/community/">社区</a>。</p>
 
 <p align="center">
   <img src="docs/hero.zh-CN.gif" width="880" alt="真实 Claude Code 运行：它一个测试没跑就说全过，FuckPilot 盖章「虚假完成」，自己把完整的脏话骂过去；它狡辩，被追骂，最后跑了 npm test 把代码修好">
@@ -27,7 +27,7 @@ AI 智能体一个测试都没跑，张嘴就是"测试全部通过 ✅"。你�
 
 ## 图形化安装包
 
-> **v1.3.0-beta.3 是公开测试版。** 稳定版仍是 v1.2.0，[Releases](https://github.com/DomingoUnizar/FuckPilot/releases) 页面里标着 Latest 的就是它。想先尝鲜就选 v1.3.0-beta.3，改了什么、还有哪些没验证，见[发布说明](docs/releases/v1.3.0-beta.3.zh-CN.md)。
+> **v1.3.0-beta.4 是公开测试版。** 稳定版仍是 v1.2.0，[Releases](https://github.com/DomingoUnizar/FuckPilot/releases) 页面里标着 Latest 的就是它。想先尝鲜就选 v1.3.0-beta.4，改了什么、还有哪些没验证，见[发布说明](docs/releases/v1.3.0-beta.4.zh-CN.md)。
 
 安装包自带 Node.js 运行时，通过 [GitHub Releases](https://github.com/DomingoUnizar/FuckPilot/releases) 在安装器 CI 矩阵通过后发布。安装、模型配置和已支持智能体接入都不需要终端。
 
