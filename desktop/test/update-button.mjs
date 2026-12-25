@@ -33,8 +33,8 @@ const exe = path.join(app, 'FuckPilot.exe');
 const home = path.join(os.homedir(), '.fuckpilot');
 const version = () => JSON.parse(fs.readFileSync(path.join(app, 'resources', 'core', 'package.json'), 'utf8')).version;
 const config = () => JSON.parse(fs.readFileSync(path.join(home, 'config.json'), 'utf8'));
-/** Every running process of the installed app, with the window it shows. */
-const running = () => JSON.parse(powershell(`$w = @{}; Get-Process FuckPilot -ErrorAction SilentlyContinue | ForEach-Object { $w[$_.Id] = $_.MainWindowTitle }; ConvertTo-Json -Compress @(Get-CimInstance Win32_Process -Filter "Name='FuckPilot.exe'" | ForEach-Object { @{ pid = $_.ProcessId; cmd = $_.CommandLine; title = $w[[int]$_.ProcessId] } })`) || '[]');
+/** Every running process of the installed app, with the window it shows. Windows gives a number out again at once, so a process is its number and its start. */
+const running = () => JSON.parse(powershell(`$w = @{}; Get-Process FuckPilot -ErrorAction SilentlyContinue | ForEach-Object { $w[$_.Id] = $_.MainWindowTitle }; ConvertTo-Json -Compress @(Get-CimInstance Win32_Process -Filter "Name='FuckPilot.exe'" | ForEach-Object { @{ id = "$($_.ProcessId)@$($_.CreationDate.Ticks)"; cmd = $_.CommandLine; title = $w[[int]$_.ProcessId] } })`) || '[]');
 
 /** The dashboard page of the running app. */
 async function page(port) {
@@ -75,7 +75,7 @@ await until('the update card', 60, () => ui.read("(() => { if (location.hash !==
   say(`${await ui.read('location.href')} | ${String(await ui.read('document.body.innerText')).replace(/\s+/g, ' ').slice(0, 800)}`);
   throw err;
 });
-const old = new Set(running().map((p) => p.pid));
+const old = new Set(running().map((p) => p.id));
 say(`${from} is open (${old.size} processes)`);
 
 let offer = '';
@@ -96,7 +96,7 @@ await until('the old app to close', 300, async () => {
   const line = await Promise.race([ui.read("document.querySelector('.desktop-update-box')?.innerText"), sleep(1500)]);
   const progress = String(line || '').split('\n').slice(-2).join(' ').trim().slice(0, 100);
   if (progress && progress !== last) say(last = progress);
-  return !running().some((p) => old.has(p.pid));
+  return !running().some((p) => old.has(p.id));
 });
 say('the old app closed itself');
 
@@ -106,7 +106,7 @@ const main = back.find((p) => p.title);
 say(`back after ${seconds}s: "${main.title}", started as: ${main.cmd}`);
 assert.equal(version(), to, 'the new version is the one on disk');
 assert.match(main.cmd, /--updated\b/, 'the installer started it, nobody else did');
-assert.ok(!back.some((p) => old.has(p.pid)), 'none of the old processes is left');
+assert.deepEqual(back.filter((p) => old.has(p.id)), [], 'none of the old processes is left');
 
 const ping = await until('the new app to answer', 60, async () => (await fetch('http://127.0.0.1:2333/api/ping')).json());
 say(`it answers: ${JSON.stringify(ping).slice(0, 160)}`);
