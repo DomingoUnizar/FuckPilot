@@ -113,14 +113,16 @@ export function prefetchHostPaths() {
   const lookup = { key };
   lookupPending = lookup;
   lookup.promise = new Promise(resolve => {
-    execFile('where.exe', windowsHosts, { encoding: 'utf8', windowsHide: true }, (error, output) => {
+    const found = (error, output) => {
       // Manual rescans invalidate in-flight results as well as cached entries.
       if (lookupPending === lookup) {
         if (!error || error.code === 1) rememberHostPaths(key, windowsHosts, output || '');
         lookupPending = undefined;
       }
       resolve();
-    });
+    };
+    // a refusal by Windows or by security software is thrown at once
+    try { execFile('where.exe', windowsHosts, { encoding: 'utf8', windowsHide: true }, found); } catch (error) { found(error); }
   });
   return lookup.promise;
 }

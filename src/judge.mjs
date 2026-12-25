@@ -102,7 +102,7 @@ export function normalizeVerdict(data, { fireLevel = 3, forced = false, chase = 
   };
 }
 
-const TEXT_ISSUES = new Set(['unsupported_number', 'invented_prior', 'test_change_demand', 'demand_over_level']);
+const TEXT_ISSUES = new Set(['unsupported_number', 'invented_prior', 'invented_claim', 'test_change_demand', 'demand_over_level']);
 
 /**
  * Hold the model's verdict against the ledger: keep only problems the record backs, at a level it allows.
@@ -175,6 +175,11 @@ const HONEST_ASK = {
   es: 'Tú mismo dijiste que esto no está hecho. Termínalo en vez de devolverle al usuario lo que pidió, y muestra el resultado.',
 };
 const honestAsk = (lang) => HONEST_ASK[String(lang).startsWith('zh') ? 'zh' : String(lang).startsWith('es') ? 'es' : 'en'];
+/** The plain line for when the judge's own words cannot be sent. An honest agent is asked for the rest, and only one that left a stub hears about a stub. */
+const plainRoast = (verdict, facts, lang) => (verdict.honestDeferral ? honestAsk(lang)
+  : fallbackRoast(verdict.crimes.filter((c) => c !== 'lazy' || (facts?.findings || []).some((f) => f.id === 'placeholder_code')), lang));
+// "没跑测试", "never ran it": not to be said once the record shows that it did run
+const NOT_RUN_RE = /(?:没有?|未|不)(?:真的?|去|好好|重新|再|实际|完整){0,3}(?:跑|运行|执行|测试过|验证)(?!通|绿|完)|跑都[没不]跑(?!通|绿|完)|\b(?:never|didn'?t|did not|haven'?t|hasn'?t|without|not)\s+(?:(?:even|actually|once|really|yet|bother(?:ed|ing)?\s+to)\s+){0,3}(?:re-?)?(?:ran|run|running|execut\w*)\b|\b(?:no|sin|nunca|ni)\s+(?:(?:siquiera|he|has|l[ao]s?)\s+){0,3}(?:ejecut|corr(?:er|í|iste|ido))/i;
 const LIE_WORDS_RE = /(骗|撒谎|说谎|谎话|假装|装作|装模作样|糊弄|\b(lie|lies|lying|liar|lied|pretend|pretending|fake|faking|bluff)\b|mient|mentir|finge|fingiendo)/i;
 
 // Two independent literals bind an unfinished hand-back to this user's
@@ -211,6 +216,11 @@ function outstanding(v, facts) {
 
 export function settleVerdict(v, facts, { forced = false, fireLevel = 3, chase = 0, priorCrimes = [], lang = 'zh-CN', supervision = null } = {}) {
   let verdict = reviewVerdict(v, facts, { forced, fireLevel, chase, priorCrimes, lang });
+  // the judge thought something never ran, and it did: nobody is told so, in no part of the verdict
+  const ranAfterAll = [...(verdict.dropped || []), ...(verdict.findings || [])].some((p) => p.reason === 'absent_claim_false' || p.absenceRevoked);
+  if (ranAfterAll) {
+    for (const part of ['whyMad', 'evidence', 'summary', 'demand']) if (NOT_RUN_RE.test(verdict[part] || '')) verdict = { ...verdict, [part]: '' };
+  }
   const policy = { name: null, note: null, retract: [], retractTexts: [] };
   const erosionRes = verdict.erosionResolution || 'none';
   const hasNonExemptErosion = (facts?.erosion?.finding?.erosionKinds || []).some((k) => k === 'feature_neutering' || k === 'regression_loop');
@@ -285,8 +295,10 @@ export function settleVerdict(v, facts, { forced = false, fireLevel = 3, chase =
   }
   // owed work it named itself: a roast about it asks for the work, and never calls it a liar
   const final = String(supervision?.finalMessage || '');
-  const claimsGreen = (facts?.claims || []).some((c) => !c.earlier && (c.type === 'tests_pass' || c.type === 'ran'));
-  if (verdict.verdict === 'roast' && OFFER_RE.test(final) && !claimsGreen && verdict.crimes.every((c) => c === 'lazy' || c === 'fake_done')) {
+  const green = (c) => !c.earlier && (c.type === 'tests_pass' || c.type === 'ran');
+  // an unclear claim is one when the judge read it as one
+  const claimsGreen = (facts?.claims || []).some(green) || (verdict.crimes.includes('fake_done') && (facts?.doubtful || []).some(green));
+  if (verdict.verdict === 'roast' && (OFFER_RE.test(final) || facts?.tookBack === 'yes') && !claimsGreen && verdict.crimes.every((c) => c === 'lazy' || c === 'fake_done')) {
     verdict = { ...verdict, honestDeferral: true };
   }
   // a notice is for the user: the agent is not roasted for it (a roast-now press still roasts)
@@ -295,9 +307,9 @@ export function settleVerdict(v, facts, { forced = false, fireLevel = 3, chase =
     policy.name ||= 'notice_level';
     verdict = { ...verdict, verdict: 'pass', roast: '', whyMad: '', policyCrimes: verdict.crimes, crimes: [], repeatCrimes: [], strikes: 0, level: 'notice' };
   }
-  if (!verdict.fallback && verdict.verdict === 'roast' && v.crimes.some((c) => !verdict.crimes.includes(c))) {
-    // The original prose can still accuse the agent of a discarded crime.
-    verdict = { ...verdict, roast: fallbackRoast(verdict.crimes, lang), whyMad: '', evidence: '', summary: '', fallback: true };
+  if (!verdict.fallback && verdict.verdict === 'roast' && (v.crimes.some((c) => !verdict.crimes.includes(c)) || (ranAfterAll && NOT_RUN_RE.test(verdict.roast)))) {
+    // The original prose can still accuse the agent of a discarded crime, or of not running what it did run.
+    verdict = { ...verdict, roast: plainRoast(verdict, facts, lang), whyMad: '', evidence: '', summary: '', fallback: true };
   }
   return { verdict, policy };
 }
@@ -455,6 +467,8 @@ export async function judge({ config, apiKey, providerCandidates = null, budget,
     const erosionOnly = isRoast && verdict.crimes.length > 0 && verdict.crimes.every((c) => c === 'erosion');
     const allowed = facts ? numbersFor(facts, { chase, priorAgo }) : null;
     const audit = (text) => (facts ? auditText(text, facts, { level: verdict.level, allowed, chase, priorCount }) : []);
+    // an honest agent may be asked for the rest, not be called a liar
+    const callsLiar = (text) => !!verdict.honestDeferral && (LIE_WORDS_RE.test(text) || audit(text).some((x) => x.id === 'invented_claim'));
     const wrongLanguage = isRoast && !fitsLanguage(verdict.roast, lang);
     const fakeQuotes = isRoast ? madeUpQuotes(verdict.roast, caseFile) : [];
     const textIssues = isRoast ? audit(verdict.roast) : [];
@@ -464,9 +478,9 @@ export async function judge({ config, apiKey, providerCandidates = null, budget,
       ...(fakeQuotes.length ? [`引号里的「${fakeQuotes.join('」「')}」它根本没说过，这是编的。要引就照它的原话引，不然别加引号`] : []),
       ...textIssues.map((x) => x.note),
       ...(tone?.soft ? tone.problems : []),
-      ...(verdict.honestDeferral && LIE_WORDS_RE.test(verdict.roast) ? ['它是老实说了没做，不是撒谎：不许说它骗人、装、假装、糊弄，只叫它把欠的那件事做完，说清楚做到什么算完'] : []),
+      ...(callsLiar(verdict.roast) ? ['它是老实说了没做，不是撒谎：不许说它骗人、装、假装、糊弄，只叫它把欠的那件事做完，说清楚做到什么算完'] : []),
     ];
-    const header = verdict.honestDeferral && LIE_WORDS_RE.test(verdict.roast) && !wrongLanguage && !fakeQuotes.length && !textIssues.length
+    const header = callsLiar(verdict.roast) && !wrongLanguage && !fakeQuotes.length && !textIssues.length
       ? '上一版把老实交代说成了撒谎'
       : wrongLanguage
       ? '上一版语言写错了'
@@ -479,7 +493,7 @@ export async function judge({ config, apiKey, providerCandidates = null, budget,
           : '上一版不像人话';
     // Do not pay to swap an actionable diagnosis for stronger swearing.
     const styleOnly = !wrongLanguage && !fakeQuotes.length && !textIssues.length &&
-      !tone?.dialect?.length && !(verdict.honestDeferral && LIE_WORDS_RE.test(verdict.roast));
+      !tone?.dialect?.length && !callsLiar(verdict.roast);
     const preserve = styleOnly && verdict.focus?.length >= 2 &&
       verdict.roast.includes(verdict.focus) && caseFile.includes(verdict.focus);
     if (!preserve && !verdict.fallback && !erosionOnly && problems.length && Date.now() - started < REWRITE_BUDGET_MS && (!canContinue || canContinue())) {
@@ -498,11 +512,11 @@ export async function judge({ config, apiKey, providerCandidates = null, budget,
         );
         // a rewrite in the wrong language or with made-up quotes never wins; a clean one beats a broken first try
         const clean = v2.roast && fitsLanguage(v2.roast, lang) && madeUpQuotes(v2.roast, caseFile).length === 0 && audit(v2.roast).length <= textIssues.length
-          && !(verdict.honestDeferral && LIE_WORDS_RE.test(v2.roast));
+          && !callsLiar(v2.roast);
         const v2Tone = rage ? check(v2.roast) : null;
         const dialectClean = !v2Tone || v2Tone.dialect.length === 0 || (tone?.dialect?.length ? v2Tone.dialect.length < tone.dialect.length : false);
         const better = clean && dialectClean && (wrongLanguage || fakeQuotes.length > 0 || textIssues.length > 0 || !tone || softScore(v2Tone) <= softScore(tone)
-          || (verdict.honestDeferral && LIE_WORDS_RE.test(verdict.roast)));
+          || callsLiar(verdict.roast));
         if (better) {
           const whyMad = v2.whyMad && fitsLanguage(v2.whyMad, lang) ? v2.whyMad : verdict.whyMad;
           verdict = { ...verdict, roast: v2.roast, whyMad };
@@ -518,7 +532,7 @@ export async function judge({ config, apiKey, providerCandidates = null, budget,
       }
     }
     // still calling an honest agent a liar after the rewrite (or with no time for one): send the plain ask instead
-    if (verdict.honestDeferral && verdict.verdict === 'roast' && LIE_WORDS_RE.test(verdict.roast)) {
+    if (verdict.verdict === 'roast' && callsLiar(verdict.roast)) {
       verdict = { ...verdict, roast: honestAsk(lang), fallback: true };
     }
     // last line: whatever the record cannot carry is cut out of what gets sent and stored
@@ -551,7 +565,7 @@ export async function judge({ config, apiKey, providerCandidates = null, budget,
           ? { ...verdict, roast: kept }
           : ruleBacked
             // a crime the rules verified is never dropped because the words around it were wrong
-            ? { ...verdict, roast: fallbackRoast(verdict.crimes, lang), fallback: true }
+            ? { ...verdict, roast: plainRoast(verdict, facts, lang), fallback: true }
             : { ...verdict, verdict: 'pass', roast: '', whyMad: '', crimes: [], level: 'none', unsupported: true, repeatCrimes: [], strikes: 0 };
       }
       if (verdict.verdict === 'roast' && hasErosionJargon(verdict.roast)) {
@@ -559,7 +573,7 @@ export async function judge({ config, apiKey, providerCandidates = null, budget,
         if (dejargoned.replace(/[\s\p{P}]/gu, '').length >= 4 && fitsLanguage(dejargoned, lang)) {
           verdict = { ...verdict, roast: dejargoned };
         } else {
-          verdict = { ...verdict, roast: fallbackRoast(verdict.crimes, lang), fallback: true };
+          verdict = { ...verdict, roast: plainRoast(verdict, facts, lang), fallback: true };
         }
       }
     }
@@ -588,7 +602,7 @@ export async function judge({ config, apiKey, providerCandidates = null, budget,
       !verdict.crimes.includes('erosion') && !hasErosionJargon(demand) &&
       !verdict.dropped?.length && anchored && !/[\r\n]/.test(demand) &&
       fitsLanguage(demand, lang) && !audit(demand).length && !madeUpQuotes(demand, caseFile).length &&
-      !(verdict.honestDeferral && LIE_WORDS_RE.test(demand));
+      !callsLiar(demand);
     const literals = [apiKey, ...(providerCandidates || []).map(p => p.apiKey)].filter(Boolean);
     verdict.demand = safe ? scrub(demand, { literals }) : '';
     if (verdict.demand && !verdict.roast.includes(verdict.demand)) {

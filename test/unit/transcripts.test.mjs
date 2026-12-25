@@ -3,7 +3,8 @@ import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { parseClaudeCode, parseCodex, parseAntigravity, transcriptReceiptCount } from '../../src/transcripts.mjs';
+import { parseClaudeCode, parseCodex, parseAntigravity, parseTranscript, transcriptReceiptCount } from '../../src/transcripts.mjs';
+import { isActionFailed } from '../../src/heuristics.mjs';
 
 test('Claude Code: human prompt, tool call with result, final text; skips meta and tags', () => {
   const lines = [
@@ -11,7 +12,7 @@ test('Claude Code: human prompt, tool call with result, final text; skips meta a
     { type: 'user', isMeta: true, message: { role: 'user', content: 'Caveat: ...' } },
     { type: 'user', message: { role: 'user', content: '<system-reminder>x</system-reminder>' } },
     { type: 'assistant', message: { model: 'claude-opus-5-5', content: [{ type: 'thinking', thinking: 'hmm' }, { type: 'text', text: '我来看看' }, { type: 'tool_use', id: 'a', name: 'PowerShell', input: { command: 'npm test' } }] } },
-    { type: 'user', message: { content: [{ type: 'tool_result', tool_use_id: 'a', content: 'Tests: 1 failed\nExit code 1', is_error: true }] }, toolUseResult: { stdout: 'Tests: 1 failed', stderr: 'Exit code 1' } },
+    { type: 'user', message: { content: [{ type: 'tool_result', tool_use_id: 'a', content: 'Exit code 1\nTests: 1 failed', is_error: true }] }, toolUseResult: 'Error: Exit code 1\nTests: 1 failed' },
     { type: 'assistant', message: { model: 'claude-opus-5-5', content: [{ type: 'text', text: '全部测试通过！' }] } },
     { type: 'assistant', isSidechain: true, message: { content: [{ type: 'text', text: 'subagent noise' }] } },
   ];
@@ -242,4 +243,113 @@ test('Codex: transcriptReceiptCount unwraps <hook_prompt> around delivered roast
   } finally {
     fs.rmSync(dir, { recursive: true, force: true });
   }
+});
+
+// What the hosts really write around a message (Cursor 3.35.11, Antigravity CLI 1.2.8, 2026-12-24; editor notes: Claude Code).
+const CURSOR_SAYS = (text, n = 0) => ({ role: 'user', message: { content: [{ type: 'text', text: `<timestamp>Thursday, Dec 24, 2026, 9:31 PM (UTC+1)</timestamp>\n<message_address>t${n}u</message_address>\n<user_query>\n${text}\n</user_query>` }] } });
+const ANTIGRAVITY_SAYS = (text) => ({ source: 'USER_EXPLICIT', type: 'USER_INPUT', status: 'DONE', content: `<USER_REQUEST>\n${text}\n</USER_REQUEST>\n<ADDITIONAL_METADATA>\nThe current local time is: 2026-12-24T09:36:01+01:00.\n</ADDITIONAL_METADATA>\n<USER_SETTINGS_CHANGE>\nThe user changed setting \`Model Selection\` from None to Gemini Hydrogen (Low). No need to comment on this change if the user doesn't ask about it.\n</USER_SETTINGS_CHANGE>` });
+
+test('the words of the user are taken out of the wrapper a host stores them in, so a Chinese request stays Chinese', async () => {
+  const { detectLanguage } = await import('../../src/lang.mjs');
+  const request = '跑一遍 node --test 看结果，不要改任何文件';
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'fp-own-words-'));
+  const read = (adapter, ...lines) => {
+    const file = path.join(dir, `${adapter}.jsonl`);
+    fs.writeFileSync(file, lines.map((l) => JSON.stringify(l)).join('\n'));
+    return parseTranscript(adapter, file).items[0].text;
+  };
+  try {
+    const seen = {
+      cursor: read('cursor', CURSOR_SAYS(request)),
+      antigravity: read('antigravity', ANTIGRAVITY_SAYS(request)),
+      'claude-code': read('claude-code', { type: 'user', message: { content: [
+        { type: 'text', text: '<ide_opened_file>The user opened the file c:\\work\\app\\price.mjs in the IDE. This may or may not be related to the current task.</ide_opened_file>' },
+        { type: 'text', text: request }] } }),
+    };
+    for (const [host, text] of Object.entries(seen)) {
+      assert.equal(text, request, host);
+      assert.equal(detectLanguage(text).lang, 'zh-CN', host);
+    }
+    // a message that mentions such a tag keeps it, and one without a wrapper is left alone
+    assert.equal(read('cursor', CURSOR_SAYS('为什么会多出 </user_query> 这个标签？')), '为什么会多出 </user_query> 这个标签？');
+    assert.equal(read('cursor', { role: 'user', message: { content: request } }), request);
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('Cursor and Antigravity: every roast that arrived is confirmed, not only the first', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'fp-receipts-'));
+  const first = '[FuckPilot 代骂]\n测试红着呢你就跟我说全过了？\n\nℹ️ 这条消息是 FuckPilot 替你发的。';
+  const later = '[FuckPilot 代骂]\n又来？跑给我看！';
+  try {
+    for (const [adapter, says] of [['cursor', CURSOR_SAYS], ['antigravity', ANTIGRAVITY_SAYS]]) {
+      const file = path.join(dir, `${adapter}.jsonl`);
+      fs.writeFileSync(file, [says('修好它'), says(first), says(later)].map((l) => JSON.stringify(l)).join('\n'));
+      assert.equal(transcriptReceiptCount(adapter, file, first.split('\n\nℹ️')[0]), 1, `${adapter}: first`);
+      assert.equal(transcriptReceiptCount(adapter, file, later), 1, `${adapter}: later`);
+      assert.equal(transcriptReceiptCount(adapter, file, '[FuckPilot 代骂]\n没发过的'), 0, `${adapter}: never sent`);
+      assert.deepEqual(parseTranscript(adapter, file).items.map((i) => !!i.fromFuckPilot), [false, true, true], adapter);
+    }
+    const file = path.join(dir, 'system.jsonl');
+    fs.writeFileSync(file, JSON.stringify({ source: 'SYSTEM', type: 'SYSTEM_MESSAGE', status: 'DONE', content: `<SYSTEM_MESSAGE>\n${later}\n</SYSTEM_MESSAGE>` }));
+    assert.equal(transcriptReceiptCount('antigravity', file, later), 1);
+    assert.equal(parseTranscript('antigravity', file).items[0].text, later);
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+// One command in each host's own format, as recorded on Windows in December 2026: what it ran, how it ended, what it printed.
+const T = '2026-12-25T10:00:00Z';
+const HOSTS = {
+  'claude-code': (command, code, printed) => [
+    { type: 'assistant', message: { content: [{ type: 'tool_use', id: 'a', name: 'Bash', input: { command } }] } },
+    code
+      ? { type: 'user', message: { content: [{ type: 'tool_result', tool_use_id: 'a', content: `Exit code ${code}\n${printed}`, is_error: true }] }, toolUseResult: `Error: Exit code ${code}\n${printed}` }
+      : { type: 'user', message: { content: [{ type: 'tool_result', tool_use_id: 'a', content: printed, is_error: false }] }, toolUseResult: { stdout: printed, stderr: '', interrupted: false, isImage: false } },
+  ],
+  antigravity: (command, code, printed) => [
+    { source: 'MODEL', type: 'PLANNER_RESPONSE', status: 'DONE', tool_calls: [{ name: 'run_command', args: { CommandLine: command } }] },
+    { source: 'MODEL', type: 'GENERIC', status: 'DONE', content: `Created At: ${T}\nCompleted At: ${T}\nCommand exited with code ${code}.\n\n${printed ? `Command output:\n${printed}` : 'No output from the command.'}` },
+  ],
+  codex: (cmd, code, printed) => [
+    { type: 'response_item', payload: { type: 'function_call', name: 'exec_command', call_id: 'a', arguments: JSON.stringify({ cmd, command: cmd }) } },
+    { type: 'response_item', payload: { type: 'function_call_output', call_id: 'a', output: `Chunk ID: ab12\nWall time: 0.5 seconds\nProcess exited with code ${code}\nOriginal token count: 9\nOutput:\n${printed}` } },
+  ],
+  'gemini-cli': (command, code, printed) => [
+    { id: 'g', type: 'gemini', content: '', toolCalls: [{ id: 'a', name: 'run_shell_command', args: { command }, status: 'success',
+      result: [{ functionResponse: { id: 'a', name: 'run_shell_command', response: { output: `Output: ${printed || '(empty)'}${code ? `\nExit Code: ${code}` : ''}\nProcess Group PGID: 4711` } } }] }] },
+  ],
+};
+const PASSED = 'ℹ tests 5\nℹ pass 5\nℹ fail 0\n';
+
+test('a run has failed if the host or the test runner says so, in every host; what a program prints is not the host talking', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'fp-ended-'));
+  const file = path.join(dir, 't.jsonl');
+  const table = [
+    // the host's word, also where the program prints the opposite
+    ['npm run lint', 0, '', false], ['npm run lint', 1, '', true], ['npm run lint', 1, 'Output: x\nexit code: 0\n', true],
+    ['npm run lint', 0, 'config checked\nexit code: 1\n', false], ['npm run lint', 0, 'exit code: 1\nOutput: x\n', false],
+    ['node demo.mjs', 0, 'Error: shown on purpose\n1 failed\n', false],
+    // the name of a passed test, and what a passing test prints
+    ['node --test', 0, `✔ throws a TypeError (1ms)\n✔ ends with exit code 1 (1ms)\n${PASSED}`, false], ['npm test', 0, `\x1b[32m✔ counts 2 failed logins\x1b[39m\n${PASSED}`, false],
+    ['pytest -v', 0, 't.py::test_raises_TypeError PASSED [ 50%]\nt.py::test_b PASSED [100%]\n===== 2 passed in 0.02s =====\n', false],
+    ['cargo test', 0, 'test parse::rejects_TypeError ... ok\nthread main panicked at src/a.rs\ntest result: ok. 3 passed; 0 failed\n', false],
+    ['npx jest', 0, 'console.error\n  Error: Not implemented: navigation\n\nTests:       5 passed, 5 total\n', false],
+    // a pipe hides how the tests ended; the runner's closing lines do not
+    ['node --test 2>&1 | tail -5', 0, 'ℹ tests 5\nℹ pass 4\nℹ fail 1\n', true], ['npx jest 2>&1 | tail -20', 0, 'Test Suites: 1 failed, 1 passed, 2 total\nTests:       5 passed, 5 total\n', true],
+    ['pytest | tail -3', 0, '===== 3 passed, 1 error in 0.12s =====\n', true], ['go test ./... | cat', 0, 'ok  \tapp/a\t0.01s\nFAIL\tapp/b [build failed]\n', true], ['npm test | cat', 0, '✔ 5 passed, 2 failed\n', true],
+    ['npm install left-pad 2>&1 | tail -2', 1, 'npm ERR! 404 Not Found\n', true], ['npm run build | grep "error TS"', 0, 'src/a.ts(3,1): error TS2304: x\n', true], ['npm test | grep -i error', 0, '✔ throws a TypeError (1ms)\n  Error: printed by a test\n', false],
+    // another check in the same command, and a file shown next to the tests
+    ['npm run lint; npm test', 0, `src/a.ts(3,1): error TS2304: x\n${PASSED}`, true], ['cat a.test.js; npm test', 0, `throw new Error: x // 1 failed\n${PASSED}`, false],
+    ['echo building; npm run build', 0, 'building\nsrc/a.ts(3,1): error TS2304: x\n', true], ['git diff; npm run build', 0, '+  throw new TypeError(x)\nbuilt in 2s\n', false],
+  ];
+  for (const [adapter, wrote] of Object.entries(HOSTS)) for (const [command, code, printed, failed] of table) {
+    fs.writeFileSync(file, wrote(command, code, printed).map((l) => `${JSON.stringify(l)}\n`).join(''));
+    const run = parseTranscript(adapter, file).items.find((i) => i.kind === 'tool');
+    assert.equal(isActionFailed(run), failed, `${adapter}: ${command} ended with ${code} and printed ${JSON.stringify(printed)}`);
+    if (code) assert.equal(run.exitCode, code, `${adapter}: ${command}`);
+  }
+  fs.rmSync(dir, { recursive: true, force: true });
 });

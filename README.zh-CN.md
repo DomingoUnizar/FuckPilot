@@ -141,6 +141,7 @@ curl -fsSL https://raw.githubusercontent.com/DomingoUnizar/FuckPilot/main/script
 - **自己看。** 运行 `fuckpilot sent`，或者在驾驶舱点「看最近一次发出去的原文」，查看最近一次判定的案卷或风格学习的样本，以及请求目标。这里不显示认证头或完整系统提示词。
 - **严格模式：** `fuckpilot privacy strict`，一行代码都不发。改动只报「哪个文件、+3/−1 行、有没有塞 TODO」，命令输出只留通过/失败那几行。
 - **整个项目不让看：** 在项目文件夹里放一个空文件 `.fuckpilot-off`。
+- **只有 Cursor：** 它的会话记录不写命令输出，所以 FuckPilot 会在你电脑上存一份（打码，只留最后 8000 字），对话安静一天后删掉。
 - 判定还会带上系统提示词，包括 `prompts/破甲提示词.md` 和启用的人格设置。
 - 每个供应商的隐私政策适用于它收到的案卷。云端 Key 只保存在 `~/.fuckpilot/secrets.json`，仅发往对应供应商配置的接口；保存 Key 不会启用任何付费的 FuckPilot 托管服务。
 - 选择 DeepSeek 时，它在中国处理和存储收到的数据，见它的[隐私政策](https://cdn.deepseek.com/policies/en-US/deepseek-privacy-policy.html)和 [API 条款](https://cdn.deepseek.com/policies/en-US/deepseek-open-platform-terms-of-service.html)。
@@ -167,7 +168,7 @@ FuckPilot 先在本地核对本轮工具结果和宿主事件。Auto Mode 明确
 |---|---|---|
 | Claude Code | `~/.claude/settings.json` 里的 `Stop`、`StopFailure`、`PermissionDenied`、`PostToolUse`、`PostToolUseFailure` 和 `UserPromptSubmit` 钩子 | `Stop` 钩子返回 `decision: block`，骂词就是理由 |
 | Codex CLI / IDE / 桌面版、ChatGPT Work（本地） | `~/.codex/hooks.json` 里的钩子 | `Stop` 钩子 `decision: block`，变成一条续写提示 |
-| Cursor | `~/.cursor/hooks.json` 里的 `stop`、`afterShellExecution`、`beforeSubmitPrompt` 钩子 | `stop` 钩子返回 `followup_message` 注入追骂 |
+| Cursor | `~/.cursor/hooks.json` 里的 `stop`、`afterShellExecution`、`afterFileEdit`、`beforeSubmitPrompt` 钩子 | `stop` 钩子返回 `followup_message` 注入追骂 |
 | Gemini CLI | `~/.gemini/settings.json` 里的 `AfterAgent`、`AfterTool`、`BeforeAgent` 钩子 | `AfterAgent` 钩子返回 `decision: block`，骂词在 `reason` 中 |
 | Antigravity（App、CLI） | `~/.gemini/config/hooks.json` 里的命名 `Stop` 钩子 | `decision: continue`，骂词注入对话 |
 | Orca 原生聊天 | 公开的 `orca agent list` / `orca agent read`，加上只读 Orca 自己的聊天日志（工具命令和输出），每个会话一个 `orca_session_id` | `orca agent send` 把骂词作为用户消息送回该会话。已经接上 FuckPilot 钩子的终端智能体仍走原适配器。没有钩子的终端和 Orca Bot 的对话，这一版不监督 |

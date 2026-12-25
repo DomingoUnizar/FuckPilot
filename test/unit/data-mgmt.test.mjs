@@ -46,9 +46,13 @@ test('clearHistory archives then clears records, state buckets and meta files, k
   failed.counters.lastError = { at: Date.now() - 60_000, code: 'judge_error', status: 401 };
   writeState(failed);
 
+  fs.mkdirSync(p.cursorResults, { recursive: true });
+  fs.writeFileSync(path.join(p.cursorResults, 'x.jsonl'), '{"turn":"1","output":"what a command printed"}\n');
+
   const r = clearHistory({ confirm: true });
   assert.equal(r.ok, true);
   assert.equal(r.recordsCleared, 2);
+  assert.equal(fs.existsSync(p.cursorResults), false, 'what commands printed in Cursor is not history: it goes for good');
   assert.ok(r.cleared.includes('data/roasts.jsonl'));
   assert.ok(r.cleared.includes('data/archive'));
   assert.equal(readRecords().length, 0);

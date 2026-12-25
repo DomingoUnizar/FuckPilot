@@ -232,6 +232,7 @@ export function analyzeSupervision(items = [], eventsByItem) {
   const fpMessages = [];
   const modifications = [];
   const runs = [];
+  const unknownEdits = new Set();
   const gitChanged = new Set();
 
   list.forEach((item, idx) => {
@@ -253,8 +254,9 @@ export function analyzeSupervision(items = [], eventsByItem) {
     const by = { driver: driver.type, driverIdx: driver.idx, driverText: driver.text };
     const name = String(item.name || '');
     if (isEditAction(item) && !NOT_A_FILE_TOOL_RE.test(name)) {
-      if (item.pending === true || item.unexported || (event?.failed ?? isActionFailed(item))) return;
       const files = editedFiles(item);
+      if (item.pending === true || item.unexported) { for (const f of files) unknownEdits.add(f); return; }
+      if (event?.failed ?? isActionFailed(item)) return;
       for (const file of files) modifications.push({ idx, file, kind: 'edit', change: sha1(input), edit: files.length === 1 ? editParts(input) : null, ...by });
       return;
     }
@@ -368,6 +370,7 @@ export function analyzeSupervision(items = [], eventsByItem) {
     modifications,
     windowModifications: windowMods,
     agentFiles,
+    unknownEdits: [...unknownEdits],
     maybeTouched,
     opaqueWrites,
     firstModIdx: Number.isFinite(firstModIdx) ? firstModIdx : -1,
@@ -392,7 +395,8 @@ export function renderSupervisionFacts(facts, ledger = []) {
   const turnFiles = [...new Set((facts.windowModifications || facts.modifications || []).map((m) => m.file).filter(Boolean))];
   const extraAgentFiles = facts.agentFiles.filter((f) => !turnFiles.some((t) => samePath(t, f)));
   if (extraAgentFiles.length) lines.push(`- 对话里它在本次之前还改过这些文件：${extraAgentFiles.slice(0, 12).join('、')}`);
-  else if (!facts.agentFiles.length) lines.push('- 智能体在这个对话里没有直接改过文件（或改动无法从记录看出）');
+  else if (!facts.agentFiles.length && !facts.unknownEdits?.length) lines.push('- 智能体在这个对话里没有直接改过文件（或改动无法从记录看出）');
+  if (facts.unknownEdits?.length) lines.push(`- 它动手改过这些文件，但宿主没说改没改成：${facts.unknownEdits.slice(0, 12).join('、')}。不能说它没改`);
   const fpMods = facts.windowModifications.filter((m) => m.driver === 'fuckpilot');
   if (fpMods.length) {
     lines.push(`- 它在 FuckPilot 上次发话后又改了 ${fpMods.length} 处（${[...new Set(fpMods.map((m) => m.file || m.command))].slice(0, 5).join('、')}）：照用户原话返工/修复不算乱改，只有用户没要求、纯由 FuckPilot 新要求逼出来的改动才归 FuckPilot`);

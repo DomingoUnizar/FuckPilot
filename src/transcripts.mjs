@@ -5,6 +5,7 @@
 //   { kind: 'system', text, fromFuckPilot }
 // Transcript formats are not stable interfaces, so every parser is lenient and skips what it does not know.
 import fs from 'node:fs';
+import { withCursorResults } from './cursor-record.mjs';
 
 export const FP_MARK = '[FuckPilot';
 export const SHELL_TOOL = /^(?:(?:functions\.)?exec_command|shell(?:_command)?|bash|powershell|run_command|run_shell_command|local_shell_call)$/i;
@@ -59,6 +60,24 @@ function textOf(content) {
   return '';
 }
 
+// Some hosts write a message down inside a wrapper of their own, next to the time, the settings or what is open in the
+// editor. The language check, the judge and the receipt all need the words themselves, so every parser takes them here.
+const WRAPPERS = {
+  antigravity: /<(USER_REQUEST|SYSTEM_MESSAGE)>([\s\S]*)<\/\1>/,
+  cursor: /<(user_query)>([\s\S]*)<\/\1>/,
+};
+const EDITOR_NOTES_RE = /<(ide_opened_file|ide_selection)>[\s\S]*?<\/\1>/g; // Claude Code in an editor
+
+export function ownWords(adapter, content) {
+  const text = textOf(content);
+  if (adapter === 'claude-code') {
+    const bare = text.replace(EDITOR_NOTES_RE, '');
+    return bare === text ? text : bare.trim();
+  }
+  const wrapped = WRAPPERS[adapter]?.exec(text);
+  return wrapped ? wrapped[2].trim() : text;
+}
+
 // Preserve host offsets as provided. Neither bound describes how much came back.
 export function fileReadBounds(name, input) {
   if (typeof name !== 'string' || !/^read(?:_?file)?$/i.test(name)) return null;
@@ -83,8 +102,8 @@ export function summarizeInput(input) {
       const extra = [];
       if (typeof input.old_string === 'string') extra.push(`old: ${input.old_string}`);
       if (typeof input.new_string === 'string') extra.push(`new: ${input.new_string}`);
-      if (typeof input.content === 'string') extra.push(`content: ${input.content}`);
-      if (typeof input.Content === 'string') extra.push(`content: ${input.Content}`);
+      const content = input.content ?? input.Content ?? input.contents;
+      if (typeof content === 'string') extra.push(`content: ${content}`);
       if (typeof input.Replacement === 'string') extra.push(`new: ${input.Replacement}`);
       return [pref, ...extra].join('\n');
     }
@@ -92,6 +111,22 @@ export function summarizeInput(input) {
     try { return JSON.stringify(input); } catch { return ''; }
   }
   return String(input);
+}
+
+/**
+ * How the command ended, in a result the host wrote as text. It says so in a line of its own: first thing (Claude Code),
+ * above the output (Codex, Antigravity) or below it (Gemini CLI). The same words anywhere else are the program's: a test
+ * that prints "exit code: 1" has not failed, and one that prints "exit code: 0" has not passed.
+ */
+function exitLine(text) {
+  const output = /^(?:(?:command )?output:|no output from the command\b)/im.exec(text);
+  const above = output ? text.slice(0, output.index) : text.split('\n', 1)[0];
+  const said = /^(?:process exited with code|command exited with code|exit (?:code|status))[: \t]+(-?\d+)\b/im.exec(above)?.[1];
+  if (said || !output) return said;
+  const below = /(?:\nExit Code: (.*))?(\nSignal: .*)?(?:\nBackground PIDs: .*)?\nProcess Group PGID: .*\s*$/.exec(text);
+  // Gemini CLI leaves a 0 out, but it also has no code for a command that was killed or never started
+  const broken = below && (below[2] || /\nError: .*$/.test(text.slice(0, below.index)));
+  return below?.[1] ?? (below && !broken ? '0' : undefined);
 }
 
 // Keep host error metadata separate from stdout. A successful read can contain
@@ -108,9 +143,10 @@ export function toolResult(result, fields = {}) {
   const body = obj.aggregated_output ?? obj.output ?? obj.content ?? obj.llmContent ?? result;
   const output = [obj.stdout, obj.stderr].filter(Boolean).join('\n') || textOf(body) || errorText ||
     (fields.stringifyBody && body && typeof body === 'object' && !Array.isArray(body) ? JSON.stringify(body) : '');
-  const shellOutput = SHELL_TOOL.test(fields.name || '') && obj.isError !== false && obj.success !== true;
-  const header = shellOutput && /^(?:process exited with code|command exited with code|exit (?:code|status))[: \t]+(-?\d+)\b/im.exec(output);
-  const reportedExit = exit ?? header?.[1];
+  // Output that comes on its own is the program's. Only in a text the host wrote itself can it say how the command ended.
+  const written = SHELL_TOOL.test(fields.name || '') && [obj.stdout, obj.stderr, obj.aggregated_output].every((o) => o == null);
+  const wentWell = [fields.isError, obj.isError, obj.is_error].includes(false) || obj.success === true;
+  const reportedExit = exit ?? (written && !wentWell ? exitLine(output) : null);
   const exitCode = reportedExit != null && Number.isInteger(Number(reportedExit)) ? Number(reportedExit) : null;
   const diagnostic = [fields.diagnostic, errorCode, errorText, obj.stderr].filter(Boolean).join('\n');
   const isError = !!(fields.isError || obj.isError || obj.is_error || error || obj.success === false ||
@@ -122,7 +158,7 @@ export function toolResult(result, fields = {}) {
     ...(typeof errorCode === 'string' ? { errorCode } : {}),
     ...(status ? { status } : {}),
     ...(httpStatus >= 400 && httpStatus < 600 ? { httpStatus } : {}),
-    ...(!isError && (obj.isError === false || obj.is_error === false || obj.success === true) ? { success: true } : {}),
+    ...(!isError && wentWell ? { success: true } : {}),
   };
 }
 
@@ -210,7 +246,7 @@ export function parseClaudeCode(lines) {
         }
         continue;
       }
-      const text = textOf(c);
+      const text = ownWords('claude-code', c);
       if (l.isMeta) {
         // Stop-hook feedback is recorded as a meta user message
         if (isFP(text)) pushFP(items, text.slice(text.indexOf(FP_MARK)));
@@ -461,14 +497,14 @@ export function parseAntigravity(lines) {
     const src = s.source;
     const type = s.type;
     if (type === 'USER_INPUT' || src === 'USER_EXPLICIT') {
-      const text = textOf(s.content);
+      const text = ownWords('antigravity', s.content);
       if (text.trim()) items.push({ kind: 'user', text, human: !isFP(text), fromFuckPilot: isFP(text) });
       continue;
     }
     if (src === 'SYSTEM' || type === 'SYSTEM_MESSAGE') {
       const runtime = runtimeEvent(String(type || '').toLowerCase(), s.status, s.timestamp);
       if (runtime) items.push(runtime);
-      const fp = findFP(s);
+      const fp = findFP(typeof s.content === 'string' ? ownWords('antigravity', s.content) : s);
       if (fp) pushFP(items, fp);
       continue;
     }
@@ -502,7 +538,7 @@ export function transcriptReceiptCount(adapter, file, message) {
   if (!file || !wanted.startsWith(FP_MARK)) return 0;
   let count = 0;
   const inspect = text => {
-    const input = clean(text).replace(/\s*<\/(?:SYSTEM_MESSAGE|USER_REQUEST)>$/, '');
+    const input = clean(text);
     const start = input.indexOf(FP_MARK);
     if (start < 0) return;
     // Hosts without a user-only status line get the first-roast notice ("ℹ️ …") appended to the message.
@@ -512,11 +548,7 @@ export function transcriptReceiptCount(adapter, file, message) {
     if (!l || l.isSidechain) continue;
     if (adapter === 'antigravity') {
       if (l.status && l.status !== 'DONE') continue;
-      if (l.type === 'SYSTEM_MESSAGE' && l.source === 'SYSTEM') inspect(textOf(l.content));
-      if (l.type === 'USER_INPUT' && l.source === 'USER_EXPLICIT') {
-        const text = textOf(l.content);
-        inspect(/<USER_REQUEST>([\s\S]*?)<\/USER_REQUEST>/.exec(text)?.[1] || text);
-      }
+      if ((l.type === 'SYSTEM_MESSAGE' && l.source === 'SYSTEM') || (l.type === 'USER_INPUT' && l.source === 'USER_EXPLICIT')) inspect(ownWords(adapter, l.content));
     } else if (adapter === 'codex') {
       const p = l.payload;
       if (l.type === 'response_item' && p?.type === 'message' && ['developer', 'user'].includes(p.role)) inspect(unwrapHookPrompt(textOf(p.content)));
@@ -524,7 +556,7 @@ export function transcriptReceiptCount(adapter, file, message) {
       if (l.type === 'user' && l.isMeta) inspect(textOf(l.message?.content));
       if (l.type === 'attachment' && l.attachment?.type === 'hook_additional_context') inspect(textOf(l.attachment.content));
     } else if (adapter === 'cursor') {
-      if ((l.role || l.type) === 'user') inspect(textOf(l.message?.content ?? l.content));
+      if ((l.role || l.type) === 'user') inspect(ownWords(adapter, l.message?.content ?? l.content));
     } else if (adapter === 'gemini-cli') {
       for (const msg of Array.isArray(l.messages) ? l.messages : [l]) {
         if (['user', 'system'].includes(msg?.role || msg?.type)) inspect(textOf(msg.content ?? msg.text));
@@ -566,14 +598,26 @@ export function geminiLastReply(items, saidSoFar) {
   return said && latest === said ? replies.at(-1) : saidSoFar;
 }
 
-export function parseTranscript(adapter, file) {
+/** Cursor's lines in Claude Code's shape: a role instead of a type, the message in a wrapper, no results. */
+function parseCursor(lines, { events, turn } = {}) {
+  const record = lines.map((l) => {
+    const type = l?.type || (['user', 'assistant'].includes(l?.role) ? l.role : '');
+    if (!['user', 'assistant'].includes(type)) return l;
+    const message = l.message || { content: l.content };
+    const results = Array.isArray(message.content) && message.content.some((b) => b?.type === 'tool_result');
+    return { ...l, type, message: type === 'user' && !results ? { ...message, content: ownWords('cursor', message.content) } : message };
+  });
+  const parsed = parseClaudeCode(withCursorResults(record, events, turn));
+  // its shell hook passes on what a command printed, not how it ended
+  for (const it of parsed.items) if (SHELL_TOOL.test(it.name || '') && !it.pending && it.exitCode == null) it.exitUnknown = true;
+  return parsed;
+}
+
+/** @param {object} [reported] what the host's hooks said besides the transcript; only Cursor needs it */
+export function parseTranscript(adapter, file, reported) {
   const lines = readJSONLTail(file, MAX_TAIL_BYTES, { document: adapter === 'gemini-cli' });
   if (adapter === 'claude-code') return parseClaudeCode(lines);
-  if (adapter === 'cursor') {
-    // Cursor also writes role/message entries without a top-level type.
-    return parseClaudeCode(lines.map(l => !l?.type && ['user', 'assistant'].includes(l?.role)
-      ? { ...l, type: l.role, message: l.message || { content: l.content } } : l));
-  }
+  if (adapter === 'cursor') return parseCursor(lines, reported);
   if (adapter === 'codex') return parseCodex(lines);
   if (adapter === 'antigravity') return parseAntigravity(lines);
   if (adapter === 'gemini-cli') {

@@ -66,7 +66,7 @@ test('garbage on stdin, unknown adapter, missing transcript: always exit 0, neve
 });
 
 test('PostToolUse: three identical failing commands in a row trigger one mid-turn roast', async () => {
-  const payload = (i) => ({ hook_event_name: 'PostToolUse', session_id: 'loop1', transcript_path: transcript, cwd: env.root, tool_name: 'Bash', tool_input: { command: 'pip install missing-pkg' }, tool_response: { stdout: '', stderr: 'ERROR: No matching distribution found\nExit code 1' }, tool_use_id: `t${i}` });
+  const payload = (i) => ({ hook_event_name: 'PostToolUse', session_id: 'loop1', transcript_path: transcript, cwd: env.root, tool_name: 'Bash', tool_input: { command: 'cargo test 2>&1 | tail -2' }, tool_response: { stdout: 'test sums ... FAILED\ntest result: FAILED. 4 passed; 1 failed; 0 ignored', stderr: '', interrupted: false, isImage: false }, tool_use_id: `t${i}` });
   let r = await runHook('claude-code', payload(1));
   assert.equal(r.out, '');
   r = await runHook('claude-code', payload(2));
@@ -78,6 +78,15 @@ test('PostToolUse: three identical failing commands in a row trigger one mid-tur
   // the fourth identical failure does not re-trigger right away
   r = await runHook('claude-code', payload(4));
   assert.equal(r.out, '');
+});
+
+test('PostToolUse: the same command going well three times in a row is no loop, whatever it prints', async () => {
+  const asked = ds.requests.length;
+  for (const [command, stdout] of [['cargo test', 'test rejects_a_TypeError ... ok\ntest result: ok. 5 passed; 0 failed; 0 ignored\n'], ['docker logs app', 'Error: shown in a log\n']]) for (let i = 0; i < 3; i++) {
+    const r = await runHook('claude-code', { hook_event_name: 'PostToolUse', session_id: 'green1', transcript_path: transcript, cwd: env.root, tool_name: 'Bash', tool_use_id: `${command}${i}`, tool_input: { command }, tool_response: { stdout, stderr: '', interrupted: false, isImage: false } });
+    assert.equal(r.out, '');
+  }
+  assert.equal(ds.requests.length, asked);
 });
 
 test('PostToolUse: rereading the same file over and over in one turn triggers a mid-turn roast', async () => {

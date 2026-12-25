@@ -2,6 +2,7 @@
 import path from 'node:path';
 import { loadConfig, availableProviders } from './config.mjs';
 import { parseTranscript, geminiLastReply } from './transcripts.mjs';
+import { cursorEvents } from './cursor-record.mjs';
 import { buildEvidence, renderCaseFile } from './evidence.mjs';
 import { judge, judgeLocally } from './judge.mjs';
 import { composeMessage } from './prompt.mjs';
@@ -112,7 +113,8 @@ export async function handleTurn(evt, { fetchImpl, timeoutMs, queueMode = 'ignor
   // a `.fuckpilot-off` file in the project (or above it): nothing from it is ever read or sent
   if (evt.cwd && optedOut(evt.cwd)) return { action: 'pass', reason: 'opted_out' };
 
-  const parsed = evt.items ? { items: evt.items, model: evt.model || null } : parseTranscript(adapter, evt.transcriptPath);
+  const parsed = evt.items ? { items: evt.items, model: evt.model || null }
+    : parseTranscript(adapter, evt.transcriptPath, adapter === 'cursor' ? { events: cursorEvents(evt.sessionId), turn: evt.turn } : undefined);
   const model = evt.model || parsed.model || '';
   const agentName = evt.agentName || (adapter === 'codex' && parsed.originator ? codexAgentName(parsed.originator) : ADAPTER_NAMES[adapter] || adapter);
   const initialVoiceProfile = loadVoiceProfile();

@@ -1,0 +1,53 @@
+# Presses the update button of a published release on a clean Windows machine and waits for the next published release to
+# come up by itself. Reads releases only; run it by hand after publishing one.
+name: Update button
+
+on:
+  workflow_dispatch:
+    inputs:
+      from:
+        description: Release to install first (tag)
+        required: true
+        default: v1.3.0-beta.2
+      to:
+        description: Release the button must end up on (tag)
+        required: true
+        default: v1.3.0-beta.3
+  push:
+    branches:
+      - 'check/update-button*'
+
+permissions:
+  contents: read
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 15
+    env:
+      GH_TOKEN: ${{ github.token }}
+      FROM: ${{ inputs.from || 'v1.3.0-beta.2' }}
+      TO: ${{ inputs.to || 'v1.3.0-beta.3' }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Install the older release, press the button, wait for the newer one
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $old = Join-Path $env:RUNNER_TEMP 'fp-old'
+          gh release download $env:FROM --repo $env:GITHUB_REPOSITORY --dir $old --pattern 'FuckPilot-Setup-*-x64.exe' --pattern 'SHA256SUMS.txt'
+          if ($LASTEXITCODE -ne 0) { throw 'Could not download the older release' }
+          $setup = Get-ChildItem $old -Filter '*.exe' | Select-Object -First 1
+          $sum = (Get-FileHash $setup.FullName -Algorithm SHA256).Hash.ToLower()
+          if (-not (Select-String -Path (Join-Path $old 'SHA256SUMS.txt') -Pattern $sum -Quiet)) { throw 'Checksum mismatch' }
+          node desktop/test/update-button.mjs --old $setup.FullName --from $env:FROM.TrimStart('v') --to $env:TO.TrimStart('v') --shots shots
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: update-button-screens
+          path: shots
+          if-no-files-found: ignore
+          retention-days: 7

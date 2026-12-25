@@ -20,10 +20,10 @@ import { optedOut } from './privacy.mjs';
 import { ADAPTER_NAMES } from './catalog.mjs';
 import { observeUserBehavior } from './voice.mjs';
 import { FP_MARK, summarizeInput, toolResult } from './transcripts.mjs';
+import { rememberCursorEvent } from './cursor-record.mjs';
 import { strictHoldMessage } from './review.mjs';
 
 const WATCHDOG_MS = 110000;
-const FAILURE_RE = /(\bFAIL(ED)?\b|\d+ failed|Error:|Traceback \(most recent call last\)|SyntaxError|TypeError|ReferenceError|Cannot find module|ModuleNotFoundError|command not found|is not recognized as|[Ee]xit code:? [1-9]|npm ERR!|error TS\d+|panicked at|BUILD FAILED)/;
 
 function neutral(adapterId, hookEvent) {
   if (adapterId === 'codex' && hookEvent === 'Stop') return '{}';
@@ -232,6 +232,9 @@ async function dispatch(adapter, evt, log) {
   if (!cfg.enabled || cfg.adapters[adapter.id] === false || optedOut(evt.cwd)) return neutral(adapter.id, evt.hookEvent);
   reconcileDeliveries({ key: sessionKey });
   if (readState()?.sessions?.[sessionKey]?.muted) return neutral(adapter.id, evt.hookEvent);
+  if (adapter.id === 'cursor') {
+    try { rememberCursorEvent(evt.raw); } catch { log('cursor_result_not_kept'); }
+  }
   const notice = (result) => {
     if (adapter.id === 'cursor' && evt.hookEvent === 'Stop') return adapter.stopOutput(result);
     if (result.notify && ['claude-code', 'codex', 'gemini-cli'].includes(adapter.id)) {
@@ -403,16 +406,17 @@ async function takeQueuedFor(sessionKey, evt) {
 async function trackTool(sessionKey, evt) {
   if (!evt.tool) return null;
   const { checkBlockers, observeTool } = await import('./blockers.mjs');
+  const { isActionFailed } = await import('./heuristics.mjs');
   const input = evt.tool.input;
   const cmd = typeof input === 'string' ? input : input?.command ?? input?.CommandLine ?? JSON.stringify(input ?? '');
   const action = {
     name: evt.tool.name, input: summarizeInput(input), workdir: input?.workdir ?? input?.cwd, id: evt.raw.tool_use_id,
     ...toolResult(evt.tool.response, {
-      name: evt.tool.name, isError: evt.hookEvent === 'PostToolUseFailure', error: evt.raw.error,
+      name: evt.tool.name, isError: evt.tool.isError, error: evt.raw.error,
       exitCode: evt.raw.exit_code, status: evt.hookEvent === 'PermissionDenied' ? 'denied' : evt.raw.status,
     }),
   };
-  const failed = action.isError || FAILURE_RE.test(action.output.slice(0, 20000));
+  const failed = isActionFailed(action);
   const key = sha1(`${evt.tool.name}|${String(cmd).replace(/\s+/g, ' ').trim()}`).slice(0, 16);
   const filePath = typeof input === 'object' ? input?.file_path ?? input?.path ?? input?.Path : null;
   const circleKey = actionKey(evt.tool.name, filePath || String(cmd));

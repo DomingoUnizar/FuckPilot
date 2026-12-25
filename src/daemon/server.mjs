@@ -8,6 +8,7 @@ import { loadConfig, getTtsApiKey } from '../config.mjs';
 import { readState, readRecords, updateState, isCountedRoast } from '../store.mjs';
 import { changeDelivery, reconcileDeliveries, canRetry, circuitOpen, recordKey } from '../delivery.mjs';
 import { optedOut } from '../privacy.mjs';
+import { forgetQuietConversations } from '../cursor-record.mjs';
 import { HOOK_ADAPTERS, WEB_ADAPTERS, invalidateAdapterCache } from '../adapters/index.mjs';
 import { watchCodexApproval } from '../codex-approval.mjs';
 import { handleTurn, enqueue, enqueueLocked } from '../engine.mjs';
@@ -302,6 +303,9 @@ export async function startServer({ port: wantedPort, quiet = false, enableHotke
     try { observeChanges(); } catch { log('state_observer_failed'); }
   }, 1200);
   watcher.unref();
+  forgetQuietConversations();
+  const forgetter = setInterval(forgetQuietConversations, 3600e3);
+  forgetter.unref();
 
   const resolvedRoot = path.resolve(DASHBOARD_DIR);
 
@@ -425,6 +429,7 @@ export async function startServer({ port: wantedPort, quiet = false, enableHotke
     new Promise((r) => {
       clearInterval(watcher);
       clearInterval(pauseWatcher);
+      clearInterval(forgetter);
       try { orcaWatcher.stop(); } catch {}
       codexWatcher.stop();
       try { ttsCtrl.stop(); } catch {}

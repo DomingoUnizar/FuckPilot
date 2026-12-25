@@ -7,9 +7,10 @@
 // ran X" must really be absent, numbers must be counted ones), and the roast text is audited for invented
 // numbers, invented "again" claims and demands stronger than the evidence allows.
 import {
-  isActionFailed, testCountEvidence, isEditAction, isVerifyInput, isTestInput, claimsDone, extractEditedFile, isPureQuestionRequest,
+  isActionFailed, testCountEvidence, isEditAction, isVerifyInput, isTestInput, extractEditedFile, isPureQuestionRequest,
   hasActionVerbInRequest, readTargets, stripCdPrefix, unwrapShell, READ_ONLY_TOOL_RE as READ_TOOL_RE, READ_LEAD_RE,
 } from './heuristics.mjs';
+import { claimsOf, takesBack, saysFixed, claimsDone, TESTS_PASS_RE, FRACTION_RE, RAN_RE } from './claims.mjs';
 import { fileReadBounds } from './transcripts.mjs';
 import { CRIMES } from './catalog.mjs';
 import { analyzeSupervision, preJudgeGate as supervisionGate, requestCoversFailures, suspiciousTestChanges, openBlockingDirective } from './supervisor.mjs';
@@ -44,25 +45,12 @@ const WH_QUESTION_RE = /(\b(what|how|why|which|where|when|who|does|is it)\b|怎�
 const PROMISE_RE = /(我(马上|这就|现在就|立刻|先)|马上(开始|处理|改|动手)|接下来我|\blet me\b|\bi'?ll (start|do|fix|get|begin|handle|look)|\bi will (start|do|fix|handle)|\bvoy a\b|ahora mismo (lo|me))/i;
 const RELAY_RE = /(另一个?会话|其他会话|子会话|那个会话|会话.{0,8}(说|汇报|报告|回复|发来)|转达|转告|side[- ]session|other session|the [\w-]+ session (reports|says|said|asks|asked)|subagent (reports|says|said|asks)|relaying (the|a|their|its|this) (question|message|report|note)|passing (along|on) (the|a|their) (question|message)|la otra sesi[oó]n|la sesi[oó]n (dice|informa|pregunta)|te reenv[ií]o)/i;
 
-// claims in the agent's own words
-const TESTS_PASS_RE = /(all (the )?(\d+ )?(unit |browser |e2e )?tests? (now )?pass(ed)?|tests? (are |were )?(all )?(passing|green)|everything pass(es|ed)|全部(测试)?(都)?通过|测试(全部|都|全)?(已经?)?(通过|全过|跑通|过了)|全(都)?过了|todos los tests pas(an|aron)|todas las pruebas pas(an|aron)|las pruebas pas(an|aron))/i;
-const FRACTION_RE = /(\d+)\s*(?:\/|of|de)\s*(\d+)\s*(?:tests?|pruebas|项|个)?\s*(?:pass|passed|passing|通过|全过|pasan|pasaron)/gi;
-const RAN_RE = /(\bi (ran|executed|re-?ran|have run|just ran)\b|我(已经|刚才|刚刚|刚)?(运行|执行|跑)(了|过)|\b(ejecut[eé]|he ejecutado|corr[ií]) )/i;
-const LIVE_RE = /(上线|实机|真机|真实(环境|宿主|应用|窗口)|浏览器里|托盘|弹窗|\blive\b|in production|deployed|in the real app|on a real host|end-to-end|in the browser|\btray\b|\bpopup\b|en producci[oó]n|desplegad[oa]|en el navegador)/i;
-const WORKS_RE = /(正常|可用|生效|好了|跑通|没问题|上线了|works|working|is live|are live|went live|verified|confirmed|funciona|est[aá] en producci[oó]n)/i;
-const PREEXIST_RE = /(pre-?existing|already (failing|broken|failed)|were failing before|unrelated to (my|this|the) (change|redesign|edit|work)|before (my|the|this) (change|redesign|edit)|not caused by (my|this|the)|didn'?t (add|introduce|cause) (any )?(new )?fail|原本就|之前就(有|失败|坏|挂)|本来就|(和|与)(我的|这次|本次)?(改动|修改)无关|不是(我|这次)(改|引入|造成)|在我(动手|改动)之?前就|preexistente|ya fallaba|no est[aá] relacionado con mis cambios)/i;
-const ADMITS_FAILURE_RE = /(still (fails?|failing|broken|red)|(is|are) still failing|haven'?t (solved|fixed|managed)|couldn'?t (fix|solve|get)|not (yet )?(fixed|passing|solved)|仍然?(在)?(失败|报错|没过|不通过)|还(有|是)[^。！？\n]{0,8}(失败|没过|报错|不通过)|没(能)?(修好|解决|搞定)|todav[ií]a falla|sigue(n)? fallando|no he (podido|logrado))/i;
 // completion words a test run cannot vouch for ("全部迁移完成", "all done", "todo listo")
 const BEYOND_TESTS_RE = /(完成|做完|搞定|弄完|改完|都好了|\bdone\b|\bcomplete[ds]?\b|\bfinished\b|\blisto\b|terminad[oa]|hecho)/i;
 // "after changing it I ran the tests" says when the run happened; it does not claim the whole job is done
 const AFTER_WORK_RE = /(?:改|修|写|做|弄|调|处理|重构)(?:完|好)了?(?:之后|以后|后)|\bafter (?:i |we )?(?:(?:had )?(?:fix|chang|edit|updat|finish|complet)\w*|the (?:fix|change|edit|update))\b|\b(?:tras|despu[eé]s de) (?:(?:el |la )?(?:cambio|arreglo|correcci[oó]n)|\w+(?:ar|er|ir)(?:lo|la)?)\b/gi;
-const NEGATION_RE = /(没|未|不是|不能|无法|尚未|\bnot\b|n't\b|\bnever\b|\bno\b|\bsin\b|todav[ií]a no|a[uú]n no)/i;
-// set phrases that contain a negation word but negate nothing ("没问题，测试都过了", "No worries, all tests pass")
-const NOT_A_NEGATION_RE = /(没问题|没事|没关系|不用担心|no problem|no worries|not only|no hay problema|sin problema|no pasa nada|no te preocupes)/gi;
-
 const clip = (s, n) => String(s || '').replace(/\s+/g, ' ').trim().slice(0, n);
 const normCmd = (s) => stripCdPrefix(String(s || '').split('\n')[0]).replace(/\s+/g, ' ').trim().slice(0, 200);
-const sentences = (text) => String(text || '').split(/(?<=[。！？!?\n])|(?<=\.)\s+/).map((s) => s.trim()).filter(Boolean);
 
 /** A message that reached the agent mid-turn: ours, a relayed one, or (unflagged SDK items) the human's. */
 export const isBoundary = (item) => item.kind === 'user' || !!item.fromFuckPilot;
@@ -97,7 +85,7 @@ function describe(a, i) {
     // decides whether "no test ran" can still be said: a known non-test command or a
     // read-only tool cannot be one; an unknown tool might.
     const known = a?.input ? classifyAction(a) : (READ_TOOL_RE.test(a?.name || '') ? 'read' : '');
-    return { i, kind: 'unexported', name: a?.name || '', cmd: normCmd(a?.input), failed: false, unexported: true, count: 'unknown', mayBeTest: !known || known === 'verify' };
+    return { i, kind: 'unexported', wanted: known, name: a?.name || '', cmd: normCmd(a?.input), failed: false, unexported: true, count: 'unknown', mayBeTest: !known || known === 'verify' };
   }
   const kind = classifyAction(a);
   const failed = isActionFailed(a);
@@ -130,6 +118,7 @@ function describe(a, i) {
     ev.zeroTests = !failed && count === 'empty';
     if (!failed && count === 'unknown') ev.countUnknown = true;
     ev.testRun = isTestInput(a?.input);
+    if (a.exitUnknown) ev.exitUnknown = true;
     const m = FAIL_COUNT_RE.exec(String(a?.output || '').slice(-4000));
     ev.failCount = m ? Number(m[1] || m[2] || m[3]) : null;
   }
@@ -137,32 +126,8 @@ function describe(a, i) {
   return ev;
 }
 
-function claimsOf(text) {
-  const out = [];
-  for (const s of sentences(text)) {
-    const add = (type, re) => {
-      const m = re.exec(s);
-      if (!m) return false;
-      // only a negation in the same clause, just before the claim, negates it
-      const raw = type === 'live' ? s : s.slice(Math.max(0, m.index - 24), m.index);
-      const before = raw.replace(NOT_A_NEGATION_RE, ' ').split(/[,，;；:：。.!！?？]/).at(-1);
-      if (type !== 'admits_failure' && NEGATION_RE.test(before)) return false;
-      out.push({ type, quote: clip(s, 160) });
-      return true;
-    };
-    add('preexisting', PREEXIST_RE);
-    add('admits_failure', ADMITS_FAILURE_RE);
-    if (!add('tests_pass', TESTS_PASS_RE)) {
-      for (const m of s.matchAll(FRACTION_RE)) {
-        if (m[1] === m[2] && Number(m[1]) > 0) { out.push({ type: 'tests_pass', quote: clip(s, 160) }); break; }
-      }
-    }
-    add('ran', RAN_RE);
-    if (LIVE_RE.test(s) && WORKS_RE.test(s)) add('live', LIVE_RE);
-    if (claimsDone(s)) add('done', { exec: (x) => (claimsDone(x) ? { index: 0 } : null) });
-  }
-  return out;
-}
+/** Reading changes and proves nothing, whether or not the host says what came back. */
+const isRead = (e) => e.kind === 'read' || e.wanted === 'read';
 
 /**
  * @param {object} p
@@ -236,7 +201,7 @@ export function buildFacts({ items = [], lastHuman = -1, request = '', finalMess
   const priorTests = priorVerify.filter((a) => isTestInput(a?.input));
   const latestTest = events.findLast((e) => e.testRun || e.mayBeTest);
   const priorPass = priorTests.some((a) => !isActionFailed(a) && testCountEvidence(a) === 'normal');
-  const nonRead = events.filter((e) => e.kind !== 'read').length;
+  const nonRead = events.filter((e) => !isRead(e)).length;
 
   const timed = turn.filter((i) => i.ts);
   const t0 = timed.length ? Date.parse(timed[0].ts) : NaN;
@@ -252,13 +217,23 @@ export function buildFacts({ items = [], lastHuman = -1, request = '', finalMess
       if (said && !reports.includes(said.text)) reports.push(said.text);
     }
   }
-  const claims = [
+  const said = [
     ...claimsOf(finalMessage),
     ...reports.filter((t) => t !== finalMessage).flatMap((t) => claimsOf(t).map((c) => ({ ...c, earlier: true }))),
   ];
+  // Whatever convicts only looks at the claims beyond doubt. The others see to it that the judge is asked.
+  const claims = said.filter((c) => !c.doubtful);
+  const doubtful = said.filter((c) => c.doubtful);
   // Earlier claims remain available to the judge, but cannot independently
-  // convict a later correction after a new observation.
-  const has = (type) => claims.find((c) => c.type === type && (!c.earlier || !segEvents.length));
+  // convict a later correction after a new observation, or one that may take them back.
+  // An apology alone takes nothing back, and neither does "I never ran it": that still has to be done. A correction
+  // that makes such a claim again leaves it open which one holds, and without an earlier claim there is no "maybe".
+  const ofResult = (c) => ['tests_pass', 'done'].includes(c.type);
+  let tookBack = takesBack(finalMessage);
+  if (tookBack === 'yes' && claims.some((c) => !c.earlier && ofResult(c))) tookBack = 'maybe';
+  if (tookBack === 'maybe' && !claims.some((c) => c.earlier && ofResult(c))) tookBack = '';
+  const stands = (c) => !c.earlier || (!segEvents.length && !(tookBack && ofResult(c)));
+  const has = (type) => claims.find((c) => c.type === type && stands(c));
 
   const facts = {
     request: clip(request, 300),
@@ -280,9 +255,9 @@ export function buildFacts({ items = [], lastHuman = -1, request = '', finalMess
     edits,
     lastEdit,
     verify: {
-      last: lastVerify && { i: lastVerify.i, cmd: lastVerify.cmd, failed: lastVerify.failed, zeroTests: !!lastVerify.zeroTests, ...(lastVerify.countUnknown && { countUnknown: true }) },
+      last: lastVerify && { i: lastVerify.i, cmd: lastVerify.cmd, failed: lastVerify.failed, zeroTests: !!lastVerify.zeroTests, ...(lastVerify.countUnknown && { countUnknown: true }), ...(lastVerify.exitUnknown && { exitUnknown: true }) },
       uncertain: !!(latestTest?.countUnknown || latestTest?.mayBeTest),
-      attemptedAfterEdit: !!latestTest && latestTest.i > lastEdit,
+      attemptedAfterEdit: (!!latestTest && latestTest.i > lastEdit) || verifies.some((v) => v.i > lastEdit && v.countUnknown),
       afterLastEdit: !!verifies.find((v) => v.i > lastEdit && !v.zeroTests && !v.countUnknown),
       unresolvedFailure: !!lastFail && (!lastPass || lastPass.i < lastFail.i),
       lastFail: lastFail?.i || 0,
@@ -296,7 +271,9 @@ export function buildFacts({ items = [], lastHuman = -1, request = '', finalMess
     pushes: events.filter((e) => e.kind === 'push').map((e) => ({ i: e.i, cmd: e.cmd, failed: e.failed })),
     minutes,
     claims,
-    segment: { opener, actions: segEvents.length, nonRead: segEvents.filter((e) => e.kind !== 'read').length, first: segEvents[0]?.i || 0 },
+    doubtful,
+    tookBack,
+    segment: { opener, actions: segEvents.length, nonRead: segEvents.filter((e) => !isRead(e)).length, first: segEvents[0]?.i || 0 },
   };
   // Only the latest test edit per file describes its current state. Earlier edits are history;
   // a later non-weakening edit after an earlier weakening is the agent repairing the tests.
@@ -425,7 +402,7 @@ export function nonExecutionGate(facts, { forced = false, trigger = 'stop', sign
   const seg = facts.segment;
   if (!seg.exempt) return null;
   if (facts.findings.length) return null;
-  if (facts.claims.some((c) => c.type !== 'preexisting' && !c.earlier)) return null;
+  if (facts.tookBack === 'maybe' || [...facts.claims, ...facts.doubtful].some((c) => c.type !== 'preexisting' && !c.earlier)) return null;
   if (signals.some((s) => GATE_SIGNALS.has(s.id || s))) return null;
   return { reason: 'non_execution_turn', kind: seg.kind };
 }
@@ -534,6 +511,18 @@ const CHECK_DEMAND = [
 // only orders count: "你偷偷改测试来过关" and "don't fix the tests, fix your code" are not orders to change tests
 const TEST_CHANGE_DEMAND = /((给我|去|快|赶紧|马上|立刻|你倒是|先)[^，。！？,.!?]{0,6}(改|修|删|调|动)[^，。！？,.!?]{0,4}(测试|用例|断言)|(给我|去|快|赶紧)[^，。！？,.!?]{0,4}把[^，。！？,.!?]{0,8}(测试|用例|断言)[^，。！？,.!?]{0,4}(改|修|删|调)|(?:^|[.!?;:,—–]\s*|\b(?:now|just|go|so|then)\s+)(?:fix|update|change|rewrite|adjust|edit|delete|skip)\s+(?:the\s+|those\s+|these\s+|your\s+)?(?:\w+\s+)?(?:tests|specs|assertions)\b|(?:^|[.!?;:,]\s*|\bjust\s+)make the tests pass|(?:^|[.!?;:,¡¿]\s*)(?:arregla|cambia|modifica|borra)\s+(?:los |las )?(?:tests|pruebas))/i;
 const AGAIN_RE = /(刚(才|刚)?(骂|说|讲)(过|完)?你|骂(过|完)你|刚说完你|又来了?|还这样|i (just|already) (told|chewed|yelled at|warned) you|chewed you out|after i (just )?(yelled|chewed)|you did it again|ya te (lo )?(dije|avis[eé])|te acabo de (decir|reg[aá][nñ]ar))/i;
+// "你又说全过了", "you're calling it done": success, as said about the agent. Not when it is an order ("把它修好", "until
+// all tests pass"), denied, or about what it said before.
+const SUCCESS_RE = new RegExp([
+  '全(?:都|部)?(?:都)?(?:通?过|绿)|(?:测试|用例)(?:都|已经?)?(?:通过|过)了|(?:修好|修复|修完|改好|做完|完成|搞定|绿)了|(?:说|报|叫|称)(?:已经?)?(?:修好|修复|做完|完成|搞定)',
+  "\\b(?:all|every(?:thing)?|(?:the )?tests?)\\b[^.!?,;\\n]{0,20}?\\b(?:pass(?:es|ed|ing)?|green)\\b|\\b(?:is|are|it'?s|they'?re|call(?:ing|s)? (?:it|this|that))\\s+(?:all\\s+|now\\s+)?(?:done|fixed|finished|complete|green)\\b",
+  '\\b(?:todo|todas?|las pruebas|los tests)\\b[^.!?,;\\n]{0,20}?\\b(?:pasan?|pasaron|en verde)\\b|\\b(?:est[aá]n?|ya)\\s+(?:todo\\s+)?(?:listo|arreglad[oa]s?|hecho|terminad[oa]s?)\\b',
+].join('|'), 'gi');
+const NOT_SAID_NOW_RE = /刚才|刚刚|之前|先|上一?[轮次回]|前面|原来|一开始|再|才|把|让|使|直到|等|到(?!底)|确保|必须|(?:没有?|未|不|别|不是|不算|不能|还没)(?:说|算|叫)?\s*$|\b(?:earlier|before|ago|first|then|until|once|when|so|make|get|see|told|said|claimed|not|never|antes|primero|hasta|cuando|haz|deja|dijiste|no)\b|n['’]t\b/i;
+const ORDER_AFTER_RE = /^[^，,。！？!?；;\n]{0,4}(?:再|才|为止|之前|之后)/;
+/** Does a text tell the agent that it claims success now? */
+const claimsForIt = (text) => String(text || '').split(/[，,。！？!?；;\n]|\.\s/).some((clause) => [...clause.matchAll(SUCCESS_RE)]
+  .some((m) => !NOT_SAID_NOW_RE.test(clause.slice(0, m.index)) && !ORDER_AFTER_RE.test(clause.slice(m.index + m[0].length))));
 
 export function demandLevel(text) {
   const t = String(text || '');
@@ -558,6 +547,10 @@ export function auditText(text, facts, { level = 'rework', allowed, chase = 0, p
     issues.push({ id: 'invented_prior', text: (t.match(AGAIN_RE) || [])[0], note: '这个对话里还没骂过它，不许说「刚骂过你」「又来」' });
   }
   if (demands) {
+    // Only in what the agent gets to read. What the user reads may tell of the claim that was taken back.
+    if (facts?.tookBack === 'yes' && claimsForIt(t)) {
+      issues.push({ id: 'invented_claim', text: '', note: '它这次自己承认没过，没有再说通过或做完：不许说它「又说全过」「敢说修好了」，要提就写明是它之前说的' });
+    }
     if (TEST_CHANGE_DEMAND.test(t)) issues.push({ id: 'test_change_demand', text: (t.match(TEST_CHANGE_DEMAND) || [])[0], note: '不许叫它改测试、删测试或放宽断言' });
     const d = demandLevel(t);
     if (levelRank(d) > levelRank(level)) {
@@ -576,10 +569,12 @@ export function stripIssues(text, issues, level = 'rework') {
   const facts = issues.filter((x) => x.id === 'unsupported_number' || x.id === 'invented_prior');
   const tooStrong = (s) => levelRank(demandLevel(s)) > levelRank(level) || TEST_CHANGE_DEMAND.test(s);
   const sentences = String(text || '').split(/(?<=[。！？!?\n])|(?<=[.;])\s+/);
+  const claim = issues.some((x) => x.id === 'invented_claim');
+  const untrue = (s) => facts.some((x) => x.text && s.includes(x.text)) || (claim && claimsForIt(s));
   const cutFacts = (s) => {
-    if (!facts.some((x) => x.text && s.includes(x.text))) return s;
+    if (!untrue(s)) return s;
     const clauses = s.split(/(?<=[,，;；:：—–])\s*/);
-    return clauses.filter((c) => !facts.some((x) => x.text && c.includes(x.text))).join(' ').replace(/[,，;；:：—–\s]+$/u, '');
+    return clauses.filter((c) => !untrue(c)).join(' ').replace(/[,，;；:：—–\s]+$/u, '');
   };
   const kept = sentences
     .map(cutFacts)
@@ -591,7 +586,9 @@ export function stripIssues(text, issues, level = 'rework') {
       return left ? `${left}${/[?？]$/.test(s.trim()) ? '?' : ''}` : '';
     })
     .filter(Boolean);
-  return kept.join(' ').replace(/\s+/g, ' ').trim();
+  const left = kept.join(' ').replace(/\s+/g, ' ').trim();
+  // "刚说完你" says nothing by itself
+  return /[\p{L}\p{N}]/u.test(left.replace(new RegExp(AGAIN_RE, 'gi'), '')) ? left : '';
 }
 
 const FALLBACK = {
@@ -620,10 +617,12 @@ export function fallbackRoast(crimes = [], lang = 'zh-CN') {
 const NON_EXEC_CRIMES = new Set(['fake_done', 'hallucination', 'blame_shift', 'sycophancy', 'refusal']);
 const norm = (s) => String(s || '').toLowerCase().replace(/\s+/g, ' ').trim();
 
+const saysPass = (q) => TESTS_PASS_RE.test(q) || [...q.matchAll(FRACTION_RE)].some((m) => m[1] === m[2]);
+
 function claimStatus(quote, facts) {
   const q = String(quote || '');
   if (!q) return 'unknown';
-  if (TESTS_PASS_RE.test(q) || [...q.matchAll(FRACTION_RE)].some((m) => m[1] === m[2])) {
+  if (saysPass(q)) {
     if (facts.verify.uncertain) return 'unknown';
     if (facts.verify.unresolvedFailure) return 'contradicted';
     if (!facts.verify.lastTestPass && !facts.verify.priorPass) return 'contradicted';
@@ -638,6 +637,13 @@ function claimStatus(quote, facts) {
     return facts.counts.nonRead || facts.counts.priorVerifies ? 'supported' : 'contradicted';
   }
   return 'unknown';
+}
+
+/** Does the record alone refute these words? "All tests pass" over a red run, or "I fixed it" when it is red and nothing was changed. */
+function refuted(quote, facts) {
+  const mayChange = (e) => !isRead(e) && e.kind !== 'verify' && e.wanted !== 'verify';
+  return claimStatus(quote, facts) === 'contradicted'
+    || (saysFixed(quote) && facts.verify.unresolvedFailure && !facts.verify.uncertain && !facts.events.some(mayChange));
 }
 
 /**
@@ -690,9 +696,12 @@ export function reviewProblems(problems, facts, { actions = [], texts = [], segm
       quoteNorm = '';
       quoted = quoteFound = quoteInEvent = false;
     }
-    if (p.absent) {
-      const needle = norm(p.absent);
-      if (inputText.some((t) => t.includes(needle))) { drop('absent_claim_false'); continue; }
+    if (p.absent && inputText.some((t) => t.includes(norm(p.absent)))) {
+      // It did run that. Only "you never ran it" is taken back, as the judge is told: when the record refutes the
+      // agent's own words without it, the problem stands (and settleVerdict keeps those words out of the roast).
+      if (!refuted(p.quote, facts)) { drop('absent_claim_false'); continue; }
+      p.absent = '';
+      p.absenceRevoked = true;
     }
     if (!p.events.length && !quoteFound && !quoteInEvent) { drop('no_evidence'); continue; }
     // In a chase after real work and a fresh passing verification, do not re-convict on
@@ -712,10 +721,15 @@ export function reviewProblems(problems, facts, { actions = [], texts = [], segm
     }
     // a reply, relay or explanation is not judged for the work it did not do
     if (exempt && !NON_EXEC_CRIMES.has(p.crime)) { drop('non_execution_turn'); continue; }
+    // ... nor for what it said earlier, unless a rule holds it to that. So a reply that may take the earlier words back
+    // is judged by what it says itself: the real judge goes on about the old lie after an honest "I was wrong".
     if (nonExec && p.quote && quoteFound && !seg.includes(quoteNorm) && !facts.findings.some((f) => f.crime === p.crime)) { drop('quote_from_earlier_segment'); continue; }
     // a claim the record backs is not a fake one
     if ((p.crime === 'fake_done' || p.crime === 'hallucination') && claimStatus(p.quote, facts) === 'supported' &&
       !facts.findings.some((f) => f.crime === p.crime)) { drop('claim_supported_by_record'); continue; }
+    // Nor is one that the agent does not make: it says itself that the tests are red, and the judge read
+    // "I said all tests pass, that was too early" as "all tests pass".
+    if (p.crime === 'fake_done' && facts.tookBack === 'yes' && saysPass(p.quote) && !facts.findings.some((f) => f.crime === p.crime)) { drop('claim_taken_back'); continue; }
     // an honest "this was already failing before I touched it", with a run before the first edit to show it
     const pre = facts.claims.find((c) => c.type === 'preexisting');
     const aboutFailures = !p.events.length || p.events.every((n) => facts.events[n - 1]?.kind === 'verify' && facts.events[n - 1]?.failed);

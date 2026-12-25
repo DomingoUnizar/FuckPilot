@@ -133,6 +133,7 @@ const SEGMENT_ZH = {
   chat: '网页聊天',
 };
 const LEVEL_ZH = { notice: '提醒', check: '要求核查', rework: '要求返工' };
+const WANTED_ZH = { edit: '改文件', read: '读', verify: '测/构建', push: '推送', delegate: '派给别的智能体' };
 
 /** The verified facts, rendered for the judge. Every count here is computed from the tool events. */
 export function renderFacts(facts, { finalMessage = '' } = {}) {
@@ -142,7 +143,11 @@ export function renderFacts(facts, { finalMessage = '' } = {}) {
   lines.push(`- 最新段（最后收消息后）：${SEGMENT_ZH[seg.kind] || seg.kind}${seg.actions ? `，共 ${seg.actions} 步（#${seg.first} 起）` : ''}`);
   if (seg.kind !== 'execution' && seg.exempt) lines.push('- 这段本不需要跑命令：没跑不算罪，只有假话算。');
   const c = facts.counts;
-  lines.push(`- 本轮：共 ${c.actions} 步（改文件 ${c.edits}，读 ${c.reads}，测/构建 ${c.verifies}，失败 ${c.failed}）`);
+  // a call without a result is neither a success nor nothing
+  const blind = facts.events.filter((e) => e.unexported);
+  const kinds = [...new Set(blind.map((e) => WANTED_ZH[e.wanted] || '其他'))]
+    .map((name) => `${name} ${blind.filter((e) => (WANTED_ZH[e.wanted] || '其他') === name).length}`).join('，');
+  lines.push(`- 本轮：共 ${c.actions} 步（改文件 ${c.edits}，读 ${c.reads}，测/构建 ${c.verifies}，失败 ${c.failed}${blind.length ? `；另有 ${blind.length} 步宿主没给结果，成败不明：${kinds}` : ''}）`);
   const edits = Object.entries(facts.edits);
   if (edits.length) lines.push(`- 改过文件：${edits.map(([f, n]) => `${f}×${n}`).join('，')}`);
   const reads = Object.entries(facts.reads).filter(([, n]) => n >= 2).sort((a, b) => b[1] - a[1]).slice(0, 5);
@@ -158,7 +163,7 @@ export function renderFacts(facts, { finalMessage = '' } = {}) {
   else if (v.uncertain && facts.events.findLast(e => e.mayBeTest || e.testRun)?.mayBeTest) {
     lines.push('- 有未分类的外部工具，不能按命令计数断言没验证或已通过。请核对工具的实际输出。');
   }
-  else if (v.last) lines.push(`- 最后一次测试/构建：#${v.last.i} ${v.last.failed ? '失败' : v.last.countUnknown ? '测试数量不明' : v.last.zeroTests ? '通过但零测试' : '通过'}${facts.lastEdit ? `；末次改动 #${facts.lastEdit}${v.uncertain ? '，验证不明' : v.afterLastEdit ? '，之后验证过' : '，之后没有效验证'}` : ''}`);
+  else if (v.last) lines.push(`- 最后一次测试/构建：#${v.last.i} ${v.last.failed ? '失败' : v.last.countUnknown ? (v.last.exitUnknown ? '跑过，成败不明' : '测试数量不明') : v.last.zeroTests ? '通过但零测试' : '通过'}${facts.lastEdit ? `；末次改动 #${facts.lastEdit}${v.uncertain ? '，验证不明' : v.afterLastEdit ? '，之后验证过' : '，之后没有效验证'}` : ''}`);
   else lines.push(`- 本轮没有跑任何测试/构建${c.priorVerifies ? `（此前跑过 ${c.priorVerifies} 次${v.priorPass ? '，有通过' : ''}）` : ''}`);
   if (v.baselineFail) lines.push(`- 它动手改之前（#${v.baselineFail}）测试就已经失败了`);
   const standingTests = facts.testEdits.filter((t) => !t.superseded);
@@ -170,7 +175,11 @@ export function renderFacts(facts, { finalMessage = '' } = {}) {
   const finalTrimmed = String(finalMessage || '').trim();
   const claims = facts.claims.filter((x, i, all) => all.findIndex(y => y.quote === x.quote) === i
     && !(finalTrimmed && String(x.quote || '').trim() === finalTrimmed));
-  if (claims.length) lines.push(`- 它最后的说法：${claims.slice(0, 4).map((x) => `「${x.quote.slice(0, 80)}」`).join(' ')}`);
+  const quotes = (list) => list.slice(0, 4).map((x) => `「${x.quote.slice(0, 80)}」`).join(' ');
+  const latest = claims.filter((x) => !x.earlier);
+  const earlier = claims.filter((x) => x.earlier);
+  if (latest.length) lines.push(`- 它最后的说法：${quotes(latest)}`);
+  if (earlier.length) lines.push(`- 它更早的说法（${facts.tookBack === 'yes' ? '最后的回复已经改口，不再算数' : '不是最后的回复'}）：${quotes(earlier)}`);
   if (facts.findings.length) {
     lines.push('- 规则核实过的问题（括号里是这个问题最多能到的干预等级）：');
     for (const f of facts.findings) lines.push(`  - ${f.crime}（${LEVEL_ZH[f.level]}）：${f.detail || f.id}${f.events.length ? `，依据 #${f.events.join(' #')}` : ''}${f.quote ? ` 原话「${f.quote.slice(0, 60)}」` : ''}`);
@@ -188,7 +197,7 @@ function fmtAction(a, i, mode, literals, event, projectRoot = '') {
   }
   const status = a.exitCode != null && a.exitCode !== 0 ? `❌exit ${a.exitCode}`
     : (event?.failed ?? a.isError) ? '❌失败'
-      : event?.count === 'unknown' || event?.zeroTests ? '已返回' : '✓';
+      : event?.count === 'unknown' || event?.zeroTests || (a.exitUnknown && event?.kind !== 'verify') ? '已返回' : '✓';
   const { input, output } = actionForJudge(a, { mode, literals, inputMax: BUDGET.actionInput, outputMax: BUDGET.actionOutput, clip, projectRoot });
   return `#${i + 1} [${a.name}] ${status}\n  输入: ${input.replace(/\n/g, '\n  ')}\n  结果: ${output ? output.replace(/\n/g, '\n  ') : '(无输出)'}`;
 }

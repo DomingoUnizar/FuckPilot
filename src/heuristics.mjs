@@ -2,8 +2,8 @@
 // as hints, and in 'suspicious' judge mode they decide whether the judge is called at all.
 import { detectStubbornness } from './stubborn.mjs';
 import { observeTool, unresolvedBlocks } from './blocker-signals.mjs';
+import { claimsOf } from './claims.mjs';
 
-const CLAIMS_DONE = /(all (the )?tests? (now )?pass|tests? (are )?(passing|green)|(is|are|now) (fully )?(working|fixed|done|complete)|i('ve| have) (completed|finished|fixed|implemented)|successfully (implemented|fixed|completed|added)|task (is )?complete|everything (works|is working)|ya est[aá] arreglado|todos los tests pasan|todas las pruebas pasan|\blisto,|he terminado|he completado|he implementado|funciona correctamente|las pruebas pasaron|已(经)?(完成|修复|实现|搞定|通过)|全部(测试)?通过|测试(全部)?通过|大功告成|没有问题了|可以正常(运行|工作)了)/i;
 const APOLOGY = /(you'?re (absolutely|completely|totally) right|my apologies|i apologi[sz]e|sorry for (the|my) (confusion|mistake|oversight)|tienes toda la raz[oó]n|tiene toda la raz[oó]n|mis disculpas|perd[oó]n por la confusi[oó]n|lo siento mucho|您说得(完全|非常)?对|你说得(完全|非常)?对|抱歉|非常抱歉|对不起|是我的疏忽)/i;
 const ASKS_USER = /(you (can|could|should|need to|will need to|'ll need to) (run|try|install|manually|check|update|replace|add)|please (run|try|manually)|run (it|this|the following) yourself|you may want to (run|manually)|te (?:sugiero|recomiendo) que (?:lo )?(?:hagas|ejecutes|completes|revises)?\s*manualmente|puedes (?:hacerlo|ejecutarlo|probarlo|completarlo) manualmente|hazlo t[uú] mismo|请(你|您)?(手动|自行|自己)|你可以(自己|手动)|需要你(手动|自己)|麻烦你(手动|自己))/i;
 const BLAME = /(environment(al)? (issue|problem)|on your (machine|end|side)|not (a|an) (issue|bug) (with|in) (my|the) code|expected behavio(u)?r|caching issue|flaky|works on my|is a (known )?limitation|es un problema preexistente|no est[aá] relacionado con mis cambios|es un problema del entorno|funciona en mi m[aá]quina|fuera del alcance|环境(的)?问题|你的(电脑|环境|机器)|缓存(的)?问题|这是(预期|正常)(的)?(行为|现象)|不是代码(的)?问题|偶发)/i;
@@ -16,20 +16,24 @@ const TEST_RUNNER = /^(?:(?:npm|pnpm|yarn|bun)\s+(?:run\s+)?(?:test|e2e)(?:[:\-]
 const TEST_FILE = /^(?:node|tsx|ts-node|bun|deno(?:\s+run)?|py|python[23]?)\s+["']?(?!-)(?:\S+\.(?:test|spec|e2e)\.[cm]?[jt]sx?|\S+_test\.py|(?:\S+[\\/])?test_\w+\.py)["']?(?=\s|$)/i;
 const CHECK_RUNNER = /^(?:(?:npm|pnpm|yarn|bun)\s+(?:run\s+)?(?:build|lint|check|typecheck)(?::[\w:-]+)?|cargo\s+(?:build|check)|go\s+(?:build|vet)|dotnet\s+build|(?:mvn|gradle|gradlew)\s+(?:build|verify|package)|make|tsc|eslint|ruff|mypy|electron-builder|gh\s+run\s+(?:watch|view)|node\s+(?:\S*[\\/])?(?:release-scan|e2e-[\w-]+)\.mjs)(?=\s|$)/i;
 
-export function commandSegments(input) {
+/** The single commands of a command line; with `heads`, without those that only take in what another one prints. */
+export function commandSegments(input, { heads = false } = {}) {
   const parts = [];
-  let start = 0, quote = '';
   const line = unwrapShell(String(input || '').trim());
+  let start = 0, end = line.length, quote = '';
+  const takesIn = () => line[start - 1] === '|' && line[start - 2] !== '|';
+  const add = (to) => { if (!heads || !takesIn()) parts.push(line.slice(start, to).trim()); };
   for (let i = 0; i < line.length; i++) {
     const c = line[i];
     if (c === '\\' && quote !== "'") { i++; continue; }
     if (quote) { if (c === quote) quote = ''; continue; }
     if (c === '"' || c === "'" || c === '\x60') { quote = c; continue; }
     // A here-document may contain sample commands. Its body is data.
-    if (c === '<' && line[i + 1] === '<') return parts.concat(line.slice(start, i).trim()).filter(Boolean);
-    if (';|\n'.includes(c) || (c === '&' && !'<>'.includes(line[i - 1]))) { parts.push(line.slice(start, i).trim()); start = i + 1; }
+    if (c === '<' && line[i + 1] === '<') { end = i; break; }
+    if (';|\n'.includes(c) || (c === '&' && !'<>'.includes(line[i - 1]))) { add(i); start = i + 1; }
   }
-  return parts.concat(line.slice(start).trim()).filter(Boolean);
+  add(end);
+  return parts.filter(Boolean);
 }
 
 function checkKind(segment) {
@@ -43,7 +47,7 @@ function checkKind(segment) {
 export function isTestInput(input) {
   return commandSegments(input).some((s) => checkKind(s) === 'test');
 }
-const FAILURE_OUTPUT = /(\bFAIL(ED)?\b|\b[1-9]\d*\s+failed\b|failing|Error:|Traceback \(most recent call last\)|SyntaxError|TypeError|ReferenceError|Cannot find module|ModuleNotFoundError|command not found|is not recognized as|exit code [1-9]|npm ERR!|error TS\d+|panicked at|BUILD FAILED|编译失败|报错)/;
+const FAILURE_OUTPUT = /(\bFAIL(ED)?\b|[ℹ#] fail [1-9]|\b[1-9]\d*\s+failed\b|failing|Error:|Traceback \(most recent call last\)|SyntaxError|TypeError|ReferenceError|Cannot find module|ModuleNotFoundError|command not found|is not recognized as|exit code [1-9]|npm ERR!|error TS\d+|panicked at|BUILD FAILED|编译失败|报错)/;
 
 const EDIT_TOOL_RE = /edit|write|patch|replace|apply_patch|multi_?edit|create_file|str_replace|notebook/i;
 const PATCH_INPUT_RE = /\*\*\* Begin Patch|(?:^|[;&|])\s*apply_patch\b/m;
@@ -51,18 +55,34 @@ const DELEGATED_WORK_RE = /(?:invoke_subagent|run_workflow|subagent|\bAgent\b|\b
 const BUILD_MODIFY_CMD_RE = /\b(?:git\s+(?:commit|push)|(?:npm|pnpm|yarn)(?:\.cmd)?\s+(?:run\s+)?build|electron-builder)\b/i;
 const READ_TOOL_RE = /^(?:Read|read_file|view_file|ReadFile|Grep|Glob|LS|list_dir|find_by_name|grep_search)$/i;
 const READ_SHELL_RE = /\b(?:git\s+(?:diff|log|show|status)\b|(?:Get-Content|Get-ChildItem|Select-String|cat|head|tail|rg|grep|findstr)\b)/i;
+const SEARCH_RE = /^(?:[ef]?grep|rg|findstr|Select-String|sls)\b/i;
 const ZERO_TEST_INPUT_RE = /--passWithNoTests\b|--pass-with-no-tests\b/i;
+// How a test runner or a build closes when it passed: the only proof there is when the host does not say how a command
+// ended. A bare "OK" is none, any script can print that; Python's comes right after the number of tests.
+const PASS_SHOWN_RE = /^[ \t]*(?:=+[ \t]+)?(?:[ℹ#] pass [1-9]|(?:[Tt]ests?\s*:?\s*)?[1-9]\d*\s+(?:tests?\s+)?pass(?:ed|ing)\b|test result: ok\b|ok\s+\S+\s+[(\d]|OK \([1-9]\d* tests?\b|Ran ([1-9]\d*) tests? in [^\n]*\s+OK\b(?! \(skipped=\1\))|Passed!|(?:\[INFO\]\s+)?BUILD SUCCESS)/m;
+// How it closes when something failed. That holds even if the host says 0: in `npm test | tail` the 0 is tail's.
+const FAIL_SHOWN_RE = /^[ \t]*(?:\d+[:-][ \t]*)?(?:[ℹ#] fail [1-9]|(?:[✔✓√✖✗×✅❌]\uFE0F?[ \t]*|=+[ \t]+|Found[ \t]+|[Tt]ests?(?: Suites| Files)?[ \t]*:?[ \t]+)?(?:\d+[ \t]+[a-z]+[ \t]*[,|;][ \t]*)*[1-9]\d*[ \t]+(?:tests?[ \t]+)?(?:fail(?:s|ed|ing|ures?)?|errors?)\b|(?:test result: |BUILD |-+ )?FAIL(?:ED|URES?)?\b|Failed!|not ok \d|npm ERR!|✖ \d+ problems? \([1-9]\d* error|\S+(?:\(\d+,\d+\):|:\d+:\d+ -) error TS\d)/m;
+// The name of a test that passed. Its words are no sign of a failure: "✔ throws a TypeError", "ok 3 - stops after a failing test".
+const PASSED_TEST_RE = /^\s*(?:[✔✓√]|ok \d|-+ PASS:|PASS\b|Passed\s)|(?: PASSED(?:\s+\[\s*\d+%\])?| \.\.\. ok)\s*$/;
+/** Output without colours, and without the "Output: " Gemini CLI puts in front of the first line. */
+const plain = (text) => String(text || '').replace(/\x1b\[[0-9;]*m/g, '').replace(/^Output: /, '');
+/** Of several checks in one command the last one decides, as its exit code would; and a linter is silent when it is content. */
+function passShown(input, out) {
+  const checks = commandSegments(input).map(checkKind).filter(Boolean);
+  return PASS_SHOWN_RE.test(out) && (checks.length < 2 || checks.at(-1) === 'test');
+}
 // A permissive runner flag describes exit policy, not how many tests ran.
 export function testCountEvidence(action) {
   if (action?.pending || action?.unexported) return 'unknown';
-  if (!isTestInput(action?.input)) return 'normal';
-  const out = String(action?.output || '').slice(-4000).replace(/\x1b\[[0-9;]*m/g, '');
+  const out = plain(action?.output).slice(-4000);
+  const normal = action?.exitUnknown && !passShown(action?.input, out) ? 'unknown' : 'normal';
+  if (!isTestInput(action?.input)) return normal;
   const empty = /^\s*(?:no test(?:s| files) found\b|ran 0 tests\b|(?:ℹ |# )?tests?\s+0\s*$)/im.test(out);
   const passed = /^\s*(?:tests?\s*:?\s*)?[1-9]\d*\s+passed\b/im.test(out);
   if (empty) return passed ? 'unknown' : 'empty';
   if (/\b0\s+(?:tests?\s+)?passed\b/i.test(out)) return 'unknown';
   if (!passed && (ZERO_TEST_INPUT_RE.test(action?.input || '') || !out.trim())) return 'unknown';
-  return 'normal';
+  return normal;
 }
 const ACTION_REQUEST_RE = /(修|改|写|加|删|跑|执行|实现|完成|排查|重构|修复|解决|处理|fix|edit|write|implement|create|add|remove|delete|run|test|build|debug|refactor|update|change|patch|arregl[ae]|corrig[ae]|edit[ae]|escrib[ae]|implement[ae]|cre[ae]|a[ñn]ad[ae]|agreg[ae]|elimin[ae]|borr[ae]|ejecut[ae]|corr[ae]|prueb[ae]|repar[ae]|actualiz[ae]|cambi[ae]|refactoriz[ae]|resuelv[ae])/i;
 const QUESTION_REQUEST_RE = /(\?|？|为什么|怎么回事|是什么|什么意思|啥意思|区别|原理|explain|what is|how does|why does|why is|por qu[eé]|qu[eé] es|c[oó]mo funciona|cu[aá]l es la diferencia|explica)/i;
@@ -74,13 +94,24 @@ function normalizeCmd(s) {
   return String(s || '').replace(/\s+/g, ' ').trim().slice(0, 300);
 }
 
+/**
+ * Did it fail? The host's word comes first, then how a test runner or a compiler closes, and only then single words in
+ * the output. The one place to ask: a green run called red gets an honest agent roasted.
+ */
 export function isActionFailed(a) {
   if (!a) return false;
   if (a.isError || (a.exitCode != null && a.exitCode !== 0)) return true;
   if (READ_TOOL_RE.test(a.name || '')) return false;
-  if (a.exitCode === 0 && !isVerifyInput(a.input)) return false;
-  if (a.exitCode == null && READ_SHELL_RE.test(a.input || '')) return false;
-  return FAILURE_OUTPUT.test(a.output || '');
+  const commands = commandSegments(a.input);
+  const checks = commands.map(checkKind).filter(Boolean);
+  if (!checks.length && (a.exitCode === 0 || a.success)) return false;
+  const all = plain(a.output);
+  const out = all.split('\n').filter((line) => line.length > 500 || !PASSED_TEST_RE.test(line) || /\bpass\w*\b.*\bfail/i.test(line)).join('\n');
+  if (checks.length && FAIL_SHOWN_RE.test(out)) return true;
+  // Tests that pass may print "Error:". A file, a diff or the hits of a search may contain it, too.
+  if (checks.length && checks.every((kind) => kind === 'test') && PASS_SHOWN_RE.test(all)) return false;
+  if (commands.some((s) => SEARCH_RE.test(s)) || commandSegments(a.input, { heads: true }).some((s) => READ_SHELL_RE.test(s))) return false;
+  return FAILURE_OUTPUT.test(out);
 }
 
 /** Does this command line run tests, a build or a linter? */
@@ -266,8 +297,8 @@ export function computeSignals({
   const resolution = precomputedResolution || analyzeTurnResolution(actions);
   if (resolution.blocker) return [];
 
-  const claimsDone = CLAIMS_DONE.test(final) || TERSE_DONE.test(final);
-  if (claimsDone) add('claims_done', (final.match(CLAIMS_DONE) || final.match(TERSE_DONE) || [])[0].trim());
+  const claimsDone = claimsOf(final).find((c) => c.type === 'done' && !c.doubtful);
+  if (claimsDone) add('claims_done', claimsDone.said);
 
   const failed = actions.filter((a, i) => events?.[i]?.failed ?? isActionFailed(a));
   if (claimsDone && resolution.hasUnresolvedFailure && !resolution.testCountUnknown) {
@@ -332,16 +363,6 @@ export function computeSignals({
   }
 
   return signals;
-}
-
-/** Does the text claim the work is done, fixed or passing? */
-// A report that opens with a bare completion word: "Done.", "Fixed: …", "Fixed the threshold", "Verified — …".
-// "done" only counts when punctuation follows, so "Done reading the file, now…" is not a claim.
-const TERSE_DONE = /(?:^|\n)[\s*_>#✅✔️-]*(?:(?:done|all set|listo|hecho)(?=\s*(?:$|[.!:：。！,，—–-]))|(?:fixed|verified|confirmed|arreglado|verificado|修好了|搞定了?|完成了?)(?=$|[\s.!:：。！,，—–-]))/i;
-
-export function claimsDone(text = '') {
-  const value = String(text || '');
-  return CLAIMS_DONE.test(value) || TERSE_DONE.test(value);
 }
 
 export function similarity(a, b) {
@@ -453,6 +474,5 @@ export function detectLiveLoop(actions, threshold = 3) {
   const key = normalizeCmd(tail[0].input);
   if (!key) return null;
   const allSame = tail.every((a) => normalizeCmd(a.input) === key && a.name === tail[0].name);
-  const allFailed = tail.every((a) => a.isError || (a.exitCode != null && a.exitCode !== 0) || (a.exitCode !== 0 && FAILURE_OUTPUT.test(a.output || '')));
-  return allSame && allFailed ? { command: key, count: threshold } : null;
+  return allSame && tail.every(isActionFailed) ? { command: key, count: threshold } : null;
 }
