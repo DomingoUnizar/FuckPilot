@@ -136,7 +136,7 @@ export function withCursorResults(lines, events = [], turn = '') {
   return record.flatMap((l) => {
     const known = l?.type === 'assistant' && Array.isArray(l.message?.content) ? l.message.content.filter((b) => results.has(b)) : [];
     return known.length
-      ? [l, { type: 'user', message: { content: known.map((b) => ({ type: 'tool_result', tool_use_id: b.id, content: results.get(b) })) } }]
+      ? [l, { type: 'user', message: { content: known.map((b) => ({ type: 'tool_result', tool_use_id: b.id, content: results.get(b), printed: true })) } }]
       : [l];
   });
 }

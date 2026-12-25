@@ -115,6 +115,7 @@ export function summarizeInput(input) {
 
 // Keep host error metadata separate from stdout. A successful read can contain
 // arbitrary text, including examples of permission errors and failed commands.
+// `printed`: the host only passed on what a program printed, so "exit code: 0" in it is the program talking.
 export function toolResult(result, fields = {}) {
   const obj = result && typeof result === 'object' && !Array.isArray(result) ? result : {};
   const error = fields.error ?? obj.error;
@@ -127,7 +128,7 @@ export function toolResult(result, fields = {}) {
   const body = obj.aggregated_output ?? obj.output ?? obj.content ?? obj.llmContent ?? result;
   const output = [obj.stdout, obj.stderr].filter(Boolean).join('\n') || textOf(body) || errorText ||
     (fields.stringifyBody && body && typeof body === 'object' && !Array.isArray(body) ? JSON.stringify(body) : '');
-  const shellOutput = SHELL_TOOL.test(fields.name || '') && obj.isError !== false && obj.success !== true;
+  const shellOutput = !fields.printed && SHELL_TOOL.test(fields.name || '') && obj.isError !== false && obj.success !== true;
   const header = shellOutput && /^(?:process exited with code|command exited with code|exit (?:code|status))[: \t]+(-?\d+)\b/im.exec(output);
   const reportedExit = exit ?? header?.[1];
   const exitCode = reportedExit != null && Number.isInteger(Number(reportedExit)) ? Number(reportedExit) : null;
@@ -224,7 +225,7 @@ export function parseClaudeCode(lines) {
           if (!it) continue;
           const tur = l.toolUseResult;
           const result = tur && typeof tur === 'object' && !Array.isArray(tur) ? tur : {};
-          Object.assign(it, toolResult({ ...result, content: b.content }, { name: it.name, isError: b.is_error }));
+          Object.assign(it, toolResult({ ...result, content: b.content }, { name: it.name, isError: b.is_error, printed: b.printed }));
           delete it.pending;
         }
         continue;

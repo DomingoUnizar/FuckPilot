@@ -187,9 +187,9 @@ test('Cursor does not say how a command ended, so only output that says "passed"
   assert.equal(last('node --test', RED).failed, true);
   const PYTHON = '...\n-----\nRan 3 tests in 0.001s\n\n';
   for (const [command, output] of [['python -m unittest', `${PYTHON}OK\n`], ['pytest', '===== 3 passed in 0.12s =====\n'], ['phpunit', 'OK (3 tests, 5 assertions)\n'], ['mvn package', '[INFO] BUILD SUCCESS\n'],
-    ['npm run check', GREEN], ['npm run lint && node --test', GREEN]]) assert.deepEqual([last(command, output).failed, last(command, output).countUnknown], [false, undefined], command);
-  // anyone can print "OK", a run that skipped every test proves nothing, and a passed test says nothing about the linter after it
-  for (const [command, output] of [['npm run check', 'config\nOK\ntypes\nsrc/a.ts(3,1): expected a number\n'], ['npm run check; echo OK', 'OK\n'], ['python -m unittest', `${PYTHON}OK (skipped=3)\n`],
+    ['npm run check', GREEN], ['npm run lint && node --test', GREEN], ['node --test cli', `a wrong flag ends with\nexit code: 1\n${GREEN}`]]) assert.deepEqual([last(command, output).failed, last(command, output).countUnknown], [false, undefined], command);
+  // anyone can print "OK" or "exit code: 0", a run that skipped every test proves nothing, and a passed test says nothing about the linter after it
+  for (const [command, output] of [['npm run check', 'config\nOK\ntypes\nsrc/a.ts(3,1): expected a number\n'], ['npm run check; echo OK', 'OK\n'], ['npm run check', 'exit code: 0\n'], ['node --test', 'Process exited with code 0\n'], ['python -m unittest', `${PYTHON}OK (skipped=3)\n`],
     ['node --test && npm run lint', `${GREEN}src/a.js: 3 problems\n`]]) assert.equal(last(command, output).countUnknown, true, command);
   assert.equal(last('npm run lint', '').exitUnknown, true, 'a silent run may have failed');
   assert.equal(last('npm run lint', '').countUnknown, true);
