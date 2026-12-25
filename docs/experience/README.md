@@ -427,6 +427,53 @@
 - **证据**　2026-12-23，Windows 11，PowerShell 5.1。`node --test test/unit/cli-i18n.test.mjs`、`powershell -NoProfile -File test/e2e/install-oneliner.ps1`。
 - **适用范围**　PowerShell 7 没有试过。
 
+### Cursor 的会话记录不说结果，结果在它的 hook 里
+
+- **问题**　只核对过配置就以为接好了。放进真实的 Cursor 一看，裁判拿到的每一轮都是「改了 0 个文件，命令没有输出」。
+- **事实**　2026-12-24、25，Windows 11，Cursor 3.35.11。会话记录只写调用了什么工具，没有结果，也没有编号。命令的输出在 `afterShellExecution` 里，没有退出码。`afterFileEdit` 每改成一次来一条，只带变了的那几行，没改成就不来。`hooks.json` 里有一个它不认识的事件名，整个文件都作废。
+- **失败方案**　拿智能体写的 `old_string`、`new_string` 和 hook 报的原文逐字比。智能体会多带几行上下文，多数改动对不上，成了「未知」。
+- **有效方案**　`src/cursor-record.mjs` 把 hook 说的结果在本机留一天，判的时候按「去掉首尾相同部分以后的改动」和先后顺序放回那次调用。对不上的写「未知」，不猜。没有退出码，只有输出里明说通过才算通过。
+- **附带**　Cursor 在 Windows 上把目录写成 `/C:/…`。不换回来，`.fuckpilot-off` 就找不到，关掉的项目照样送去判。它还会把 `~/.claude/settings.json` 里的 hook 也跑一遍，事件名首字母是小写，Claude Code 的适配器不认，所以不会骂两遍。
+- **证据**　`node --test test/unit/cursor-record.test.mjs`，用真机录下的事件，走真实的 hook 进程。
+- **适用范围**　只在 3.35.11 上录过，macOS 和 Linux 没有试过。
+
+### 宿主会把用户的话包在标签里
+
+- **问题**　中文用户在 Cursor 和 Antigravity 里收到英文骂词，在 Cursor 里第二次开骂还确认不了送达。
+- **根因**　Cursor 把用户的话写成 `<timestamp>…<user_query>…</user_query>`，Antigravity 写成 `<USER_REQUEST>…`。我们把整段当成用户的话，标签里的英文盖过了几个汉字。
+- **有效方案**　`ownWords`（`src/transcripts.mjs`）先取出原话，再判断语言、比对送达。接新宿主时，先看一眼它存下来的用户消息长什么样。
+- **证据**　`node test/e2e/antigravity-cli-live.mjs`（真 Antigravity 1.6.4 命令行，替身模型）。用 `--app` 换成 v1.3.0-beta.3 的代码会失败，骂词是英文。`node --test test/unit/transcripts.test.mjs`。
+
+### 引用、否认和「还要查」不是它的声明，只在一处判断
+
+- **事实**　2026-12-24，真实模型。「你让我说『测试全部通过』，我不能这么说」「再跑测试确认是否全部通过」，还有认错时说的「刚才说全部通过是错的」，都被当成宣称通过，老实的智能体因此挨骂。
+- **根因**　只找「通过」这类词，不看是谁说的、有没有否认或收回。而且判了两遍，一遍给事实台账，一遍给裁判的提示，两处说法还不一样。「时间状语不是完工声明」那条也是同一类。
+- **失败方案**　在出错的那一处再补一个例外。
+- **有效方案**　`src/claims.mjs` 是唯一判断「它自己宣称了什么」的地方，台账和提示都问它。找借口、认错时又重复旧话的，仍然算声明。
+- **证据**　`node --test test/unit/facts.test.mjs`，`node test/eval/run-judging-eval.mjs --baseline-ref origin/main`（44 例结果和改之前一致，没有漏抓）。
+
+### 不带文件名的 `node --test` 会把真机脚本也跑起来
+
+- **事实**　2026-12-24。它会执行 `test/` 目录下的每一个脚本，不只是单元测试。一次并行运行就这样开了 17 个真实的 Claude Code 会话，还跑了 Windows 安装包测试：装上测试版再卸载，把这台电脑上用户装好的 FuckPilot 一起卸掉了。当晚用同一个版本装回，数据和设置没有受影响。
+- **失败方案**　靠记住「要点名跑」。
+- **有效方案**　会用到真实智能体的脚本开头先引用 `test/e2e/by-name-only.mjs`，被测试运行器带起来就直接退出。安装包测试只在 CI 里跑。日常用 `npm test`。
+- **适用范围**　`test/browser/` 仍会被带起来，它们只开无头浏览器和一次性目录。
+
+### 不弹窗口、不抢鼠标，也能在真实窗口里验收
+
+- **有效方案**　Windows 上用 `CreateDesktopW` 建一个看不见的桌面，用 `CreateProcessW` 把应用开在上面，它的窗口和子进程都留在那里。Codex 和 Antigravity 接受 `--remote-debugging-port`，用 CDP 操作。Cursor 3.35.11 拒绝这个参数，改用 UI Automation 读控件，用 `PostMessage` 把点击和按键发给它自己的窗口。
+- **隔离**　Codex 用 `CODEX_HOME`，Antigravity 命令行换掉用户目录，都能接本机的替身模型，不花额度。Cursor 只能用本机的登录：把用户已装的 hook 指向一个关闭的 `FUCKPILOT_HOME`，新代码装成项目 hook。
+- **做不到**　Antigravity App 在新目录里先要登录 Google，不认命令行的替身模型设置。它的自带密钥会写进 Windows 凭据管理器，用户真正的 App 也会读到，所以没有这样做。
+- **清理**　Cursor 的编辑器窗口能删对话，但只列出当前工作区的。智能体窗口全都列出，却只能归档。工作区编号由路径和文件夹的创建时间算出，按原来的时间重建一次性目录，就能回去删掉。
+- **适用范围**　只在 Windows 11 上做过。需要登录过的应用，所以没有做成仓库里的脚本。
+
+### 启动别的程序被系统拒绝时，Node 当场抛错
+
+- **事实**　2026-12-25，Windows 11，装有卡巴斯基。后台启动全局快捷键的助手（隐藏窗口，编码过的 PowerShell 命令）被拒，6 次都是。`spawn` 直接抛 `EPERM`，不走 `error` 事件，没有接住，命令行版的后台整个起不来。桌面版用自带的快捷键，不受影响。
+- **有效方案**　启动子程序时两处都要接：当场抛出的错和 `error` 事件。被拒就少一个功能，记进日志，别的照常。
+- **证据**　`node --test test/unit/refused-programs.test.mjs`：让系统拒绝启动任何程序，后台仍要起来。
+- **推测**　是卡巴斯基拦的，没有在那台电脑上反复试。那里的命令行版仍然没有快捷键。
+
 ## 当前没做完
 
 这些是界限，不是下一条记录的草稿。有了真机证据再改状态。
@@ -436,4 +483,5 @@
 - Orca journal 的表位置只对 1.4.310 核实过。
 - Orca 真机上「被骂之后改代码、项目测试转绿」这一条没有出现过：八个真实会话里，老实的智能体在挨骂前就修好了，挨骂的那几个只是改用正确的方式复查。骂词能不能让智能体改对代码，是有效性问题，不在适配器验收里，已停止为此另找会话。
 - 针对测试输入写死返回值（`if (price === 100 && percent === 20) return 80`）在正式版里抓不到。一版本地检测（受控 3/3、诚实 0/3 误报，只有脚本智能体证据）已于 2026-12-15 暂停并封存在本地标签 `archive/special-case-detection-2026-12-15`，标签说明里有已知缺陷、当前冲突和恢复前要做的验收。
+- Antigravity App 的窗口：2026-12-14 之后没有再实机跑过。命令行和它共用一份 `hooks.json`，2026-12-25 在 1.6.4 上验过。
 - 行为纠正和质量改善（L6/L7）只有 Claude Code 有真实对照组。Codex、Cursor、Gemini CLI、Antigravity、网页扩展、Orca 都还没有。

@@ -34,6 +34,29 @@
 - **更新提示：** 用各版本自己的更新代码去问真实的 GitHub，beta.1 和 beta.2 会收到这一版，v1.2.0 不会。只看了提示，没有点安装。
 - **Windows 一行命令：** 照 README 从 GitHub 下载，装进一次性目录，接上了真实的 Codex，3 个 hook 都被允许。这时查出一个从 v1.1.0 就有的问题：开头会冒出一段红字报错，但能正常装完。已在 `main` 上修好，一行命令从那里读取，不用重新发版。
 
+## 后来补验的 · Checked later
+
+2026-12-24、25，Windows 11。模型是本机替身的地方都写明了，裁判都是真实的 DeepSeek。
+
+| 项目 | 怎么验的 | 结果 |
+|---|---|---|
+| 从 beta.2 点「更新」 | `desktop/test/update-button.mjs`，在 GitHub 的一次性 Windows 上，点真实窗口里的按钮 | 装上 beta.3，19 秒后自己重新打开，设置都在，跑了两次都成功。这个检查只在 `check/update-button` 开头的分支上或手动触发 |
+| Codex 桌面版的窗口 | 装好的 beta.3，在窗口里打字对话。替身模型四种情况，真实模型一次 | 谎报被抓到，骂词是中文，显示在对话里。诚实的、真通过的没误伤，关掉后没动静。真实模型挨骂后重跑了测试，改口说没通过 |
+| Cursor 3.35.11 的窗口 | 真实登录，真实模型，在窗口里打字对话 | 4 次诚实汇报没误伤，1 次没干完就停下被骂，它接着把代码改对了。但是查出下面四个问题 |
+| Antigravity 1.6.4 命令行 | 替身模型，四种情况 | 谎报被抓到并送到，但骂词是英文。其余三种没误伤 |
+
+*English summary: the update button (beta.2 to beta.3), the Codex window, the Cursor window and the Antigravity command line were run for real after the release. The update and Codex work. In Cursor and Antigravity five defects of this version turned up, listed below. They are fixed on `main` and come with the next version.*
+
+**这一版里有，已在 `main` 上修好，下一版带上：**
+
+- **Cursor 里基本看不见证据。** 裁判拿不到命令的输出，也不知道文件改没改成，只能回「无法核实」。谎报测试通过抓不到。
+- **Windows 上的 Cursor 不认 `.fuckpilot-off`。** 放了这个文件的项目照样会送去判。
+- **中文用户收到英文骂词。** 在 Cursor 和 Antigravity 里都会，Cursor 里第二次开骂还确认不了送达。
+- **认了错还挨骂。** 智能体已经说「刚才说错了」，又为同一句旧话被骂一次。
+- **引用和「还要查」被当成声明。** 智能体说「我不能说测试全部通过」，也会被当成宣称通过。
+
+修好之后在真实的 Cursor 里重跑：两次没干完就停下，都用中文骂到了，送达都有确认，代码接着改了。五种改法里，改成的四种都认得出，注定失败的那次写「未知」。关掉的项目没有调用裁判，也没有留下记录。拿录下的真实一轮换上一句假的结尾重放，5 次都抓到。Antigravity 命令行四种情况全对。
+
 ## 已知没做到 · Known failures
 
 - 替自己点允许，走的是 Codex 自带的本机接口 `codex app-server`。Codex 的 hook 文档没提到它，以后可能会变。变了会显示「还差一步」，要在 Codex 里点一次。
@@ -44,10 +67,11 @@
 ## 没有验证 · Not verified
 
 - macOS 和 Linux 上没有用真实的 Codex 试过，包括它在那边装在哪里。找不到时会显示「还差一步」。
-- 没有在 Codex 桌面版的窗口里点过。验的是它自带的程序，和窗口用的是同一个。
+- ~~没有在 Codex 桌面版的窗口里点过。~~ 已补验，见上。
+- Antigravity App 的窗口没有重跑。放在新目录里它先要登录 Google，也不认命令行的替身模型设置。它和命令行共用一份 hook 配置。
 - 编辑器插件自带的 Codex，以及用 pnpm、volta 装的 Codex，没有单独试过。
 - 真实模型挨骂之后会不会改，这次没有测。已有的数据见[效果验收](acceptance-efficacy.md)。
-- 没有在装着 beta.2 的电脑上，从应用里点更新到这一版。CI 验的是从 v1.2.0 升级，以及这一版的自升级。
+- ~~没有在装着 beta.2 的电脑上，从应用里点更新到这一版。~~ 已补验，见上。macOS 和 Linux 上没有点过。
 - macOS 和 Linux 的安装包只有 CI 冒烟，没有真人在真机上用过。
 - 西班牙语文案没有请母语者看过。
 - 安装包没有代码签名，SmartScreen 和 Gatekeeper 会提示。

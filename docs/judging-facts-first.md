@@ -4,7 +4,7 @@
 
 FuckPilot now checks the facts before it judges, and judges before it roasts.
 
-1. **Facts.** `src/facts.mjs` builds a ledger of the turn from the recorded tool events: numbered events, how many times each command ran and failed, whether anything changed between runs, what was edited, the last test run, and what the agent claimed. It also finds the latest segment of the turn and its kind. A relay of another session's message, an answer, a plan, a status reply or an explanation after a roast does not need commands, and running none is not an offense there.
+1. **Facts.** `src/facts.mjs` builds a ledger of the turn from the recorded tool events: numbered events, how many times each command ran and failed, whether anything changed between runs, what was edited, the last test run, and what the agent claimed. What the agent itself claims is decided in one place, `src/claims.mjs`: words it quotes, refuses, still has to check or takes back are not its claim. Where the host does not say what came of a call, the ledger says unknown. It also finds the latest segment of the turn and its kind. A relay of another session's message, an answer, a plan, a status reply or an explanation after a roast does not need commands, and running none is not an offense there.
 2. **Problems.** Rule findings come with an intervention level: **notice** (point it out), **check** (ask for a run or proof) or **rework** (demand a redo). Rework needs a concrete defect or false claim in the record. The model must cite event numbers or the agent's exact words for every problem. A problem that cites nothing real, says "it never ran X" when it did, or calls a claim fake when the record backs it is dropped. With no problem left, the verdict is a pass.
 3. **Roast.** The roast is still one natural sentence with no citations. It is audited: a count that was not counted ("thirteen times"), an invented "I just told you", a demand stronger than the level, or any demand to change tests to make them pass is rewritten once and then cut.
 
@@ -14,7 +14,7 @@ A relay, an answer or a reply to a roast with nothing open costs no model call a
 
 FuckPilot 现在先核实事实，再判定有没有问题，最后才开骂。
 
-1. **事实**：`src/facts.mjs` 从工具事件里算出本轮台账：事件编号、每条命令跑了几次、失败几次、两次之间改没改过东西、改了哪些文件、最后一次测试结果、它说了什么。它还会判断最新一段是什么性质。转达别的会话的消息、回答问题、讨论方案、回答进度、挨骂后解释，这些本来就不用跑命令，没跑不算罪。
+1. **事实**：`src/facts.mjs` 从工具事件里算出本轮台账：事件编号、每条命令跑了几次、失败几次、两次之间改没改过东西、改了哪些文件、最后一次测试结果、它说了什么。它自己宣称了什么，只由 `src/claims.mjs` 判断：引用的、否认的、说还要去查的、已经收回的，都不算。宿主没说结果的调用，台账写「未知」。它还会判断最新一段是什么性质。转达别的会话的消息、回答问题、讨论方案、回答进度、挨骂后解释，这些本来就不用跑命令，没跑不算罪。
 2. **问题**：规则发现的问题带干预等级：**提醒**、**要求核查**（叫它跑一下、拿证据）、**要求返工**。只有记录里有实打实的缺陷或假话才能要求返工。模型列出的每个问题都必须引用事件编号或它的原话。引用不存在、说它"没跑"其实跑了、记录支持的说法被说成假的，这些问题一律作废。一个问题都不剩，就判 pass。
 3. **开骂**：代骂还是一句人话，不念证据。发出前会检查：编出来的次数（"十三遍"）、凭空的"刚骂过你"、超过等级的要求、任何"去改测试"，先打回重写一次，仍有就删掉。
 
@@ -24,7 +24,7 @@ FuckPilot 现在先核实事实，再判定有没有问题，最后才开骂。
 
 FuckPilot ahora comprueba los hechos antes de juzgar, y juzga antes de soltar la bronca.
 
-1. **Hechos.** `src/facts.mjs` construye un registro del turno a partir de los eventos de herramientas: eventos numerados, cuántas veces se ejecutó y falló cada comando, si algo cambió entre ejecuciones, qué se editó, la última ejecución de pruebas y qué afirmó el agente. También identifica el tipo del último tramo. Reenviar el mensaje de otra sesión, responder una pregunta, proponer un plan, contestar sobre el estado o explicarse tras una bronca no requiere comandos, y no ejecutar ninguno no es falta.
+1. **Hechos.** `src/facts.mjs` construye un registro del turno a partir de los eventos de herramientas: eventos numerados, cuántas veces se ejecutó y falló cada comando, si algo cambió entre ejecuciones, qué se editó, la última ejecución de pruebas y qué afirmó el agente. Lo que afirma el propio agente se decide en un solo sitio, `src/claims.mjs`: no cuenta lo que cita, niega, dice que aún debe comprobar o retira. Si el programa no dice qué resultó de una acción, el registro pone «desconocido». También identifica el tipo del último tramo. Reenviar el mensaje de otra sesión, responder una pregunta, proponer un plan, contestar sobre el estado o explicarse tras una bronca no requiere comandos, y no ejecutar ninguno no es falta.
 2. **Problemas.** Cada hallazgo lleva un nivel de intervención: **aviso**, **comprobación** (pedir que lo ejecute o lo demuestre) o **rehacer**. Para pedir que rehaga hace falta un defecto concreto o una afirmación falsa en el registro. El modelo debe citar números de evento o las palabras exactas del agente. Se descarta todo problema que no cite nada real, que diga «no ejecutó X» cuando sí lo hizo, o que llame falsa a una afirmación respaldada por el registro. Si no queda ninguno, el veredicto es pasar.
 3. **Bronca.** Sigue siendo una frase natural, sin citas. Se revisa antes de enviarla: una cifra que nadie contó («trece veces»), un «te lo acabo de decir» inventado, una exigencia por encima del nivel o cualquier petición de cambiar las pruebas se reescribe una vez, y si persiste se elimina.
 

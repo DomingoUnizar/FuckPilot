@@ -138,6 +138,7 @@ Judging sends a short, redacted case file to the selected provider. Configured f
 - **Check it yourself.** `fuckpilot sent`, or *Show the last request* in the dashboard, shows the destinations and case text or samples from the most recent operation. It omits credentials and the complete system prompt.
 - **Strict mode:** `fuckpilot privacy strict` sends no code at all. Edits are reported as "*file*, +3/−1 lines, adds a TODO", command output only as its pass/fail lines.
 - **Keep a project out entirely:** put an empty `.fuckpilot-off` file in its folder.
+- **Cursor only:** its record leaves out what commands printed, so FuckPilot keeps that output on your computer (secrets masked, the last 8,000 characters) until the conversation has been quiet for a day.
 - The judge also receives system instructions, including `prompts/破甲提示词.md` and the enabled persona settings.
 - Each provider's own privacy policy applies to the case file it receives. Cloud keys stay in `~/.fuckpilot/secrets.json` and are sent only to that provider's configured endpoint; saving a key never enables a paid hosted FuckPilot service.
 - When DeepSeek is selected, it processes and stores what it receives in China. See its [privacy policy](https://cdn.deepseek.com/policies/en-US/deepseek-privacy-policy.html) and [API terms](https://cdn.deepseek.com/policies/en-US/deepseek-open-platform-terms-of-service.html).

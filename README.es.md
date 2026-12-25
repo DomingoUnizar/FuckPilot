@@ -139,6 +139,7 @@ Al evaluar un turno, FuckPilot envía un expediente breve al proveedor seleccion
 - **Compruébalo tú mismo.** `fuckpilot sent`, o *Ver la última petición enviada* en el panel, muestra los destinos y el expediente o las muestras de la última operación. Omite las credenciales y el mensaje completo del sistema.
 - **Modo estricto:** `fuckpilot privacy strict` no envía código en absoluto. Los cambios se resumen como "*archivo*, +3/-1 líneas, añade un TODO" y las salidas de comandos solo muestran sus líneas de éxito o fallo.
 - **Deja fuera un proyecto entero:** coloca un archivo vacío `.fuckpilot-off` en su carpeta raíz.
+- **Solo en Cursor:** su registro no guarda lo que imprimen los comandos, así que FuckPilot conserva esa salida en tu equipo (con los secretos ocultos, los últimos 8.000 caracteres) hasta que la conversación lleva un día sin actividad.
 - El modelo evaluador recibe también las instrucciones del sistema, incluido `prompts/破甲提示词.md` y los ajustes de personalidad activados.
 - La política de privacidad de cada proveedor se aplica al expediente que recibe. Las claves de nube se guardan en `~/.fuckpilot/secrets.json` y solo se envían al endpoint configurado; guardar una clave no activa ningún servicio alojado de pago de FuckPilot.
 - Al elegir DeepSeek, este procesa y almacena los datos en China. Consulta su [política de privacidad](https://cdn.deepseek.com/policies/en-US/deepseek-privacy-policy.html) y los [términos de la API](https://cdn.deepseek.com/policies/en-US/deepseek-open-platform-terms-of-service.html).
