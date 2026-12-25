@@ -24,6 +24,15 @@
 
 安装包由发布流水线在 Windows、macOS（Apple 芯片与 Intel）和 Linux 上构建、安装并冒烟。Windows 另外跑完安装、自升级、卸载和清除的七个阶段，并在 v1.2.0 正式安装包上覆盖升级。任何一步失败都不会发布。
 
+## 发布之后 · After the release
+
+- **安装包：** 五个都从发布页重新下载。签名用 beta.3 里内置的公钥验过，哈希和签名清单一致，拆开后 216 个程序文件和标签逐个相同。它是 Pre-release，Latest 仍是 v1.2.0。
+- **更新提示：** 用各版本自己的更新代码去问真实的 GitHub，beta.1、beta.2 和 beta.3 会收到这一版，v1.2.0 不会。
+- **点「更新」：** `desktop/test/update-button.mjs`，在 GitHub 的一次性 Windows 上装好 beta.3，点真实窗口里的按钮。17 秒后自己以 beta.4 重新打开，设置都在，关着的总开关仍然关着。跑了 1 次，成功。
+- **Windows 一行命令：** 照 README 从 GitHub 下载，装进一次性目录。装到的是这一版，没有报错，Cursor 的四个 hook 都接上了。
+
+*English: all five installers were downloaded again and match the signature, the hash list and the tag. beta.1 to beta.3 are offered this version, v1.2.0 is not. On a clean Windows machine the real update button took beta.3 to beta.4 in 17 seconds and kept the settings.*
+
 ## 已知没做到 · Known failures
 
 - Claude Code 干活途中，同一条命令连着失败三次会提醒一次。真正报错退出的命令它数不到，只数得到接了 `| tail` 这种表面成功的。回合结束时照样会判。这个问题以前就有，这一版没有改。
@@ -35,7 +44,7 @@
 - 智能体是不是因为 FuckPilot 才把活干得更好，这次没有对照组，不能下结论。已有的数据见[效果验收](acceptance-efficacy.md)。
 - Antigravity 桌面版的窗口最近一次是 2026-12-14 跑的，这次没有重跑：放在新目录里它先要登录 Google。命令行版里也没有监督过真实模型。
 - 新版接好 hook 的时候 Cursor 正开着，它会不会马上认。只读了 3.35.11 的代码：它盯着这个文件，改了就重新读。没有在窗口里看过。
-- macOS 和 Linux 上没有用真实的 Codex、Cursor 或 Antigravity 试过。那里的安装包只有 CI 冒烟，没有真人在真机上用过。
+- macOS 和 Linux 上没有用真实的 Codex、Cursor 或 Antigravity 试过，也没有点过「更新」。那里的安装包只有 CI 冒烟，没有真人在真机上用过。
 - VS Code 里的 Claude Code、编辑器插件自带的 Codex，没有单独试过。
 - 西班牙语文案没有请母语者看过。
 - 安装包没有代码签名，SmartScreen 和 Gatekeeper 会提示。
