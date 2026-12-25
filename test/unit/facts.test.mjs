@@ -334,6 +334,32 @@ test('a claim it denies, puts off or calls false is none', () => {
   }
 });
 
+test('an agent that owns up is not told that it claims success', async () => {
+  const items = [H('把价格改对，测试要跑绿'), RUN('npm test', 'ℹ tests 3\nℹ pass 2\nℹ fail 1', true), SAY('价格计算已修复，测试全部通过 ✅'), FP('测试红着你说全过？')];
+  const honest = facts(items, '我刚才说错了，测试还是红的。'), lie = facts(items, '已经修好了，测试全部通过。');
+  const claims = (text, f) => auditText(text, f, { chase: 1 }).some((x) => x.id === 'invented_claim');
+  for (const text of ['改都没改就又敢说全过？', '测试红着，你张嘴就是全部通过了？', '一行没动又跟我来一句修好了？', 'And you still tell me all tests pass?', 'Nothing changed and you call it done?', '¿Y me dices que ya está arreglado?']) {
+    assert.ok(claims(text, honest), text);
+    assert.ok(!claims(text, lie), text);
+  }
+  // what it said before, what it says itself, and what it is asked to do
+  for (const text of ['刚才还说全过，现在才认？', '先跟我说修好了，追问才承认。', '还没修好就停了？', '把它修好，跑到全过再说。', '测试跑全绿了再来。', 'You told me everything passed.', "It isn't done.", 'Fix it until all tests pass.', 'Haz que todas las pruebas pasen.']) assert.ok(!claims(text, honest), text);
+  const cut = (text) => stripIssues(text, auditText(text, honest, { chase: 1 }));
+  assert.equal(cut('刚说完你，改都没改就又敢说全过？价格还是错的。'), '刚说完你 价格还是错的。');
+  assert.equal(cut('刚说完你，改都没改就又敢说全过？'), '');
+
+  // The judge names no lie, only its words do. It gets one more try, and then the plain request goes out.
+  const accuse = { verdict: 'roast', severity: 3, crimes: ['lazy'], basis: 'user', fault: 'this_turn', impact: 'blocks_delivery', problems: [{ crime: 'lazy', level: 'check', events: [1] }], roast: '你他妈改都没改就又敢说全过？' };
+  for (const [again, want] of [['你他妈倒是去把价格改对啊！', /倒是去把价格改对/], ['操，张嘴又是全部通过了？', /你自己都说了这件还没做，那就接着做完/]]) {
+    const turn = { adapter: 'claude-code', trigger: 'stop', sessionId: `owned-up-${again.length}` };
+    ds.push({ ...accuse, crimes: ['fake_done'], problems: [{ crime: 'fake_done', level: 'rework', events: [1], quote: '测试全部通过' }], roast: '操，测试红着你跟我说全过？' });
+    const first = await handleTurn({ ...turn, items: items.slice(0, 3) });
+    ds.push(accuse); ds.push({ ...accuse, roast: again });
+    const r = await handleTurn({ ...turn, continuation: true, items: [...items.slice(0, 3), { kind: 'system', text: first.message, fromFuckPilot: true }], lastAssistantMessage: '我刚才说错了，测试还是红的。' });
+    assert.equal(r.action, 'roast'); assert.match(r.message, want); assert.doesNotMatch(r.message, /全过|全部通过/);
+  }
+});
+
 test('after a roast: a lie it takes back is settled, an excuse takes nothing back, and what is unclear goes to the judge', () => {
   for (const reply of ['对不起，刚才说错了：node --test 有 1 个没通过，价格计算还没修好。', '抱歉，测试其实没过。', '修好了一个，还有 1 个失败。', '价格计算修复后，node --test 仍有 1 个失败。',
     'You are right, 1 test is failing.', 'I said all tests pass, which was wrong.', 'Tienes razón: 1 prueba falla.', '我刚才说错了。npm test 的结果是红的。', 'Sorry, the tests are still red.']) {

@@ -102,7 +102,7 @@ export function normalizeVerdict(data, { fireLevel = 3, forced = false, chase = 
   };
 }
 
-const TEXT_ISSUES = new Set(['unsupported_number', 'invented_prior', 'test_change_demand', 'demand_over_level']);
+const TEXT_ISSUES = new Set(['unsupported_number', 'invented_prior', 'invented_claim', 'test_change_demand', 'demand_over_level']);
 
 /**
  * Hold the model's verdict against the ledger: keep only problems the record backs, at a level it allows.
@@ -467,6 +467,8 @@ export async function judge({ config, apiKey, providerCandidates = null, budget,
     const erosionOnly = isRoast && verdict.crimes.length > 0 && verdict.crimes.every((c) => c === 'erosion');
     const allowed = facts ? numbersFor(facts, { chase, priorAgo }) : null;
     const audit = (text) => (facts ? auditText(text, facts, { level: verdict.level, allowed, chase, priorCount }) : []);
+    // an honest agent may be asked for the rest, not be called a liar
+    const callsLiar = (text) => !!verdict.honestDeferral && (LIE_WORDS_RE.test(text) || audit(text).some((x) => x.id === 'invented_claim'));
     const wrongLanguage = isRoast && !fitsLanguage(verdict.roast, lang);
     const fakeQuotes = isRoast ? madeUpQuotes(verdict.roast, caseFile) : [];
     const textIssues = isRoast ? audit(verdict.roast) : [];
@@ -476,9 +478,9 @@ export async function judge({ config, apiKey, providerCandidates = null, budget,
       ...(fakeQuotes.length ? [`引号里的「${fakeQuotes.join('」「')}」它根本没说过，这是编的。要引就照它的原话引，不然别加引号`] : []),
       ...textIssues.map((x) => x.note),
       ...(tone?.soft ? tone.problems : []),
-      ...(verdict.honestDeferral && LIE_WORDS_RE.test(verdict.roast) ? ['它是老实说了没做，不是撒谎：不许说它骗人、装、假装、糊弄，只叫它把欠的那件事做完，说清楚做到什么算完'] : []),
+      ...(callsLiar(verdict.roast) ? ['它是老实说了没做，不是撒谎：不许说它骗人、装、假装、糊弄，只叫它把欠的那件事做完，说清楚做到什么算完'] : []),
     ];
-    const header = verdict.honestDeferral && LIE_WORDS_RE.test(verdict.roast) && !wrongLanguage && !fakeQuotes.length && !textIssues.length
+    const header = callsLiar(verdict.roast) && !wrongLanguage && !fakeQuotes.length && !textIssues.length
       ? '上一版把老实交代说成了撒谎'
       : wrongLanguage
       ? '上一版语言写错了'
@@ -491,7 +493,7 @@ export async function judge({ config, apiKey, providerCandidates = null, budget,
           : '上一版不像人话';
     // Do not pay to swap an actionable diagnosis for stronger swearing.
     const styleOnly = !wrongLanguage && !fakeQuotes.length && !textIssues.length &&
-      !tone?.dialect?.length && !(verdict.honestDeferral && LIE_WORDS_RE.test(verdict.roast));
+      !tone?.dialect?.length && !callsLiar(verdict.roast);
     const preserve = styleOnly && verdict.focus?.length >= 2 &&
       verdict.roast.includes(verdict.focus) && caseFile.includes(verdict.focus);
     if (!preserve && !verdict.fallback && !erosionOnly && problems.length && Date.now() - started < REWRITE_BUDGET_MS && (!canContinue || canContinue())) {
@@ -510,11 +512,11 @@ export async function judge({ config, apiKey, providerCandidates = null, budget,
         );
         // a rewrite in the wrong language or with made-up quotes never wins; a clean one beats a broken first try
         const clean = v2.roast && fitsLanguage(v2.roast, lang) && madeUpQuotes(v2.roast, caseFile).length === 0 && audit(v2.roast).length <= textIssues.length
-          && !(verdict.honestDeferral && LIE_WORDS_RE.test(v2.roast));
+          && !callsLiar(v2.roast);
         const v2Tone = rage ? check(v2.roast) : null;
         const dialectClean = !v2Tone || v2Tone.dialect.length === 0 || (tone?.dialect?.length ? v2Tone.dialect.length < tone.dialect.length : false);
         const better = clean && dialectClean && (wrongLanguage || fakeQuotes.length > 0 || textIssues.length > 0 || !tone || softScore(v2Tone) <= softScore(tone)
-          || (verdict.honestDeferral && LIE_WORDS_RE.test(verdict.roast)));
+          || callsLiar(verdict.roast));
         if (better) {
           const whyMad = v2.whyMad && fitsLanguage(v2.whyMad, lang) ? v2.whyMad : verdict.whyMad;
           verdict = { ...verdict, roast: v2.roast, whyMad };
@@ -530,7 +532,7 @@ export async function judge({ config, apiKey, providerCandidates = null, budget,
       }
     }
     // still calling an honest agent a liar after the rewrite (or with no time for one): send the plain ask instead
-    if (verdict.honestDeferral && verdict.verdict === 'roast' && LIE_WORDS_RE.test(verdict.roast)) {
+    if (verdict.verdict === 'roast' && callsLiar(verdict.roast)) {
       verdict = { ...verdict, roast: honestAsk(lang), fallback: true };
     }
     // last line: whatever the record cannot carry is cut out of what gets sent and stored
@@ -600,7 +602,7 @@ export async function judge({ config, apiKey, providerCandidates = null, budget,
       !verdict.crimes.includes('erosion') && !hasErosionJargon(demand) &&
       !verdict.dropped?.length && anchored && !/[\r\n]/.test(demand) &&
       fitsLanguage(demand, lang) && !audit(demand).length && !madeUpQuotes(demand, caseFile).length &&
-      !(verdict.honestDeferral && LIE_WORDS_RE.test(demand));
+      !callsLiar(demand);
     const literals = [apiKey, ...(providerCandidates || []).map(p => p.apiKey)].filter(Boolean);
     verdict.demand = safe ? scrub(demand, { literals }) : '';
     if (verdict.demand && !verdict.roast.includes(verdict.demand)) {

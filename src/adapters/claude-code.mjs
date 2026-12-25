@@ -101,7 +101,8 @@ export function parseHookInput(j) {
     lastAssistantMessage: typeof j.last_assistant_message === 'string' ? j.last_assistant_message : '',
     lastUserInput: typeof j.prompt === 'string' ? j.prompt : '',
     continuation: !!j.stop_hook_active,
-    tool: j.tool_name ? { name: j.tool_name, input: j.tool_input, response: j.tool_response } : null,
+    // a call that failed comes as an event of its own, so a plain PostToolUse says that it went well
+    tool: j.tool_name ? { name: j.tool_name, input: j.tool_input, response: j.tool_response, isError: { PostToolUse: false, PostToolUseFailure: true }[hookEvent] } : null,
     raw: j,
   };
 }

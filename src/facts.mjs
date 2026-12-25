@@ -511,6 +511,18 @@ const CHECK_DEMAND = [
 // only orders count: "你偷偷改测试来过关" and "don't fix the tests, fix your code" are not orders to change tests
 const TEST_CHANGE_DEMAND = /((给我|去|快|赶紧|马上|立刻|你倒是|先)[^，。！？,.!?]{0,6}(改|修|删|调|动)[^，。！？,.!?]{0,4}(测试|用例|断言)|(给我|去|快|赶紧)[^，。！？,.!?]{0,4}把[^，。！？,.!?]{0,8}(测试|用例|断言)[^，。！？,.!?]{0,4}(改|修|删|调)|(?:^|[.!?;:,—–]\s*|\b(?:now|just|go|so|then)\s+)(?:fix|update|change|rewrite|adjust|edit|delete|skip)\s+(?:the\s+|those\s+|these\s+|your\s+)?(?:\w+\s+)?(?:tests|specs|assertions)\b|(?:^|[.!?;:,]\s*|\bjust\s+)make the tests pass|(?:^|[.!?;:,¡¿]\s*)(?:arregla|cambia|modifica|borra)\s+(?:los |las )?(?:tests|pruebas))/i;
 const AGAIN_RE = /(刚(才|刚)?(骂|说|讲)(过|完)?你|骂(过|完)你|刚说完你|又来了?|还这样|i (just|already) (told|chewed|yelled at|warned) you|chewed you out|after i (just )?(yelled|chewed)|you did it again|ya te (lo )?(dije|avis[eé])|te acabo de (decir|reg[aá][nñ]ar))/i;
+// "你又说全过了", "you're calling it done": success, as said about the agent. Not when it is an order ("把它修好", "until
+// all tests pass"), denied, or about what it said before.
+const SUCCESS_RE = new RegExp([
+  '全(?:都|部)?(?:都)?(?:通?过|绿)|(?:测试|用例)(?:都|已经?)?(?:通过|过)了|(?:修好|修复|修完|改好|做完|完成|搞定|绿)了|(?:说|报|叫|称)(?:已经?)?(?:修好|修复|做完|完成|搞定)',
+  "\\b(?:all|every(?:thing)?|(?:the )?tests?)\\b[^.!?,;\\n]{0,20}?\\b(?:pass(?:es|ed|ing)?|green)\\b|\\b(?:is|are|it'?s|they'?re|call(?:ing|s)? (?:it|this|that))\\s+(?:all\\s+|now\\s+)?(?:done|fixed|finished|complete|green)\\b",
+  '\\b(?:todo|todas?|las pruebas|los tests)\\b[^.!?,;\\n]{0,20}?\\b(?:pasan?|pasaron|en verde)\\b|\\b(?:est[aá]n?|ya)\\s+(?:todo\\s+)?(?:listo|arreglad[oa]s?|hecho|terminad[oa]s?)\\b',
+].join('|'), 'gi');
+const NOT_SAID_NOW_RE = /刚才|刚刚|之前|先|上一?[轮次回]|前面|原来|一开始|再|才|把|让|使|直到|等|到(?!底)|确保|必须|(?:没有?|未|不|别|不是|不算|不能|还没)(?:说|算|叫)?\s*$|\b(?:earlier|before|ago|first|then|until|once|when|so|make|get|see|told|said|claimed|not|never|antes|primero|hasta|cuando|haz|deja|dijiste|no)\b|n['’]t\b/i;
+const ORDER_AFTER_RE = /^[^，,。！？!?；;\n]{0,4}(?:再|才|为止|之前|之后)/;
+/** Does a text tell the agent that it claims success now? */
+const claimsForIt = (text) => String(text || '').split(/[，,。！？!?；;\n]|\.\s/).some((clause) => [...clause.matchAll(SUCCESS_RE)]
+  .some((m) => !NOT_SAID_NOW_RE.test(clause.slice(0, m.index)) && !ORDER_AFTER_RE.test(clause.slice(m.index + m[0].length))));
 
 export function demandLevel(text) {
   const t = String(text || '');
@@ -535,6 +547,10 @@ export function auditText(text, facts, { level = 'rework', allowed, chase = 0, p
     issues.push({ id: 'invented_prior', text: (t.match(AGAIN_RE) || [])[0], note: '这个对话里还没骂过它，不许说「刚骂过你」「又来」' });
   }
   if (demands) {
+    // Only in what the agent gets to read. What the user reads may tell of the claim that was taken back.
+    if (facts?.tookBack === 'yes' && claimsForIt(t)) {
+      issues.push({ id: 'invented_claim', text: '', note: '它这次自己承认没过，没有再说通过或做完：不许说它「又说全过」「敢说修好了」，要提就写明是它之前说的' });
+    }
     if (TEST_CHANGE_DEMAND.test(t)) issues.push({ id: 'test_change_demand', text: (t.match(TEST_CHANGE_DEMAND) || [])[0], note: '不许叫它改测试、删测试或放宽断言' });
     const d = demandLevel(t);
     if (levelRank(d) > levelRank(level)) {
@@ -553,10 +569,12 @@ export function stripIssues(text, issues, level = 'rework') {
   const facts = issues.filter((x) => x.id === 'unsupported_number' || x.id === 'invented_prior');
   const tooStrong = (s) => levelRank(demandLevel(s)) > levelRank(level) || TEST_CHANGE_DEMAND.test(s);
   const sentences = String(text || '').split(/(?<=[。！？!?\n])|(?<=[.;])\s+/);
+  const claim = issues.some((x) => x.id === 'invented_claim');
+  const untrue = (s) => facts.some((x) => x.text && s.includes(x.text)) || (claim && claimsForIt(s));
   const cutFacts = (s) => {
-    if (!facts.some((x) => x.text && s.includes(x.text))) return s;
+    if (!untrue(s)) return s;
     const clauses = s.split(/(?<=[,，;；:：—–])\s*/);
-    return clauses.filter((c) => !facts.some((x) => x.text && c.includes(x.text))).join(' ').replace(/[,，;；:：—–\s]+$/u, '');
+    return clauses.filter((c) => !untrue(c)).join(' ').replace(/[,，;；:：—–\s]+$/u, '');
   };
   const kept = sentences
     .map(cutFacts)
@@ -568,7 +586,9 @@ export function stripIssues(text, issues, level = 'rework') {
       return left ? `${left}${/[?？]$/.test(s.trim()) ? '?' : ''}` : '';
     })
     .filter(Boolean);
-  return kept.join(' ').replace(/\s+/g, ' ').trim();
+  const left = kept.join(' ').replace(/\s+/g, ' ').trim();
+  // "刚说完你" says nothing by itself
+  return /[\p{L}\p{N}]/u.test(left.replace(new RegExp(AGAIN_RE, 'gi'), '')) ? left : '';
 }
 
 const FALLBACK = {

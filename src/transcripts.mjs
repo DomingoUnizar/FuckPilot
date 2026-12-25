@@ -113,9 +113,24 @@ export function summarizeInput(input) {
   return String(input);
 }
 
+/**
+ * How the command ended, in a result the host wrote as text. It says so in a line of its own: first thing (Claude Code),
+ * above the output (Codex, Antigravity) or below it (Gemini CLI). The same words anywhere else are the program's: a test
+ * that prints "exit code: 1" has not failed, and one that prints "exit code: 0" has not passed.
+ */
+function exitLine(text) {
+  const output = /^(?:(?:command )?output:|no output from the command\b)/im.exec(text);
+  const above = output ? text.slice(0, output.index) : text.split('\n', 1)[0];
+  const said = /^(?:process exited with code|command exited with code|exit (?:code|status))[: \t]+(-?\d+)\b/im.exec(above)?.[1];
+  if (said || !output) return said;
+  const below = /(?:\nExit Code: (.*))?(\nSignal: .*)?(?:\nBackground PIDs: .*)?\nProcess Group PGID: .*\s*$/.exec(text);
+  // Gemini CLI leaves a 0 out, but it also has no code for a command that was killed or never started
+  const broken = below && (below[2] || /\nError: .*$/.test(text.slice(0, below.index)));
+  return below?.[1] ?? (below && !broken ? '0' : undefined);
+}
+
 // Keep host error metadata separate from stdout. A successful read can contain
 // arbitrary text, including examples of permission errors and failed commands.
-// `printed`: the host only passed on what a program printed, so "exit code: 0" in it is the program talking.
 export function toolResult(result, fields = {}) {
   const obj = result && typeof result === 'object' && !Array.isArray(result) ? result : {};
   const error = fields.error ?? obj.error;
@@ -128,9 +143,10 @@ export function toolResult(result, fields = {}) {
   const body = obj.aggregated_output ?? obj.output ?? obj.content ?? obj.llmContent ?? result;
   const output = [obj.stdout, obj.stderr].filter(Boolean).join('\n') || textOf(body) || errorText ||
     (fields.stringifyBody && body && typeof body === 'object' && !Array.isArray(body) ? JSON.stringify(body) : '');
-  const shellOutput = !fields.printed && SHELL_TOOL.test(fields.name || '') && obj.isError !== false && obj.success !== true;
-  const header = shellOutput && /^(?:process exited with code|command exited with code|exit (?:code|status))[: \t]+(-?\d+)\b/im.exec(output);
-  const reportedExit = exit ?? header?.[1];
+  // Output that comes on its own is the program's. Only in a text the host wrote itself can it say how the command ended.
+  const written = SHELL_TOOL.test(fields.name || '') && [obj.stdout, obj.stderr, obj.aggregated_output].every((o) => o == null);
+  const wentWell = [fields.isError, obj.isError, obj.is_error].includes(false) || obj.success === true;
+  const reportedExit = exit ?? (written && !wentWell ? exitLine(output) : null);
   const exitCode = reportedExit != null && Number.isInteger(Number(reportedExit)) ? Number(reportedExit) : null;
   const diagnostic = [fields.diagnostic, errorCode, errorText, obj.stderr].filter(Boolean).join('\n');
   const isError = !!(fields.isError || obj.isError || obj.is_error || error || obj.success === false ||
@@ -142,7 +158,7 @@ export function toolResult(result, fields = {}) {
     ...(typeof errorCode === 'string' ? { errorCode } : {}),
     ...(status ? { status } : {}),
     ...(httpStatus >= 400 && httpStatus < 600 ? { httpStatus } : {}),
-    ...(!isError && (obj.isError === false || obj.is_error === false || obj.success === true) ? { success: true } : {}),
+    ...(!isError && wentWell ? { success: true } : {}),
   };
 }
 
@@ -225,7 +241,7 @@ export function parseClaudeCode(lines) {
           if (!it) continue;
           const tur = l.toolUseResult;
           const result = tur && typeof tur === 'object' && !Array.isArray(tur) ? tur : {};
-          Object.assign(it, toolResult({ ...result, content: b.content }, { name: it.name, isError: b.is_error, printed: b.printed }));
+          Object.assign(it, toolResult({ ...result, content: b.content }, { name: it.name, isError: b.is_error }));
           delete it.pending;
         }
         continue;

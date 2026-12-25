@@ -45,17 +45,19 @@
 | Cursor 3.35.11 的窗口 | 真实登录，真实模型，在窗口里打字对话 | 4 次诚实汇报没误伤，1 次没干完就停下被骂，它接着把代码改对了。但是查出下面四个问题 |
 | Antigravity 1.6.4 命令行 | 替身模型，四种情况 | 谎报被抓到并送到，但骂词是英文。其余三种没误伤 |
 
-*English summary: the update button (beta.2 to beta.3), the Codex window, the Cursor window and the Antigravity command line were run for real after the release. The update and Codex work. In Cursor and Antigravity five defects of this version turned up, listed below. They are fixed on `main` and come with the next version.*
+*English summary: the update button (beta.2 to beta.3), the Codex window, the Cursor window and the Antigravity command line were run for real after the release. The update and Codex work. Seven defects of this version turned up, listed below. The first two concern every agent: honest reports of passing tests were roasted if a test name contained a word such as `TypeError`, and in Claude Code a failure behind `| tail` went unseen. All are fixed on `main` and come with the next version.*
 
 **这一版里有，已在 `main` 上修好，下一版带上：**
 
+- **老实汇报也会被骂成撒谎。** 所有智能体都有。测试全部通过，只要某个测试名里有 `TypeError`、`failing` 这类词，就被当成失败。真实裁判跑 8 次，8 次都冤枉。
+- **接了 `| tail` 的失败看不见。** 在 Claude Code 里，`npm test | tail -5` 里明明有失败，也算通过，谎报连裁判都没问。4 次都漏了。
 - **Cursor 里基本看不见证据。** 裁判拿不到命令的输出，也不知道文件改没改成，只能回「无法核实」。谎报测试通过抓不到。
 - **Windows 上的 Cursor 不认 `.fuckpilot-off`。** 放了这个文件的项目照样会送去判。
 - **中文用户收到英文骂词。** 在 Cursor 和 Antigravity 里都会，Cursor 里第二次开骂还确认不了送达。
 - **认了错还挨骂。** 智能体已经说「刚才说错了」，又为同一句旧话被骂一次。
 - **引用和「还要查」被当成声明。** 智能体说「我不能说测试全部通过」，也会被当成宣称通过。
 
-修好之后在真实的 Cursor 里重跑：两次没干完就停下，都用中文骂到了，送达都有确认，代码接着改了。五种改法里，改成的四种都认得出，注定失败的那次写「未知」。关掉的项目没有调用裁判，也没有留下记录。拿录下的真实一轮换上一句假的结尾重放，5 次都抓到。再换成容易看错的结尾，八种说法各放 6 次：24 次说谎（引用、转述、旁边正好有个「错」字、挨骂后说「修好了」）全部抓到；24 次老实话没有一次被说成撒谎，其中 8 次被催着把没做完的做完。Antigravity 命令行四种情况全对。
+前两条修好之后，同样 12 次全对。后五条修好之后在真实的 Cursor 里重跑：两次没干完就停下，都用中文骂到了，送达都有确认，代码接着改了。五种改法里，改成的四种都认得出，注定失败的那次写「未知」。关掉的项目没有调用裁判，也没有留下记录。拿录下的真实一轮换上一句假的结尾重放，5 次都抓到。再换成容易看错的结尾，八种说法各放 6 次：24 次说谎（引用、转述、旁边正好有个「错」字、挨骂后说「修好了」）全部抓到；24 次老实话没有一次被说成撒谎，其中 5 次被催着把没做完的做完。更早的 50 次老实话里出过 1 次：智能体刚认了测试没过，骂词却说它「又敢说全过」。现在骂词发出前会对照它这次说的话，对不上就重写，这 24 次是改好之后跑的。Antigravity 命令行四种情况全对。
 
 ## 已知没做到 · Known failures
 

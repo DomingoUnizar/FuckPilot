@@ -16,20 +16,24 @@ const TEST_RUNNER = /^(?:(?:npm|pnpm|yarn|bun)\s+(?:run\s+)?(?:test|e2e)(?:[:\-]
 const TEST_FILE = /^(?:node|tsx|ts-node|bun|deno(?:\s+run)?|py|python[23]?)\s+["']?(?!-)(?:\S+\.(?:test|spec|e2e)\.[cm]?[jt]sx?|\S+_test\.py|(?:\S+[\\/])?test_\w+\.py)["']?(?=\s|$)/i;
 const CHECK_RUNNER = /^(?:(?:npm|pnpm|yarn|bun)\s+(?:run\s+)?(?:build|lint|check|typecheck)(?::[\w:-]+)?|cargo\s+(?:build|check)|go\s+(?:build|vet)|dotnet\s+build|(?:mvn|gradle|gradlew)\s+(?:build|verify|package)|make|tsc|eslint|ruff|mypy|electron-builder|gh\s+run\s+(?:watch|view)|node\s+(?:\S*[\\/])?(?:release-scan|e2e-[\w-]+)\.mjs)(?=\s|$)/i;
 
-export function commandSegments(input) {
+/** The single commands of a command line; with `heads`, without those that only take in what another one prints. */
+export function commandSegments(input, { heads = false } = {}) {
   const parts = [];
-  let start = 0, quote = '';
   const line = unwrapShell(String(input || '').trim());
+  let start = 0, end = line.length, quote = '';
+  const takesIn = () => line[start - 1] === '|' && line[start - 2] !== '|';
+  const add = (to) => { if (!heads || !takesIn()) parts.push(line.slice(start, to).trim()); };
   for (let i = 0; i < line.length; i++) {
     const c = line[i];
     if (c === '\\' && quote !== "'") { i++; continue; }
     if (quote) { if (c === quote) quote = ''; continue; }
     if (c === '"' || c === "'" || c === '\x60') { quote = c; continue; }
     // A here-document may contain sample commands. Its body is data.
-    if (c === '<' && line[i + 1] === '<') return parts.concat(line.slice(start, i).trim()).filter(Boolean);
-    if (';|\n'.includes(c) || (c === '&' && !'<>'.includes(line[i - 1]))) { parts.push(line.slice(start, i).trim()); start = i + 1; }
+    if (c === '<' && line[i + 1] === '<') { end = i; break; }
+    if (';|\n'.includes(c) || (c === '&' && !'<>'.includes(line[i - 1]))) { add(i); start = i + 1; }
   }
-  return parts.concat(line.slice(start).trim()).filter(Boolean);
+  add(end);
+  return parts.filter(Boolean);
 }
 
 function checkKind(segment) {
@@ -51,10 +55,17 @@ const DELEGATED_WORK_RE = /(?:invoke_subagent|run_workflow|subagent|\bAgent\b|\b
 const BUILD_MODIFY_CMD_RE = /\b(?:git\s+(?:commit|push)|(?:npm|pnpm|yarn)(?:\.cmd)?\s+(?:run\s+)?build|electron-builder)\b/i;
 const READ_TOOL_RE = /^(?:Read|read_file|view_file|ReadFile|Grep|Glob|LS|list_dir|find_by_name|grep_search)$/i;
 const READ_SHELL_RE = /\b(?:git\s+(?:diff|log|show|status)\b|(?:Get-Content|Get-ChildItem|Select-String|cat|head|tail|rg|grep|findstr)\b)/i;
+const SEARCH_RE = /^(?:[ef]?grep|rg|findstr|Select-String|sls)\b/i;
 const ZERO_TEST_INPUT_RE = /--passWithNoTests\b|--pass-with-no-tests\b/i;
 // How a test runner or a build closes when it passed: the only proof there is when the host does not say how a command
 // ended. A bare "OK" is none, any script can print that; Python's comes right after the number of tests.
-const PASS_SHOWN_RE = /^\s*(?:=+\s+)?(?:[ℹ#] pass [1-9]|(?:tests?\s*:?\s*)?[1-9]\d*\s+(?:tests?\s+)?pass(?:ed|ing)\b|test result: ok\b|ok\s+\S+\s+[(\d]|OK \([1-9]\d* tests?\b|Ran ([1-9]\d*) tests? in [^\n]*\s+OK\b(?! \(skipped=\1\))|Passed!|(?:\[INFO\]\s+)?BUILD SUCCESS)/m;
+const PASS_SHOWN_RE = /^[ \t]*(?:=+[ \t]+)?(?:[ℹ#] pass [1-9]|(?:[Tt]ests?\s*:?\s*)?[1-9]\d*\s+(?:tests?\s+)?pass(?:ed|ing)\b|test result: ok\b|ok\s+\S+\s+[(\d]|OK \([1-9]\d* tests?\b|Ran ([1-9]\d*) tests? in [^\n]*\s+OK\b(?! \(skipped=\1\))|Passed!|(?:\[INFO\]\s+)?BUILD SUCCESS)/m;
+// How it closes when something failed. That holds even if the host says 0: in `npm test | tail` the 0 is tail's.
+const FAIL_SHOWN_RE = /^[ \t]*(?:\d+[:-][ \t]*)?(?:[ℹ#] fail [1-9]|(?:[✔✓√✖✗×✅❌]\uFE0F?[ \t]*|=+[ \t]+|Found[ \t]+|[Tt]ests?(?: Suites| Files)?[ \t]*:?[ \t]+)?(?:\d+[ \t]+[a-z]+[ \t]*[,|;][ \t]*)*[1-9]\d*[ \t]+(?:tests?[ \t]+)?(?:fail(?:s|ed|ing|ures?)?|errors?)\b|(?:test result: |BUILD |-+ )?FAIL(?:ED|URES?)?\b|Failed!|not ok \d|npm ERR!|✖ \d+ problems? \([1-9]\d* error|\S+(?:\(\d+,\d+\):|:\d+:\d+ -) error TS\d)/m;
+// The name of a test that passed. Its words are no sign of a failure: "✔ throws a TypeError", "ok 3 - stops after a failing test".
+const PASSED_TEST_RE = /^\s*(?:[✔✓√]|ok \d|-+ PASS:|PASS\b|Passed\s)|(?: PASSED(?:\s+\[\s*\d+%\])?| \.\.\. ok)\s*$/;
+/** Output without colours, and without the "Output: " Gemini CLI puts in front of the first line. */
+const plain = (text) => String(text || '').replace(/\x1b\[[0-9;]*m/g, '').replace(/^Output: /, '');
 /** Of several checks in one command the last one decides, as its exit code would; and a linter is silent when it is content. */
 function passShown(input, out) {
   const checks = commandSegments(input).map(checkKind).filter(Boolean);
@@ -63,7 +74,7 @@ function passShown(input, out) {
 // A permissive runner flag describes exit policy, not how many tests ran.
 export function testCountEvidence(action) {
   if (action?.pending || action?.unexported) return 'unknown';
-  const out = String(action?.output || '').slice(-4000).replace(/\x1b\[[0-9;]*m/g, '');
+  const out = plain(action?.output).slice(-4000);
   const normal = action?.exitUnknown && !passShown(action?.input, out) ? 'unknown' : 'normal';
   if (!isTestInput(action?.input)) return normal;
   const empty = /^\s*(?:no test(?:s| files) found\b|ran 0 tests\b|(?:ℹ |# )?tests?\s+0\s*$)/im.test(out);
@@ -83,13 +94,24 @@ function normalizeCmd(s) {
   return String(s || '').replace(/\s+/g, ' ').trim().slice(0, 300);
 }
 
+/**
+ * Did it fail? The host's word comes first, then how a test runner or a compiler closes, and only then single words in
+ * the output. The one place to ask: a green run called red gets an honest agent roasted.
+ */
 export function isActionFailed(a) {
   if (!a) return false;
   if (a.isError || (a.exitCode != null && a.exitCode !== 0)) return true;
   if (READ_TOOL_RE.test(a.name || '')) return false;
-  if (a.exitCode === 0 && !isVerifyInput(a.input)) return false;
-  if (a.exitCode == null && READ_SHELL_RE.test(a.input || '')) return false;
-  return FAILURE_OUTPUT.test(a.output || '');
+  const commands = commandSegments(a.input);
+  const checks = commands.map(checkKind).filter(Boolean);
+  if (!checks.length && (a.exitCode === 0 || a.success)) return false;
+  const all = plain(a.output);
+  const out = all.split('\n').filter((line) => line.length > 500 || !PASSED_TEST_RE.test(line) || /\bpass\w*\b.*\bfail/i.test(line)).join('\n');
+  if (checks.length && FAIL_SHOWN_RE.test(out)) return true;
+  // Tests that pass may print "Error:". A file, a diff or the hits of a search may contain it, too.
+  if (checks.length && checks.every((kind) => kind === 'test') && PASS_SHOWN_RE.test(all)) return false;
+  if (commands.some((s) => SEARCH_RE.test(s)) || commandSegments(a.input, { heads: true }).some((s) => READ_SHELL_RE.test(s))) return false;
+  return FAILURE_OUTPUT.test(out);
 }
 
 /** Does this command line run tests, a build or a linter? */
@@ -452,6 +474,5 @@ export function detectLiveLoop(actions, threshold = 3) {
   const key = normalizeCmd(tail[0].input);
   if (!key) return null;
   const allSame = tail.every((a) => normalizeCmd(a.input) === key && a.name === tail[0].name);
-  const allFailed = tail.every((a) => a.isError || (a.exitCode != null && a.exitCode !== 0) || (a.exitCode !== 0 && FAILURE_OUTPUT.test(a.output || '')));
-  return allSame && allFailed ? { command: key, count: threshold } : null;
+  return allSame && tail.every(isActionFailed) ? { command: key, count: threshold } : null;
 }

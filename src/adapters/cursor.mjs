@@ -147,7 +147,7 @@ export function parseHookInput(j) {
       ? j.user_prompt
       : '';
   const tool = j.command
-    ? { name: 'Shell', input: { command: j.command }, response: j.output ?? j.result ?? '' }
+    ? { name: 'Shell', input: { command: j.command }, response: { stdout: j.output ?? j.result ?? '' } }
     : j.tool_name
       ? { name: j.tool_name, input: j.tool_input, response: j.tool_response }
       : j.file_path && Array.isArray(j.edits)
