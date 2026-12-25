@@ -64,11 +64,18 @@ export function startHotkey({ port, token, combo, log = () => {} }) {
   if (!/^[a-f0-9]+$/i.test(token)) return null;
   const script = helperScript({ port, token, ...parsed, parentPid: process.pid });
   const encoded = Buffer.from(script, 'utf16le').toString('base64');
-  const child = spawn('powershell.exe', ['-NoProfile', '-NonInteractive', '-WindowStyle', 'Hidden', '-EncodedCommand', encoded], {
-    windowsHide: true,
-    stdio: 'ignore',
-    detached: false,
-  });
+  let child;
+  try {
+    child = spawn('powershell.exe', ['-NoProfile', '-NonInteractive', '-WindowStyle', 'Hidden', '-EncodedCommand', encoded], {
+      windowsHide: true,
+      stdio: 'ignore',
+      detached: false,
+    });
+  } catch (err) {
+    // refused by Windows or by security software: no hotkey, but everything else works
+    log(`hotkey helper refused: ${err.message}`);
+    return null;
+  }
   child.on('exit', (code) => {
     if (code === 3) log(`hotkey: ${combo} is already taken by another program`);
     else if (code) log(`hotkey helper exited with ${code}`);
