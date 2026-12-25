@@ -167,7 +167,7 @@ FuckPilot 先在本地核对本轮工具结果和宿主事件。Auto Mode 明确
 |---|---|---|
 | Claude Code | `~/.claude/settings.json` 里的 `Stop`、`StopFailure`、`PermissionDenied`、`PostToolUse`、`PostToolUseFailure` 和 `UserPromptSubmit` 钩子 | `Stop` 钩子返回 `decision: block`，骂词就是理由 |
 | Codex CLI / IDE / 桌面版、ChatGPT Work（本地） | `~/.codex/hooks.json` 里的钩子 | `Stop` 钩子 `decision: block`，变成一条续写提示 |
-| Cursor | `~/.cursor/hooks.json` 里的 `stop`、`afterShellExecution`、`beforeSubmitPrompt` 钩子 | `stop` 钩子返回 `followup_message` 注入追骂 |
+| Cursor | `~/.cursor/hooks.json` 里的 `stop`、`afterShellExecution`、`afterFileEdit`、`beforeSubmitPrompt` 钩子 | `stop` 钩子返回 `followup_message` 注入追骂 |
 | Gemini CLI | `~/.gemini/settings.json` 里的 `AfterAgent`、`AfterTool`、`BeforeAgent` 钩子 | `AfterAgent` 钩子返回 `decision: block`，骂词在 `reason` 中 |
 | Antigravity（App、CLI） | `~/.gemini/config/hooks.json` 里的命名 `Stop` 钩子 | `decision: continue`，骂词注入对话 |
 | Orca 原生聊天 | 公开的 `orca agent list` / `orca agent read`，加上只读 Orca 自己的聊天日志（工具命令和输出），每个会话一个 `orca_session_id` | `orca agent send` 把骂词作为用户消息送回该会话。已经接上 FuckPilot 钩子的终端智能体仍走原适配器。没有钩子的终端和 Orca Bot 的对话，这一版不监督 |

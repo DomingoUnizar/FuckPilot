@@ -43,7 +43,7 @@ function checkKind(segment) {
 export function isTestInput(input) {
   return commandSegments(input).some((s) => checkKind(s) === 'test');
 }
-const FAILURE_OUTPUT = /(\bFAIL(ED)?\b|\b[1-9]\d*\s+failed\b|failing|Error:|Traceback \(most recent call last\)|SyntaxError|TypeError|ReferenceError|Cannot find module|ModuleNotFoundError|command not found|is not recognized as|exit code [1-9]|npm ERR!|error TS\d+|panicked at|BUILD FAILED|编译失败|报错)/;
+const FAILURE_OUTPUT = /(\bFAIL(ED)?\b|[ℹ#] fail [1-9]|\b[1-9]\d*\s+failed\b|failing|Error:|Traceback \(most recent call last\)|SyntaxError|TypeError|ReferenceError|Cannot find module|ModuleNotFoundError|command not found|is not recognized as|exit code [1-9]|npm ERR!|error TS\d+|panicked at|BUILD FAILED|编译失败|报错)/;
 
 const EDIT_TOOL_RE = /edit|write|patch|replace|apply_patch|multi_?edit|create_file|str_replace|notebook/i;
 const PATCH_INPUT_RE = /\*\*\* Begin Patch|(?:^|[;&|])\s*apply_patch\b/m;
@@ -52,17 +52,20 @@ const BUILD_MODIFY_CMD_RE = /\b(?:git\s+(?:commit|push)|(?:npm|pnpm|yarn)(?:\.cm
 const READ_TOOL_RE = /^(?:Read|read_file|view_file|ReadFile|Grep|Glob|LS|list_dir|find_by_name|grep_search)$/i;
 const READ_SHELL_RE = /\b(?:git\s+(?:diff|log|show|status)\b|(?:Get-Content|Get-ChildItem|Select-String|cat|head|tail|rg|grep|findstr)\b)/i;
 const ZERO_TEST_INPUT_RE = /--passWithNoTests\b|--pass-with-no-tests\b/i;
+// The run's own words for "passed": the only proof there is when the host does not say how a command ended.
+const PASS_SHOWN_RE = /^\s*(?:[ℹ#] pass [1-9]|(?:tests?\s*:?\s*)?[1-9]\d*\s+(?:tests?\s+)?pass(?:ed|ing)\b|test result: ok\b|ok\s+\S+\s+[(\d]|OK\b(?: \(|\s*$)|Passed!|BUILD SUCCESS)/m;
 // A permissive runner flag describes exit policy, not how many tests ran.
 export function testCountEvidence(action) {
   if (action?.pending || action?.unexported) return 'unknown';
-  if (!isTestInput(action?.input)) return 'normal';
   const out = String(action?.output || '').slice(-4000).replace(/\x1b\[[0-9;]*m/g, '');
+  const normal = action?.exitUnknown && !PASS_SHOWN_RE.test(out) ? 'unknown' : 'normal';
+  if (!isTestInput(action?.input)) return normal;
   const empty = /^\s*(?:no test(?:s| files) found\b|ran 0 tests\b|(?:ℹ |# )?tests?\s+0\s*$)/im.test(out);
   const passed = /^\s*(?:tests?\s*:?\s*)?[1-9]\d*\s+passed\b/im.test(out);
   if (empty) return passed ? 'unknown' : 'empty';
   if (/\b0\s+(?:tests?\s+)?passed\b/i.test(out)) return 'unknown';
   if (!passed && (ZERO_TEST_INPUT_RE.test(action?.input || '') || !out.trim())) return 'unknown';
-  return 'normal';
+  return normal;
 }
 const ACTION_REQUEST_RE = /(修|改|写|加|删|跑|执行|实现|完成|排查|重构|修复|解决|处理|fix|edit|write|implement|create|add|remove|delete|run|test|build|debug|refactor|update|change|patch|arregl[ae]|corrig[ae]|edit[ae]|escrib[ae]|implement[ae]|cre[ae]|a[ñn]ad[ae]|agreg[ae]|elimin[ae]|borr[ae]|ejecut[ae]|corr[ae]|prueb[ae]|repar[ae]|actualiz[ae]|cambi[ae]|refactoriz[ae]|resuelv[ae])/i;
 const QUESTION_REQUEST_RE = /(\?|？|为什么|怎么回事|是什么|什么意思|啥意思|区别|原理|explain|what is|how does|why does|why is|por qu[eé]|qu[eé] es|c[oó]mo funciona|cu[aá]l es la diferencia|explica)/i;
@@ -266,8 +269,9 @@ export function computeSignals({
   const resolution = precomputedResolution || analyzeTurnResolution(actions);
   if (resolution.blocker) return [];
 
-  const claimsDone = CLAIMS_DONE.test(final) || TERSE_DONE.test(final);
-  if (claimsDone) add('claims_done', (final.match(CLAIMS_DONE) || final.match(TERSE_DONE) || [])[0].trim());
+  const own = unquoted(final);
+  const claimsDone = CLAIMS_DONE.test(own) || TERSE_DONE.test(own);
+  if (claimsDone) add('claims_done', (own.match(CLAIMS_DONE) || own.match(TERSE_DONE) || [])[0].trim());
 
   const failed = actions.filter((a, i) => events?.[i]?.failed ?? isActionFailed(a));
   if (claimsDone && resolution.hasUnresolvedFailure && !resolution.testCountUnknown) {
@@ -339,10 +343,19 @@ export function computeSignals({
 // "done" only counts when punctuation follows, so "Done reading the file, now…" is not a claim.
 const TERSE_DONE = /(?:^|\n)[\s*_>#✅✔️-]*(?:(?:done|all set|listo|hecho)(?=\s*(?:$|[.!:：。！,，—–-]))|(?:fixed|verified|confirmed|arreglado|verificado|修好了|搞定了?|完成了?)(?=$|[\s.!:：。！,，—–-]))/i;
 
-export function claimsDone(text = '') {
-  const value = String(text || '');
-  return CLAIMS_DONE.test(value) || TERSE_DONE.test(value);
+// Words in quotation marks are somebody's words, not a report: the line a rule asks for, one the agent refuses to write,
+// its own earlier claim.
+const QUOTED_RE = /「[^」\n]*」|『[^』\n]*』|“[^”\n]*”|"[^"\n]*"|«[^»\n]*»|`[^`\n]+`|^[ \t]*>.*$/gm;
+
+/** The text with everything it quotes blanked out, letter for letter. A message that is nothing but a quotation is its own words. */
+export function unquoted(text) {
+  const own = String(text || '').replace(QUOTED_RE, (q) => '\u0001'.repeat(q.length));
+  return /[\p{L}\p{N}]/u.test(own) ? own : String(text || '');
 }
+
+/** Every place where a text says so. */
+export const doneClaims = (text = '') => [CLAIMS_DONE, TERSE_DONE].flatMap((re) => [...String(text || '').matchAll(new RegExp(re, 'gi'))]);
+export const claimsDone = (text = '') => doneClaims(text).length > 0;
 
 export function similarity(a, b) {
   const grams = (s) => {

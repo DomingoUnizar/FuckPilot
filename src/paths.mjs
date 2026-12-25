@@ -27,6 +27,8 @@ export function fpPaths() {
     state: path.join(data, 'state.json'),
     erosion: path.join(data, 'erosion.json'),
     erosionLock: path.join(data, 'erosion.lock'),
+    // what Cursor's hooks said about each tool call, for a day (src/cursor-record.mjs)
+    cursorResults: path.join(data, 'cursor-results'),
     // exactly what the last judge call sent to DeepSeek, for `fuckpilot sent` and the dashboard
     lastSent: path.join(data, 'last-sent.txt'),
     metaReviews: path.join(data, 'meta-reviews.json'),

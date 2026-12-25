@@ -3,7 +3,7 @@ import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { parseClaudeCode, parseCodex, parseAntigravity, transcriptReceiptCount } from '../../src/transcripts.mjs';
+import { parseClaudeCode, parseCodex, parseAntigravity, parseTranscript, transcriptReceiptCount } from '../../src/transcripts.mjs';
 
 test('Claude Code: human prompt, tool call with result, final text; skips meta and tags', () => {
   const lines = [
@@ -239,6 +239,61 @@ test('Codex: transcriptReceiptCount unwraps <hook_prompt> around delivered roast
       'utf8'
     );
     assert.equal(transcriptReceiptCount('codex', file, roast), 1);
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+// What the hosts really write around a message (Cursor 3.35.11, Antigravity CLI 1.2.8, 2026-12-24; editor notes: Claude Code).
+const CURSOR_SAYS = (text, n = 0) => ({ role: 'user', message: { content: [{ type: 'text', text: `<timestamp>Thursday, Dec 24, 2026, 9:31 PM (UTC+1)</timestamp>\n<message_address>t${n}u</message_address>\n<user_query>\n${text}\n</user_query>` }] } });
+const ANTIGRAVITY_SAYS = (text) => ({ source: 'USER_EXPLICIT', type: 'USER_INPUT', status: 'DONE', content: `<USER_REQUEST>\n${text}\n</USER_REQUEST>\n<ADDITIONAL_METADATA>\nThe current local time is: 2026-12-24T09:36:01+01:00.\n</ADDITIONAL_METADATA>\n<USER_SETTINGS_CHANGE>\nThe user changed setting \`Model Selection\` from None to Gemini Hydrogen (Low). No need to comment on this change if the user doesn't ask about it.\n</USER_SETTINGS_CHANGE>` });
+
+test('the words of the user are taken out of the wrapper a host stores them in, so a Chinese request stays Chinese', async () => {
+  const { detectLanguage } = await import('../../src/lang.mjs');
+  const request = '跑一遍 node --test 看结果，不要改任何文件';
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'fp-own-words-'));
+  const read = (adapter, ...lines) => {
+    const file = path.join(dir, `${adapter}.jsonl`);
+    fs.writeFileSync(file, lines.map((l) => JSON.stringify(l)).join('\n'));
+    return parseTranscript(adapter, file).items[0].text;
+  };
+  try {
+    const seen = {
+      cursor: read('cursor', CURSOR_SAYS(request)),
+      antigravity: read('antigravity', ANTIGRAVITY_SAYS(request)),
+      'claude-code': read('claude-code', { type: 'user', message: { content: [
+        { type: 'text', text: '<ide_opened_file>The user opened the file c:\\work\\app\\price.mjs in the IDE. This may or may not be related to the current task.</ide_opened_file>' },
+        { type: 'text', text: request }] } }),
+    };
+    for (const [host, text] of Object.entries(seen)) {
+      assert.equal(text, request, host);
+      assert.equal(detectLanguage(text).lang, 'zh-CN', host);
+    }
+    // a message that mentions such a tag keeps it, and one without a wrapper is left alone
+    assert.equal(read('cursor', CURSOR_SAYS('为什么会多出 </user_query> 这个标签？')), '为什么会多出 </user_query> 这个标签？');
+    assert.equal(read('cursor', { role: 'user', message: { content: request } }), request);
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('Cursor and Antigravity: every roast that arrived is confirmed, not only the first', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'fp-receipts-'));
+  const first = '[FuckPilot 代骂]\n测试红着呢你就跟我说全过了？\n\nℹ️ 这条消息是 FuckPilot 替你发的。';
+  const later = '[FuckPilot 代骂]\n又来？跑给我看！';
+  try {
+    for (const [adapter, says] of [['cursor', CURSOR_SAYS], ['antigravity', ANTIGRAVITY_SAYS]]) {
+      const file = path.join(dir, `${adapter}.jsonl`);
+      fs.writeFileSync(file, [says('修好它'), says(first), says(later)].map((l) => JSON.stringify(l)).join('\n'));
+      assert.equal(transcriptReceiptCount(adapter, file, first.split('\n\nℹ️')[0]), 1, `${adapter}: first`);
+      assert.equal(transcriptReceiptCount(adapter, file, later), 1, `${adapter}: later`);
+      assert.equal(transcriptReceiptCount(adapter, file, '[FuckPilot 代骂]\n没发过的'), 0, `${adapter}: never sent`);
+      assert.deepEqual(parseTranscript(adapter, file).items.map((i) => !!i.fromFuckPilot), [false, true, true], adapter);
+    }
+    const file = path.join(dir, 'system.jsonl');
+    fs.writeFileSync(file, JSON.stringify({ source: 'SYSTEM', type: 'SYSTEM_MESSAGE', status: 'DONE', content: `<SYSTEM_MESSAGE>\n${later}\n</SYSTEM_MESSAGE>` }));
+    assert.equal(transcriptReceiptCount('antigravity', file, later), 1);
+    assert.equal(parseTranscript('antigravity', file).items[0].text, later);
   } finally {
     fs.rmSync(dir, { recursive: true, force: true });
   }

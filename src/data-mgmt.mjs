@@ -33,6 +33,7 @@ const ITEMS = [
   ['state', 'data/state.json'],
   ['lastSent', 'data/last-sent.txt'],
   ['archive', 'data/archive'],
+  ['cursorResults', 'data/cursor-results'],
   ['logs', 'logs'],
   ['backups', 'backups'],
   ['voice', 'voice-profile.json'],
@@ -71,7 +72,8 @@ function copyDir(src, dest) {
  * Clears: roasts.jsonl, overrides.jsonl, meta-reviews.json, last-sent.txt, data/archive/, and the
  * state buckets that describe history (daily counters, dedupe, queue, pinned moments).
  * Keeps: config.json, secrets.json, voice-profile.json, personas/, workshop, logs, backups.
- * The cleared files are copied to backups/cleared-history-<timestamp>/ first, so this is reversible.
+ * The cleared files are copied to backups/cleared-history-<timestamp>/ first, so this is reversible. What Cursor's hooks
+ * reported (kept for a day to judge the running conversations) just goes: it is no history, and no copy should stay.
  */
 export function clearHistory({ confirm } = {}) {
   if (confirm !== true) return { ok: false, code: 'confirm_required' };
@@ -101,6 +103,8 @@ export function clearHistory({ confirm } = {}) {
     fs.rmSync(archiveDir, { recursive: true, force: true });
     cleared.push('data/archive');
   }
+
+  fs.rmSync(p.cursorResults, { recursive: true, force: true });
 
   const state = readState();
   const hadDaily = Object.keys(state.daily || {}).length;

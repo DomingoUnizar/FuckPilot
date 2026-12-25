@@ -164,7 +164,7 @@ A GitHub SSH public-key failure establishes which authentication method failed. 
 |---|---|---|
 | Claude Code | `Stop`, `StopFailure`, `PermissionDenied`, `PostToolUse`, `PostToolUseFailure` and `UserPromptSubmit` hooks in `~/.claude/settings.json` | `Stop` hook answers `decision: block` with the roast as the reason |
 | Codex CLI / IDE / desktop app, ChatGPT Work (local) | Hooks in `~/.codex/hooks.json` | `Stop` hook `decision: block` becomes a continuation prompt |
-| Cursor | `stop`, `afterShellExecution`, `beforeSubmitPrompt` hooks in `~/.cursor/hooks.json` | `stop` hook returns `followup_message` so Cursor keeps working |
+| Cursor | `stop`, `afterShellExecution`, `afterFileEdit`, `beforeSubmitPrompt` hooks in `~/.cursor/hooks.json` | `stop` hook returns `followup_message` so Cursor keeps working |
 | Gemini CLI | `AfterAgent`, `AfterTool`, `BeforeAgent` hooks in `~/.gemini/settings.json` | `AfterAgent` hook answers `decision: block` with the roast as `reason` |
 | Antigravity (app, CLI) | Named `Stop` hook in `~/.gemini/config/hooks.json` | `decision: continue` puts the roast into the conversation |
 | Orca native chat | Public `orca agent list` / `orca agent read`, plus a read-only view of Orca's own chat journal for tool commands and output, one `orca_session_id` per session | `orca agent send` delivers the roast as a user message to that session. Terminal agents that already have a FuckPilot hook stay on that hook. Unhooked terminals and Orca Bot chats are not supervised in this release |

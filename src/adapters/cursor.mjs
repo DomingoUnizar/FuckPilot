@@ -1,5 +1,7 @@
-// Cursor IDE / Agent: hooks in ~/.cursor/hooks.json ({ version: 1, hooks: { stop, afterShellExecution, beforeSubmitPrompt } }).
+// Cursor IDE / Agent: hooks in ~/.cursor/hooks.json ({ version: 1, hooks: { stop, afterShellExecution, … } }).
 // A stop hook returning {"followup_message": ...} injects a follow-up prompt so Cursor continues fixing the issue.
+// Cursor throws the whole file away, the user's own hooks included, when it finds one event name it does not know. So
+// only events as old as afterShellExecution may be registered, however useful the newer ones would be.
 import fs from 'node:fs';
 import path from 'node:path';
 import { cursorDir } from '../paths.mjs';
@@ -9,10 +11,12 @@ export const id = 'cursor';
 export const name = 'Cursor';
 export const kind = 'hook';
 
+const EVENTS = ['stop', 'afterShellExecution', 'afterFileEdit', 'beforeSubmitPrompt'];
 const EVENT_MAP = {
   stop: 'Stop',
   Stop: 'Stop',
   afterShellExecution: 'PostToolUse',
+  afterFileEdit: 'PostToolUse',
   PostToolUse: 'PostToolUse',
   beforeSubmitPrompt: 'UserPromptSubmit',
   UserPromptSubmit: 'UserPromptSubmit',
@@ -76,7 +80,7 @@ export function install(opts = {}) {
     if (cleaned.length > 0) nextHooks[ev] = cleaned;
   }
 
-  for (const ev of ['stop', 'afterShellExecution', 'beforeSubmitPrompt']) {
+  for (const ev of EVENTS) {
     nextHooks[ev] = [...(nextHooks[ev] || []), { command: cmd }];
   }
 
@@ -123,6 +127,9 @@ export function uninstall() {
   return { file, backup, changed: true };
 }
 
+/** Cursor writes a Windows folder the way a URL does: /C:/work/app. */
+const folder = (p) => (/^\/[A-Za-z]:[\\/]/.test(p) ? path.win32.normalize(p.slice(1)) : p);
+
 /** Hook stdin -> engine event. */
 export function parseHookInput(j) {
   const rawEvent = j.hook_event_name || j.hookEventName || 'stop';
@@ -143,13 +150,17 @@ export function parseHookInput(j) {
     ? { name: 'Shell', input: { command: j.command }, response: j.output ?? j.result ?? '' }
     : j.tool_name
       ? { name: j.tool_name, input: j.tool_input, response: j.tool_response }
-      : null;
+      : j.file_path && Array.isArray(j.edits)
+        ? { name: 'Edit', input: { file_path: j.file_path }, response: '' }
+        : null;
   return {
     hookEvent,
     adapter: id,
     sessionId: j.conversation_id || j.session_id || '',
     transcriptPath: j.transcript_path || '',
-    cwd: j.cwd || (Array.isArray(j.workspace_roots) ? j.workspace_roots[0] : '') || '',
+    // the message this event belongs to
+    turn: j.generation_id || '',
+    cwd: folder(String(j.cwd || (Array.isArray(j.workspace_roots) ? j.workspace_roots[0] : '') || '')),
     model: j.model || '',
     lastAssistantMessage,
     lastUserInput,

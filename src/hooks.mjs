@@ -20,6 +20,7 @@ import { optedOut } from './privacy.mjs';
 import { ADAPTER_NAMES } from './catalog.mjs';
 import { observeUserBehavior } from './voice.mjs';
 import { FP_MARK, summarizeInput, toolResult } from './transcripts.mjs';
+import { rememberCursorEvent } from './cursor-record.mjs';
 import { strictHoldMessage } from './review.mjs';
 
 const WATCHDOG_MS = 110000;
@@ -232,6 +233,9 @@ async function dispatch(adapter, evt, log) {
   if (!cfg.enabled || cfg.adapters[adapter.id] === false || optedOut(evt.cwd)) return neutral(adapter.id, evt.hookEvent);
   reconcileDeliveries({ key: sessionKey });
   if (readState()?.sessions?.[sessionKey]?.muted) return neutral(adapter.id, evt.hookEvent);
+  if (adapter.id === 'cursor') {
+    try { rememberCursorEvent(evt.raw); } catch { log('cursor_result_not_kept'); }
+  }
   const notice = (result) => {
     if (adapter.id === 'cursor' && evt.hookEvent === 'Stop') return adapter.stopOutput(result);
     if (result.notify && ['claude-code', 'codex', 'gemini-cli'].includes(adapter.id)) {

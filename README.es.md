@@ -165,7 +165,7 @@ Un rechazo de clave pública de GitHub identifica el fallo de SSH. FuckPilot bus
 |---|---|---|
 | Claude Code | Hooks `Stop`, `StopFailure`, `PermissionDenied`, `PostToolUse`, `PostToolUseFailure` y `UserPromptSubmit` en `~/.claude/settings.json` | El hook `Stop` responde `decision: block` con la bronca como motivo |
 | Codex CLI / IDE / app, ChatGPT Work (local) | Hooks en `~/.codex/hooks.json` | `decision: block` en `Stop` se convierte en un nuevo prompt de continuación |
-| Cursor | Hooks `stop`, `afterShellExecution`, `beforeSubmitPrompt` en `~/.cursor/hooks.json` | El hook `stop` devuelve `followup_message` para que Cursor siga trabajando |
+| Cursor | Hooks `stop`, `afterShellExecution`, `afterFileEdit`, `beforeSubmitPrompt` en `~/.cursor/hooks.json` | El hook `stop` devuelve `followup_message` para que Cursor siga trabajando |
 | Gemini CLI | Hooks `AfterAgent`, `AfterTool`, `BeforeAgent` en `~/.gemini/settings.json` | El hook `AfterAgent` responde `decision: block` con la bronca en `reason` |
 | Antigravity (app, CLI) | Hook `Stop` en `~/.gemini/config/hooks.json` | `decision: continue` inyecta la bronca en la conversación |
 | Chat nativo de Orca | `orca agent list` / `orca agent read`, más una lectura de solo lectura del diario de chat de Orca (comandos y salida de herramientas), un `orca_session_id` por sesión | `orca agent send` entrega la bronca como mensaje de usuario a esa sesión. Los terminales que ya tienen un hook de FuckPilot siguen en ese adaptador. Los terminales sin hook y los chats de Orca Bot no se supervisan en esta versión |
