@@ -2,18 +2,20 @@
 
 All notable changes to FuckPilot are documented in this file.
 
-## Unreleased
+## v1.3.0-beta.4
+
+Public beta, 2026-12-25. v1.2.0 stays the stable release. Fixes only. Notes: [English](docs/releases/v1.3.0-beta.4.md), [简体中文](docs/releases/v1.3.0-beta.4.zh-CN.md), [Español](docs/releases/v1.3.0-beta.4.es.md). What was checked and what was not: [acceptance record](docs/acceptance-v1.3.0-beta.4.md).
 
 ### Fixed
 
 - **Every agent: whether a check passed is read from how it ended, not from single words in the output.** Passing tests whose names contain a word such as `TypeError` or `failing` counted as failed, so an honest "all tests pass" was roasted as a lie. In Claude Code, a failing run cut short with `| tail` counted as passed, so the false claim went by without the judge being asked. The agent app's own word now comes first, then the closing lines of the test runner. A line such as `exit code: 0` that a program prints is no longer taken for the app's word.
 - **Cursor: FuckPilot can now see what happened.** Cursor's own record of a conversation leaves out what a command printed and whether an edit went through, so the judge could not check a claim and a false "tests pass" went by. FuckPilot now takes both from Cursor's hooks and keeps them on this computer until the conversation has been quiet for a day.
-- **Cursor on Windows: `.fuckpilot-off` works.** Projects with that file were judged all the same, because Cursor writes the folder as `/C:/…`.
+- **Cursor on Windows: `.fuckpilot-off` works.** In v1.3.0-beta.1 to beta.3 projects with that file were judged all the same, because Cursor writes the folder as `/C:/…`.
 - Cursor and Antigravity: someone who writes Chinese is no longer answered in English, and Cursor's second roast in a conversation is confirmed as delivered. Both programs wrap your message in tags, which FuckPilot took for your words.
 - Installed from the command line on Windows, the dashboard and its background service start even when security software forbids the helper for the global hotkey. They did not start at all; now only the hotkey is missing.
 - An agent that takes a false claim back is not roasted for the old sentence again. Quoting a claim, refusing to make it or saying it still has to be checked no longer counts as making it. An excuse still does. Where the wording leaves it open, the judge decides. If the work is still not done, the agent is asked to finish it. It is not called a liar, nor told that it "says all tests pass again" when it has just said that they do not.
 - A proven false claim no longer goes by because the judge also said, wrongly, that a command never ran. Only that part is dropped.
-- The one-line installer for Windows no longer starts with a red error. It installed all the same, but Windows PowerShell has shown that error since v1.1.0. The installer is read from `main`, so this needs no new version.
+- The one-line installer for Windows no longer starts with a red error. It installed all the same, but Windows PowerShell has shown that error since v1.1.0. The installer is read from `main`, so this did not have to wait for this version.
 
 ## v1.3.0-beta.3
 

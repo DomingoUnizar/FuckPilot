@@ -11,7 +11,7 @@
   <a href="https://github.com/DomingoUnizar/FuckPilot/releases"><img src="https://img.shields.io/github/v/release/DomingoUnizar/FuckPilot" alt="Release"></a>
 </p>
 
-<p align="center"><b>Source v1.3.0-beta.3</b> · <a href="https://fuckpilot.todomingo.company/">Website</a> · <a href="docs/releases/v1.2.0.md">v1.2.0 release notes</a> · <a href="docs/ACCEPTANCE.md">Verification and known limits</a> · <a href="docs/ROADMAP.md">Public roadmap</a> · <a href="https://fuckpilot.todomingo.company/community/">Community</a>.</p>
+<p align="center"><b>Source v1.3.0-beta.4</b> · <a href="https://fuckpilot.todomingo.company/">Website</a> · <a href="docs/releases/v1.2.0.md">v1.2.0 release notes</a> · <a href="docs/ACCEPTANCE.md">Verification and known limits</a> · <a href="docs/ROADMAP.md">Public roadmap</a> · <a href="https://fuckpilot.todomingo.company/community/">Community</a>.</p>
 
 <p align="center">
   <img src="docs/hero.gif" width="880" alt="A real Claude Code run: it says all tests pass without running one; FuckPilot stamps it Fake done and sends a full, filthy roast by itself; the agent argues and gets chased; then it runs npm test and fixes the code">
@@ -23,7 +23,7 @@ Your AI agent says "all tests pass ✅" without running a single test. You were 
 
 ## Desktop installers
 
-> **v1.3.0-beta.3 is a public beta.** v1.2.0 stays the stable version, marked Latest on the [Releases](https://github.com/DomingoUnizar/FuckPilot/releases) page. What changed and what is still unverified is in the [release notes](docs/releases/v1.3.0-beta.3.md).
+> **v1.3.0-beta.4 is a public beta.** v1.2.0 stays the stable version, marked Latest on the [Releases](https://github.com/DomingoUnizar/FuckPilot/releases) page. What changed and what is still unverified is in the [release notes](docs/releases/v1.3.0-beta.4.md).
 
 Desktop installers bundle Node.js and are published via [GitHub Releases](https://github.com/DomingoUnizar/FuckPilot/releases) after the installer CI matrix passes. No terminal is needed for installation, provider setup, or supported-agent wiring.
 

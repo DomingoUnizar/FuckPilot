@@ -11,7 +11,7 @@
   <a href="https://github.com/DomingoUnizar/FuckPilot/releases"><img src="https://img.shields.io/github/v/release/DomingoUnizar/FuckPilot" alt="Release"></a>
 </p>
 
-<p align="center"><b>Código fuente v1.3.0-beta.3</b> · <a href="https://fuckpilot.todomingo.company/es/">Sitio web</a> · <a href="docs/releases/v1.2.0.es.md">Notas de la versión v1.2.0</a> · <a href="docs/ACCEPTANCE.md">Verificación y límites conocidos</a> · <a href="docs/ROADMAP.es.md">Hoja de ruta</a> · <a href="https://fuckpilot.todomingo.company/es/community/">Comunidad</a> · <a href="docs/es/instalacion.md">Guía de instalación</a>.</p>
+<p align="center"><b>Código fuente v1.3.0-beta.4</b> · <a href="https://fuckpilot.todomingo.company/es/">Sitio web</a> · <a href="docs/releases/v1.2.0.es.md">Notas de la versión v1.2.0</a> · <a href="docs/ACCEPTANCE.md">Verificación y límites conocidos</a> · <a href="docs/ROADMAP.es.md">Hoja de ruta</a> · <a href="https://fuckpilot.todomingo.company/es/community/">Comunidad</a> · <a href="docs/es/instalacion.md">Guía de instalación</a>.</p>
 
 <p align="center">
   <img src="docs/hero.gif" width="880" alt="Ejecución real de Claude Code: dice que todos los tests pasan sin ejecutar ninguno; FuckPilot lo marca como Falso listo y envía la bronca por su cuenta; el agente discute y recibe otra; luego ejecuta npm test y corrige el código">
@@ -25,7 +25,7 @@ FuckPilot es un proyecto de código abierto para desarrolladores. Se dirige excl
 
 ## Instaladores de escritorio
 
-> **v1.3.0-beta.3 es una beta pública.** La versión estable sigue siendo v1.2.0, marcada como Latest en [Releases](https://github.com/DomingoUnizar/FuckPilot/releases). Los cambios y lo que falta por verificar están en las [notas de la versión](docs/releases/v1.3.0-beta.3.es.md).
+> **v1.3.0-beta.4 es una beta pública.** La versión estable sigue siendo v1.2.0, marcada como Latest en [Releases](https://github.com/DomingoUnizar/FuckPilot/releases). Los cambios y lo que falta por verificar están en las [notas de la versión](docs/releases/v1.3.0-beta.4.es.md).
 
 Los instaladores incluyen Node.js y se publican en [GitHub Releases](https://github.com/DomingoUnizar/FuckPilot/releases) cuando pasa la matriz de CI. No hace falta terminal para instalar, configurar modelos ni conectar los agentes compatibles. Consulta la [guía completa de instalación](docs/es/instalacion.md).
 

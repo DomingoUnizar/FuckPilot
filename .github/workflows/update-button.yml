@@ -8,11 +8,11 @@ on:
       from:
         description: Release to install first (tag)
         required: true
-        default: v1.3.0-beta.2
+        default: v1.3.0-beta.3
       to:
         description: Release the button must end up on (tag)
         required: true
-        default: v1.3.0-beta.3
+        default: v1.3.0-beta.4
   push:
     branches:
       - 'check/update-button*'
@@ -26,8 +26,8 @@ jobs:
     timeout-minutes: 15
     env:
       GH_TOKEN: ${{ github.token }}
-      FROM: ${{ inputs.from || 'v1.3.0-beta.2' }}
-      TO: ${{ inputs.to || 'v1.3.0-beta.3' }}
+      FROM: ${{ inputs.from || 'v1.3.0-beta.3' }}
+      TO: ${{ inputs.to || 'v1.3.0-beta.4' }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
