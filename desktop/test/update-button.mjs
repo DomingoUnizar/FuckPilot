@@ -65,7 +65,7 @@ await until(`version ${from}`, 60, () => version() === from);
 
 // someone who already uses it: own settings, and the main switch off
 fs.mkdirSync(home, { recursive: true });
-fs.writeFileSync(path.join(home, 'config.json'), JSON.stringify({ enabled: false, fireLevel: 2, persona: 'yin_yang', onboardingDone: true, uiLang: 'zh-CN' }, null, 2));
+fs.writeFileSync(path.join(home, 'config.json'), JSON.stringify({ enabled: false, fireLevel: 2, persona: 'yin_yang', onboardingDone: true, uiLanguage: 'zh' }, null, 2));
 
 const port = 9333;
 spawn(exe, [`--remote-debugging-port=${port}`], { detached: true, stdio: 'ignore' }).unref();
