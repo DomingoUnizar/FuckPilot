@@ -4,6 +4,7 @@
 // Proves connection, evidence and delivery into the agent's next request. It cannot prove that a real model changes its behaviour.
 //   node test/e2e/gemini-cli-live.mjs [--app <source tree to install the hook from>] [--judge]
 // --judge uses DEEPSEEK_API_KEY from the environment; without it the keyless local rules judge.
+import './by-name-only.mjs';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';

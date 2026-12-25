@@ -15,6 +15,7 @@
 //   node test/e2e/codex-live.mjs [--program <codex>]   (default: every Codex on this computer, one after the other)
 //   node test/e2e/codex-live.mjs --app desktop/dist/win-unpacked/FuckPilot.exe
 // With --app the packaged desktop app does everything by itself, hidden: installs its hooks, finds a Codex, gets allowed.
+import './by-name-only.mjs';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';

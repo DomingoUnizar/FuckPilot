@@ -1,6 +1,7 @@
 // Real end-to-end acceptance for Meta-Supervision + AI 受气报告 (Wrapped).
 // Uses the user's real model provider config/secrets inside a throwaway FUCKPILOT_HOME:
 // the real ~/.fuckpilot data (roasts, reviews, config) is never touched.
+import './by-name-only.mjs';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';

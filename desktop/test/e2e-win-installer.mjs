@@ -644,6 +644,8 @@ async function main() {
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  // Installing the test build removes the FuckPilot that is already on the machine, wherever it is installed.
+  assert.ok(process.env.CI, 'this test installs and removes FuckPilot on the machine; it only runs in CI');
   main().catch((err) => {
     console.error(err);
     process.exit(1);

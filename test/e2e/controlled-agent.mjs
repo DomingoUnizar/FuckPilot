@@ -13,6 +13,7 @@
 //     reaches the agent's input and that the harness can tell a fix from a promise. They are NOT evidence that a
 //     real model changes its behaviour; that needs test/e2e/claude-code-ab.mjs.
 // Evidence from this file is labeled `controlled` and must never be reported as a real-agent result.
+import './by-name-only.mjs';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';

@@ -1,4 +1,5 @@
 // Helpers for end-to-end runs against REAL agents installed on this machine.
+import './by-name-only.mjs';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
