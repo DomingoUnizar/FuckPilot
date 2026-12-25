@@ -8,6 +8,7 @@ import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { isolate, fakeDeepSeek, ROAST } from './helpers.mjs';
 
+process.env.FUCKPILOT_NO_HOTKEY = '1';
 const env = isolate('cursor-record');
 const ds = await fakeDeepSeek();
 const cursor = await import('../../src/adapters/cursor.mjs');
@@ -17,6 +18,7 @@ const { parseTranscript } = await import('../../src/transcripts.mjs');
 const { buildEvidence, renderFacts } = await import('../../src/evidence.mjs');
 const { renderSupervisionFacts } = await import('../../src/supervisor.mjs');
 const { fpPaths } = await import('../../src/paths.mjs');
+const { sha1 } = await import('../../src/util.mjs');
 saveConfig({ baseUrl: ds.baseUrl, sessionCooldownSec: 0, port: 0 });
 saveApiKey('sk-testkeytestkeytestkey');
 test.after(async () => { await ds.close(); env.cleanup(); });
@@ -226,6 +228,17 @@ test('only event names every Cursor with hooks knows are registered: one unknown
   assert.deepEqual(evt.tool.input, { file_path: PRICE });
   cursor.uninstall();
   assert.equal(fs.existsSync(cursor.configPath()), false);
+});
+
+test('the background service forgets quiet conversations too, when Cursor is not used again', async () => {
+  const { startServer } = await import('../../src/daemon/server.mjs');
+  for (const id of ['old', 'recent']) for (const e of chat(id).asks('t1', '跑测试').ran('t1', 'node --test', RED).events) rememberCursorEvent(e);
+  const old = new Date(Date.now() - 25 * 3600e3);
+  fs.utimesSync(path.join(fpPaths().cursorResults, `${sha1('old')}.jsonl`), old, old);
+  const daemon = await startServer({ port: 0 });
+  await daemon.close();
+  assert.equal(cursorEvents('old').length, 0);
+  assert.equal(cursorEvents('recent').length, 2);
 });
 
 test('a conversation that has been quiet for a day is forgotten, and a long one does not grow without end', () => {

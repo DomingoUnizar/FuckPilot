@@ -56,12 +56,19 @@ export function rememberCursorEvent(j) {
   fs.appendFileSync(file, `${JSON.stringify({ turn: j.generation_id, ...entry })}\n`);
 }
 
-/** With each new message: forget quiet conversations and the far past of this one. */
-function tidy(current) {
-  for (const name of fs.readdirSync(folder())) {
+/** Forget conversations that have been quiet for a day. The background service does this too: Cursor may never be used again. */
+export function forgetQuietConversations() {
+  let names = [];
+  try { names = fs.readdirSync(folder()); } catch {}
+  for (const name of names) {
     const file = path.join(folder(), name);
     try { if (Date.now() - fs.statSync(file).mtimeMs > KEEP_MS) fs.rmSync(file, { force: true }); } catch {}
   }
+}
+
+/** With each new message: forget quiet conversations and the far past of this one. */
+function tidy(current) {
+  forgetQuietConversations();
   const lines = fs.existsSync(current) ? fs.readFileSync(current, 'utf8').trimEnd().split('\n') : [];
   if (lines.length > MAX_ENTRIES) fs.writeFileSync(current, `${lines.slice(-MAX_ENTRIES / 2).join('\n')}\n`);
 }
