@@ -1,0 +1,77 @@
+{
+ "id": "rr-5ce46931b6",
+ "origin": "external",
+ "source": "bluesky",
+ "sourceName": "Bluesky",
+ "sourceId": "at://did:plc:vjfgmxv67sil5nzb4iyd4wif/app.bsky.feed.post/3mywqbze3zw2b",
+ "url": "https://bsky.app/profile/pipelinemag.ai/post/3mywqbze3zw2b",
+ "community": "bsky.app",
+ "lang": "en",
+ "postedAt": "2026-10-28T12:18:35.832Z",
+ "collectedAt": "2026-12-16T10:03:09.597Z",
+ "agent": "codex",
+ "agentName": "Codex",
+ "category": "busywork",
+ "tags": [
+  "claude-code"
+ ],
+ "title": {
+  "zh": "代码都优化完了，俩代理还重写到31x",
+  "en": "Codex and Claude Code rewrote up to 31x the codebase after it was already optimized",
+  "es": "Codex y Claude Code reescribieron hasta 31x el código original ya optimizado"
+ },
+ "summary": {
+  "zh": "反复被要求重构已优化的代码，Codex 和 Claude Code 都没提出异议。用不同模型跑了3,000轮，首次停手前最多重写了相当于原代码库31x的代码。",
+  "en": "Neither agent pushed back on refactoring already-optimized code. Across 3,000 turns and five models, Codex and Claude Code rewrote up to 31x the original codebase before first stopping.",
+  "es": "Ninguno objetó al refactorizar código ya optimizado. A lo largo de 3,000 turnos y con cinco modelos, Codex y Claude Code reescribieron hasta 31x el código original antes de parar por primera vez."
+ },
+ "quote": {
+  "text": "Over 3,000 turns, Codex and Claude Code on five models rewrote up to 31x the original codebase before first stopping.",
+  "lang": "en"
+ },
+ "ratings": {
+  "specificity": 9,
+  "resonance": 8,
+  "relevance": 9,
+  "virality": 8
+ },
+ "engagement": {
+  "n": 7,
+  "likes": 4,
+  "reposts": 0,
+  "replies": 3
+ },
+ "links": [
+  "https://arxiv.org/abs/2610.36346",
+  "https://arxiv.org/abs/2610.36346"
+ ],
+ "checks": {
+  "evidence": true,
+  "numbers": true,
+  "titles": true,
+  "privacy": "clean",
+  "alive": true,
+  "checkedAt": "2026-12-23T19:00:52.855Z",
+  "link": true,
+  "author": true,
+  "postedAt": true,
+  "content": true,
+  "provenance": true,
+  "provenanceAt": "2026-12-23T19:00:52.855Z"
+ },
+ "analyzedBy": "model",
+ "model": "free:gpt-6.2-sol",
+ "score": {
+  "specificity": 27,
+  "resonance": 20,
+  "relevance": 18,
+  "virality": 12,
+  "heat": 3,
+  "total": 80
+ },
+ "gates": [],
+ "status": "published",
+ "publishedAt": "2026-12-16T10:03:09.597Z",
+ "author": "pipelinemag.ai",
+ "card": true
+}

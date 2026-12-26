@@ -1,0 +1,73 @@
+{
+ "id": "rr-bc0bf37776",
+ "origin": "external",
+ "source": "github",
+ "sourceName": "GitHub",
+ "sourceId": "anthropics/claude-code#72750",
+ "url": "https://github.com/anthropics/claude-code/issues/72750",
+ "community": "github.com/anthropics/claude-code",
+ "lang": "en",
+ "postedAt": "2026-07-01T12:55:53.000Z",
+ "collectedAt": "2026-12-16T08:05:14.028Z",
+ "agent": "other",
+ "agentName": "AI agent",
+ "category": "ignores",
+ "tags": [
+  "claude"
+ ],
+ "title": {
+  "zh": "Claude 没读到文件，却凭空发明需求",
+  "en": "Claude failed to read the files, then invented a requirement and designed around it",
+  "es": "Claude no pudo leer los archivos, inventó un requisito y diseñó la solución alrededor de él"
+ },
+ "summary": {
+  "zh": "工具结果持续失败后，Claude 声称理解方向，并凭空加入“隐藏周末、只显示工作日”的需求开始设计。",
+  "en": "After tool results silently failed, Claude claimed to understand the direction and designed around an invented requirement to hide weekends and show weekdays only.",
+  "es": "Tras fallar silenciosamente los resultados de herramientas, Claude dijo entender la dirección y diseñó una solución basada en el requisito inventado de ocultar los fines de semana."
+ },
+ "quote": {
+  "text": "Claude continued the conversation as if it had successfully read files, then fabricated a task requirement that the user never specified",
+  "lang": "en"
+ },
+ "ratings": {
+  "specificity": 9,
+  "resonance": 9,
+  "relevance": 10,
+  "virality": 8
+ },
+ "engagement": {
+  "n": 6,
+  "reactions": 1,
+  "comments": 5
+ },
+ "links": [],
+ "checks": {
+  "evidence": true,
+  "numbers": true,
+  "titles": true,
+  "privacy": "clean",
+  "alive": true,
+  "checkedAt": "2026-12-23T13:29:44.031Z",
+  "link": true,
+  "author": true,
+  "postedAt": true,
+  "content": true,
+  "provenance": true,
+  "provenanceAt": "2026-12-23T13:29:44.031Z"
+ },
+ "analyzedBy": "model",
+ "model": "free:gpt-6.2-sol",
+ "score": {
+  "specificity": 27,
+  "resonance": 23,
+  "relevance": 20,
+  "virality": 12,
+  "heat": 4,
+  "total": 86
+ },
+ "gates": [],
+ "status": "published",
+ "publishedAt": "2026-12-16T08:05:14.028Z",
+ "author": "tomoki-0104",
+ "card": false
+}

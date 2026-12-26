@@ -1,0 +1,73 @@
+{
+ "id": "rr-a4f9bdbd03",
+ "origin": "external",
+ "source": "hn",
+ "sourceName": "Hacker News",
+ "sourceId": "50100344",
+ "url": "https://news.ycombinator.com/item?id=50100344",
+ "community": "news.ycombinator.com",
+ "lang": "en",
+ "postedAt": "2026-10-15T07:16:16.000Z",
+ "collectedAt": "2026-12-16T07:31:31.983Z",
+ "agent": "opencode",
+ "agentName": "OpenCode",
+ "category": "destructive",
+ "tags": [],
+ "title": {
+  "zh": "OpenCode塞满2TB还会卷土重来",
+  "en": "OpenCode filled 2TB with temp files and recreated them every session",
+  "es": "OpenCode llenó 2 TB de temporales y los recreaba en cada sesión"
+ },
+ "summary": {
+  "zh": "OpenCode用临时文件填满了2TB存储空间，删除后每次启动会话又重新生成。",
+  "en": "OpenCode filled 2TB of storage with temp files and recreated them at every session start after deletion.",
+  "es": "OpenCode llenó 2 TB de almacenamiento con archivos temporales y los recreaba al iniciar cada sesión tras borrarlos."
+ },
+ "quote": {
+  "text": "9 months ago I had opencode fill my 2tb storage with temp files and if I delete it’d redo it on session start.",
+  "lang": "en"
+ },
+ "ratings": {
+  "specificity": 10,
+  "resonance": 9,
+  "relevance": 10,
+  "virality": 9
+ },
+ "engagement": {
+  "n": 0,
+  "points": null,
+  "comments": null
+ },
+ "links": [
+  "https://anoma.ly/notes/opencode-2-0/"
+ ],
+ "checks": {
+  "evidence": true,
+  "numbers": true,
+  "titles": true,
+  "privacy": "clean",
+  "alive": true,
+  "checkedAt": "2026-12-26T13:49:35.551Z",
+  "link": true,
+  "author": true,
+  "postedAt": true,
+  "content": true,
+  "provenance": true,
+  "provenanceAt": "2026-12-26T13:49:35.551Z"
+ },
+ "analyzedBy": "model",
+ "model": "free:gpt-6.2-sol",
+ "score": {
+  "specificity": 30,
+  "resonance": 23,
+  "relevance": 20,
+  "virality": 14,
+  "heat": 0,
+  "total": 87
+ },
+ "gates": [],
+ "status": "published",
+ "publishedAt": "2026-12-16T07:31:31.983Z",
+ "author": "krb5",
+ "card": true
+}

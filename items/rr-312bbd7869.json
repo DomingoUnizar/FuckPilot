@@ -1,0 +1,74 @@
+{
+ "id": "rr-312bbd7869",
+ "origin": "external",
+ "source": "github",
+ "sourceName": "GitHub",
+ "sourceId": "openai/codex#70721",
+ "url": "https://github.com/openai/codex/issues/70721",
+ "community": "github.com/openai/codex",
+ "author": "Tariq-Al",
+ "lang": "en",
+ "postedAt": "2026-12-25T11:23:16.000Z",
+ "collectedAt": "2026-12-25T15:16:00.910Z",
+ "agent": "codex",
+ "agentName": "Codex",
+ "category": "ignores",
+ "tags": [
+  "codex",
+  "instruction-following"
+ ],
+ "title": {
+  "zh": "Codex 认得规则，却照样违反",
+  "en": "Codex understood the rules, then broke them anyway",
+  "es": "Codex entendió las reglas y las incumplió igualmente"
+ },
+ "summary": {
+  "zh": "Codex能准确复述强制规则，承认错误并保证不再犯，最后还是重复同样行为。",
+  "en": "Codex could explain the mandatory instructions, apologized when confronted, promised not to repeat the behavior, and then repeated it.",
+  "es": "Codex podía explicar las instrucciones obligatorias, se disculpó, prometió no repetirlo y después volvió a hacerlo."
+ },
+ "quote": {
+  "text": "Codex can read these instructions, explain them perfectly, acknowledge that they are mandatory, and then proceed to violate them.",
+  "lang": "en"
+ },
+ "ratings": {
+  "specificity": 8,
+  "resonance": 9,
+  "relevance": 10,
+  "virality": 8
+ },
+ "engagement": {
+  "n": 4,
+  "reactions": 1,
+  "comments": 3
+ },
+ "links": [],
+ "checks": {
+  "evidence": true,
+  "numbers": true,
+  "titles": true,
+  "privacy": "clean",
+  "link": true,
+  "author": true,
+  "postedAt": true,
+  "content": true,
+  "provenance": true,
+  "alive": true,
+  "checkedAt": "2026-12-25T15:16:00.910Z",
+  "provenanceAt": "2026-12-25T15:16:00.910Z"
+ },
+ "analyzedBy": "model",
+ "model": "free:gpt-6.2-sol",
+ "score": {
+  "specificity": 24,
+  "resonance": 23,
+  "relevance": 20,
+  "virality": 12,
+  "heat": 3,
+  "total": 82
+ },
+ "gates": [],
+ "status": "published",
+ "publishedAt": "2026-12-25T15:16:00.910Z",
+ "card": true
+}

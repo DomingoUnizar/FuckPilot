@@ -1,0 +1,77 @@
+{
+ "id": "rr-b865d5b0e8",
+ "origin": "external",
+ "source": "openai-forum",
+ "sourceName": "OpenAI Community",
+ "sourceId": "1391211",
+ "url": "https://community.openai.com/t/codex-desktop-repeatedly-loses-the-original-acceptance-goal-after-compaction-and-enters-endless-subagent-test-loops/1391211",
+ "community": "community.openai.com",
+ "lang": "en",
+ "postedAt": "2026-08-19T08:08:57.984Z",
+ "collectedAt": "2026-12-14T12:18:11.536Z",
+ "agent": "codex",
+ "agentName": "Codex",
+ "category": "busywork",
+ "tags": [
+  "review-loop",
+  "context-compaction",
+  "goal-drift"
+ ],
+ "title": {
+  "zh": "Codex忙着评审刷绿，压缩完把目标忘了",
+  "en": "Codex keeps chasing green tests while the original goal slips away",
+  "es": "Codex encadena revisiones y tests en verde mientras pierde de vista el objetivo"
+ },
+ "summary": {
+  "zh": "Codex 压缩上下文后更关注最新评审意见，不断加校验、补测试；测试过了又冒出新问题，原本面向用户的目标被挤到一边。",
+  "en": "After compaction, Codex prioritizes fresh review findings over the user-visible goal. It adds validation and tests, reports success, then loops when reviewers find more issues.",
+  "es": "Tras compactar el contexto, Codex prioriza nuevas revisiones sobre el objetivo del usuario. Añade validaciones y tests, anuncia que pasan y repite el ciclo cuando aparecen más fallos."
+ },
+ "quote": {
+  "text": "But when the original happy path is finally executed in the real application, it still fails.",
+  "lang": "en"
+ },
+ "ratings": {
+  "specificity": 9,
+  "resonance": 9,
+  "relevance": 10,
+  "virality": 8
+ },
+ "engagement": {
+  "n": 29,
+  "posts": 15,
+  "likes": null
+ },
+ "links": [],
+ "checks": {
+  "evidence": true,
+  "numbers": true,
+  "titles": true,
+  "privacy": "clean",
+  "alive": true,
+  "checkedAt": "2026-12-25T15:16:00.910Z",
+  "link": true,
+  "author": true,
+  "postedAt": true,
+  "content": true,
+  "provenance": true,
+  "provenanceAt": "2026-12-25T15:16:00.910Z"
+ },
+ "analyzedBy": "model",
+ "model": "free:gpt-6.2-sol",
+ "score": {
+  "specificity": 27,
+  "resonance": 23,
+  "relevance": 20,
+  "virality": 12,
+  "heat": 7,
+  "total": 89
+ },
+ "gates": [],
+ "status": "published",
+ "edits": 1,
+ "editedBy": "free:gpt-6.2-sol",
+ "publishedAt": "2026-12-14T12:18:11.536Z",
+ "author": "Philosopher_Mechanic",
+ "card": true
+}

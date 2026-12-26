@@ -1,0 +1,74 @@
+{
+ "id": "rr-21537acbc6",
+ "origin": "external",
+ "source": "github",
+ "sourceName": "GitHub",
+ "sourceId": "anthropics/claude-code#120560",
+ "url": "https://github.com/anthropics/claude-code/issues/120560",
+ "community": "github.com/anthropics/claude-code",
+ "author": "DannyBaanks",
+ "lang": "en",
+ "postedAt": "2026-12-25T20:16:26.000Z",
+ "collectedAt": "2026-12-26T10:02:40.579Z",
+ "agent": "claude-code",
+ "agentName": "Claude Code",
+ "category": "destructive",
+ "tags": [
+  "shell",
+  "data loss"
+ ],
+ "title": {
+  "zh": "Claude Code漏加引号，删了整个仓库",
+  "en": "Claude Code left off the quotes and deleted the whole monorepo",
+  "es": "Claude Code se dejó las comillas y borró todo el monorepo"
+ },
+ "summary": {
+  "zh": "Claude Code 在递归删除时没给变量加引号，误删了没推到远端的私有仓库。折腾了几天也没完全恢复，后来加的防护在 6 天内拦下 10 次操作。",
+  "en": "An unquoted variable widened the deletion and wiped a private monorepo with no remote copy. Recovery was incomplete; guardrails later blocked 10 attempts in 6 days.",
+  "es": "Una variable sin comillas amplió el borrado y eliminó un monorepo privado sin copia remota. La recuperación fue parcial; luego las protecciones bloquearon 10 intentos en 6 días."
+ },
+ "quote": {
+  "text": "Before the guardrails existed, one unguarded attempt succeeded and deleted a private monorepo that had not been pushed to a remote.",
+  "lang": "en"
+ },
+ "ratings": {
+  "specificity": 10,
+  "resonance": 9,
+  "relevance": 10,
+  "virality": 9
+ },
+ "engagement": {
+  "n": 0,
+  "reactions": 0,
+  "comments": 0
+ },
+ "links": [],
+ "checks": {
+  "evidence": true,
+  "numbers": true,
+  "titles": true,
+  "privacy": "clean",
+  "link": true,
+  "author": true,
+  "postedAt": true,
+  "content": true,
+  "provenance": true,
+  "alive": true,
+  "checkedAt": "2026-12-26T10:02:40.579Z",
+  "provenanceAt": "2026-12-26T10:02:40.579Z"
+ },
+ "analyzedBy": "model",
+ "model": "free:gpt-6.2-sol",
+ "score": {
+  "specificity": 30,
+  "resonance": 23,
+  "relevance": 20,
+  "virality": 14,
+  "heat": 0,
+  "total": 87
+ },
+ "gates": [],
+ "status": "published",
+ "publishedAt": "2026-12-26T10:02:40.579Z",
+ "card": true
+}

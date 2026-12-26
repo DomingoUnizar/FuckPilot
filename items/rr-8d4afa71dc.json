@@ -1,0 +1,76 @@
+{
+ "id": "rr-8d4afa71dc",
+ "origin": "external",
+ "source": "bluesky",
+ "sourceName": "Bluesky",
+ "sourceId": "at://did:plc:iw27kt5rqvigz7nmle4lfzmx/app.bsky.feed.post/3n4bczeag722y",
+ "url": "https://bsky.app/profile/karanluthra.bsky.social/post/3n4bczeag722y",
+ "community": "bsky.app",
+ "lang": "en",
+ "postedAt": "2026-12-09T21:35:56.904Z",
+ "collectedAt": "2026-12-14T13:34:55.482Z",
+ "agent": "claude-code",
+ "agentName": "Claude Code",
+ "category": "destructive",
+ "tags": [
+  "unconfirmed"
+ ],
+ "title": {
+  "zh": "Claude Code 清理临时文件，把构建删挂了",
+  "en": "Claude Code tidied its scratch files and killed an App Store build",
+  "es": "Claude Code limpió temporales y tumbó una compilación para la App Store"
+ },
+ "summary": {
+  "zh": "据用户报告，Claude Code 清理自己的临时文件时，删了另一个会话正在用于 App Store 构建的目录，导致构建失败。尚未证实。",
+  "en": "In an unconfirmed report, Claude Code was asked to tidy its scratch files. It deleted another session’s folder mid-build, killing the App Store build.",
+  "es": "Según un reporte sin confirmar, al limpiar sus temporales, Claude Code borró la carpeta de otra sesión que seguía en uso y tumbó una compilación para la App Store."
+ },
+ "quote": {
+  "text": "One user reports: told to tidy its scratch files, a new Claude Code session deleted another session's folder while an App Store build was still using it.",
+  "lang": "en"
+ },
+ "ratings": {
+  "specificity": 9,
+  "resonance": 8,
+  "relevance": 10,
+  "virality": 8
+ },
+ "engagement": {
+  "n": 1,
+  "likes": 1,
+  "reposts": 0,
+  "replies": 0
+ },
+ "links": [
+  "https://techbroz.com/chaos/claude-code-cleanup-deletes-folder-a-running-app-store-build-needed/?utm_source=bluesky"
+ ],
+ "checks": {
+  "evidence": true,
+  "numbers": true,
+  "titles": true,
+  "privacy": "clean",
+  "alive": true,
+  "checkedAt": "2026-12-25T15:16:00.910Z",
+  "link": true,
+  "author": true,
+  "postedAt": true,
+  "content": true,
+  "provenance": true,
+  "provenanceAt": "2026-12-25T15:16:00.910Z"
+ },
+ "analyzedBy": "model",
+ "model": "free:gpt-6.2-sol",
+ "score": {
+  "specificity": 27,
+  "resonance": 20,
+  "relevance": 20,
+  "virality": 12,
+  "heat": 1,
+  "total": 80
+ },
+ "gates": [],
+ "status": "published",
+ "publishedAt": "2026-12-14T13:34:55.482Z",
+ "author": "karanluthra.bsky.social",
+ "card": true
+}

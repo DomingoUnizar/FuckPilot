@@ -1,0 +1,5335 @@
+[
+ {
+  "at": "2026-12-26T13:49:35.551Z",
+  "trigger": "watchdog",
+  "mode": "incremental",
+  "counts": {
+   "fetched": 209,
+   "fresh": 107,
+   "prefiltered": 17,
+   "duplicates": 3,
+   "analyzed": 14,
+   "incidents": 1,
+   "published": 0,
+   "pooled": 1,
+   "rejected": 13,
+   "promoted": 0,
+   "gone": 5,
+   "untraceable": 15,
+   "dupKinds": {
+    "cross-post": 3
+   },
+   "fromCache": 0,
+   "requests": 2,
+   "postsPerRequest": 7,
+   "backlog": 0
+  },
+  "model": {
+   "order": [
+    "free",
+    "workers-ai"
+   ],
+   "used": [
+    "free:gpt-6.2-sol"
+   ],
+   "stats": {
+    "free": {
+     "ok": 2,
+     "failed": 0
+    }
+   },
+   "budget": {
+    "free": {
+     "ok": 13,
+     "attempts": 13,
+     "premium": 0
+    }
+   },
+   "exhausted": false
+  },
+  "errors": 0,
+  "sources": {
+   "hn": 30,
+   "bluesky": 9,
+   "cursor-forum": 10,
+   "openai-forum": 14,
+   "v2ex": 84,
+   "mastodon": 24,
+   "devto": 36,
+   "github": 2,
+   "bilibili": 0
+  },
+  "maintain": {
+   "reviewed": 0,
+   "pending": 0
+  }
+ },
+ {
+  "at": "2026-12-26T10:02:40.579Z",
+  "trigger": "schedule",
+  "mode": "incremental",
+  "counts": {
+   "fetched": 252,
+   "fresh": 174,
+   "prefiltered": 27,
+   "duplicates": 1,
+   "analyzed": 44,
+   "incidents": 15,
+   "published": 6,
+   "pooled": 9,
+   "rejected": 29,
+   "promoted": 0,
+   "gone": 5,
+   "untraceable": 15,
+   "dupKinds": {
+    "cross-post": 1
+   },
+   "fromCache": 0,
+   "requests": 4,
+   "postsPerRequest": 11,
+   "backlog": 0
+  },
+  "model": {
+   "order": [
+    "free",
+    "workers-ai"
+   ],
+   "used": [
+    "free:gpt-6.2-sol"
+   ],
+   "stats": {
+    "free": {
+     "ok": 4,
+     "failed": 0
+    }
+   },
+   "budget": {
+    "free": {
+     "ok": 11,
+     "attempts": 11,
+     "premium": 0
+    }
+   },
+   "exhausted": false
+  },
+  "errors": 0,
+  "sources": {
+   "hn": 45,
+   "bluesky": 29,
+   "cursor-forum": 10,
+   "openai-forum": 7,
+   "v2ex": 83,
+   "mastodon": 22,
+   "devto": 49,
+   "github": 7,
+   "bilibili": 0
+  },
+  "maintain": {
+   "reviewed": 0,
+   "pending": 0
+  }
+ },
+ {
+  "at": "2026-12-26T01:12:48.352Z",
+  "trigger": "schedule",
+  "mode": "incremental",
+  "counts": {
+   "fetched": 281,
+   "fresh": 132,
+   "prefiltered": 20,
+   "duplicates": 2,
+   "analyzed": 8,
+   "incidents": 0,
+   "published": 0,
+   "pooled": 0,
+   "rejected": 8,
+   "promoted": 0,
+   "gone": 0,
+   "untraceable": 16,
+   "dupKinds": {
+    "cross-post": 2
+   },
+   "fromCache": 0,
+   "requests": 7,
+   "postsPerRequest": 1.1,
+   "backlog": 18
+  },
+  "model": {
+   "order": [
+    "free",
+    "workers-ai"
+   ],
+   "used": [
+    "free:gpt-6.2-sol"
+   ],
+   "stats": {
+    "free": {
+     "ok": 7,
+     "failed": 0
+    }
+   },
+   "budget": {
+    "free": {
+     "ok": 7,
+     "attempts": 7,
+     "premium": 0
+    }
+   },
+   "exhausted": false
+  },
+  "errors": 0,
+  "sources": {
+   "hn": 43,
+   "bluesky": 26,
+   "cursor-forum": 9,
+   "openai-forum": 49,
+   "v2ex": 86,
+   "mastodon": 22,
+   "devto": 39,
+   "github": 7,
+   "bilibili": 0
+  },
+  "maintain": {
+   "reviewed": 0,
+   "pending": 0
+  }
+ },
+ {
+  "at": "2026-12-25T18:44:25.557Z",
+  "trigger": "schedule",
+  "mode": "incremental",
+  "counts": {
+   "fetched": 187,
+   "fresh": 59,
+   "prefiltered": 15,
+   "duplicates": 7,
+   "analyzed": 0,
+   "incidents": 0,
+   "published": 0,
+   "pooled": 0,
+   "rejected": 0,
+   "promoted": 0,
+   "gone": 0,
+   "untraceable": 4,
+   "dupKinds": {
+    "cross-post": 7
+   },
+   "fromCache": 0,
+   "requests": 2,
+   "postsPerRequest": 0,
+   "backlog": 8
+  },
+  "model": {
+   "order": [
+    "free",
+    "workers-ai"
+   ],
+   "used": [
+    "free:gpt-6.2-sol"
+   ],
+   "stats": {
+    "free": {
+     "ok": 2,
+     "failed": 0
+    }
+   },
+   "budget": {
+    "free": {
+     "ok": 16,
+     "attempts": 17,
+     "premium": 0
+    },
+    "workers-ai": {
+     "ok": 2,
+     "attempts": 2,
+     "premium": 0
+    }
+   },
+   "exhausted": false
+  },
+  "errors": 0,
+  "sources": {
+   "hn": 27,
+   "bluesky": 7,
+   "cursor-forum": 9,
+   "openai-forum": 36,
+   "v2ex": 86,
+   "mastodon": 5,
+   "devto": 16,
+   "github": 1,
+   "bilibili": 0
+  },
+  "maintain": {
+   "reviewed": 0,
+   "pending": 0
+  }
+ },
+ {
+  "at": "2026-12-25T16:41:50.837Z",
+  "trigger": "watchdog",
+  "mode": "incremental",
+  "counts": {
+   "fetched": 167,
+   "fresh": 42,
+   "prefiltered": 9,
+   "duplicates": 3,
+   "analyzed": 6,
+   "incidents": 2,
+   "published": 0,
+   "pooled": 1,
+   "rejected": 5,
+   "promoted": 0,
+   "gone": 0,
+   "untraceable": 4,
+   "dupKinds": {
+    "cross-post": 3
+   },
+   "fromCache": 0,
+   "requests": 3,
+   "postsPerRequest": 2,
+   "backlog": 0
+  },
+  "model": {
+   "order": [
+    "free",
+    "workers-ai"
+   ],
+   "used": [
+    "workers-ai:@cf/zai-org/glm-4.7-flash"
+   ],
+   "stats": {
+    "free": {
+     "ok": 0,
+     "failed": 1
+    },
+    "workers-ai": {
+     "ok": 2,
+     "failed": 0
+    }
+   },
+   "budget": {
+    "free": {
+     "ok": 14,
+     "attempts": 15,
+     "premium": 0
+    },
+    "workers-ai": {
+     "ok": 2,
+     "attempts": 2,
+     "premium": 0
+    }
+   },
+   "exhausted": false
+  },
+  "errors": 2,
+  "sources": {
+   "hn": 17,
+   "bluesky": 6,
+   "cursor-forum": 9,
+   "openai-forum": 30,
+   "v2ex": 86,
+   "mastodon": 6,
+   "devto": 12,
+   "github": 1,
+   "bilibili": 0
+  },
+  "maintain": {
+   "reviewed": 0,
+   "pending": 0
+  }
+ },
+ {
+  "at": "2026-12-25T15:16:00.910Z",
+  "trigger": "watchdog",
+  "mode": "incremental",
+  "counts": {
+   "fetched": 232,
+   "fresh": 122,
+   "prefiltered": 21,
+   "duplicates": 7,
+   "analyzed": 22,
+   "incidents": 6,
+   "published": 6,
+   "pooled": 0,
+   "rejected": 16,
+   "promoted": 0,
+   "gone": 0,
+   "untraceable": 16,
+   "dupKinds": {
+    "cross-post": 7
+   },
+   "fromCache": 0,
+   "requests": 4,
+   "postsPerRequest": 5.5,
+   "backlog": 0
+  },
+  "model": {
+   "order": [
+    "free",
+    "workers-ai"
+   ],
+   "used": [
+    "free:gpt-6.2-sol"
+   ],
+   "stats": {
+    "free": {
+     "ok": 4,
+     "failed": 0
+    }
+   },
+   "budget": {
+    "free": {
+     "ok": 14,
+     "attempts": 14,
+     "premium": 0
+    }
+   },
+   "exhausted": false
+  },
+  "errors": 0,
+  "sources": {
+   "hn": 31,
+   "bluesky": 15,
+   "cursor-forum": 9,
+   "openai-forum": 25,
+   "v2ex": 86,
+   "mastodon": 18,
+   "devto": 43,
+   "github": 5,
+   "bilibili": 0
+  },
+  "maintain": {
+   "reviewed": 0,
+   "pending": 0
+  }
+ },
+ {
+  "at": "2026-12-25T10:36:35.893Z",
+  "trigger": "schedule",
+  "mode": "incremental",
+  "counts": {
+   "fetched": 167,
+   "fresh": 91,
+   "prefiltered": 14,
+   "duplicates": 1,
+   "analyzed": 13,
+   "incidents": 2,
+   "published": 0,
+   "pooled": 2,
+   "rejected": 11,
+   "promoted": 0,
+   "gone": 3,
+   "untraceable": 2,
+   "dupKinds": {
+    "cross-post": 1
+   },
+   "fromCache": 0,
+   "requests": 4,
+   "postsPerRequest": 3.3,
+   "backlog": 8
+  },
+  "model": {
+   "order": [
+    "free",
+    "workers-ai"
+   ],
+   "used": [
+    "free:gpt-6.2-sol"
+   ],
+   "stats": {
+    "free": {
+     "ok": 4,
+     "failed": 0
+    }
+   },
+   "budget": {
+    "free": {
+     "ok": 10,
+     "attempts": 10,
+     "premium": 0
+    }
+   },
+   "exhausted": false
+  },
+  "errors": 0,
+  "sources": {
+   "hn": 25,
+   "bluesky": 4,
+   "cursor-forum": 8,
+   "openai-forum": 14,
+   "v2ex": 86,
+   "mastodon": 3,
+   "devto": 22,
+   "github": 5,
+   "bilibili": 0
+  },
+  "maintain": {
+   "reviewed": 0,
+   "pending": 0
+  }
+ },
+ {
+  "at": "2026-12-25T07:38:02.502Z",
+  "trigger": "watchdog",
+  "mode": "incremental",
+  "counts": {
+   "fetched": 269,
+   "fresh": 151,
+   "prefiltered": 16,
+   "duplicates": 2,
+   "analyzed": 6,
+   "incidents": 1,
+   "published": 0,
+   "pooled": 1,
+   "rejected": 5,
+   "promoted": 0,
+   "gone": 0,
+   "untraceable": 9,
+   "dupKinds": {
+    "cross-language": 1,
+    "cross-post": 1
+   },
+   "fromCache": 0,
+   "requests": 3,
+   "postsPerRequest": 2,
+   "backlog": 8
+  },
+  "model": {
+   "order": [
+    "free",
+    "workers-ai"
+   ],
+   "used": [
+    "free:gpt-6.2-sol"
+   ],
+   "stats": {
+    "free": {
+     "ok": 3,
+     "failed": 0
+    }
+   },
+   "budget": {
+    "free": {
+     "ok": 6,
+     "attempts": 6,
+     "premium": 0
+    }
+   },
+   "exhausted": false
+  },
+  "errors": 0,
+  "sources": {
+   "hn": 30,
+   "bluesky": 18,
+   "cursor-forum": 24,
+   "openai-forum": 50,
+   "v2ex": 85,
+   "mastodon": 14,
+   "devto": 42,
+   "github": 6,
+   "bilibili": 0
+  },
+  "maintain": {
+   "reviewed": 0,
+   "pending": 0
+  }
+ },
+ {
+  "at": "2026-12-25T01:21:54.669Z",
+  "trigger": "schedule",
+  "mode": "incremental",
+  "counts": {
+   "fetched": 304,
+   "fresh": 157,
+   "prefiltered": 26,
+   "duplicates": 4,
+   "analyzed": 22,
+   "incidents": 3,
+   "published": 0,
+   "pooled": 3,
+   "rejected": 19,
+   "promoted": 0,
+   "gone": 0,
+   "untraceable": 16,
+   "dupKinds": {
+    "cross-post": 4
+   },
+   "fromCache": 0,
+   "requests": 3,
+   "postsPerRequest": 7.3,
+   "backlog": 0
+  },
+  "model": {
+   "order": [
+    "free",
+    "workers-ai"
+   ],
+   "used": [
+    "free:gpt-6.2-sol"
+   ],
+   "stats": {
+    "free": {
+     "ok": 3,
+     "failed": 0
+    }
+   },
+   "budget": {
+    "free": {
+     "ok": 3,
+     "attempts": 3,
+     "premium": 0
+    }
+   },
+   "exhausted": false
+  },
+  "errors": 0,
+  "sources": {
+   "hn": 41,
+   "bluesky": 34,
+   "cursor-forum": 21,
+   "openai-forum": 50,
+   "v2ex": 89,
+   "mastodon": 22,
+   "devto": 41,
+   "github": 6,
+   "bilibili": 0
+  },
+  "maintain": {
+   "reviewed": 0,
+   "pending": 0
+  }
+ },
+ {
+  "at": "2026-12-24T18:45:43.389Z",
+  "trigger": "schedule",
+  "mode": "incremental",
+  "counts": {
+   "fetched": 263,
+   "fresh": 124,
+   "prefiltered": 14,
+   "duplicates": 4,
+   "analyzed": 10,
+   "incidents": 2,
+   "published": 0,
+   "pooled": 1,
+   "rejected": 9,
+   "promoted": 0,
+   "gone": 0,
+   "untraceable": 11,
+   "dupKinds": {
+    "cross-post": 3,
+    "cross-language": 1
+   },
+   "fromCache": 0,
+   "requests": 3,
+   "postsPerRequest": 3.3,
+   "backlog": 0
+  },
+  "model": {
+   "order": [
+    "free",
+    "workers-ai"
+   ],
+   "used": [
+    "workers-ai:@cf/zai-org/glm-4.7-flash"
+   ],
+   "stats": {
+    "free": {
+     "ok": 0,
+     "failed": 1
+    },
+    "workers-ai": {
+     "ok": 2,
+     "failed": 0
+    }
+   },
+   "budget": {
+    "free": {
+     "ok": 9,
+     "attempts": 10,
+     "premium": 0
+    },
+    "workers-ai": {
+     "ok": 2,
+     "attempts": 2,
+     "premium": 0
+    }
+   },
+   "exhausted": false
+  },
+  "errors": 2,
+  "sources": {
+   "hn": 35,
+   "bluesky": 25,
+   "cursor-forum": 18,
+   "openai-forum": 40,
+   "v2ex": 89,
+   "mastodon": 15,
+   "devto": 40,
+   "github": 1,
+   "bilibili": 0
+  },
+  "maintain": {
+   "reviewed": 0,
+   "pending": 0
+  }
+ },
+ {
+  "at": "2026-12-24T15:09:50.732Z",
+  "trigger": "watchdog",
+  "mode": "incremental",
+  "counts": {
+   "fetched": 261,
+   "fresh": 142,
+   "prefiltered": 7,
+   "duplicates": 1,
+   "analyzed": 6,
+   "incidents": 0,
+   "published": 0,
+   "pooled": 0,
+   "rejected": 6,
+   "promoted": 0,
+   "gone": 0,
+   "untraceable": 15,
+   "dupKinds": {
+    "cross-post": 1
+   },
+   "fromCache": 0,
+   "requests": 1,
+   "postsPerRequest": 6,
+   "backlog": 0
+  },
+  "model": {
+   "order": [
+    "free",
+    "workers-ai"
+   ],
+   "used": [
+    "free:gpt-6.2-sol"
+   ],
+   "stats": {
+    "free": {
+     "ok": 1,
+     "failed": 0
+    }
+   },
+   "budget": {
+    "free": {
+     "ok": 9,
+     "attempts": 9,
+     "premium": 0
+    }
+   },
+   "exhausted": false
+  },
+  "errors": 0,
+  "sources": {
+   "hn": 33,
+   "bluesky": 17,
+   "cursor-forum": 14,
+   "openai-forum": 33,
+   "v2ex": 89,
+   "mastodon": 34,
+   "devto": 41,
+   "github": 0,
+   "bilibili": 0
+  },
+  "maintain": {
+   "reviewed": 0,
+   "pending": 0
+  }
+ },
+ {
+  "at": "2026-12-24T10:26:10.491Z",
+  "trigger": "schedule",
+  "mode": "incremental",
+  "counts": {
+   "fetched": 198,
+   "fresh": 106,
+   "prefiltered": 21,
+   "duplicates": 1,
+   "analyzed": 20,
+   "incidents": 4,
+   "published": 1,
+   "pooled": 3,
+   "rejected": 16,
+   "promoted": 0,
+   "gone": 0,
+   "untraceable": 4,
+   "dupKinds": {
+    "cross-post": 1
+   },
+   "fromCache": 0,
+   "requests": 2,
+   "postsPerRequest": 10,
+   "backlog": 0
+  },
+  "model": {
+   "order": [
+    "free",
+    "workers-ai"
+   ],
+   "used": [
+    "free:gpt-6.2-sol"
+   ],
+   "stats": {
+    "free": {
+     "ok": 2,
+     "failed": 0
+    }
+   },
+   "budget": {
+    "free": {
+     "ok": 8,
+     "attempts": 8,
+     "premium": 0
+    }
+   },
+   "exhausted": false
+  },
+  "errors": 0,
+  "sources": {
+   "hn": 24,
+   "bluesky": 10,
+   "cursor-forum": 6,
+   "openai-forum": 21,
+   "v2ex": 88,
+   "mastodon": 9,
+   "devto": 25,
+   "github": 15,
+   "bilibili": 0
+  },
+  "maintain": {
+   "reviewed": 0,
+   "pending": 0
+  }
+ },
+ {
+  "at": "2026-12-24T07:40:51.282Z",
+  "trigger": "watchdog",
+  "mode": "incremental",
+  "counts": {
+   "fetched": 317,
+   "fresh": 197,
+   "prefiltered": 27,
+   "duplicates": 3,
+   "analyzed": 24,
+   "incidents": 9,
+   "published": 1,
+   "pooled": 5,
+   "rejected": 18,
+   "promoted": 0,
+   "gone": 0,
+   "untraceable": 10,
+   "dupKinds": {
+    "cross-post": 3
+   },
+   "fromCache": 0,
+   "requests": 3,
+   "postsPerRequest": 8,
+   "backlog": 0
+  },
+  "model": {
+   "order": [
+    "free",
+    "workers-ai"
+   ],
+   "used": [
+    "free:gpt-6.2-sol"
+   ],
+   "stats": {
+    "free": {
+     "ok": 3,
+     "failed": 0
+    }
+   },
+   "budget": {
+    "free": {
+     "ok": 6,
+     "attempts": 6,
+     "premium": 0
+    }
+   },
+   "exhausted": false
+  },
+  "errors": 0,
+  "sources": {
+   "hn": 50,
+   "bluesky": 34,
+   "cursor-forum": 21,
+   "openai-forum": 60,
+   "v2ex": 85,
+   "mastodon": 13,
+   "devto": 43,
+   "github": 11,
+   "bilibili": 0
+  },
+  "maintain": {
+   "reviewed": 0,
+   "pending": 0
+  }
+ },
+ {
+  "at": "2026-12-24T01:30:12.267Z",
+  "trigger": "schedule",
+  "mode": "incremental",
+  "counts": {
+   "fetched": 172,
+   "fresh": 10,
+   "prefiltered": 3,
+   "duplicates": 0,
+   "analyzed": 3,
+   "incidents": 1,
+   "published": 0,
+   "pooled": 1,
+   "rejected": 2,
+   "promoted": 0,
+   "gone": 0,
+   "untraceable": 0,
+   "dupKinds": {},
+   "fromCache": 0,
+   "requests": 1,
+   "postsPerRequest": 3,
+   "backlog": 0
+  },
+  "model": {
+   "order": [
+    "free",
+    "workers-ai"
+   ],
+   "used": [
+    "free:gpt-6.2-sol"
+   ],
+   "stats": {
+    "free": {
+     "ok": 1,
+     "failed": 0
+    }
+   },
+   "budget": {
+    "free": {
+     "ok": 3,
+     "attempts": 3,
+     "premium": 0
+    }
+   },
+   "exhausted": false
+  },
+  "errors": 0,
+  "sources": {
+   "hn": 3,
+   "bluesky": 2,
+   "cursor-forum": 20,
+   "openai-forum": 54,
+   "v2ex": 88,
+   "mastodon": 0,
+   "devto": 4,
+   "github": 1,
+   "bilibili": 0
+  },
+  "maintain": {
+   "reviewed": 0,
+   "pending": 0
+  }
+ },
+ {
+  "at": "2026-12-24T01:23:27.416Z",
+  "trigger": "watchdog",
+  "mode": "incremental",
+  "counts": {
+   "fetched": 308,
+   "fresh": 147,
+   "prefiltered": 16,
+   "duplicates": 3,
+   "analyzed": 13,
+   "incidents": 1,
+   "published": 0,
+   "pooled": 1,
+   "rejected": 12,
+   "promoted": 0,
+   "gone": 0,
+   "untraceable": 22,
+   "dupKinds": {
+    "cross-post": 3
+   },
+   "fromCache": 0,
+   "requests": 2,
+   "postsPerRequest": 6.5,
+   "backlog": 0
+  },
+  "model": {
+   "order": [
+    "free",
+    "workers-ai"
+   ],
+   "used": [
+    "free:gpt-6.2-sol"
+   ],
+   "stats": {
+    "free": {
+     "ok": 2,
+     "failed": 0
+    }
+   },
+   "budget": {
+    "free": {
+     "ok": 2,
+     "attempts": 2,
+     "premium": 0
+    }
+   },
+   "exhausted": false
+  },
+  "errors": 0,
+  "sources": {
+   "hn": 60,
+   "bluesky": 26,
+   "cursor-forum": 20,
+   "openai-forum": 54,
+   "v2ex": 88,
+   "mastodon": 28,
+   "devto": 29,
+   "github": 3,
+   "bilibili": 0
+  },
+  "maintain": {
+   "reviewed": 0,
+   "pending": 0
+  }
+ },
+ {
+  "at": "2026-12-23T19:00:52.855Z",
+  "trigger": "schedule",
+  "mode": "incremental",
+  "counts": {
+   "fetched": 295,
+   "fresh": 171,
+   "prefiltered": 31,
+   "duplicates": 0,
+   "analyzed": 31,
+   "incidents": 3,
+   "published": 0,
+   "pooled": 1,
+   "rejected": 30,
+   "promoted": 0,
+   "gone": 0,
+   "untraceable": 12,
+   "dupKinds": {},
+   "fromCache": 0,
+   "requests": 5,
+   "postsPerRequest": 6.2,
+   "backlog": 0
+  },
+  "model": {
+   "order": [
+    "free",
+    "workers-ai"
+   ],
+   "used": [
+    "workers-ai:@cf/zai-org/glm-4.7-flash"
+   ],
+   "stats": {
+    "free": {
+     "ok": 0,
+     "failed": 1
+    },
+    "workers-ai": {
+     "ok": 4,
+     "failed": 0
+    }
+   },
+   "budget": {
+    "free": {
+     "ok": 2,
+     "attempts": 6,
+     "premium": 0
+    },
+    "workers-ai": {
+     "ok": 18,
+     "attempts": 18,
+     "premium": 0
+    }
+   },
+   "exhausted": false
+  },
+  "errors": 2,
+  "sources": {
+   "hn": 60,
+   "bluesky": 39,
+   "cursor-forum": 18,
+   "openai-forum": 41,
+   "v2ex": 88,
+   "mastodon": 22,
+   "devto": 22,
+   "github": 5,
+   "bilibili": 0
+  },
+  "maintain": {
+   "reviewed": 0,
+   "pending": 0
+  }
+ },
+ {
+  "at": "2026-12-23T13:29:44.031Z",
+  "trigger": "watchdog",
+  "mode": "incremental",
+  "counts": {
+   "fetched": 203,
+   "fresh": 87,
+   "prefiltered": 16,
+   "duplicates": 1,
+   "analyzed": 15,
+   "incidents": 5,
+   "published": 2,
+   "pooled": 2,
+   "rejected": 11,
+   "promoted": 0,
+   "gone": 0,
+   "untraceable": 12,
+   "dupKinds": {
+    "cross-post": 1
+   },
+   "fromCache": 0,
+   "requests": 2,
+   "postsPerRequest": 7.5,
+   "backlog": 0
+  },
+  "model": {
+   "order": [
+    "free",
+    "workers-ai"
+   ],
+   "used": [
+    "free:gpt-6.2-sol"
+   ],
+   "stats": {
+    "free": {
+     "ok": 2,
+     "failed": 0
+    }
+   },
+   "budget": {
+    "free": {
+     "ok": 2,
+     "attempts": 5,
+     "premium": 0
+    },
+    "workers-ai": {
+     "ok": 14,
+     "attempts": 14,
+     "premium": 0
+    }
+   },
+   "exhausted": false
+  },
+  "errors": 0,
+  "sources": {
+   "hn": 33,
+   "bluesky": 10,
+   "cursor-forum": 10,
+   "openai-forum": 28,
+   "v2ex": 90,
+   "mastodon": 20,
+   "devto": 6,
+   "github": 6,
+   "bilibili": 0
+  },
+  "maintain": {
+   "reviewed": 0,
+   "pending": 0
+  }
+ },
+ {
+  "at": "2026-12-23T10:04:05.739Z",
+  "trigger": "schedule",
+  "mode": "incremental",
+  "counts": {
+   "fetched": 175,
+   "fresh": 96,
+   "prefiltered": 11,
+   "duplicates": 1,
+   "analyzed": 10,
+   "incidents": 1,
+   "published": 0,
+   "pooled": 1,
+   "rejected": 9,
+   "promoted": 0,
+   "gone": 0,
+   "untraceable": 6,
+   "dupKinds": {
+    "cross-post": 1
+   },
+   "fromCache": 0,
+   "requests": 3,
+   "postsPerRequest": 3.3,
+   "backlog": 0
+  },
+  "model": {
+   "order": [
+    "free",
+    "workers-ai"
+   ],
+   "used": [
+    "workers-ai:@cf/zai-org/glm-4.7-flash"
+   ],
+   "stats": {
+    "free": {
+     "ok": 0,
+     "failed": 1
+    },
+    "workers-ai": {
+     "ok": 2,
+     "failed": 0
+    }
+   },
+   "budget": {
+    "free": {
+     "ok": 0,
+     "attempts": 3,
+     "premium": 0
+    },
+    "workers-ai": {
+     "ok": 14,
+     "attempts": 14,
+     "premium": 0
+    }
+   },
+   "exhausted": false
+  },
+  "errors": 2,
+  "sources": {
+   "hn": 27,
+   "bluesky": 12,
+   "cursor-forum": 8,
+   "openai-forum": 19,
+   "v2ex": 90,
+   "mastodon": 6,
+   "devto": 10,
+   "github": 3,
+   "bilibili": 0
+  },
+  "maintain": {
+   "reviewed": 0,
+   "pending": 0
+  }
+ },
+ {
+  "at": "2026-12-23T07:34:45.521Z",
+  "trigger": "watchdog",
+  "mode": "incremental",
+  "counts": {
+   "fetched": 307,
+   "fresh": 166,
+   "prefiltered": 30,
+   "duplicates": 11,
+   "analyzed": 19,
+   "incidents": 7,
+   "published": 2,
+   "pooled": 5,
+   "rejected": 12,
+   "promoted": 0,
+   "gone": 0,
+   "untraceable": 8,
+   "dupKinds": {
+    "cross-post": 3,
+    "cross-language": 8
+   },
+   "fromCache": 0,
+   "requests": 5,
+   "postsPerRequest": 3.8,
+   "backlog": 0
+  },
+  "model": {
+   "order": [
+    "free",
+    "workers-ai"
+   ],
+   "used": [
+    "workers-ai:@cf/zai-org/glm-4.7-flash"
+   ],
+   "stats": {
+    "free": {
+     "ok": 0,
+     "failed": 1
+    },
+    "workers-ai": {
+     "ok": 4,
+     "failed": 0
+    }
+   },
+   "budget": {
+    "free": {
+     "ok": 0,
+     "attempts": 2,
+     "premium": 0
+    },
+    "workers-ai": {
+     "ok": 12,
+     "attempts": 12,
+     "premium": 0
+    }
+   },
+   "exhausted": false
+  },
+  "errors": 2,
+  "sources": {
+   "hn": 38,
+   "bluesky": 25,
+   "cursor-forum": 29,
+   "openai-forum": 60,
+   "v2ex": 89,
+   "mastodon": 13,
+   "devto": 37,
+   "github": 16,
+   "bilibili": 0
+  },
+  "maintain": {
+   "reviewed": 0,
+   "pending": 0
+  }
+ },
+ {
+  "at": "2026-12-23T01:25:27.836Z",
+  "trigger": "schedule",
+  "mode": "incremental",
+  "counts": {
+   "fetched": 393,
+   "fresh": 252,
+   "prefiltered": 64,
+   "duplicates": 7,
+   "analyzed": 57,
+   "incidents": 22,
+   "published": 4,
+   "pooled": 15,
+   "rejected": 38,
+   "promoted": 0,
+   "gone": 0,
+   "untraceable": 23,
+   "dupKinds": {
+    "cross-post": 7
+   },
+   "fromCache": 0,
+   "requests": 9,
+   "postsPerRequest": 6.3,
+   "backlog": 0
+  },
+  "model": {
+   "order": [
+    "free",
+    "workers-ai"
+   ],
+   "used": [
+    "workers-ai:@cf/zai-org/glm-4.7-flash"
+   ],
+   "stats": {
+    "free": {
+     "ok": 0,
+     "failed": 1
+    },
+    "workers-ai": {
+     "ok": 8,
+     "failed": 0
+    }
+   },
+   "budget": {
+    "free": {
+     "ok": 0,
+     "attempts": 1,
+     "premium": 0
+    },
+    "workers-ai": {
+     "ok": 8,
+     "attempts": 8,
+     "premium": 0
+    }
+   },
+   "exhausted": false
+  },
+  "errors": 2,
+  "sources": {
+   "hn": 48,
+   "bluesky": 47,
+   "cursor-forum": 25,
+   "openai-forum": 60,
+   "v2ex": 88,
+   "mastodon": 36,
+   "devto": 51,
+   "github": 38,
+   "bilibili": 0
+  },
+  "maintain": {
+   "reviewed": 0,
+   "pending": 0
+  }
+ },
+ {
+  "at": "2026-12-22T14:56:40.287Z",
+  "trigger": "watchdog",
+  "mode": "incremental",
+  "counts": {
+   "fetched": 227,
+   "fresh": 115,
+   "prefiltered": 13,
+   "duplicates": 0,
+   "analyzed": 13,
+   "incidents": 3,
+   "published": 1,
+   "pooled": 2,
+   "rejected": 10,
+   "promoted": 0,
+   "gone": 0,
+   "untraceable": 11,
+   "dupKinds": {},
+   "fromCache": 0,
+   "requests": 2,
+   "postsPerRequest": 6.5,
+   "backlog": 0
+  },
+  "model": {
+   "order": [
+    "free",
+    "workers-ai"
+   ],
+   "used": [
+    "free:gpt-6.2-sol"
+   ],
+   "stats": {
+    "free": {
+     "ok": 2,
+     "failed": 1
+    }
+   },
+   "budget": {
+    "free": {
+     "ok": 7,
+     "attempts": 9,
+     "premium": 0
+    }
+   },
+   "exhausted": false
+  },
+  "errors": 1,
+  "sources": {
+   "hn": 18,
+   "bluesky": 28,
+   "cursor-forum": 19,
+   "openai-forum": 30,
+   "v2ex": 89,
+   "mastodon": 21,
+   "devto": 20,
+   "github": 2,
+   "bilibili": 0
+  },
+  "maintain": {
+   "reviewed": 0,
+   "pending": 0
+  }
+ },
+ {
+  "at": "2026-12-22T10:17:09.395Z",
+  "trigger": "schedule",
+  "mode": "incremental",
+  "counts": {
+   "fetched": 150,
+   "fresh": 45,
+   "prefiltered": 6,
+   "duplicates": 0,
+   "analyzed": 6,
+   "incidents": 4,
+   "published": 2,
+   "pooled": 2,
+   "rejected": 2,
+   "promoted": 0,
+   "gone": 0,
+   "untraceable": 6,
+   "dupKinds": {},
+   "fromCache": 0,
+   "requests": 1,
+   "postsPerRequest": 6,
+   "backlog": 0
+  },
+  "model": {
+   "order": [
+    "free",
+    "workers-ai"
+   ],
+   "used": [
+    "free:gpt-6.2-sol"
+   ],
+   "stats": {
+    "free": {
+     "ok": 1,
+     "failed": 1
+    }
+   },
+   "budget": {
+    "free": {
+     "ok": 5,
+     "attempts": 6,
+     "premium": 0
+    }
+   },
+   "exhausted": false
+  },
+  "errors": 1,
+  "sources": {
+   "hn": 2,
+   "bluesky": 5,
+   "cursor-forum": 10,
+   "openai-forum": 18,
+   "v2ex": 89,
+   "mastodon": 8,
+   "devto": 13,
+   "github": 5,
+   "bilibili": 0
+  },
+  "maintain": {
+   "reviewed": 0,
+   "pending": 0
+  }
+ },
+ {
+  "at": "2026-12-22T08:59:38.150Z",
+  "trigger": "watchdog",
+  "mode": "incremental",
+  "counts": {
+   "fetched": 217,
+   "fresh": 122,
+   "prefiltered": 15,
+   "duplicates": 1,
+   "analyzed": 14,
+   "incidents": 1,
+   "published": 0,
+   "pooled": 1,
+   "rejected": 13,
+   "promoted": 0,
+   "gone": 0,
+   "untraceable": 12,
+   "dupKinds": {
+    "cross-post": 1
+   },
+   "fromCache": 0,
+   "requests": 2,
+   "postsPerRequest": 7,
+   "backlog": 0
+  },
+  "model": {
+   "order": [
+    "free",
+    "workers-ai"
+   ],
+   "used": [
+    "free:gpt-6.2-sol"
+   ],
+   "stats": {
+    "free": {
+     "ok": 2,
+     "failed": 0
+    }
+   },
+   "budget": {
+    "free": {
+     "ok": 4,
+     "attempts": 4,
+     "premium": 0
+    }
+   },
+   "exhausted": false
+  },
+  "errors": 0,
+  "sources": {
+   "hn": 11,
+   "bluesky": 42,
+   "cursor-forum": 10,
+   "openai-forum": 16,
+   "v2ex": 89,
+   "mastodon": 19,
+   "devto": 30,
+   "github": 0,
+   "bilibili": 0
+  },
+  "maintain": {
+   "reviewed": 0,
+   "pending": 0
+  }
+ },
+ {
+  "at": "2026-12-22T02:42:03.073Z",
+  "trigger": "schedule",
+  "mode": "incremental",
+  "counts": {
+   "fetched": 244,
+   "fresh": 112,
+   "prefiltered": 9,
+   "duplicates": 0,
+   "analyzed": 9,
+   "incidents": 2,
+   "published": 0,
+   "pooled": 2,
+   "rejected": 7,
+   "promoted": 0,
+   "gone": 0,
+   "untraceable": 7,
+   "dupKinds": {},
+   "fromCache": 0,
+   "requests": 2,
+   "postsPerRequest": 4.5,
+   "backlog": 0
+  },
+  "model": {
+   "order": [
+    "free",
+    "workers-ai"
+   ],
+   "used": [
+    "free:gpt-6.2-sol"
+   ],
+   "stats": {
+    "free": {
+     "ok": 2,
+     "failed": 0
+    }
+   },
+   "budget": {
+    "free": {
+     "ok": 2,
+     "attempts": 2,
+     "premium": 0
+    }
+   },
+   "exhausted": false
+  },
+  "errors": 0,
+  "sources": {
+   "hn": 11,
+   "bluesky": 27,
+   "cursor-forum": 19,
+   "openai-forum": 60,
+   "v2ex": 86,
+   "mastodon": 15,
+   "devto": 22,
+   "github": 4,
+   "bilibili": 0
+  },
+  "maintain": {
+   "reviewed": 0,
+   "pending": 0
+  }
+ },
+ {
+  "at": "2026-12-21T21:37:43.915Z",
+  "trigger": "schedule",
+  "mode": "incremental",
+  "counts": {
+   "fetched": 184,
+   "fresh": 22,
+   "prefiltered": 2,
+   "duplicates": 0,
+   "analyzed": 2,
+   "incidents": 1,
+   "published": 0,
+   "pooled": 0,
+   "rejected": 2,
+   "promoted": 0,
+   "gone": 0,
+   "untraceable": 3,
+   "dupKinds": {},
+   "fromCache": 0,
+   "requests": 1,
+   "postsPerRequest": 2,
+   "backlog": 0
+  },
+  "model": {
+   "order": [
+    "free",
+    "workers-ai"
+   ],
+   "used": [
+    "free:gpt-6.2-sol"
+   ],
+   "stats": {
+    "free": {
+     "ok": 1,
+     "failed": 0
+    }
+   },
+   "budget": {
+    "free": {
+     "ok": 7,
+     "attempts": 8,
+     "premium": 0
+    },
+    "workers-ai": {
+     "ok": 2,
+     "attempts": 2,
+     "premium": 0
+    }
+   },
+   "exhausted": false
+  },
+  "errors": 0,
+  "sources": {
+   "hn": 3,
+   "bluesky": 12,
+   "cursor-forum": 16,
+   "openai-forum": 60,
+   "v2ex": 88,
+   "mastodon": 3,
+   "devto": 2,
+   "github": 0,
+   "bilibili": 0
+  },
+  "maintain": {
+   "reviewed": 0,
+   "pending": 0
+  }
+ },
+ {
+  "at": "2026-12-21T21:04:20.662Z",
+  "trigger": "watchdog",
+  "mode": "incremental",
+  "counts": {
+   "fetched": 260,
+   "fresh": 94,
+   "prefiltered": 19,
+   "duplicates": 0,
+   "analyzed": 19,
+   "incidents": 5,
+   "published": 3,
+   "pooled": 2,
+   "rejected": 14,
+   "promoted": 0,
+   "gone": 0,
+   "untraceable": 13,
+   "dupKinds": {},
+   "fromCache": 0,
+   "requests": 2,
+   "postsPerRequest": 9.5,
+   "backlog": 0
+  },
+  "model": {
+   "order": [
+    "free",
+    "workers-ai"
+   ],
+   "used": [
+    "free:gpt-6.2-sol"
+   ],
+   "stats": {
+    "free": {
+     "ok": 2,
+     "failed": 0
+    }
+   },
+   "budget": {
+    "free": {
+     "ok": 6,
+     "attempts": 7,
+     "premium": 0
+    },
+    "workers-ai": {
+     "ok": 2,
+     "attempts": 2,
+     "premium": 0
+    }
+   },
+   "exhausted": false
+  },
+  "errors": 0,
+  "sources": {
+   "hn": 37,
+   "bluesky": 19,
+   "cursor-forum": 16,
+   "openai-forum": 60,
+   "v2ex": 88,
+   "mastodon": 20,
+   "devto": 15,
+   "github": 5,
+   "bilibili": 0
+  },
+  "maintain": {
+   "reviewed": 0,
+   "pending": 0
+  }
+ },
+ {
+  "at": "2026-12-21T17:51:51.548Z",
+  "trigger": "watchdog",
+  "mode": "incremental",
+  "counts": {
+   "fetched": 298,
+   "fresh": 172,
+   "prefiltered": 13,
+   "duplicates": 2,
+   "analyzed": 11,
+   "incidents": 1,
+   "published": 0,
+   "pooled": 1,
+   "rejected": 10,
+   "promoted": 0,
+   "gone": 0,
+   "untraceable": 13,
+   "dupKinds": {
+    "cross-post": 2
+   },
+   "fromCache": 0,
+   "requests": 3,
+   "postsPerRequest": 3.7,
+   "backlog": 0
+  },
+  "model": {
+   "order": [
+    "free",
+    "workers-ai"
+   ],
+   "used": [
+    "workers-ai:@cf/zai-org/glm-4.7-flash"
+   ],
+   "stats": {
+    "free": {
+     "ok": 0,
+     "failed": 1
+    },
+    "workers-ai": {
+     "ok": 2,
+     "failed": 0
+    }
+   },
+   "budget": {
+    "free": {
+     "ok": 4,
+     "attempts": 5,
+     "premium": 0
+    },
+    "workers-ai": {
+     "ok": 2,
+     "attempts": 2,
+     "premium": 0
+    }
+   },
+   "exhausted": false
+  },
+  "errors": 2,
+  "sources": {
+   "hn": 41,
+   "bluesky": 40,
+   "cursor-forum": 12,
+   "openai-forum": 51,
+   "v2ex": 88,
+   "mastodon": 27,
+   "devto": 38,
+   "github": 1,
+   "bilibili": 0
+  },
+  "maintain": {
+   "reviewed": 0,
+   "pending": 0
+  }
+ },
+ {
+  "at": "2026-12-21T10:39:04.992Z",
+  "trigger": "schedule",
+  "mode": "incremental",
+  "counts": {
+   "fetched": 168,
+   "fresh": 73,
+   "prefiltered": 8,
+   "duplicates": 0,
+   "analyzed": 8,
+   "incidents": 1,
+   "published": 1,
+   "pooled": 0,
+   "rejected": 7,
+   "promoted": 0,
+   "gone": 0,
+   "untraceable": 4,
+   "dupKinds": {},
+   "fromCache": 0,
+   "requests": 1,
+   "postsPerRequest": 8,
+   "backlog": 0
+  },
+  "model": {
+   "order": [
+    "free",
+    "workers-ai"
+   ],
+   "used": [
+    "free:gpt-6.2-sol"
+   ],
+   "stats": {
+    "free": {
+     "ok": 1,
+     "failed": 0
+    }
+   },
+   "budget": {
+    "free": {
+     "ok": 4,
+     "attempts": 4,
+     "premium": 0
+    }
+   },
+   "exhausted": false
+  },
+  "errors": 0,
+  "sources": {
+   "hn": 9,
+   "bluesky": 9,
+   "cursor-forum": 5,
+   "openai-forum": 34,
+   "v2ex": 88,
+   "mastodon": 5,
+   "devto": 16,
+   "github": 2,
+   "bilibili": 0
+  },
+  "maintain": {
+   "reviewed": 0,
+   "pending": 0
+  }
+ },
+ {
+  "at": "2026-12-21T07:57:42.104Z",
+  "trigger": "watchdog",
+  "mode": "incremental",
+  "counts": {
+   "fetched": 292,
+   "fresh": 184,
+   "prefiltered": 17,
+   "duplicates": 0,
+   "analyzed": 17,
+   "incidents": 0,
+   "published": 0,
+   "pooled": 0,
+   "rejected": 17,
+   "promoted": 0,
+   "gone": 0,
+   "untraceable": 11,
+   "dupKinds": {},
+   "fromCache": 0,
+   "requests": 2,
+   "postsPerRequest": 8.5,
+   "backlog": 0
+  },
+  "model": {
+   "order": [
+    "free",
+    "workers-ai"
+   ],
+   "used": [
+    "free:gpt-6.2-sol"
+   ],
+   "stats": {
+    "free": {
+     "ok": 2,
+     "failed": 0
+    }
+   },
+   "budget": {
+    "free": {
+     "ok": 3,
+     "attempts": 3,
+     "premium": 0
+    }
+   },
+   "exhausted": false
+  },
+  "errors": 0,
+  "sources": {
+   "hn": 33,
+   "bluesky": 35,
+   "cursor-forum": 16,
+   "openai-forum": 60,
+   "v2ex": 87,
+   "mastodon": 19,
+   "devto": 41,
+   "github": 1,
+   "bilibili": 0
+  },
+  "maintain": {
+   "reviewed": 0,
+   "pending": 0
+  }
+ },
+ {
+  "at": "2026-12-21T00:24:39.233Z",
+  "trigger": "schedule",
+  "mode": "incremental",
+  "counts": {
+   "fetched": 192,
+   "fresh": 33,
+   "prefiltered": 2,
+   "duplicates": 0,
+   "analyzed": 2,
+   "incidents": 0,
+   "published": 0,
+   "pooled": 0,
+   "rejected": 2,
+   "promoted": 0,
+   "gone": 0,
+   "untraceable": 4,
+   "dupKinds": {},
+   "fromCache": 0,
+   "requests": 1,
+   "postsPerRequest": 2,
+   "backlog": 0
+  },
+  "model": {
+   "order": [
+    "free",
+    "workers-ai"
+   ],
+   "used": [
+    "free:gpt-6.2-sol"
+   ],
+   "stats": {
+    "free": {
+     "ok": 1,
+     "failed": 0
+    }
+   },
+   "budget": {
+    "free": {
+     "ok": 1,
+     "attempts": 1,
+     "premium": 0
+    }
+   },
+   "exhausted": false
+  },
+  "errors": 0,
+  "sources": {
+   "hn": 7,
+   "bluesky": 8,
+   "cursor-forum": 13,
+   "openai-forum": 60,
+   "v2ex": 85,
+   "mastodon": 7,
+   "devto": 11,
+   "github": 1,
+   "bilibili": 0
+  },
+  "maintain": {
+   "reviewed": 0,
+   "pending": 0
+  }
+ },
+ {
+  "at": "2026-12-20T22:39:11.264Z",
+  "trigger": "watchdog",
+  "mode": "incremental",
+  "counts": {
+   "fetched": 232,
+   "fresh": 74,
+   "prefiltered": 8,
+   "duplicates": 0,
+   "analyzed": 8,
+   "incidents": 3,
+   "published": 1,
+   "pooled": 2,
+   "rejected": 5,
+   "promoted": 0,
+   "gone": 0,
+   "untraceable": 10,
+   "dupKinds": {},
+   "fromCache": 0,
+   "requests": 1,
+   "postsPerRequest": 8,
+   "backlog": 0
+  },
+  "model": {
+   "order": [
+    "free",
+    "workers-ai"
+   ],
+   "used": [
+    "free:gpt-6.2-sol"
+   ],
+   "stats": {
+    "free": {
+     "ok": 1,
+     "failed": 0
+    }
+   },
+   "budget": {
+    "free": {
+     "ok": 9,
+     "attempts": 9,
+     "premium": 0
+    }
+   },
+   "exhausted": false
+  },
+  "errors": 0,
+  "sources": {
+   "hn": 23,
+   "bluesky": 24,
+   "cursor-forum": 13,
+   "openai-forum": 58,
+   "v2ex": 86,
+   "mastodon": 13,
+   "devto": 12,
+   "github": 3,
+   "bilibili": 0
+  },
+  "maintain": {
+   "reviewed": 0,
+   "pending": 0
+  }
+ },
+ {
+  "at": "2026-12-20T19:21:28.118Z",
+  "trigger": "schedule",
+  "mode": "incremental",
+  "counts": {
+   "fetched": 332,
+   "fresh": 205,
+   "prefiltered": 44,
+   "duplicates": 5,
+   "analyzed": 39,
+   "incidents": 17,
+   "published": 2,
+   "pooled": 15,
+   "rejected": 22,
+   "promoted": 0,
+   "gone": 0,
+   "untraceable": 17,
+   "dupKinds": {
+    "cross-post": 5
+   },
+   "fromCache": 0,
+   "requests": 3,
+   "postsPerRequest": 13,
+   "backlog": 0
+  },
+  "model": {
+   "order": [
+    "free",
+    "workers-ai"
+   ],
+   "used": [
+    "free:gpt-6.2-sol"
+   ],
+   "stats": {
+    "free": {
+     "ok": 3,
+     "failed": 0
+    }
+   },
+   "budget": {
+    "free": {
+     "ok": 8,
+     "attempts": 8,
+     "premium": 0
+    }
+   },
+   "exhausted": false
+  },
+  "errors": 0,
+  "sources": {
+   "hn": 38,
+   "bluesky": 45,
+   "cursor-forum": 11,
+   "openai-forum": 51,
+   "v2ex": 86,
+   "mastodon": 28,
+   "devto": 48,
+   "github": 25,
+   "bilibili": 0
+  },
+  "maintain": {
+   "reviewed": 0,
+   "pending": 0
+  }
+ },
+ {
+  "at": "2026-12-20T12:20:57.888Z",
+  "trigger": "schedule",
+  "mode": "incremental",
+  "counts": {
+   "fetched": 164,
+   "fresh": 63,
+   "prefiltered": 8,
+   "duplicates": 2,
+   "analyzed": 6,
+   "incidents": 1,
+   "published": 0,
+   "pooled": 1,
+   "rejected": 5,
+   "promoted": 0,
+   "gone": 0,
+   "untraceable": 6,
+   "dupKinds": {
+    "cross-post": 2
+   },
+   "fromCache": 0,
+   "requests": 1,
+   "postsPerRequest": 6,
+   "backlog": 0
+  },
+  "model": {
+   "order": [
+    "free",
+    "workers-ai"
+   ],
+   "used": [
+    "free:gpt-6.2-sol"
+   ],
+   "stats": {
+    "free": {
+     "ok": 1,
+     "failed": 0
+    }
+   },
+   "budget": {
+    "free": {
+     "ok": 5,
+     "attempts": 5,
+     "premium": 0
+    }
+   },
+   "exhausted": false
+  },
+  "errors": 0,
+  "sources": {
+   "hn": 9,
+   "bluesky": 10,
+   "cursor-forum": 5,
+   "openai-forum": 27,
+   "v2ex": 86,
+   "mastodon": 7,
+   "devto": 20,
+   "github": 0,
+   "bilibili": 0
+  },
+  "maintain": {
+   "reviewed": 0,
+   "pending": 0
+  }
+ },
+ {
+  "at": "2026-12-20T08:39:59.377Z",
+  "trigger": "watchdog",
+  "mode": "incremental",
+  "counts": {
+   "fetched": 157,
+   "fresh": 69,
+   "prefiltered": 9,
+   "duplicates": 0,
+   "analyzed": 9,
+   "incidents": 3,
+   "published": 1,
+   "pooled": 2,
+   "rejected": 6,
+   "promoted": 0,
+   "gone": 0,
+   "untraceable": 2,
+   "dupKinds": {},
+   "fromCache": 0,
+   "requests": 2,
+   "postsPerRequest": 4.5,
+   "backlog": 0
+  },
+  "model": {
+   "order": [
+    "free",
+    "workers-ai"
+   ],
+   "used": [
+    "free:gpt-6.2-sol"
+   ],
+   "stats": {
+    "free": {
+     "ok": 2,
+     "failed": 0
+    }
+   },
+   "budget": {
+    "free": {
+     "ok": 4,
+     "attempts": 4,
+     "premium": 0
+    }
+   },
+   "exhausted": false
+  },
+  "errors": 0,
+  "sources": {
+   "hn": 11,
+   "bluesky": 7,
+   "cursor-forum": 10,
+   "openai-forum": 16,
+   "v2ex": 86,
+   "mastodon": 9,
+   "devto": 17,
+   "github": 1,
+   "bilibili": 0
+  },
+  "maintain": {
+   "reviewed": 0,
+   "pending": 0
+  }
+ },
+ {
+  "at": "2026-12-20T05:04:17.103Z",
+  "trigger": "schedule",
+  "mode": "incremental",
+  "counts": {
+   "fetched": 144,
+   "fresh": 56,
+   "prefiltered": 4,
+   "duplicates": 0,
+   "analyzed": 4,
+   "incidents": 1,
+   "published": 0,
+   "pooled": 1,
+   "rejected": 3,
+   "promoted": 0,
+   "gone": 0,
+   "untraceable": 2,
+   "dupKinds": {},
+   "fromCache": 0,
+   "requests": 1,
+   "postsPerRequest": 4,
+   "backlog": 0
+  },
+  "model": {
+   "order": [
+    "free",
+    "workers-ai"
+   ],
+   "used": [
+    "free:gpt-6.2-sol"
+   ],
+   "stats": {
+    "free": {
+     "ok": 1,
+     "failed": 0
+    }
+   },
+   "budget": {
+    "free": {
+     "ok": 2,
+     "attempts": 2,
+     "premium": 0
+    }
+   },
+   "exhausted": false
+  },
+  "errors": 0,
+  "sources": {
+   "hn": 8,
+   "bluesky": 11,
+   "cursor-forum": 9,
+   "openai-forum": 7,
+   "v2ex": 87,
+   "mastodon": 3,
+   "devto": 19,
+   "github": 0,
+   "bilibili": 0
+  },
+  "maintain": {
+   "reviewed": 0,
+   "pending": 0
+  }
+ },
+ {
+  "at": "2026-12-20T02:27:07.449Z",
+  "trigger": "watchdog",
+  "mode": "incremental",
+  "counts": {
+   "fetched": 253,
+   "fresh": 109,
+   "prefiltered": 10,
+   "duplicates": 1,
+   "analyzed": 9,
+   "incidents": 2,
+   "published": 0,
+   "pooled": 2,
+   "rejected": 7,
+   "promoted": 0,
+   "gone": 0,
+   "untraceable": 5,
+   "dupKinds": {
+    "cross-post": 1
+   },
+   "fromCache": 0,
+   "requests": 1,
+   "postsPerRequest": 9,
+   "backlog": 0
+  },
+  "model": {
+   "order": [
+    "free",
+    "workers-ai"
+   ],
+   "used": [
+    "free:gpt-6.2-sol"
+   ],
+   "stats": {
+    "free": {
+     "ok": 1,
+     "failed": 0
+    }
+   },
+   "budget": {
+    "free": {
+     "ok": 1,
+     "attempts": 1,
+     "premium": 0
+    }
+   },
+   "exhausted": false
+  },
+  "errors": 0,
+  "sources": {
+   "hn": 16,
+   "bluesky": 29,
+   "cursor-forum": 8,
+   "openai-forum": 60,
+   "v2ex": 88,
+   "mastodon": 15,
+   "devto": 35,
+   "github": 2,
+   "bilibili": 0
+  },
+  "maintain": {
+   "reviewed": 0,
+   "pending": 0
+  }
+ },
+ {
+  "at": "2026-12-19T21:20:50.743Z",
+  "trigger": "schedule",
+  "mode": "incremental",
+  "counts": {
+   "fetched": 179,
+   "fresh": 18,
+   "prefiltered": 0,
+   "duplicates": 0,
+   "analyzed": 0,
+   "incidents": 0,
+   "published": 0,
+   "pooled": 0,
+   "rejected": 0,
+   "promoted": 0,
+   "gone": 0,
+   "untraceable": 4,
+   "dupKinds": {},
+   "fromCache": 0,
+   "requests": 0,
+   "postsPerRequest": 0,
+   "backlog": 0
+  },
+  "model": {
+   "order": [
+    "free",
+    "workers-ai"
+   ],
+   "used": [],
+   "stats": {},
+   "budget": {
+    "free": {
+     "ok": 5,
+     "attempts": 6,
+     "premium": 0
+    },
+    "workers-ai": {
+     "ok": 3,
+     "attempts": 3,
+     "premium": 0
+    }
+   },
+   "exhausted": false
+  },
+  "errors": 0,
+  "sources": {
+   "hn": 6,
+   "bluesky": 10,
+   "cursor-forum": 8,
+   "openai-forum": 60,
+   "v2ex": 88,
+   "mastodon": 5,
+   "devto": 2,
+   "github": 0,
+   "bilibili": 0
+  },
+  "maintain": {
+   "reviewed": 0,
+   "pending": 0
+  }
+ },
+ {
+  "at": "2026-12-19T20:35:38.572Z",
+  "trigger": "watchdog",
+  "mode": "incremental",
+  "counts": {
+   "fetched": 253,
+   "fresh": 107,
+   "prefiltered": 16,
+   "duplicates": 3,
+   "analyzed": 18,
+   "incidents": 1,
+   "published": 0,
+   "pooled": 1,
+   "rejected": 17,
+   "promoted": 0,
+   "gone": 0,
+   "untraceable": 10,
+   "dupKinds": {
+    "cross-post": 3
+   },
+   "fromCache": 0,
+   "requests": 2,
+   "postsPerRequest": 9,
+   "backlog": 0
+  },
+  "model": {
+   "order": [
+    "free",
+    "workers-ai"
+   ],
+   "used": [
+    "free:gpt-6.2-sol"
+   ],
+   "stats": {
+    "free": {
+     "ok": 2,
+     "failed": 0
+    }
+   },
+   "budget": {
+    "free": {
+     "ok": 5,
+     "attempts": 6,
+     "premium": 0
+    },
+    "workers-ai": {
+     "ok": 3,
+     "attempts": 3,
+     "premium": 0
+    }
+   },
+   "exhausted": false
+  },
+  "errors": 0,
+  "sources": {
+   "hn": 30,
+   "bluesky": 35,
+   "cursor-forum": 8,
+   "openai-forum": 60,
+   "v2ex": 88,
+   "mastodon": 14,
+   "devto": 16,
+   "github": 2,
+   "bilibili": 0
+  },
+  "maintain": {
+   "reviewed": 0,
+   "pending": 0
+  }
+ },
+ {
+  "at": "2026-12-19T17:07:52.365Z",
+  "trigger": "schedule",
+  "mode": "incremental",
+  "counts": {
+   "fetched": 241,
+   "fresh": 111,
+   "prefiltered": 14,
+   "duplicates": 0,
+   "analyzed": 9,
+   "incidents": 2,
+   "published": 0,
+   "pooled": 1,
+   "rejected": 8,
+   "promoted": 0,
+   "gone": 0,
+   "untraceable": 6,
+   "dupKinds": {},
+   "fromCache": 0,
+   "requests": 4,
+   "postsPerRequest": 2.3,
+   "backlog": 5
+  },
+  "model": {
+   "order": [
+    "free",
+    "workers-ai"
+   ],
+   "used": [
+    "workers-ai:@cf/zai-org/glm-4.7-flash"
+   ],
+   "stats": {
+    "free": {
+     "ok": 0,
+     "failed": 1
+    },
+    "workers-ai": {
+     "ok": 3,
+     "failed": 0
+    }
+   },
+   "budget": {
+    "free": {
+     "ok": 3,
+     "attempts": 4,
+     "premium": 0
+    },
+    "workers-ai": {
+     "ok": 3,
+     "attempts": 3,
+     "premium": 0
+    }
+   },
+   "exhausted": false
+  },
+  "errors": 2,
+  "sources": {
+   "hn": 11,
+   "bluesky": 28,
+   "cursor-forum": 8,
+   "openai-forum": 52,
+   "v2ex": 88,
+   "mastodon": 15,
+   "devto": 39,
+   "github": 0,
+   "bilibili": 0
+  },
+  "maintain": {
+   "reviewed": 0,
+   "pending": 0
+  }
+ },
+ {
+  "at": "2026-12-19T12:12:16.566Z",
+  "trigger": "schedule",
+  "mode": "incremental",
+  "counts": {
+   "fetched": 219,
+   "fresh": 130,
+   "prefiltered": 19,
+   "duplicates": 1,
+   "analyzed": 18,
+   "incidents": 11,
+   "published": 3,
+   "pooled": 7,
+   "rejected": 8,
+   "promoted": 0,
+   "gone": 0,
+   "untraceable": 10,
+   "dupKinds": {
+    "cross-post": 1
+   },
+   "fromCache": 0,
+   "requests": 1,
+   "postsPerRequest": 18,
+   "backlog": 0
+  },
+  "model": {
+   "order": [
+    "free",
+    "workers-ai"
+   ],
+   "used": [
+    "free:gpt-6.2-sol"
+   ],
+   "stats": {
+    "free": {
+     "ok": 1,
+     "failed": 0
+    }
+   },
+   "budget": {
+    "free": {
+     "ok": 3,
+     "attempts": 3,
+     "premium": 0
+    }
+   },
+   "exhausted": false
+  },
+  "errors": 0,
+  "sources": {
+   "hn": 9,
+   "bluesky": 29,
+   "cursor-forum": 4,
+   "openai-forum": 33,
+   "v2ex": 89,
+   "mastodon": 15,
+   "devto": 29,
+   "github": 11,
+   "bilibili": 0
+  },
+  "maintain": {
+   "reviewed": 0,
+   "pending": 0
+  }
+ },
+ {
+  "at": "2026-12-19T05:15:22.959Z",
+  "trigger": "schedule",
+  "mode": "incremental",
+  "counts": {
+   "fetched": 271,
+   "fresh": 122,
+   "prefiltered": 28,
+   "duplicates": 0,
+   "analyzed": 28,
+   "incidents": 14,
+   "published": 3,
+   "pooled": 11,
+   "rejected": 14,
+   "promoted": 0,
+   "gone": 0,
+   "untraceable": 13,
+   "dupKinds": {},
+   "fromCache": 0,
+   "requests": 2,
+   "postsPerRequest": 14,
+   "backlog": 0
+  },
+  "model": {
+   "order": [
+    "free",
+    "workers-ai"
+   ],
+   "used": [
+    "free:gpt-6.2-sol"
+   ],
+   "stats": {
+    "free": {
+     "ok": 2,
+     "failed": 0
+    }
+   },
+   "budget": {
+    "free": {
+     "ok": 2,
+     "attempts": 2,
+     "premium": 0
+    }
+   },
+   "exhausted": false
+  },
+  "errors": 0,
+  "sources": {
+   "hn": 16,
+   "bluesky": 35,
+   "cursor-forum": 18,
+   "openai-forum": 60,
+   "v2ex": 90,
+   "mastodon": 16,
+   "devto": 18,
+   "github": 18,
+   "bilibili": 0
+  },
+  "maintain": {
+   "reviewed": 0,
+   "pending": 0
+  }
+ },
+ {
+  "at": "2026-12-18T22:00:40.408Z",
+  "trigger": "schedule",
+  "mode": "incremental",
+  "counts": {
+   "fetched": 267,
+   "fresh": 108,
+   "prefiltered": 7,
+   "duplicates": 0,
+   "analyzed": 7,
+   "incidents": 2,
+   "published": 0,
+   "pooled": 2,
+   "rejected": 5,
+   "promoted": 0,
+   "gone": 0,
+   "untraceable": 13,
+   "dupKinds": {},
+   "fromCache": 0,
+   "requests": 2,
+   "postsPerRequest": 3.5,
+   "backlog": 0
+  },
+  "model": {
+   "order": [
+    "free",
+    "workers-ai"
+   ],
+   "used": [
+    "free:gpt-6.2-sol"
+   ],
+   "stats": {
+    "free": {
+     "ok": 1,
+     "failed": 2
+    }
+   },
+   "budget": {
+    "free": {
+     "ok": 6,
+     "attempts": 9,
+     "premium": 0
+    }
+   },
+   "exhausted": false
+  },
+  "errors": 3,
+  "sources": {
+   "hn": 20,
+   "bluesky": 44,
+   "cursor-forum": 17,
+   "openai-forum": 60,
+   "v2ex": 89,
+   "mastodon": 16,
+   "devto": 20,
+   "github": 1,
+   "bilibili": 0
+  },
+  "maintain": {
+   "reviewed": 0,
+   "pending": 0
+  }
+ },
+ {
+  "at": "2026-12-18T17:44:44.927Z",
+  "trigger": "schedule",
+  "mode": "incremental",
+  "counts": {
+   "fetched": 325,
+   "fresh": 186,
+   "prefiltered": 22,
+   "duplicates": 0,
+   "analyzed": 22,
+   "incidents": 5,
+   "published": 0,
+   "pooled": 5,
+   "rejected": 17,
+   "promoted": 0,
+   "gone": 0,
+   "untraceable": 23,
+   "dupKinds": {},
+   "fromCache": 0,
+   "requests": 2,
+   "postsPerRequest": 11,
+   "backlog": 0
+  },
+  "model": {
+   "order": [
+    "free",
+    "workers-ai"
+   ],
+   "used": [
+    "free:gpt-6.2-sol"
+   ],
+   "stats": {
+    "free": {
+     "ok": 2,
+     "failed": 1
+    }
+   },
+   "budget": {
+    "free": {
+     "ok": 5,
+     "attempts": 6,
+     "premium": 0
+    }
+   },
+   "exhausted": false
+  },
+  "errors": 1,
+  "sources": {
+   "hn": 29,
+   "bluesky": 45,
+   "cursor-forum": 15,
+   "openai-forum": 58,
+   "v2ex": 89,
+   "mastodon": 35,
+   "devto": 51,
+   "github": 3,
+   "bilibili": 0
+  },
+  "maintain": {
+   "reviewed": 0,
+   "pending": 0
+  }
+ },
+ {
+  "at": "2026-12-18T09:39:36.243Z",
+  "trigger": "schedule",
+  "mode": "incremental",
+  "counts": {
+   "fetched": 194,
+   "fresh": 108,
+   "prefiltered": 12,
+   "duplicates": 1,
+   "analyzed": 11,
+   "incidents": 0,
+   "published": 0,
+   "pooled": 0,
+   "rejected": 11,
+   "promoted": 0,
+   "gone": 0,
+   "untraceable": 5,
+   "dupKinds": {
+    "cross-language": 1
+   },
+   "fromCache": 0,
+   "requests": 1,
+   "postsPerRequest": 11,
+   "backlog": 0
+  },
+  "model": {
+   "order": [
+    "free",
+    "workers-ai"
+   ],
+   "used": [
+    "free:gpt-6.2-sol"
+   ],
+   "stats": {
+    "free": {
+     "ok": 1,
+     "failed": 0
+    }
+   },
+   "budget": {
+    "free": {
+     "ok": 3,
+     "attempts": 3,
+     "premium": 0
+    }
+   },
+   "exhausted": false
+  },
+  "errors": 0,
+  "sources": {
+   "hn": 5,
+   "bluesky": 15,
+   "cursor-forum": 5,
+   "openai-forum": 37,
+   "v2ex": 88,
+   "mastodon": 9,
+   "devto": 34,
+   "github": 1,
+   "bilibili": 0
+  },
+  "maintain": {
+   "reviewed": 0,
+   "pending": 0
+  }
+ },
+ {
+  "at": "2026-12-18T05:58:33.324Z",
+  "trigger": "watchdog",
+  "mode": "incremental",
+  "counts": {
+   "fetched": 205,
+   "fresh": 129,
+   "prefiltered": 14,
+   "duplicates": 0,
+   "analyzed": 14,
+   "incidents": 4,
+   "published": 1,
+   "pooled": 3,
+   "rejected": 10,
+   "promoted": 0,
+   "gone": 0,
+   "untraceable": 4,
+   "dupKinds": {},
+   "fromCache": 0,
+   "requests": 1,
+   "postsPerRequest": 14,
+   "backlog": 0
+  },
+  "model": {
+   "order": [
+    "free",
+    "workers-ai"
+   ],
+   "used": [
+    "free:gpt-6.2-sol"
+   ],
+   "stats": {
+    "free": {
+     "ok": 1,
+     "failed": 0
+    }
+   },
+   "budget": {
+    "free": {
+     "ok": 2,
+     "attempts": 2,
+     "premium": 0
+    }
+   },
+   "exhausted": false
+  },
+  "errors": 0,
+  "sources": {
+   "hn": 11,
+   "bluesky": 25,
+   "cursor-forum": 20,
+   "openai-forum": 19,
+   "v2ex": 86,
+   "mastodon": 8,
+   "devto": 33,
+   "github": 3,
+   "bilibili": 0
+  },
+  "maintain": {
+   "reviewed": 0,
+   "pending": 0
+  }
+ },
+ {
+  "at": "2026-12-18T00:37:18.682Z",
+  "trigger": "schedule",
+  "mode": "incremental",
+  "counts": {
+   "fetched": 246,
+   "fresh": 79,
+   "prefiltered": 11,
+   "duplicates": 0,
+   "analyzed": 11,
+   "incidents": 0,
+   "published": 0,
+   "pooled": 0,
+   "rejected": 11,
+   "promoted": 0,
+   "gone": 0,
+   "untraceable": 11,
+   "dupKinds": {},
+   "fromCache": 0,
+   "requests": 1,
+   "postsPerRequest": 11,
+   "backlog": 0
+  },
+  "model": {
+   "order": [
+    "free",
+    "workers-ai"
+   ],
+   "used": [
+    "free:gpt-6.2-sol"
+   ],
+   "stats": {
+    "free": {
+     "ok": 1,
+     "failed": 0
+    }
+   },
+   "budget": {
+    "free": {
+     "ok": 1,
+     "attempts": 1,
+     "premium": 0
+    }
+   },
+   "exhausted": false
+  },
+  "errors": 0,
+  "sources": {
+   "hn": 18,
+   "bluesky": 30,
+   "cursor-forum": 18,
+   "openai-forum": 60,
+   "v2ex": 89,
+   "mastodon": 10,
+   "devto": 16,
+   "github": 5,
+   "bilibili": 0
+  },
+  "maintain": {
+   "reviewed": 0,
+   "pending": 0
+  }
+ },
+ {
+  "at": "2026-12-17T19:45:44.250Z",
+  "trigger": "schedule",
+  "mode": "incremental",
+  "counts": {
+   "fetched": 220,
+   "fresh": 63,
+   "prefiltered": 5,
+   "duplicates": 0,
+   "analyzed": 7,
+   "incidents": 1,
+   "published": 0,
+   "pooled": 1,
+   "rejected": 6,
+   "promoted": 0,
+   "gone": 0,
+   "untraceable": 5,
+   "dupKinds": {},
+   "fromCache": 0,
+   "requests": 1,
+   "postsPerRequest": 7,
+   "backlog": 0
+  },
+  "model": {
+   "order": [
+    "free",
+    "workers-ai"
+   ],
+   "used": [
+    "free:gpt-6.2-sol"
+   ],
+   "stats": {
+    "free": {
+     "ok": 1,
+     "failed": 0
+    }
+   },
+   "budget": {
+    "free": {
+     "ok": 6,
+     "attempts": 7,
+     "premium": 0
+    },
+    "workers-ai": {
+     "ok": 1,
+     "attempts": 1,
+     "premium": 0
+    }
+   },
+   "exhausted": false
+  },
+  "errors": 0,
+  "sources": {
+   "hn": 14,
+   "bluesky": 22,
+   "cursor-forum": 14,
+   "openai-forum": 56,
+   "v2ex": 89,
+   "mastodon": 10,
+   "devto": 15,
+   "github": 0,
+   "bilibili": 0
+  },
+  "maintain": {
+   "reviewed": 0,
+   "pending": 0
+  }
+ },
+ {
+  "at": "2026-12-17T16:47:21.161Z",
+  "trigger": "watchdog",
+  "mode": "incremental",
+  "counts": {
+   "fetched": 237,
+   "fresh": 100,
+   "prefiltered": 7,
+   "duplicates": 0,
+   "analyzed": 5,
+   "incidents": 1,
+   "published": 0,
+   "pooled": 1,
+   "rejected": 4,
+   "promoted": 0,
+   "gone": 0,
+   "untraceable": 12,
+   "dupKinds": {},
+   "fromCache": 0,
+   "requests": 2,
+   "postsPerRequest": 2.5,
+   "backlog": 2
+  },
+  "model": {
+   "order": [
+    "free",
+    "workers-ai"
+   ],
+   "used": [
+    "workers-ai:@cf/zai-org/glm-4.7-flash"
+   ],
+   "stats": {
+    "free": {
+     "ok": 0,
+     "failed": 1
+    },
+    "workers-ai": {
+     "ok": 1,
+     "failed": 0
+    }
+   },
+   "budget": {
+    "free": {
+     "ok": 5,
+     "attempts": 6,
+     "premium": 0
+    },
+    "workers-ai": {
+     "ok": 1,
+     "attempts": 1,
+     "premium": 0
+    }
+   },
+   "exhausted": false
+  },
+  "errors": 2,
+  "sources": {
+   "hn": 16,
+   "bluesky": 26,
+   "cursor-forum": 11,
+   "openai-forum": 54,
+   "v2ex": 89,
+   "mastodon": 18,
+   "devto": 22,
+   "github": 1,
+   "bilibili": 0
+  },
+  "maintain": {
+   "reviewed": 0,
+   "pending": 0
+  }
+ },
+ {
+  "at": "2026-12-17T13:09:00.496Z",
+  "trigger": "schedule",
+  "mode": "incremental",
+  "counts": {
+   "fetched": 191,
+   "fresh": 71,
+   "prefiltered": 10,
+   "duplicates": 0,
+   "analyzed": 10,
+   "incidents": 1,
+   "published": 0,
+   "pooled": 1,
+   "rejected": 9,
+   "promoted": 0,
+   "gone": 0,
+   "untraceable": 6,
+   "dupKinds": {},
+   "fromCache": 0,
+   "requests": 1,
+   "postsPerRequest": 10,
+   "backlog": 0
+  },
+  "model": {
+   "order": [
+    "free",
+    "workers-ai"
+   ],
+   "used": [
+    "free:gpt-6.2-sol"
+   ],
+   "stats": {
+    "free": {
+     "ok": 1,
+     "failed": 0
+    }
+   },
+   "budget": {
+    "free": {
+     "ok": 5,
+     "attempts": 5,
+     "premium": 0
+    }
+   },
+   "exhausted": false
+  },
+  "errors": 0,
+  "sources": {
+   "hn": 5,
+   "bluesky": 15,
+   "cursor-forum": 5,
+   "openai-forum": 43,
+   "v2ex": 89,
+   "mastodon": 11,
+   "devto": 23,
+   "github": 0,
+   "bilibili": 0
+  },
+  "maintain": {
+   "reviewed": 0,
+   "pending": 0
+  }
+ },
+ {
+  "at": "2026-12-17T10:19:25.633Z",
+  "trigger": "watchdog",
+  "mode": "incremental",
+  "counts": {
+   "fetched": 206,
+   "fresh": 121,
+   "prefiltered": 12,
+   "duplicates": 0,
+   "analyzed": 12,
+   "incidents": 1,
+   "published": 1,
+   "pooled": 0,
+   "rejected": 11,
+   "promoted": 0,
+   "gone": 0,
+   "untraceable": 8,
+   "dupKinds": {},
+   "fromCache": 0,
+   "requests": 1,
+   "postsPerRequest": 12,
+   "backlog": 0
+  },
+  "model": {
+   "order": [
+    "free",
+    "workers-ai"
+   ],
+   "used": [
+    "free:gpt-6.2-sol"
+   ],
+   "stats": {
+    "free": {
+     "ok": 1,
+     "failed": 0
+    }
+   },
+   "budget": {
+    "free": {
+     "ok": 4,
+     "attempts": 4,
+     "premium": 0
+    }
+   },
+   "exhausted": false
+  },
+  "errors": 0,
+  "sources": {
+   "hn": 10,
+   "bluesky": 15,
+   "cursor-forum": 4,
+   "openai-forum": 31,
+   "v2ex": 89,
+   "mastodon": 16,
+   "devto": 40,
+   "github": 1,
+   "bilibili": 0
+  },
+  "maintain": {
+   "reviewed": 0,
+   "pending": 0
+  }
+ },
+ {
+  "at": "2026-12-17T05:55:14.981Z",
+  "trigger": "schedule",
+  "mode": "incremental",
+  "counts": {
+   "fetched": 242,
+   "fresh": 99,
+   "prefiltered": 16,
+   "duplicates": 0,
+   "analyzed": 16,
+   "incidents": 0,
+   "published": 0,
+   "pooled": 0,
+   "rejected": 16,
+   "promoted": 0,
+   "gone": 0,
+   "untraceable": 10,
+   "dupKinds": {},
+   "fromCache": 0,
+   "requests": 2,
+   "postsPerRequest": 8,
+   "backlog": 0
+  },
+  "model": {
+   "order": [
+    "free",
+    "workers-ai"
+   ],
+   "used": [
+    "free:gpt-6.2-sol"
+   ],
+   "stats": {
+    "free": {
+     "ok": 2,
+     "failed": 0
+    }
+   },
+   "budget": {
+    "free": {
+     "ok": 3,
+     "attempts": 3,
+     "premium": 0
+    }
+   },
+   "exhausted": false
+  },
+  "errors": 0,
+  "sources": {
+   "hn": 17,
+   "bluesky": 14,
+   "cursor-forum": 32,
+   "openai-forum": 60,
+   "v2ex": 87,
+   "mastodon": 12,
+   "devto": 16,
+   "github": 4,
+   "bilibili": 0
+  },
+  "maintain": {
+   "reviewed": 0,
+   "pending": 0
+  }
+ },
+ {
+  "at": "2026-12-17T00:07:52.265Z",
+  "trigger": "schedule",
+  "mode": "incremental",
+  "counts": {
+   "fetched": 173,
+   "fresh": 16,
+   "prefiltered": 1,
+   "duplicates": 0,
+   "analyzed": 1,
+   "incidents": 0,
+   "published": 0,
+   "pooled": 0,
+   "rejected": 1,
+   "promoted": 0,
+   "gone": 0,
+   "untraceable": 0,
+   "dupKinds": {},
+   "fromCache": 0,
+   "requests": 1,
+   "postsPerRequest": 1,
+   "backlog": 0
+  },
+  "model": {
+   "order": [
+    "free",
+    "workers-ai"
+   ],
+   "used": [
+    "free:gpt-6.2-sol"
+   ],
+   "stats": {
+    "free": {
+     "ok": 1,
+     "failed": 0
+    }
+   },
+   "budget": {
+    "free": {
+     "ok": 1,
+     "attempts": 1,
+     "premium": 0
+    }
+   },
+   "exhausted": false
+  },
+  "errors": 1,
+  "sources": {
+   "hn": 2,
+   "bluesky": 5,
+   "cursor-forum": 10,
+   "openai-forum": 60,
+   "v2ex": 88,
+   "mastodon": 0,
+   "devto": 8,
+   "github": 0,
+   "bilibili": 0
+  },
+  "maintain": {
+   "reviewed": 0,
+   "pending": 0
+  }
+ },
+ {
+  "at": "2026-12-16T23:16:25.009Z",
+  "trigger": "watchdog",
+  "mode": "incremental",
+  "counts": {
+   "fetched": 287,
+   "fresh": 124,
+   "prefiltered": 16,
+   "duplicates": 1,
+   "analyzed": 15,
+   "incidents": 2,
+   "published": 1,
+   "pooled": 1,
+   "rejected": 13,
+   "promoted": 0,
+   "gone": 0,
+   "untraceable": 5,
+   "dupKinds": {
+    "cross-post": 1
+   },
+   "fromCache": 0,
+   "requests": 2,
+   "postsPerRequest": 7.5,
+   "backlog": 0
+  },
+  "model": {
+   "order": [
+    "free",
+    "workers-ai"
+   ],
+   "used": [
+    "free:gpt-6.2-sol"
+   ],
+   "stats": {
+    "free": {
+     "ok": 2,
+     "failed": 0
+    }
+   },
+   "budget": {
+    "free": {
+     "ok": 47,
+     "attempts": 53,
+     "premium": 0
+    }
+   },
+   "exhausted": false
+  },
+  "errors": 0,
+  "sources": {
+   "hn": 38,
+   "bluesky": 42,
+   "cursor-forum": 28,
+   "openai-forum": 60,
+   "v2ex": 88,
+   "mastodon": 10,
+   "devto": 17,
+   "github": 4,
+   "bilibili": 0
+  },
+  "maintain": {
+   "reviewed": 0,
+   "pending": 0
+  }
+ },
+ {
+  "at": "2026-12-16T17:16:20.897Z",
+  "trigger": "schedule",
+  "mode": "incremental",
+  "counts": {
+   "fetched": 241,
+   "fresh": 102,
+   "prefiltered": 14,
+   "duplicates": 0,
+   "analyzed": 14,
+   "incidents": 5,
+   "published": 1,
+   "pooled": 4,
+   "rejected": 9,
+   "promoted": 0,
+   "gone": 0,
+   "untraceable": 9,
+   "dupKinds": {},
+   "fromCache": 0,
+   "requests": 2,
+   "postsPerRequest": 7,
+   "backlog": 0
+  },
+  "model": {
+   "order": [
+    "free",
+    "workers-ai"
+   ],
+   "used": [
+    "free:gpt-6.2-sol"
+   ],
+   "stats": {
+    "free": {
+     "ok": 2,
+     "failed": 0
+    }
+   },
+   "budget": {
+    "free": {
+     "ok": 45,
+     "attempts": 51,
+     "premium": 0
+    }
+   },
+   "exhausted": false
+  },
+  "errors": 0,
+  "sources": {
+   "hn": 15,
+   "bluesky": 19,
+   "cursor-forum": 22,
+   "openai-forum": 60,
+   "v2ex": 88,
+   "mastodon": 14,
+   "devto": 18,
+   "github": 5,
+   "bilibili": 0
+  },
+  "maintain": {
+   "reviewed": 0,
+   "pending": 0
+  }
+ },
+ {
+  "at": "2026-12-16T16:45:31.655Z",
+  "trigger": "manual",
+  "mode": "backfill",
+  "counts": {
+   "fetched": 0,
+   "fresh": 0,
+   "prefiltered": 0,
+   "duplicates": 0,
+   "analyzed": 0,
+   "incidents": 0,
+   "published": 0,
+   "pooled": 0,
+   "rejected": 0,
+   "promoted": 0,
+   "gone": 0,
+   "untraceable": 0,
+   "dupKinds": {},
+   "fromCache": 0,
+   "requests": 0,
+   "postsPerRequest": 0,
+   "backlog": 0
+  },
+  "model": {
+   "order": [
+    "free",
+    "workers-ai"
+   ],
+   "used": [],
+   "stats": {},
+   "budget": {
+    "free": {
+     "ok": 43,
+     "attempts": 49,
+     "premium": 0
+    }
+   },
+   "exhausted": false
+  },
+  "errors": 1,
+  "sources": {
+   "bilibili": "failed"
+  },
+  "backfill": {
+   "done": 457,
+   "total": 457,
+   "remaining": 0,
+   "doneThisRun": 0,
+   "stopReason": "completed"
+  },
+  "maintain": {
+   "reviewed": 0,
+   "pending": 0
+  }
+ },
+ {
+  "at": "2026-12-16T16:35:16.128Z",
+  "trigger": "manual",
+  "mode": "backfill",
+  "counts": {
+   "fetched": 12,
+   "fresh": 5,
+   "prefiltered": 1,
+   "duplicates": 0,
+   "analyzed": 1,
+   "incidents": 0,
+   "published": 0,
+   "pooled": 0,
+   "rejected": 1,
+   "promoted": 0,
+   "gone": 0,
+   "untraceable": 0,
+   "dupKinds": {},
+   "fromCache": 0,
+   "requests": 1,
+   "postsPerRequest": 1,
+   "backlog": 0
+  },
+  "model": {
+   "order": [
+    "free",
+    "workers-ai"
+   ],
+   "used": [
+    "free:gpt-6.2-sol"
+   ],
+   "stats": {
+    "free": {
+     "ok": 1,
+     "failed": 0
+    }
+   },
+   "budget": {
+    "free": {
+     "ok": 43,
+     "attempts": 49,
+     "premium": 0
+    }
+   },
+   "exhausted": false
+  },
+  "errors": 1,
+  "sources": {
+   "bilibili": 12
+  },
+  "backfill": {
+   "done": 456,
+   "total": 457,
+   "remaining": 1,
+   "doneThisRun": 34,
+   "stopReason": null
+  },
+  "maintain": {
+   "reviewed": 0,
+   "pending": 0
+  }
+ },
+ {
+  "at": "2026-12-16T16:32:59.405Z",
+  "trigger": "manual",
+  "mode": "incremental",
+  "counts": {
+   "fetched": 0,
+   "fresh": 0,
+   "prefiltered": 0,
+   "duplicates": 0,
+   "analyzed": 0,
+   "incidents": 0,
+   "published": 0,
+   "pooled": 0,
+   "rejected": 0,
+   "promoted": 0,
+   "gone": 0,
+   "untraceable": 0,
+   "dupKinds": {},
+   "fromCache": 0,
+   "requests": 0,
+   "postsPerRequest": 0,
+   "backlog": 0
+  },
+  "model": {
+   "order": [
+    "free",
+    "workers-ai"
+   ],
+   "used": [],
+   "stats": {},
+   "budget": {
+    "free": {
+     "ok": 42,
+     "attempts": 48,
+     "premium": 0
+    }
+   },
+   "exhausted": false
+  },
+  "errors": 0,
+  "sources": {},
+  "maintain": {
+   "reviewed": 0,
+   "pending": 0
+  }
+ },
+ {
+  "at": "2026-12-16T16:31:07.995Z",
+  "trigger": "manual",
+  "mode": "incremental",
+  "counts": {
+   "fetched": 0,
+   "fresh": 0,
+   "prefiltered": 0,
+   "duplicates": 0,
+   "analyzed": 0,
+   "incidents": 0,
+   "published": 0,
+   "pooled": 0,
+   "rejected": 0,
+   "promoted": 0,
+   "gone": 0,
+   "untraceable": 0,
+   "dupKinds": {},
+   "fromCache": 0,
+   "requests": 0,
+   "postsPerRequest": 0,
+   "backlog": 0
+  },
+  "model": {
+   "order": [
+    "free",
+    "workers-ai"
+   ],
+   "used": [],
+   "stats": {},
+   "budget": {
+    "free": {
+     "ok": 42,
+     "attempts": 48,
+     "premium": 0
+    }
+   },
+   "exhausted": false
+  },
+  "errors": 0,
+  "sources": {},
+  "maintain": {
+   "reviewed": 0,
+   "pending": 0
+  }
+ },
+ {
+  "at": "2026-12-16T16:29:50.323Z",
+  "trigger": "manual",
+  "mode": "incremental",
+  "counts": {
+   "fetched": 0,
+   "fresh": 0,
+   "prefiltered": 0,
+   "duplicates": 0,
+   "analyzed": 0,
+   "incidents": 0,
+   "published": 0,
+   "pooled": 0,
+   "rejected": 0,
+   "promoted": 0,
+   "gone": 0,
+   "untraceable": 0,
+   "dupKinds": {},
+   "fromCache": 0,
+   "requests": 0,
+   "postsPerRequest": 0,
+   "backlog": 0
+  },
+  "model": {
+   "order": [
+    "free",
+    "workers-ai"
+   ],
+   "used": [],
+   "stats": {},
+   "budget": {
+    "free": {
+     "ok": 42,
+     "attempts": 48,
+     "premium": 0
+    }
+   },
+   "exhausted": false
+  },
+  "errors": 0,
+  "sources": {},
+  "maintain": {
+   "reviewed": 0,
+   "pending": 0
+  }
+ },
+ {
+  "at": "2026-12-16T13:45:47.983Z",
+  "trigger": "watchdog",
+  "mode": "incremental",
+  "counts": {
+   "fetched": 228,
+   "fresh": 82,
+   "prefiltered": 14,
+   "duplicates": 0,
+   "analyzed": 14,
+   "incidents": 2,
+   "published": 2,
+   "pooled": 0,
+   "rejected": 12,
+   "promoted": 0,
+   "gone": 0,
+   "untraceable": 4,
+   "dupKinds": {},
+   "fromCache": 0,
+   "requests": 1,
+   "postsPerRequest": 14,
+   "backlog": 0
+  },
+  "model": {
+   "order": [
+    "free",
+    "workers-ai"
+   ],
+   "used": [
+    "free:gpt-6.2-sol"
+   ],
+   "stats": {
+    "free": {
+     "ok": 1,
+     "failed": 0
+    }
+   },
+   "budget": {
+    "free": {
+     "ok": 42,
+     "attempts": 48,
+     "premium": 0
+    }
+   },
+   "exhausted": false
+  },
+  "errors": 0,
+  "sources": {
+   "hn": 20,
+   "bluesky": 12,
+   "cursor-forum": 16,
+   "openai-forum": 58,
+   "v2ex": 88,
+   "mastodon": 12,
+   "devto": 22,
+   "github": 0,
+   "bilibili": 0
+  },
+  "maintain": {
+   "reviewed": 0,
+   "pending": 0
+  }
+ },
+ {
+  "at": "2026-12-16T10:59:48.384Z",
+  "trigger": "manual",
+  "mode": "incremental",
+  "counts": {
+   "fetched": 213,
+   "fresh": 93,
+   "prefiltered": 10,
+   "duplicates": 0,
+   "analyzed": 10,
+   "incidents": 2,
+   "published": 1,
+   "pooled": 1,
+   "rejected": 8,
+   "promoted": 0,
+   "gone": 0,
+   "untraceable": 2,
+   "dupKinds": {},
+   "fromCache": 0,
+   "requests": 1,
+   "postsPerRequest": 10,
+   "backlog": 0
+  },
+  "model": {
+   "order": [
+    "free",
+    "workers-ai"
+   ],
+   "used": [
+    "free:gpt-6.2-sol"
+   ],
+   "stats": {
+    "free": {
+     "ok": 1,
+     "failed": 0
+    }
+   },
+   "budget": {
+    "free": {
+     "ok": 41,
+     "attempts": 47,
+     "premium": 0
+    }
+   },
+   "exhausted": false
+  },
+  "errors": 0,
+  "sources": {
+   "hn": 10,
+   "bluesky": 11,
+   "cursor-forum": 11,
+   "openai-forum": 48,
+   "v2ex": 88,
+   "mastodon": 6,
+   "devto": 16,
+   "github": 3,
+   "bilibili": 20
+  },
+  "maintain": {
+   "reviewed": 0,
+   "pending": 0
+  }
+ },
+ {
+  "at": "2026-12-16T10:29:32.304Z",
+  "trigger": "manual",
+  "mode": "backfill",
+  "counts": {
+   "fetched": 118,
+   "fresh": 108,
+   "prefiltered": 25,
+   "duplicates": 0,
+   "analyzed": 25,
+   "incidents": 12,
+   "published": 1,
+   "pooled": 11,
+   "rejected": 13,
+   "promoted": 0,
+   "gone": 0,
+   "dupKinds": {},
+   "fromCache": 0,
+   "requests": 1,
+   "postsPerRequest": 25,
+   "backlog": 0
+  },
+  "model": {
+   "order": [
+    "free",
+    "workers-ai"
+   ],
+   "used": [
+    "free:gpt-6.2-sol"
+   ],
+   "stats": {
+    "free": {
+     "ok": 1,
+     "failed": 0
+    }
+   },
+   "budget": {
+    "free": {
+     "ok": 40,
+     "attempts": 46,
+     "premium": 0
+    }
+   },
+   "exhausted": false
+  },
+  "errors": 0,
+  "sources": {
+   "github": 29,
+   "devto": 89
+  },
+  "backfill": {
+   "done": 435,
+   "total": 435,
+   "remaining": 0,
+   "doneThisRun": 5,
+   "stopReason": "completed"
+  },
+  "maintain": {
+   "reviewed": 0,
+   "pending": 0
+  }
+ },
+ {
+  "at": "2026-12-16T10:11:42.407Z",
+  "trigger": "manual",
+  "mode": "backfill",
+  "counts": {
+   "fetched": 850,
+   "fresh": 529,
+   "prefiltered": 264,
+   "duplicates": 1,
+   "analyzed": 263,
+   "incidents": 73,
+   "published": 26,
+   "pooled": 46,
+   "rejected": 191,
+   "promoted": 0,
+   "gone": 0,
+   "dupKinds": {
+    "cross-post": 1
+   },
+   "fromCache": 0,
+   "requests": 6,
+   "postsPerRequest": 43.8,
+   "backlog": 0
+  },
+  "model": {
+   "order": [
+    "free",
+    "workers-ai"
+   ],
+   "used": [
+    "free:gpt-6.2-sol"
+   ],
+   "stats": {
+    "free": {
+     "ok": 6,
+     "failed": 0
+    }
+   },
+   "budget": {
+    "free": {
+     "ok": 39,
+     "attempts": 45,
+     "premium": 0
+    }
+   },
+   "exhausted": false
+  },
+  "errors": 0,
+  "sources": {
+   "bluesky": 2,
+   "cursor-forum": 312,
+   "openai-forum": 204,
+   "github": 332
+  },
+  "backfill": {
+   "done": 430,
+   "total": 435,
+   "remaining": 5,
+   "doneThisRun": 40,
+   "stopReason": "tasks-per-run"
+  },
+  "maintain": {
+   "reviewed": 0,
+   "pending": 0
+  }
+ },
+ {
+  "at": "2026-12-16T10:09:45.850Z",
+  "trigger": "manual",
+  "mode": "backfill",
+  "counts": {
+   "fetched": 127,
+   "fresh": 127,
+   "prefiltered": 0,
+   "duplicates": 0,
+   "analyzed": 0,
+   "incidents": 0,
+   "published": 0,
+   "pooled": 0,
+   "rejected": 0,
+   "promoted": 0,
+   "gone": 0,
+   "dupKinds": {},
+   "fromCache": 0,
+   "requests": 0,
+   "postsPerRequest": 0,
+   "backlog": 0
+  },
+  "model": {
+   "order": [
+    "free",
+    "workers-ai"
+   ],
+   "used": [],
+   "stats": {},
+   "budget": {
+    "free": {
+     "ok": 33,
+     "attempts": 39,
+     "premium": 0
+    }
+   },
+   "exhausted": false
+  },
+  "errors": 0,
+  "sources": {
+   "bluesky": 127
+  },
+  "backfill": {
+   "done": 390,
+   "total": 435,
+   "remaining": 45,
+   "doneThisRun": 40,
+   "stopReason": "tasks-per-run"
+  },
+  "maintain": {
+   "reviewed": 0,
+   "pending": 0
+  }
+ },
+ {
+  "at": "2026-12-16T10:06:00.020Z",
+  "trigger": "manual",
+  "mode": "backfill",
+  "counts": {
+   "fetched": 195,
+   "fresh": 174,
+   "prefiltered": 12,
+   "duplicates": 0,
+   "analyzed": 12,
+   "incidents": 0,
+   "published": 0,
+   "pooled": 0,
+   "rejected": 12,
+   "promoted": 0,
+   "gone": 0,
+   "dupKinds": {},
+   "fromCache": 0,
+   "requests": 1,
+   "postsPerRequest": 12,
+   "backlog": 0
+  },
+  "model": {
+   "order": [
+    "free",
+    "workers-ai"
+   ],
+   "used": [
+    "free:gpt-6.2-sol"
+   ],
+   "stats": {
+    "free": {
+     "ok": 1,
+     "failed": 0
+    }
+   },
+   "budget": {
+    "free": {
+     "ok": 33,
+     "attempts": 39,
+     "premium": 0
+    }
+   },
+   "exhausted": false
+  },
+  "errors": 0,
+  "sources": {
+   "bluesky": 195
+  },
+  "backfill": {
+   "done": 350,
+   "total": 435,
+   "remaining": 85,
+   "doneThisRun": 40,
+   "stopReason": "tasks-per-run"
+  },
+  "maintain": {
+   "reviewed": 0,
+   "pending": 0
+  }
+ },
+ {
+  "at": "2026-12-16T10:03:09.597Z",
+  "trigger": "manual",
+  "mode": "backfill",
+  "counts": {
+   "fetched": 375,
+   "fresh": 367,
+   "prefiltered": 43,
+   "duplicates": 3,
+   "analyzed": 40,
+   "incidents": 5,
+   "published": 3,
+   "pooled": 2,
+   "rejected": 35,
+   "promoted": 0,
+   "gone": 0,
+   "dupKinds": {
+    "cross-post": 3
+   },
+   "fromCache": 0,
+   "requests": 1,
+   "postsPerRequest": 40,
+   "backlog": 0
+  },
+  "model": {
+   "order": [
+    "free",
+    "workers-ai"
+   ],
+   "used": [
+    "free:gpt-6.2-sol"
+   ],
+   "stats": {
+    "free": {
+     "ok": 1,
+     "failed": 0
+    }
+   },
+   "budget": {
+    "free": {
+     "ok": 32,
+     "attempts": 38,
+     "premium": 0
+    }
+   },
+   "exhausted": false
+  },
+  "errors": 0,
+  "sources": {
+   "bluesky": 375
+  },
+  "backfill": {
+   "done": 310,
+   "total": 435,
+   "remaining": 125,
+   "doneThisRun": 40,
+   "stopReason": "tasks-per-run"
+  },
+  "maintain": {
+   "reviewed": 0,
+   "pending": 0
+  }
+ },
+ {
+  "at": "2026-12-16T09:58:13.859Z",
+  "trigger": "manual",
+  "mode": "backfill",
+  "counts": {
+   "fetched": 406,
+   "fresh": 366,
+   "prefiltered": 124,
+   "duplicates": 8,
+   "analyzed": 116,
+   "incidents": 12,
+   "published": 2,
+   "pooled": 7,
+   "rejected": 107,
+   "promoted": 0,
+   "gone": 0,
+   "dupKinds": {
+    "cross-post": 8
+   },
+   "fromCache": 0,
+   "requests": 5,
+   "postsPerRequest": 23.2,
+   "backlog": 0
+  },
+  "model": {
+   "order": [
+    "free",
+    "workers-ai"
+   ],
+   "used": [
+    "free:gpt-6.2-sol"
+   ],
+   "stats": {
+    "free": {
+     "ok": 5,
+     "failed": 0
+    }
+   },
+   "budget": {
+    "free": {
+     "ok": 31,
+     "attempts": 37,
+     "premium": 0
+    }
+   },
+   "exhausted": false
+  },
+  "errors": 0,
+  "sources": {
+   "hn": 352,
+   "bluesky": 54
+  },
+  "backfill": {
+   "done": 270,
+   "total": 435,
+   "remaining": 165,
+   "doneThisRun": 40,
+   "stopReason": "tasks-per-run"
+  },
+  "maintain": {
+   "reviewed": 0,
+   "pending": 0
+  }
+ },
+ {
+  "at": "2026-12-16T09:45:28.982Z",
+  "trigger": "manual",
+  "mode": "backfill",
+  "counts": {
+   "fetched": 418,
+   "fresh": 287,
+   "prefiltered": 26,
+   "duplicates": 0,
+   "analyzed": 26,
+   "incidents": 0,
+   "published": 0,
+   "pooled": 0,
+   "rejected": 26,
+   "promoted": 0,
+   "gone": 0,
+   "dupKinds": {},
+   "fromCache": 0,
+   "requests": 3,
+   "postsPerRequest": 8.7,
+   "backlog": 0
+  },
+  "model": {
+   "order": [
+    "free",
+    "workers-ai"
+   ],
+   "used": [
+    "free:gpt-6.2-sol"
+   ],
+   "stats": {
+    "free": {
+     "ok": 3,
+     "failed": 0
+    }
+   },
+   "budget": {
+    "free": {
+     "ok": 26,
+     "attempts": 32,
+     "premium": 0
+    }
+   },
+   "exhausted": false
+  },
+  "errors": 0,
+  "sources": {
+   "bilibili": 418
+  },
+  "backfill": {
+   "done": 230,
+   "total": 435,
+   "remaining": 205,
+   "doneThisRun": 38,
+   "stopReason": null
+  },
+  "maintain": {
+   "reviewed": 0,
+   "pending": 0
+  }
+ },
+ {
+  "at": "2026-12-16T09:35:59.455Z",
+  "trigger": "manual",
+  "mode": "backfill",
+  "counts": {
+   "fetched": 512,
+   "fresh": 395,
+   "prefiltered": 121,
+   "duplicates": 15,
+   "analyzed": 107,
+   "incidents": 18,
+   "published": 1,
+   "pooled": 11,
+   "rejected": 94,
+   "promoted": 0,
+   "gone": 0,
+   "dupKinds": {
+    "cross-post": 14,
+    "same-event": 1
+   },
+   "fromCache": 0,
+   "requests": 6,
+   "postsPerRequest": 17.8,
+   "backlog": 0
+  },
+  "model": {
+   "order": [
+    "free",
+    "workers-ai"
+   ],
+   "used": [
+    "free:gpt-6.2-sol"
+   ],
+   "stats": {
+    "free": {
+     "ok": 6,
+     "failed": 0
+    }
+   },
+   "budget": {
+    "free": {
+     "ok": 23,
+     "attempts": 29,
+     "premium": 0
+    }
+   },
+   "exhausted": false
+  },
+  "errors": 0,
+  "sources": {
+   "hn": 512
+  },
+  "backfill": {
+   "done": 192,
+   "total": 435,
+   "remaining": 243,
+   "doneThisRun": 40,
+   "stopReason": "tasks-per-run"
+  },
+  "maintain": {
+   "reviewed": 0,
+   "pending": 0
+  }
+ },
+ {
+  "at": "2026-12-16T08:25:55.230Z",
+  "trigger": "manual",
+  "mode": "incremental",
+  "counts": {
+   "fetched": 152,
+   "fresh": 36,
+   "prefiltered": 5,
+   "duplicates": 0,
+   "analyzed": 5,
+   "incidents": 1,
+   "published": 0,
+   "pooled": 1,
+   "rejected": 4,
+   "promoted": 0,
+   "gone": 0,
+   "dupKinds": {},
+   "fromCache": 0,
+   "requests": 1,
+   "postsPerRequest": 5,
+   "backlog": 0
+  },
+  "model": {
+   "order": [
+    "free",
+    "workers-ai"
+   ],
+   "used": [
+    "free:gpt-6.2-sol"
+   ],
+   "stats": {
+    "free": {
+     "ok": 1,
+     "failed": 0
+    }
+   },
+   "budget": {
+    "free": {
+     "ok": 17,
+     "attempts": 23,
+     "premium": 0
+    }
+   },
+   "exhausted": false
+  },
+  "errors": 0,
+  "sources": {
+   "hn": 1,
+   "bluesky": 3,
+   "cursor-forum": 4,
+   "openai-forum": 36,
+   "v2ex": 90,
+   "mastodon": 6,
+   "devto": 11,
+   "github": 1
+  },
+  "maintain": {
+   "reviewed": 0,
+   "pending": 0
+  }
+ },
+ {
+  "at": "2026-12-16T08:05:14.028Z",
+  "trigger": "manual",
+  "mode": "backfill",
+  "counts": {
+   "fetched": 795,
+   "fresh": 573,
+   "prefiltered": 301,
+   "duplicates": 1,
+   "analyzed": 300,
+   "incidents": 65,
+   "published": 43,
+   "pooled": 22,
+   "rejected": 235,
+   "promoted": 0,
+   "gone": 0,
+   "dupKinds": {
+    "cross-language": 1
+   },
+   "fromCache": 0,
+   "requests": 5,
+   "postsPerRequest": 60,
+   "backlog": 0
+  },
+  "model": {
+   "order": [
+    "free",
+    "workers-ai"
+   ],
+   "used": [
+    "free:gpt-6.2-sol"
+   ],
+   "stats": {
+    "free": {
+     "ok": 4,
+     "failed": 2
+    }
+   },
+   "budget": {
+    "free": {
+     "ok": 16,
+     "attempts": 22,
+     "premium": 0
+    }
+   },
+   "exhausted": false
+  },
+  "errors": 3,
+  "sources": {
+   "cursor-forum": 28,
+   "openai-forum": 230,
+   "github": 417,
+   "devto": 120
+  },
+  "backfill": {
+   "done": 152,
+   "total": 152,
+   "remaining": 0,
+   "doneThisRun": 32,
+   "stopReason": "completed"
+  },
+  "maintain": {
+   "reviewed": 0,
+   "pending": 0
+  }
+ },
+ {
+  "at": "2026-12-16T07:48:53.552Z",
+  "trigger": "manual",
+  "mode": "backfill",
+  "counts": {
+   "fetched": 614,
+   "fresh": 513,
+   "prefiltered": 96,
+   "duplicates": 1,
+   "analyzed": 95,
+   "incidents": 28,
+   "published": 16,
+   "pooled": 11,
+   "rejected": 68,
+   "promoted": 0,
+   "gone": 0,
+   "dupKinds": {
+    "cross-post": 1
+   },
+   "fromCache": 0,
+   "requests": 3,
+   "postsPerRequest": 31.7,
+   "backlog": 0
+  },
+  "model": {
+   "order": [
+    "free",
+    "workers-ai"
+   ],
+   "used": [
+    "free:gpt-6.2-sol"
+   ],
+   "stats": {
+    "free": {
+     "ok": 2,
+     "failed": 2
+    }
+   },
+   "budget": {
+    "free": {
+     "ok": 12,
+     "attempts": 16,
+     "premium": 0
+    }
+   },
+   "exhausted": false
+  },
+  "errors": 3,
+  "sources": {
+   "bluesky": 356,
+   "cursor-forum": 258
+  },
+  "backfill": {
+   "done": 120,
+   "total": 152,
+   "remaining": 32,
+   "doneThisRun": 40,
+   "stopReason": "tasks-per-run"
+  },
+  "maintain": {
+   "reviewed": 0,
+   "pending": 0
+  }
+ },
+ {
+  "at": "2026-12-16T07:45:07.693Z",
+  "trigger": "manual",
+  "mode": "backfill",
+  "counts": {
+   "fetched": 481,
+   "fresh": 383,
+   "prefiltered": 66,
+   "duplicates": 3,
+   "analyzed": 63,
+   "incidents": 11,
+   "published": 5,
+   "pooled": 6,
+   "rejected": 52,
+   "promoted": 0,
+   "gone": 0,
+   "dupKinds": {
+    "cross-post": 3
+   },
+   "fromCache": 0,
+   "requests": 1,
+   "postsPerRequest": 63,
+   "backlog": 0
+  },
+  "model": {
+   "order": [
+    "free",
+    "workers-ai"
+   ],
+   "used": [
+    "free:gpt-6.2-sol"
+   ],
+   "stats": {
+    "free": {
+     "ok": 1,
+     "failed": 0
+    }
+   },
+   "budget": {
+    "free": {
+     "ok": 10,
+     "attempts": 12,
+     "premium": 0
+    }
+   },
+   "exhausted": false
+  },
+  "errors": 0,
+  "sources": {
+   "hn": 270,
+   "bluesky": 211
+  },
+  "backfill": {
+   "done": 80,
+   "total": 152,
+   "remaining": 72,
+   "doneThisRun": 40,
+   "stopReason": "tasks-per-run"
+  },
+  "maintain": {
+   "reviewed": 0,
+   "pending": 0
+  }
+ },
+ {
+  "at": "2026-12-16T07:31:31.983Z",
+  "trigger": "manual",
+  "mode": "backfill",
+  "counts": {
+   "fetched": 607,
+   "fresh": 453,
+   "prefiltered": 173,
+   "duplicates": 7,
+   "analyzed": 166,
+   "incidents": 33,
+   "published": 8,
+   "pooled": 23,
+   "rejected": 135,
+   "promoted": 0,
+   "gone": 0,
+   "dupKinds": {
+    "cross-post": 7
+   },
+   "fromCache": 0,
+   "requests": 6,
+   "postsPerRequest": 27.7,
+   "backlog": 0
+  },
+  "model": {
+   "order": [
+    "free",
+    "workers-ai"
+   ],
+   "used": [
+    "free:gpt-6.2-sol"
+   ],
+   "stats": {
+    "free": {
+     "ok": 6,
+     "failed": 1
+    }
+   },
+   "budget": {
+    "free": {
+     "ok": 9,
+     "attempts": 11,
+     "premium": 0
+    }
+   },
+   "exhausted": false
+  },
+  "errors": 1,
+  "sources": {
+   "hn": 607
+  },
+  "backfill": {
+   "done": 40,
+   "total": 152,
+   "remaining": 112,
+   "doneThisRun": 40,
+   "stopReason": "tasks-per-run"
+  },
+  "maintain": {
+   "reviewed": 0,
+   "pending": 0
+  }
+ },
+ {
+  "at": "2026-12-16T07:26:31.902Z",
+  "trigger": "watchdog",
+  "mode": "incremental",
+  "counts": {
+   "fetched": 148,
+   "fresh": 51,
+   "prefiltered": 3,
+   "duplicates": 0,
+   "analyzed": 3,
+   "incidents": 0,
+   "published": 0,
+   "pooled": 0,
+   "rejected": 3,
+   "promoted": 0,
+   "gone": 0,
+   "dupKinds": {},
+   "fromCache": 0,
+   "requests": 1,
+   "postsPerRequest": 3,
+   "backlog": 0
+  },
+  "model": {
+   "order": [
+    "free",
+    "workers-ai"
+   ],
+   "used": [
+    "free:gpt-6.2-sol"
+   ],
+   "stats": {
+    "free": {
+     "ok": 1,
+     "failed": 0
+    }
+   },
+   "budget": {
+    "free": {
+     "ok": 3,
+     "attempts": 4,
+     "premium": 0
+    }
+   },
+   "exhausted": false
+  },
+  "errors": 0,
+  "sources": {
+   "hn": 4,
+   "bluesky": 5,
+   "cursor-forum": 4,
+   "openai-forum": 31,
+   "v2ex": 90,
+   "mastodon": 6,
+   "devto": 8,
+   "github": 0
+  },
+  "maintain": {
+   "reviewed": 0,
+   "pending": 0
+  }
+ },
+ {
+  "at": "2026-12-16T05:58:39.349Z",
+  "trigger": "schedule",
+  "counts": {
+   "fetched": 211,
+   "fresh": 112,
+   "prefiltered": 28,
+   "duplicates": 0,
+   "analyzed": 28,
+   "incidents": 19,
+   "published": 1,
+   "pooled": 18,
+   "rejected": 9,
+   "promoted": 0,
+   "gone": 0,
+   "dupKinds": {},
+   "fromCache": 0,
+   "requests": 1,
+   "postsPerRequest": 28,
+   "backlog": 0
+  },
+  "model": {
+   "order": [
+    "free",
+    "workers-ai"
+   ],
+   "used": [
+    "free:gpt-6.2-sol"
+   ],
+   "stats": {
+    "free": {
+     "ok": 1,
+     "failed": 1
+    }
+   },
+   "budget": {
+    "free": {
+     "ok": 2,
+     "attempts": 3,
+     "premium": 0
+    }
+   },
+   "exhausted": false
+  },
+  "errors": 1,
+  "sources": {
+   "hn": 8,
+   "bluesky": 13,
+   "cursor-forum": 28,
+   "openai-forum": 25,
+   "v2ex": 90,
+   "mastodon": 5,
+   "devto": 17,
+   "github": 25
+  },
+  "maintain": {
+   "reviewed": 0,
+   "pending": 0
+  }
+ },
+ {
+  "at": "2026-12-16T02:16:36.258Z",
+  "trigger": "manual",
+  "counts": {
+   "fetched": 342,
+   "fresh": 258,
+   "prefiltered": 22,
+   "duplicates": 1,
+   "analyzed": 25,
+   "incidents": 3,
+   "published": 0,
+   "pooled": 3,
+   "rejected": 22,
+   "promoted": 0,
+   "gone": 0,
+   "dupKinds": {
+    "cross-post": 1
+   },
+   "fromCache": 0,
+   "requests": 1,
+   "postsPerRequest": 25,
+   "backlog": 0
+  },
+  "model": {
+   "order": [
+    "free",
+    "workers-ai"
+   ],
+   "used": [
+    "free:gpt-6.2-sol"
+   ],
+   "stats": {
+    "free": {
+     "ok": 1,
+     "failed": 0
+    }
+   },
+   "budget": {
+    "free": {
+     "ok": 1,
+     "attempts": 1,
+     "premium": 0
+    }
+   },
+   "exhausted": false
+  },
+  "errors": 0,
+  "sources": {
+   "hn": 0,
+   "bluesky": 60,
+   "cursor-forum": 27,
+   "openai-forum": 60,
+   "v2ex": 89,
+   "mastodon": 44,
+   "devto": 52,
+   "github": 10
+  },
+  "maintain": {
+   "reviewed": 0,
+   "pending": 0
+  }
+ },
+ {
+  "at": "2026-12-16T01:58:31.063Z",
+  "counts": {
+   "fetched": 60,
+   "fresh": 60,
+   "prefiltered": 4,
+   "duplicates": 0,
+   "analyzed": 0,
+   "incidents": 0,
+   "published": 0,
+   "pooled": 0,
+   "rejected": 0,
+   "promoted": 0,
+   "gone": 0,
+   "dupKinds": {},
+   "fromCache": 0,
+   "requests": 0,
+   "postsPerRequest": 0,
+   "backlog": 4
+  },
+  "model": {
+   "order": [
+    "free",
+    "workers-ai"
+   ],
+   "used": [],
+   "stats": {},
+   "budget": {
+    "free": {
+     "ok": 0,
+     "attempts": 0,
+     "premium": 0
+    }
+   },
+   "exhausted": false
+  },
+  "errors": 0,
+  "sources": {
+   "hn": 60
+  }
+ },
+ {
+  "at": "2026-12-15T10:06:49.453Z",
+  "counts": {
+   "fetched": 447,
+   "fresh": 366,
+   "prefiltered": 68,
+   "duplicates": 13,
+   "analyzed": 55,
+   "incidents": 26,
+   "published": 8,
+   "pooled": 17,
+   "rejected": 30,
+   "promoted": 0,
+   "gone": 0,
+   "dupKinds": {
+    "cross-post": 13
+   },
+   "fromCache": 0,
+   "requests": 4,
+   "postsPerRequest": 13.8,
+   "backlog": 0
+  },
+  "model": {
+   "order": [
+    "free",
+    "workers-ai"
+   ],
+   "used": [
+    "free:gpt-6.2-sol"
+   ],
+   "stats": {
+    "free": {
+     "ok": 4,
+     "failed": 0
+    }
+   },
+   "budget": {
+    "free": {
+     "ok": 4,
+     "attempts": 4,
+     "premium": 0
+    }
+   },
+   "exhausted": false
+  },
+  "errors": 0,
+  "sources": {
+   "hn": 60,
+   "bluesky": 52,
+   "cursor-forum": 41,
+   "openai-forum": 60,
+   "v2ex": 89,
+   "mastodon": 44,
+   "devto": 60,
+   "github": 41
+  }
+ },
+ {
+  "at": "2026-12-14T14:34:48.518Z",
+  "counts": {
+   "fetched": 152,
+   "fresh": 7,
+   "prefiltered": 0,
+   "duplicates": 0,
+   "analyzed": 0,
+   "incidents": 0,
+   "published": 0,
+   "pooled": 0,
+   "rejected": 0,
+   "promoted": 0,
+   "gone": 0,
+   "dupKinds": {},
+   "fromCache": 0,
+   "requests": 0,
+   "postsPerRequest": 0,
+   "backlog": 0
+  },
+  "model": {
+   "order": [
+    "free",
+    "workers-ai"
+   ],
+   "used": [],
+   "stats": {},
+   "budget": {
+    "free": {
+     "ok": 8,
+     "attempts": 8,
+     "premium": 0
+    }
+   },
+   "exhausted": false
+  },
+  "errors": 0,
+  "sources": {
+   "hn": 0,
+   "bluesky": 4,
+   "cursor-forum": 16,
+   "openai-forum": 40,
+   "v2ex": 89,
+   "mastodon": 0,
+   "devto": 3,
+   "github": 0
+  }
+ },
+ {
+  "at": "2026-12-14T14:25:06.194Z",
+  "counts": {
+   "fetched": 146,
+   "fresh": 3,
+   "prefiltered": 0,
+   "duplicates": 0,
+   "analyzed": 0,
+   "incidents": 0,
+   "published": 0,
+   "pooled": 0,
+   "rejected": 0,
+   "promoted": 0,
+   "gone": 0,
+   "dupKinds": {},
+   "fromCache": 0,
+   "requests": 0,
+   "postsPerRequest": 0,
+   "backlog": 0
+  },
+  "model": {
+   "order": [
+    "free",
+    "workers-ai"
+   ],
+   "used": [],
+   "stats": {},
+   "budget": {
+    "free": {
+     "ok": 8,
+     "attempts": 8,
+     "premium": 0
+    }
+   },
+   "exhausted": false
+  },
+  "errors": 0,
+  "sources": {
+   "hn": 0,
+   "bluesky": 1,
+   "cursor-forum": 16,
+   "openai-forum": 40,
+   "v2ex": 89,
+   "mastodon": 0,
+   "devto": 0,
+   "github": 0
+  }
+ },
+ {
+  "at": "2026-12-14T14:15:56.139Z",
+  "counts": {
+   "fetched": 177,
+   "fresh": 37,
+   "prefiltered": 4,
+   "duplicates": 0,
+   "analyzed": 4,
+   "incidents": 2,
+   "published": 2,
+   "pooled": 0,
+   "rejected": 2,
+   "promoted": 0,
+   "gone": 0,
+   "dupKinds": {},
+   "fromCache": 0,
+   "requests": 1,
+   "postsPerRequest": 4,
+   "backlog": 0
+  },
+  "model": {
+   "order": [
+    "free",
+    "workers-ai"
+   ],
+   "used": [
+    "free:gpt-6.2-sol"
+   ],
+   "stats": {
+    "free": {
+     "ok": 1,
+     "failed": 0
+    }
+   },
+   "budget": {
+    "free": {
+     "ok": 8,
+     "attempts": 8,
+     "premium": 0
+    }
+   },
+   "exhausted": false
+  },
+  "errors": 0,
+  "sources": {
+   "hn": 5,
+   "bluesky": 5,
+   "cursor-forum": 16,
+   "openai-forum": 38,
+   "v2ex": 89,
+   "mastodon": 5,
+   "devto": 18,
+   "github": 1
+  }
+ },
+ {
+  "at": "2026-12-14T13:34:55.482Z",
+  "counts": {
+   "fetched": 194,
+   "fresh": 96,
+   "prefiltered": 22,
+   "duplicates": 14,
+   "analyzed": 308,
+   "incidents": 62,
+   "published": 36,
+   "pooled": 26,
+   "rejected": 246,
+   "promoted": 0,
+   "gone": 0,
+   "requests": 4,
+   "postsPerRequest": 77,
+   "backlog": 0
+  },
+  "model": {
+   "order": [
+    "free",
+    "workers-ai"
+   ],
+   "used": [
+    "free:gpt-6.2-sol"
+   ],
+   "stats": {
+    "free": {
+     "ok": 4,
+     "failed": 0
+    }
+   },
+   "budget": {
+    "free": {
+     "ok": 7,
+     "attempts": 7,
+     "premium": 0
+    }
+   },
+   "exhausted": false
+  },
+  "errors": 0,
+  "sources": {
+   "hn": 6,
+   "bluesky": 9,
+   "cursor-forum": 15,
+   "openai-forum": 37,
+   "v2ex": 89,
+   "mastodon": 7,
+   "devto": 16,
+   "github": 15
+  }
+ },
+ {
+  "at": "2026-12-14T12:18:11.536Z",
+  "counts": {
+   "fetched": 569,
+   "fresh": 308,
+   "prefiltered": 95,
+   "duplicates": 4,
+   "analyzed": 16,
+   "incidents": 6,
+   "published": 4,
+   "pooled": 6,
+   "rejected": 10,
+   "promoted": 0,
+   "gone": 0,
+   "backlog": 300,
+   "edited": 4
+  },
+  "model": {
+   "order": [
+    "free",
+    "workers-ai"
+   ],
+   "used": [
+    "free:gpt-6.2-sol"
+   ],
+   "stats": {
+    "free": {
+     "ok": 3,
+     "failed": 0
+    }
+   },
+   "budget": {
+    "free": {
+     "ok": 3,
+     "attempts": 3,
+     "premium": 0
+    }
+   },
+   "exhausted": false
+  },
+  "errors": 0,
+  "sources": {
+   "hn": 60,
+   "bluesky": 60,
+   "cursor-forum": 60,
+   "openai-forum": 60,
+   "v2ex": 89,
+   "mastodon": 120,
+   "devto": 60,
+   "github": 60
+  }
+ },
+ {
+  "at": "2026-12-14T11:05:06.770Z",
+  "counts": {
+   "fetched": 1129,
+   "fresh": 1129,
+   "prefiltered": 287,
+   "duplicates": 2,
+   "analyzed": 0,
+   "incidents": 0,
+   "published": 0,
+   "pooled": 0,
+   "rejected": 0,
+   "promoted": 0,
+   "gone": 0,
+   "backlog": 285
+  },
+  "model": {
+   "provider": "workers-ai",
+   "model": "@cf/zai-org/glm-4.7-flash",
+   "calls": 25,
+   "used": []
+  },
+  "errors": 25,
+  "sources": {
+   "hn": 150,
+   "bluesky": 150,
+   "cursor-forum": 150,
+   "openai-forum": 150,
+   "v2ex": 89,
+   "mastodon": 197,
+   "devto": 119,
+   "github": 124
+  }
+ }
+]

@@ -1,0 +1,71 @@
+{
+ "id": "rr-4d2c225ccc",
+ "origin": "external",
+ "source": "openai-forum",
+ "sourceName": "OpenAI Community",
+ "sourceId": "1431006",
+ "url": "https://community.openai.com/t/gpt-6-3-astra-on-a-real-software-project/1431006",
+ "community": "community.openai.com",
+ "lang": "en",
+ "postedAt": "2026-12-14T07:00:05.556Z",
+ "collectedAt": "2026-12-14T13:34:55.482Z",
+ "agent": "codex",
+ "agentName": "Codex",
+ "category": "quota_burn",
+ "tags": [],
+ "title": {
+  "zh": "审核算法越修越换着坏，几乎烧光额度",
+  "en": "Kept trading one moderation failure for another and nearly exhausted the quota",
+  "es": "Cambió un fallo de moderación por otro y casi agotó la cuota"
+ },
+ "summary": {
+  "zh": "Astra 修 AI 审核算法，五次尝试、数百条测试断言后问题仍在，几乎耗尽 Codex 额度。较旧的 Google 模型随后一次指出架构问题并提出更简单的方案。",
+  "en": "Astra made five attempts and hundreds of test assertions without fixing moderation, nearly exhausting the Codex quota. An older Google model then identified the architectural problem in a single run.",
+  "es": "Astra hizo cinco intentos y cientos de aserciones sin arreglar la moderación, casi agotando la cuota de Codex. Un modelo anterior de Google identificó el problema arquitectónico en una ejecución."
+ },
+ "quote": {
+  "text": "Each iteration merely produced a different failure.",
+  "lang": "en"
+ },
+ "ratings": {
+  "specificity": 9,
+  "resonance": 9,
+  "relevance": 10,
+  "virality": 8
+ },
+ "engagement": {
+  "n": 24,
+  "posts": 6,
+  "likes": null
+ },
+ "links": [],
+ "checks": {
+  "evidence": true,
+  "numbers": true,
+  "titles": true,
+  "privacy": "clean",
+  "alive": true,
+  "checkedAt": "2026-12-26T10:02:40.579Z",
+  "link": true,
+  "author": true,
+  "postedAt": true,
+  "content": true,
+  "provenance": true,
+  "provenanceAt": "2026-12-26T10:02:40.579Z"
+ },
+ "analyzedBy": "model",
+ "model": "free:gpt-6.2-sol",
+ "score": {
+  "specificity": 27,
+  "resonance": 23,
+  "relevance": 20,
+  "virality": 12,
+  "heat": 7,
+  "total": 89
+ },
+ "gates": [],
+ "status": "published",
+ "publishedAt": "2026-12-14T13:34:55.482Z",
+ "author": "AlexGrey",
+ "card": true
+}

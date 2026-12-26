@@ -1,0 +1,74 @@
+{
+ "id": "rr-8d200880d3",
+ "origin": "external",
+ "source": "github",
+ "sourceName": "GitHub",
+ "sourceId": "anthropics/claude-code#120640",
+ "url": "https://github.com/anthropics/claude-code/issues/120640",
+ "community": "github.com/anthropics/claude-code",
+ "author": "scottconverse",
+ "lang": "en",
+ "postedAt": "2026-12-26T06:35:20.000Z",
+ "collectedAt": "2026-12-26T10:02:40.579Z",
+ "agent": "claude-code",
+ "agentName": "Claude Code",
+ "category": "quota_burn",
+ "tags": [
+  "opus 5.6",
+  "subagents"
+ ],
+ "title": {
+  "zh": "Claude Code烧了604M token，一个功能没发",
+  "en": "Claude Code burned 604M tokens and shipped none of the 5 features",
+  "es": "Claude Code gastó 604M tokens y no publicó ninguna de las 5 funciones"
+ },
+ "summary": {
+  "zh": "Claude Code 一天用掉 604M token，触发额度上限，也没按要求报告子代理的用量。5 个功能一个都没发布，Windows 版甚至没开工。",
+  "en": "Claude Code hit the usage limit after burning 604M tokens in a day and didn’t report subagent usage as required. None of the 5 features shipped, and the Windows release wasn’t started.",
+  "es": "Claude Code agotó la cuota tras gastar 604M tokens en un día y no informó del consumo de los subagentes. No publicó ninguna de las 5 funciones ni empezó el lanzamiento para Windows."
+ },
+ "quote": {
+  "text": "It burned 604 million tokens in one day and did not tell me.",
+  "lang": "en"
+ },
+ "ratings": {
+  "specificity": 10,
+  "resonance": 9,
+  "relevance": 10,
+  "virality": 9
+ },
+ "engagement": {
+  "n": 1,
+  "reactions": 0,
+  "comments": 1
+ },
+ "links": [],
+ "checks": {
+  "evidence": true,
+  "numbers": true,
+  "titles": true,
+  "privacy": "clean",
+  "link": true,
+  "author": true,
+  "postedAt": true,
+  "content": true,
+  "provenance": true,
+  "alive": true,
+  "checkedAt": "2026-12-26T10:02:40.579Z",
+  "provenanceAt": "2026-12-26T10:02:40.579Z"
+ },
+ "analyzedBy": "model",
+ "model": "free:gpt-6.2-sol",
+ "score": {
+  "specificity": 30,
+  "resonance": 23,
+  "relevance": 20,
+  "virality": 14,
+  "heat": 1,
+  "total": 88
+ },
+ "gates": [],
+ "status": "published",
+ "publishedAt": "2026-12-26T10:02:40.579Z",
+ "card": true
+}

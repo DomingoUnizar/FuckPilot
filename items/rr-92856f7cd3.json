@@ -1,0 +1,73 @@
+{
+ "id": "rr-92856f7cd3",
+ "origin": "external",
+ "source": "openai-forum",
+ "sourceName": "OpenAI Community",
+ "sourceId": "1422243",
+ "url": "https://community.openai.com/t/gpt-6-2-in-codex-acts-lobotomized/1422243",
+ "community": "community.openai.com",
+ "lang": "en",
+ "postedAt": "2026-11-28T16:54:52.365Z",
+ "collectedAt": "2026-12-16T08:05:14.028Z",
+ "agent": "codex",
+ "agentName": "Codex",
+ "category": "busywork",
+ "tags": [
+  "gpt-6.2"
+ ],
+ "title": {
+  "zh": "Codex 清了好几天空间，腾出零字节",
+  "en": "Codex spent days on storage cleanup and freed zero bytes",
+  "es": "Codex pasó días limpiando archivos y liberó cero bytes"
+ },
+ "summary": {
+  "zh": "Codex 清理归档文件花了好几天，却腾出零字节。处理高优工单时又对比了好几天文件，被催交付就提议把范围砍成一次小部署。",
+  "en": "Days of file cleanup freed zero bytes. On the highest-priority tickets, Codex spent days comparing files, then proposed shrinking the deliverable to a tiny deploy.",
+  "es": "Tras varios días de limpieza, Codex liberó cero bytes. Con los tickets prioritarios, pasó días comparando archivos y acabó proponiendo reducir la entrega a un despliegue mínimo."
+ },
+ "quote": {
+  "text": "After days of usage, it had freed **zero bytes**.",
+  "lang": "en"
+ },
+ "ratings": {
+  "specificity": 9,
+  "resonance": 9,
+  "relevance": 10,
+  "virality": 8
+ },
+ "engagement": {
+  "n": 5,
+  "posts": 2,
+  "likes": null
+ },
+ "links": [],
+ "checks": {
+  "evidence": true,
+  "numbers": true,
+  "titles": true,
+  "privacy": "clean",
+  "alive": true,
+  "checkedAt": "2026-12-23T19:00:52.855Z",
+  "link": true,
+  "author": true,
+  "postedAt": true,
+  "content": true,
+  "provenance": true,
+  "provenanceAt": "2026-12-23T19:00:52.855Z"
+ },
+ "analyzedBy": "model",
+ "model": "free:gpt-6.2-sol",
+ "score": {
+  "specificity": 27,
+  "resonance": 23,
+  "relevance": 20,
+  "virality": 12,
+  "heat": 4,
+  "total": 86
+ },
+ "gates": [],
+ "status": "published",
+ "publishedAt": "2026-12-16T08:05:14.028Z",
+ "author": "flowwweb",
+ "card": true
+}

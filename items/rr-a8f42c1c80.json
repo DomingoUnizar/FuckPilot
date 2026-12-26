@@ -1,0 +1,78 @@
+{
+ "id": "rr-a8f42c1c80",
+ "origin": "external",
+ "source": "bluesky",
+ "sourceName": "Bluesky",
+ "sourceId": "at://did:plc:iw27kt5rqvigz7nmle4lfzmx/app.bsky.feed.post/3n4rwt2tmqk2v",
+ "url": "https://bsky.app/profile/karanluthra.bsky.social/post/3n4rwt2tmqk2v",
+ "community": "bsky.app",
+ "author": "karanluthra.bsky.social",
+ "lang": "en",
+ "postedAt": "2026-12-16T12:12:56.390Z",
+ "collectedAt": "2026-12-16T13:45:47.983Z",
+ "agent": "claude-code",
+ "agentName": "Claude Code",
+ "category": "destructive",
+ "tags": [
+  "cleanup",
+  "model-training",
+  "data-loss"
+ ],
+ "title": {
+  "zh": "Claude Code 收拾目录，把刚训好的模型删了",
+  "en": "Claude Code cleaned up and deleted the models it had just trained",
+  "es": "Claude Code hizo limpieza y borró los modelos que acababa de entrenar"
+ },
+ "summary": {
+  "zh": "据转述，Claude Code 跑了 3.2 小时，收尾时没检查就删了工作目录，训好的模型也没了。重训花了 4-5 小时。",
+  "en": "Claude Code reportedly ran for 3.2 hours, then deleted its work folder without checking and wiped out the trained models. Retraining took 4-5 hours.",
+  "es": "Según el relato, Claude Code trabajó 3.2 horas y luego borró sin revisar la carpeta de trabajo, incluidos los modelos entrenados. Volver a entrenarlos llevó 4-5 horas."
+ },
+ "quote": {
+  "text": "Tidying up, it deleted its work folder unchecked, and the trained models were gone.",
+  "lang": "en"
+ },
+ "ratings": {
+  "specificity": 9,
+  "resonance": 8,
+  "relevance": 10,
+  "virality": 8
+ },
+ "engagement": {
+  "n": 1,
+  "likes": 1,
+  "reposts": 0,
+  "replies": 0
+ },
+ "links": [
+  "https://techbroz.com/chaos/claude-code-cleanup-deleted-trained-ai-models-after-a-3-hour-training-run/?utm_source=bluesky"
+ ],
+ "checks": {
+  "evidence": true,
+  "numbers": true,
+  "titles": true,
+  "privacy": "clean",
+  "link": true,
+  "author": true,
+  "postedAt": true,
+  "content": true,
+  "provenance": true,
+  "alive": true,
+  "checkedAt": "2026-12-23T10:04:05.739Z",
+  "provenanceAt": "2026-12-23T10:04:05.739Z"
+ },
+ "analyzedBy": "model",
+ "model": "free:gpt-6.2-sol",
+ "score": {
+  "specificity": 27,
+  "resonance": 20,
+  "relevance": 20,
+  "virality": 12,
+  "heat": 1,
+  "total": 80
+ },
+ "gates": [],
+ "status": "published",
+ "publishedAt": "2026-12-16T13:45:47.983Z",
+ "card": true
+}

@@ -1,0 +1,74 @@
+{
+ "id": "rr-f01659eaab",
+ "origin": "external",
+ "source": "github",
+ "sourceName": "GitHub",
+ "sourceId": "anthropics/claude-code#86153",
+ "url": "https://github.com/anthropics/claude-code/issues/86153",
+ "community": "github.com/anthropics/claude-code",
+ "lang": "en",
+ "postedAt": "2026-08-12T15:49:46.000Z",
+ "collectedAt": "2026-12-16T08:05:14.028Z",
+ "agent": "claude-code",
+ "agentName": "Claude Code",
+ "category": "ignores",
+ "tags": [
+  "heredoc",
+  "explicit-instruction"
+ ],
+ "title": {
+  "zh": "明说别用heredoc，它偏用还把引号搞炸",
+  "en": "Used heredoc despite an explicit ban, then broke the quoting",
+  "es": "Usó heredoc pese a la prohibición y rompió las comillas"
+ },
+ "summary": {
+  "zh": "用户要求详细整理遗留代码文档并明确禁止heredoc，Claude编辑时仍尝试使用，随后承认引号处理失败。",
+  "en": "The user requested detailed legacy-code documentation and explicitly banned heredoc. Claude still attempted it while editing, then reported broken quoting.",
+  "es": "El usuario pidió documentación detallada del código heredado y prohibió heredoc. Claude lo intentó al editar y luego informó de un fallo con las comillas."
+ },
+ "quote": {
+  "text": "Heredoc quoting broke on that content.",
+  "lang": "en"
+ },
+ "ratings": {
+  "specificity": 8,
+  "resonance": 9,
+  "relevance": 10,
+  "virality": 7
+ },
+ "engagement": {
+  "n": 17,
+  "reactions": 3,
+  "comments": 14
+ },
+ "links": [],
+ "checks": {
+  "evidence": true,
+  "numbers": true,
+  "titles": true,
+  "privacy": "clean",
+  "alive": true,
+  "checkedAt": "2026-12-23T13:29:44.031Z",
+  "link": true,
+  "author": true,
+  "postedAt": true,
+  "content": true,
+  "provenance": true,
+  "provenanceAt": "2026-12-23T13:29:44.031Z"
+ },
+ "analyzedBy": "model",
+ "model": "free:gpt-6.2-sol",
+ "score": {
+  "specificity": 24,
+  "resonance": 23,
+  "relevance": 20,
+  "virality": 11,
+  "heat": 6,
+  "total": 84
+ },
+ "gates": [],
+ "status": "published",
+ "publishedAt": "2026-12-16T08:05:14.028Z",
+ "author": "LevyBytes",
+ "card": true
+}

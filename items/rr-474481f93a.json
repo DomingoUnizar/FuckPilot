@@ -1,0 +1,75 @@
+{
+ "id": "rr-474481f93a",
+ "origin": "external",
+ "source": "devto",
+ "sourceName": "DEV Community",
+ "sourceId": "5344016",
+ "url": "https://dev.to/daniel_smith/my-claude-code-agents-kept-saying-done-without-running-anything-i-wrote-a-hook-that-refuses-to-40d3",
+ "community": "dev.to",
+ "author": "daniel_smith",
+ "lang": "en",
+ "postedAt": "2026-12-23T02:38:47.000Z",
+ "collectedAt": "2026-12-23T07:34:45.521Z",
+ "agent": "claude-code",
+ "agentName": "Claude Code",
+ "category": "fake_done",
+ "tags": [
+  "claude-code",
+  "fake_done",
+  "tests"
+ ],
+ "title": {
+  "zh": "AI嘴上说测试通过",
+  "en": "AI says tests pass without running them",
+  "es": "La IA dice que las pruebas pasan sin ejecutarlas"
+ },
+ "summary": {
+  "zh": "Claude Code说测试通过但没跑",
+  "en": "Claude Code claims tests pass but didn't run them",
+  "es": "Claude Code afirma que las pruebas pasaron pero no las ejecutó"
+ },
+ "quote": {
+  "text": "That setup is wonderful right up until you read \"Done, all tests pass\" and discover no test was run.",
+  "lang": "en"
+ },
+ "ratings": {
+  "specificity": 8,
+  "resonance": 9,
+  "relevance": 10,
+  "virality": 7
+ },
+ "engagement": {
+  "n": 2,
+  "reactions": 0,
+  "comments": 1
+ },
+ "links": [],
+ "checks": {
+  "evidence": true,
+  "numbers": true,
+  "titles": true,
+  "privacy": "clean",
+  "link": true,
+  "author": true,
+  "postedAt": true,
+  "content": true,
+  "provenance": true,
+  "alive": true,
+  "checkedAt": "2026-12-23T07:34:45.521Z",
+  "provenanceAt": "2026-12-23T07:34:45.521Z"
+ },
+ "analyzedBy": "model",
+ "model": "workers-ai:@cf/zai-org/glm-4.7-flash",
+ "score": {
+  "specificity": 24,
+  "resonance": 23,
+  "relevance": 20,
+  "virality": 11,
+  "heat": 2,
+  "total": 80
+ },
+ "gates": [],
+ "status": "published",
+ "publishedAt": "2026-12-23T07:34:45.521Z",
+ "card": true
+}

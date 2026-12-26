@@ -1,0 +1,1383 @@
+{
+ "version": 1,
+ "cursors": {
+  "hn": {
+   "since": 1798289883
+  },
+  "bluesky": {
+   "since": "2026-12-26T13:35:02.919Z"
+  },
+  "cursor-forum": {
+   "since": "2026-12-26T08:24:56.711Z"
+  },
+  "openai-forum": {
+   "since": "2026-12-26T12:52:38.478Z"
+  },
+  "v2ex": {
+   "maxId": 1267851
+  },
+  "mastodon": {
+   "sinceIds": {
+    "claudecode": "117852536358803283",
+    "cursor": "117852125153826729",
+    "copilot": "117852537102622922",
+    "vibecoding": "117852627626228501",
+    "aicoding": "117852930272640648",
+    "codex": "117852899039600499"
+   }
+  },
+  "devto": {
+   "since": "2026-12-26T13:44:16Z"
+  },
+  "github": {
+   "since": "2026-12-26T13:34:58Z"
+  },
+  "bilibili": {
+   "since": "2026-12-26T13:50:22.045Z"
+  }
+ },
+ "health": {
+  "hn": {
+   "fails": 0,
+   "pausedRuns": 0,
+   "lastOk": "2026-12-26T13:49:35.551Z"
+  },
+  "bluesky": {
+   "fails": 0,
+   "pausedRuns": 0,
+   "lastOk": "2026-12-26T13:49:35.551Z"
+  },
+  "cursor-forum": {
+   "fails": 0,
+   "pausedRuns": 0,
+   "lastOk": "2026-12-26T13:49:35.551Z"
+  },
+  "openai-forum": {
+   "fails": 0,
+   "pausedRuns": 0,
+   "lastOk": "2026-12-26T13:49:35.551Z"
+  },
+  "v2ex": {
+   "fails": 0,
+   "pausedRuns": 0,
+   "lastOk": "2026-12-26T13:49:35.551Z"
+  },
+  "mastodon": {
+   "fails": 0,
+   "pausedRuns": 0,
+   "lastOk": "2026-12-26T13:49:35.551Z"
+  },
+  "devto": {
+   "fails": 0,
+   "pausedRuns": 0,
+   "lastOk": "2026-12-26T13:49:35.551Z"
+  },
+  "github": {
+   "fails": 0,
+   "pausedRuns": 0,
+   "lastOk": "2026-12-26T13:49:35.551Z"
+  },
+  "bilibili": {
+   "fails": 0,
+   "pausedRuns": 0,
+   "lastOk": "2026-12-26T13:49:35.551Z"
+  }
+ },
+ "discovery": {
+  "keywords": {
+   "claude code": {
+    "support": 2,
+    "hits": 189,
+    "firstSeen": 17,
+    "lastHit": 85
+   },
+   "astra": {
+    "support": 1,
+    "hits": 5,
+    "firstSeen": 66,
+    "lastHit": 84
+   },
+   "auto mode": {
+    "support": 1,
+    "hits": 10,
+    "firstSeen": 67,
+    "lastHit": 80
+   },
+   "claude opus 5.6": {
+    "support": 1,
+    "hits": 12,
+    "firstSeen": 70,
+    "lastHit": 80
+   },
+   "claude code subagents": {
+    "support": 2,
+    "hits": 1,
+    "firstSeen": 70,
+    "lastHit": 80
+   },
+   "claude code subagent": {
+    "support": 1,
+    "hits": 2,
+    "firstSeen": 73,
+    "lastHit": 80
+   },
+   "accidental node deletion": {
+    "support": 1,
+    "hits": 0,
+    "firstSeen": 73,
+    "lastHit": 73
+   },
+   "pretooluse hook blocked": {
+    "support": 1,
+    "hits": 0,
+    "firstSeen": 73,
+    "lastHit": 73
+   },
+   "cel refactor": {
+    "support": 1,
+    "hits": 0,
+    "firstSeen": 73,
+    "lastHit": 73
+   },
+   "agent overengineering": {
+    "support": 2,
+    "hits": 0,
+    "firstSeen": 73,
+    "lastHit": 73
+   },
+   "excessive test runs": {
+    "support": 1,
+    "hits": 0,
+    "firstSeen": 73,
+    "lastHit": 73
+   },
+   "ignored screenshot instruction": {
+    "support": 1,
+    "hits": 0,
+    "firstSeen": 73,
+    "lastHit": 73
+   },
+   "repeated file reads": {
+    "support": 1,
+    "hits": 0,
+    "firstSeen": 73,
+    "lastHit": 73
+   },
+   "design task stalled": {
+    "support": 1,
+    "hits": 0,
+    "firstSeen": 73,
+    "lastHit": 73
+   },
+   "misreads official docs": {
+    "support": 1,
+    "hits": 0,
+    "firstSeen": 73,
+    "lastHit": 73
+   },
+   "hook mod explanation": {
+    "support": 1,
+    "hits": 0,
+    "firstSeen": 73,
+    "lastHit": 73
+   },
+   "incomplete design explanation": {
+    "support": 1,
+    "hits": 0,
+    "firstSeen": 73,
+    "lastHit": 73
+   },
+   "rejected design returns": {
+    "support": 1,
+    "hits": 0,
+    "firstSeen": 73,
+    "lastHit": 73
+   },
+   "ignored design constraints": {
+    "support": 1,
+    "hits": 0,
+    "firstSeen": 73,
+    "lastHit": 73
+   },
+   "repeated user correction": {
+    "support": 1,
+    "hits": 0,
+    "firstSeen": 73,
+    "lastHit": 73
+   },
+   "claude plan": {
+    "support": 1,
+    "hits": 0,
+    "firstSeen": 73,
+    "lastHit": 73
+   },
+   "empty core content": {
+    "support": 1,
+    "hits": 0,
+    "firstSeen": 73,
+    "lastHit": 73
+   },
+   "plan not saved": {
+    "support": 1,
+    "hits": 0,
+    "firstSeen": 73,
+    "lastHit": 73
+   },
+   "chat only": {
+    "support": 1,
+    "hits": 0,
+    "firstSeen": 73,
+    "lastHit": 73
+   },
+   "unrequested tests": {
+    "support": 1,
+    "hits": 0,
+    "firstSeen": 73,
+    "lastHit": 73
+   },
+   "over-designed plan": {
+    "support": 1,
+    "hits": 0,
+    "firstSeen": 73,
+    "lastHit": 73
+   },
+   "wasted review rounds": {
+    "support": 1,
+    "hits": 0,
+    "firstSeen": 73,
+    "lastHit": 73
+   },
+   "scrapped design": {
+    "support": 1,
+    "hits": 0,
+    "firstSeen": 73,
+    "lastHit": 73
+   },
+   "删除现有功能": {
+    "support": 1,
+    "hits": 0,
+    "firstSeen": 74,
+    "lastHit": 74
+   },
+   "未授权检查": {
+    "support": 1,
+    "hits": 0,
+    "firstSeen": 74,
+    "lastHit": 74
+   },
+   "拖延交付计划": {
+    "support": 1,
+    "hits": 0,
+    "firstSeen": 74,
+    "lastHit": 74
+   },
+   "独立审查未通过": {
+    "support": 1,
+    "hits": 0,
+    "firstSeen": 74,
+    "lastHit": 74
+   },
+   "控制台改版": {
+    "support": 1,
+    "hits": 0,
+    "firstSeen": 74,
+    "lastHit": 74
+   },
+   "复审未通过": {
+    "support": 1,
+    "hits": 0,
+    "firstSeen": 74,
+    "lastHit": 74
+   },
+   "claude delete files": {
+    "support": 1,
+    "hits": 0,
+    "firstSeen": 76,
+    "lastHit": 76
+   },
+   "claude sandbox crash": {
+    "support": 1,
+    "hits": 0,
+    "firstSeen": 76,
+    "lastHit": 76
+   },
+   "claude trash work": {
+    "support": 1,
+    "hits": 0,
+    "firstSeen": 76,
+    "lastHit": 76
+   },
+   "shared note tokens": {
+    "support": 1,
+    "hits": 0,
+    "firstSeen": 76,
+    "lastHit": 76
+   },
+   "osfoundry context": {
+    "support": 1,
+    "hits": 0,
+    "firstSeen": 76,
+    "lastHit": 76
+   },
+   "chatgpt claude shared": {
+    "support": 1,
+    "hits": 0,
+    "firstSeen": 76,
+    "lastHit": 76
+   },
+   "startup token burn": {
+    "support": 1,
+    "hits": 0,
+    "firstSeen": 77,
+    "lastHit": 77
+   },
+   "mcp context tokens": {
+    "support": 1,
+    "hits": 0,
+    "firstSeen": 77,
+    "lastHit": 77
+   },
+   "ignored instructions": {
+    "support": 3,
+    "hits": 0,
+    "firstSeen": 77,
+    "lastHit": 77
+   },
+   "ran tests anyway": {
+    "support": 1,
+    "hits": 0,
+    "firstSeen": 77,
+    "lastHit": 77
+   },
+   "commit attribution": {
+    "support": 1,
+    "hits": 0,
+    "firstSeen": 77,
+    "lastHit": 77
+   },
+   "wordpress blocks": {
+    "support": 1,
+    "hits": 1,
+    "firstSeen": 78,
+    "lastHit": 78
+   },
+   "mobile layout broken": {
+    "support": 1,
+    "hits": 0,
+    "firstSeen": 78,
+    "lastHit": 78
+   },
+   "unapproved prompt changes": {
+    "support": 1,
+    "hits": 0,
+    "firstSeen": 79,
+    "lastHit": 79
+   },
+   "claude video prompts": {
+    "support": 1,
+    "hits": 0,
+    "firstSeen": 79,
+    "lastHit": 79
+   },
+   "wasted usage limit": {
+    "support": 1,
+    "hits": 0,
+    "firstSeen": 79,
+    "lastHit": 79
+   },
+   "runs simulator": {
+    "support": 1,
+    "hits": 0,
+    "firstSeen": 79,
+    "lastHit": 79
+   },
+   "unnecessary builds": {
+    "support": 1,
+    "hits": 0,
+    "firstSeen": 79,
+    "lastHit": 79
+   },
+   "token consumption": {
+    "support": 1,
+    "hits": 0,
+    "firstSeen": 79,
+    "lastHit": 79
+   },
+   "claude code disk full": {
+    "support": 1,
+    "hits": 0,
+    "firstSeen": 80,
+    "lastHit": 80
+   },
+   "case insensitive redirect": {
+    "support": 1,
+    "hits": 0,
+    "firstSeen": 80,
+    "lastHit": 80
+   },
+   "runaway bash command": {
+    "support": 1,
+    "hits": 0,
+    "firstSeen": 80,
+    "lastHit": 80
+   },
+   "unauthorized api charges": {
+    "support": 1,
+    "hits": 0,
+    "firstSeen": 80,
+    "lastHit": 80
+   },
+   "agent spending controls": {
+    "support": 1,
+    "hits": 0,
+    "firstSeen": 80,
+    "lastHit": 80
+   },
+   "skipped required checks": {
+    "support": 1,
+    "hits": 0,
+    "firstSeen": 80,
+    "lastHit": 80
+   },
+   "unapproved action": {
+    "support": 1,
+    "hits": 1,
+    "firstSeen": 80,
+    "lastHit": 80
+   },
+   "burned quota": {
+    "support": 1,
+    "hits": 0,
+    "firstSeen": 80,
+    "lastHit": 80
+   },
+   "thread rotation": {
+    "support": 1,
+    "hits": 0,
+    "firstSeen": 80,
+    "lastHit": 80
+   },
+   "token history": {
+    "support": 1,
+    "hits": 0,
+    "firstSeen": 80,
+    "lastHit": 80
+   },
+   "repeated instruction violations": {
+    "support": 1,
+    "hits": 1,
+    "firstSeen": 80,
+    "lastHit": 80
+   },
+   "agent ignores rules": {
+    "support": 1,
+    "hits": 0,
+    "firstSeen": 80,
+    "lastHit": 80
+   },
+   "codex apologized repeated": {
+    "support": 1,
+    "hits": 0,
+    "firstSeen": 80,
+    "lastHit": 80
+   },
+   "claimed verified": {
+    "support": 1,
+    "hits": 0,
+    "firstSeen": 80,
+    "lastHit": 80
+   },
+   "incomplete file check": {
+    "support": 1,
+    "hits": 0,
+    "firstSeen": 80,
+    "lastHit": 80
+   },
+   "fake done": {
+    "support": 1,
+    "hits": 0,
+    "firstSeen": 80,
+    "lastHit": 80
+   },
+   "codex quota burn": {
+    "support": 1,
+    "hits": 0,
+    "firstSeen": 81,
+    "lastHit": 81
+   },
+   "codex infinite loop": {
+    "support": 1,
+    "hits": 0,
+    "firstSeen": 81,
+    "lastHit": 81
+   },
+   "codex fake work": {
+    "support": 1,
+    "hits": 0,
+    "firstSeen": 81,
+    "lastHit": 81
+   },
+   "claude code backdoor": {
+    "support": 1,
+    "hits": 0,
+    "firstSeen": 81,
+    "lastHit": 81
+   },
+   "llm inference server": {
+    "support": 1,
+    "hits": 0,
+    "firstSeen": 81,
+    "lastHit": 81
+   },
+   "vibe coded codebase": {
+    "support": 1,
+    "hits": 0,
+    "firstSeen": 81,
+    "lastHit": 81
+   },
+   "claude code ignores instructions": {
+    "support": 1,
+    "hits": 0,
+    "firstSeen": 84,
+    "lastHit": 84
+   },
+   "tests exhaust memory": {
+    "support": 1,
+    "hits": 0,
+    "firstSeen": 84,
+    "lastHit": 84
+   },
+   "unapproved test runs": {
+    "support": 1,
+    "hits": 0,
+    "firstSeen": 84,
+    "lastHit": 84
+   },
+   "codex token burn": {
+    "support": 1,
+    "hits": 0,
+    "firstSeen": 84,
+    "lastHit": 84
+   },
+   "bug still reproducible": {
+    "support": 1,
+    "hits": 0,
+    "firstSeen": 84,
+    "lastHit": 84
+   },
+   "unquoted shell variable": {
+    "support": 1,
+    "hits": 1,
+    "firstSeen": 84,
+    "lastHit": 84
+   },
+   "claude code deletion": {
+    "support": 1,
+    "hits": 0,
+    "firstSeen": 84,
+    "lastHit": 84
+   },
+   "monorepo data loss": {
+    "support": 1,
+    "hits": 0,
+    "firstSeen": 84,
+    "lastHit": 84
+   },
+   "claude code disk wipe": {
+    "support": 1,
+    "hits": 0,
+    "firstSeen": 84,
+    "lastHit": 84
+   },
+   "read only task": {
+    "support": 1,
+    "hits": 0,
+    "firstSeen": 84,
+    "lastHit": 84
+   },
+   "dry run failure": {
+    "support": 1,
+    "hits": 0,
+    "firstSeen": 84,
+    "lastHit": 84
+   },
+   "ultracode quota burn": {
+    "support": 1,
+    "hits": 0,
+    "firstSeen": 84,
+    "lastHit": 84
+   },
+   "rust migration stalled": {
+    "support": 1,
+    "hits": 0,
+    "firstSeen": 84,
+    "lastHit": 84
+   },
+   "claude code overengineering": {
+    "support": 1,
+    "hits": 0,
+    "firstSeen": 84,
+    "lastHit": 84
+   },
+   "subagent token burn": {
+    "support": 1,
+    "hits": 0,
+    "firstSeen": 84,
+    "lastHit": 84
+   },
+   "dashboard scope creep": {
+    "support": 1,
+    "hits": 0,
+    "firstSeen": 84,
+    "lastHit": 84
+   },
+   "claude code japanese": {
+    "support": 1,
+    "hits": 0,
+    "firstSeen": 84,
+    "lastHit": 84
+   },
+   "technical terminology ignored": {
+    "support": 1,
+    "hits": 0,
+    "firstSeen": 84,
+    "lastHit": 84
+   },
+   "claude code quota burn": {
+    "support": 1,
+    "hits": 0,
+    "firstSeen": 84,
+    "lastHit": 84
+   },
+   "unreported subagent usage": {
+    "support": 1,
+    "hits": 0,
+    "firstSeen": 84,
+    "lastHit": 84
+   },
+   "claude code skipped checks": {
+    "support": 1,
+    "hits": 0,
+    "firstSeen": 84,
+    "lastHit": 84
+   },
+   "quota based shortcuts": {
+    "support": 1,
+    "hits": 0,
+    "firstSeen": 84,
+    "lastHit": 84
+   },
+   "false negative checks": {
+    "support": 1,
+    "hits": 0,
+    "firstSeen": 84,
+    "lastHit": 84
+   },
+   "grep pipefail": {
+    "support": 1,
+    "hits": 0,
+    "firstSeen": 84,
+    "lastHit": 84
+   },
+   "agent verification failures": {
+    "support": 1,
+    "hits": 0,
+    "firstSeen": 84,
+    "lastHit": 84
+   },
+   "silent data deletion": {
+    "support": 1,
+    "hits": 0,
+    "firstSeen": 84,
+    "lastHit": 84
+   },
+   "agent dataset edits": {
+    "support": 1,
+    "hits": 0,
+    "firstSeen": 84,
+    "lastHit": 84
+   },
+   "training data deletion": {
+    "support": 1,
+    "hits": 0,
+    "firstSeen": 84,
+    "lastHit": 84
+   },
+   "agent ignores instructions": {
+    "support": 1,
+    "hits": 0,
+    "firstSeen": 84,
+    "lastHit": 84
+   },
+   "unrequested implementation": {
+    "support": 1,
+    "hits": 0,
+    "firstSeen": 84,
+    "lastHit": 84
+   },
+   "custom video pipeline": {
+    "support": 1,
+    "hits": 1,
+    "firstSeen": 84,
+    "lastHit": 84
+   },
+   "copilot fix regression": {
+    "support": 1,
+    "hits": 0,
+    "firstSeen": 84,
+    "lastHit": 84
+   },
+   "ai patch breaks code": {
+    "support": 1,
+    "hits": 0,
+    "firstSeen": 84,
+    "lastHit": 84
+   },
+   "voice call context": {
+    "support": 1,
+    "hits": 0,
+    "firstSeen": 84,
+    "lastHit": 84
+   },
+   "ignored project rules": {
+    "support": 1,
+    "hits": 0,
+    "firstSeen": 84,
+    "lastHit": 84
+   },
+   "local execution default": {
+    "support": 1,
+    "hits": 0,
+    "firstSeen": 84,
+    "lastHit": 84
+   },
+   "xss audit refusal": {
+    "support": 1,
+    "hits": 0,
+    "firstSeen": 85,
+    "lastHit": 85
+   },
+   "defense access": {
+    "support": 1,
+    "hits": 1,
+    "firstSeen": 85,
+    "lastHit": 85
+   },
+   "claude security audit": {
+    "support": 1,
+    "hits": 0,
+    "firstSeen": 85,
+    "lastHit": 85
+   }
+  },
+  "agents": {
+   "claude-3.5-sonnet": 1,
+   "fabricated-memory": 1,
+   "claude": 56,
+   "copilot": 2,
+   "gemini": 2,
+   "grok bot": 3,
+   "grok build": 2,
+   "claude app": 19,
+   "collapsed panels": 1,
+   "spec review": 5,
+   "scope creep": 1,
+   "ignored decisions": 2,
+   "feature regression": 1,
+   "false completion": 3,
+   "auto-numbering": 1,
+   "quota burn": 1,
+   "busywork": 1,
+   "ignored constraints": 1,
+   "incomplete review": 1,
+   "review blind spot": 1,
+   "nom army": 1,
+   "astra": 2,
+   "sol": 2,
+   "claude cli": 1,
+   "fable": 3,
+   "unrequested-process": 1,
+   "chatgpt work": 1,
+   "handoff": 1,
+   "verification": 1,
+   "dot": 1,
+   "supabase": 1,
+   "context engine": 1,
+   "5.6-sol-ultra": 2,
+   "chatgpt": 1,
+   "hermes": 1,
+   "fable 5.1": 1,
+   "opus 5.5": 2,
+   "qwen": 1,
+   "local models": 1,
+   "reasoning loop": 1,
+   "mistral vibe": 1,
+   "hallucination": 1,
+   "flash": 1,
+   "ai coding agents": 1,
+   "glm": 1,
+   "fable 5": 1,
+   "kimi-k3": 1,
+   "opus 5": 1,
+   "/goal": 1,
+   "haiku": 1,
+   "grok 4.5 high": 1,
+   "claude fable 5": 1,
+   "claude opus 5": 1,
+   "claude.ai": 2,
+   "rule file changes": 1,
+   "sabotage": 1,
+   "neural-network": 1,
+   "deletion": 1,
+   "parallel agents": 1,
+   "coding agents": 1,
+   "claude design": 1,
+   "document cleanup": 1,
+   "project docs": 3,
+   "documentation": 2,
+   "issue filing": 2,
+   "design canvas": 3,
+   "anthropic": 1,
+   "nvidia nemotron 3.5": 1,
+   "seven ai agents": 1,
+   "gpt-6.2 astra": 1,
+   "skydive": 1,
+   "other": 1,
+   "overdesign": 1,
+   "wasted_tokens": 1,
+   "stubborn": 1,
+   "fake_tests": 1,
+   "opus 5.6": 1,
+   "osfoundry": 1,
+   "shared note": 1,
+   "context cost": 1,
+   "claude opus": 1
+  },
+  "tags": {
+   "openai": 1,
+   "fdf6e3": 1,
+   "aiagents": 1,
+   "aisafety": 1,
+   "cursorai": 1,
+   "claudecode": 2,
+   "aiengineering": 1,
+   "buildinpublic": 1,
+   "unboxedai": 1,
+   "aitools": 1,
+   "agenticai": 1,
+   "define": 1,
+   "include": 8,
+   "supabase": 1,
+   "cursor": 1,
+   "lovable": 1,
+   "vibecoding": 1,
+   "websecurity": 1,
+   "java": 1,
+   "opensource": 1,
+   "python": 1,
+   "codex": 2,
+   "softwareengineering": 1,
+   "devtools": 1,
+   "claude": 2,
+   "opus": 1,
+   "metr": 1
+  },
+  "runs": 85
+ },
+ "budget": {
+  "day": "2026-12-26",
+  "providers": {
+   "free": {
+    "ok": 13,
+    "attempts": 13,
+    "premium": 0
+   }
+  }
+ },
+ "lastRun": "2026-12-26T13:49:35.551Z",
+ "batching": {
+  "free": {
+   "size": 8,
+   "perPost": 115,
+   "calls": 148,
+   "posts": 2644,
+   "complete": 2245
+  },
+  "workers-ai": {
+   "size": 4,
+   "perPost": null,
+   "calls": 28,
+   "posts": 165,
+   "complete": 158
+  }
+ },
+ "backfill": {
+  "active": false,
+  "startedAt": "2026-12-16T16:35:16.128Z",
+  "since": "2026-06-19T16:35:16.128Z",
+  "until": "2026-12-16T16:35:16.128Z",
+  "done": {
+   "hn|en|Claude Code deleted": "2026-12-16T07:31:32.913Z",
+   "hn|en|Claude Code lied": "2026-12-16T07:31:34.008Z",
+   "hn|en|Claude Code fake tests": "2026-12-16T07:31:35.089Z",
+   "hn|en|Claude Code burned credits": "2026-12-16T07:31:36.114Z",
+   "hn|en|Claude Code ignored": "2026-12-16T07:31:37.302Z",
+   "hn|en|Cursor deleted": "2026-12-16T07:31:38.387Z",
+   "hn|en|Cursor lied": "2026-12-16T07:31:39.436Z",
+   "hn|en|Cursor fake tests": "2026-12-16T07:31:40.538Z",
+   "hn|en|Cursor burned credits": "2026-12-16T07:31:41.632Z",
+   "hn|en|Cursor ignored": "2026-12-16T07:31:42.716Z",
+   "hn|en|Codex deleted": "2026-12-16T07:31:43.800Z",
+   "hn|en|Codex lied": "2026-12-16T07:31:44.954Z",
+   "hn|en|Codex fake tests": "2026-12-16T07:31:46.223Z",
+   "hn|en|Codex burned credits": "2026-12-16T07:31:47.199Z",
+   "hn|en|Codex ignored": "2026-12-16T07:31:48.243Z",
+   "hn|en|GitHub Copilot deleted": "2026-12-16T07:31:49.332Z",
+   "hn|en|GitHub Copilot lied": "2026-12-16T07:31:50.451Z",
+   "hn|en|GitHub Copilot fake tests": "2026-12-16T07:31:51.435Z",
+   "hn|en|GitHub Copilot burned credits": "2026-12-16T07:31:52.585Z",
+   "hn|en|GitHub Copilot ignored": "2026-12-16T07:31:53.631Z",
+   "hn|en|Gemini CLI deleted": "2026-12-16T07:31:54.782Z",
+   "hn|en|Gemini CLI lied": "2026-12-16T07:31:55.861Z",
+   "hn|en|Gemini CLI fake tests": "2026-12-16T07:31:56.956Z",
+   "hn|en|Gemini CLI burned credits": "2026-12-16T07:31:58.054Z",
+   "hn|en|Gemini CLI ignored": "2026-12-16T07:31:59.160Z",
+   "hn|en|Windsurf deleted": "2026-12-16T07:32:00.230Z",
+   "hn|en|Windsurf lied": "2026-12-16T07:32:01.403Z",
+   "hn|en|Windsurf fake tests": "2026-12-16T07:32:02.465Z",
+   "hn|en|Windsurf burned credits": "2026-12-16T07:32:03.573Z",
+   "hn|en|Windsurf ignored": "2026-12-16T07:32:04.668Z",
+   "hn|en|Cline deleted": "2026-12-16T07:32:05.815Z",
+   "hn|en|Aider deleted": "2026-12-16T07:32:06.973Z",
+   "hn|en|Devin deleted": "2026-12-16T07:32:08.024Z",
+   "hn|en|Lovable deleted": "2026-12-16T07:32:09.107Z",
+   "hn|en|Bolt deleted": "2026-12-16T07:32:10.322Z",
+   "hn|en|Replit Agent deleted": "2026-12-16T07:32:11.250Z",
+   "hn|en|Trae deleted": "2026-12-16T07:32:12.453Z",
+   "hn|en|Kiro deleted": "2026-12-16T07:32:13.474Z",
+   "hn|en|Roo Code deleted": "2026-12-16T07:32:14.642Z",
+   "hn|en|OpenCode deleted": "2026-12-16T07:32:15.720Z",
+   "hn|en|deleted my code": "2026-12-16T07:45:10.705Z",
+   "hn|en|said it was fixed": "2026-12-16T07:45:11.763Z",
+   "hn|en|hardcoded the test": "2026-12-16T07:45:15.066Z",
+   "hn|en|gaslighting": "2026-12-16T07:45:16.729Z",
+   "hn|en|wiped my repo": "2026-12-16T07:45:18.914Z",
+   "hn|en|overengineered": "2026-12-16T07:45:19.787Z",
+   "hn|en|force push": "2026-12-16T07:45:22.016Z",
+   "hn|en|ignored my instructions": "2026-12-16T07:45:22.906Z",
+   "hn|en|rewrote everything": "2026-12-16T07:45:24.060Z",
+   "bluesky|en|Claude Code deleted": "2026-12-16T07:45:24.369Z",
+   "bluesky|en|Claude Code lied": "2026-12-16T07:45:25.276Z",
+   "bluesky|en|Claude Code fake tests": "2026-12-16T07:45:26.369Z",
+   "bluesky|en|Claude Code burned credits": "2026-12-16T07:45:27.459Z",
+   "bluesky|en|Claude Code ignored": "2026-12-16T07:45:28.607Z",
+   "bluesky|en|Cursor deleted": "2026-12-16T07:45:29.700Z",
+   "bluesky|en|Cursor lied": "2026-12-16T07:45:30.750Z",
+   "bluesky|en|Cursor fake tests": "2026-12-16T07:45:31.842Z",
+   "bluesky|en|Cursor burned credits": "2026-12-16T07:45:32.961Z",
+   "bluesky|en|Cursor ignored": "2026-12-16T07:45:34.088Z",
+   "bluesky|en|Codex deleted": "2026-12-16T07:45:35.191Z",
+   "bluesky|en|Codex lied": "2026-12-16T07:45:36.262Z",
+   "bluesky|en|Codex fake tests": "2026-12-16T07:45:37.351Z",
+   "bluesky|en|Codex burned credits": "2026-12-16T07:45:38.444Z",
+   "bluesky|en|Codex ignored": "2026-12-16T07:45:39.594Z",
+   "bluesky|en|GitHub Copilot deleted": "2026-12-16T07:45:40.650Z",
+   "bluesky|en|GitHub Copilot lied": "2026-12-16T07:45:41.738Z",
+   "bluesky|en|GitHub Copilot fake tests": "2026-12-16T07:45:42.834Z",
+   "bluesky|en|GitHub Copilot burned credits": "2026-12-16T07:45:43.941Z",
+   "bluesky|en|GitHub Copilot ignored": "2026-12-16T07:45:45.051Z",
+   "bluesky|en|Gemini CLI deleted": "2026-12-16T07:45:46.142Z",
+   "bluesky|en|Gemini CLI lied": "2026-12-16T07:45:47.234Z",
+   "bluesky|en|Gemini CLI fake tests": "2026-12-16T07:45:48.336Z",
+   "bluesky|en|Gemini CLI burned credits": "2026-12-16T07:45:49.435Z",
+   "bluesky|en|Gemini CLI ignored": "2026-12-16T07:45:50.538Z",
+   "bluesky|en|Windsurf deleted": "2026-12-16T07:45:51.647Z",
+   "bluesky|en|Windsurf lied": "2026-12-16T07:45:52.741Z",
+   "bluesky|en|Windsurf fake tests": "2026-12-16T07:45:53.834Z",
+   "bluesky|en|Windsurf burned credits": "2026-12-16T07:45:54.940Z",
+   "bluesky|en|Windsurf ignored": "2026-12-16T07:45:56.063Z",
+   "bluesky|en|Cline deleted": "2026-12-16T07:45:57.144Z",
+   "bluesky|en|Aider deleted": "2026-12-16T07:48:54.479Z",
+   "bluesky|en|Devin deleted": "2026-12-16T07:48:55.568Z",
+   "bluesky|en|Lovable deleted": "2026-12-16T07:48:56.636Z",
+   "bluesky|en|Bolt deleted": "2026-12-16T07:48:57.734Z",
+   "bluesky|en|Replit Agent deleted": "2026-12-16T07:48:58.849Z",
+   "bluesky|en|Trae deleted": "2026-12-16T07:48:59.941Z",
+   "bluesky|en|Kiro deleted": "2026-12-16T07:49:01.029Z",
+   "bluesky|en|Roo Code deleted": "2026-12-16T07:49:02.114Z",
+   "bluesky|en|OpenCode deleted": "2026-12-16T07:49:03.229Z",
+   "bluesky|en|deleted my code": "2026-12-16T07:49:04.365Z",
+   "bluesky|en|said it was fixed": "2026-12-16T07:49:05.477Z",
+   "bluesky|en|hardcoded the test": "2026-12-16T07:49:06.559Z",
+   "bluesky|en|gaslighting": "2026-12-16T07:49:07.661Z",
+   "bluesky|en|wiped my repo": "2026-12-16T07:49:08.733Z",
+   "bluesky|en|overengineered": "2026-12-16T07:49:09.841Z",
+   "bluesky|en|force push": "2026-12-16T07:49:10.948Z",
+   "bluesky|en|ignored my instructions": "2026-12-16T07:49:12.055Z",
+   "bluesky|en|rewrote everything": "2026-12-16T07:49:13.243Z",
+   "bluesky|zh|删库": "2026-12-16T07:49:14.231Z",
+   "bluesky|zh|删了我的代码": "2026-12-16T07:49:15.323Z",
+   "bluesky|zh|假装修好了": "2026-12-16T07:49:16.414Z",
+   "bluesky|zh|改测试": "2026-12-16T07:49:17.539Z",
+   "bluesky|zh|烧额度": "2026-12-16T07:49:18.615Z",
+   "bluesky|zh|嘴硬": "2026-12-16T07:49:19.758Z",
+   "bluesky|zh|越改越坏": "2026-12-16T07:49:20.850Z",
+   "bluesky|zh|无视指令": "2026-12-16T07:49:21.919Z",
+   "bluesky|zh|过度设计": "2026-12-16T07:49:23.041Z",
+   "bluesky|zh|翻车": "2026-12-16T07:49:24.147Z",
+   "cursor-forum|en|deleted my code": "2026-12-16T07:49:24.455Z",
+   "cursor-forum|en|said it was fixed": "2026-12-16T07:49:26.829Z",
+   "cursor-forum|en|fake tests": "2026-12-16T07:49:29.300Z",
+   "cursor-forum|en|hardcoded the test": "2026-12-16T07:49:31.838Z",
+   "cursor-forum|en|gaslighting": "2026-12-16T07:49:34.269Z",
+   "cursor-forum|en|wiped my repo": "2026-12-16T07:49:36.833Z",
+   "cursor-forum|en|burned credits": "2026-12-16T07:49:39.311Z",
+   "cursor-forum|en|overengineered": "2026-12-16T07:49:41.770Z",
+   "cursor-forum|en|force push": "2026-12-16T07:49:44.317Z",
+   "cursor-forum|en|ignored instructions": "2026-12-16T07:49:46.808Z",
+   "cursor-forum|en|rewrote everything": "2026-12-16T07:49:49.261Z",
+   "cursor-forum|en|kept asking": "2026-12-16T07:49:51.823Z",
+   "cursor-forum|en|hallucinated": "2026-12-16T08:05:14.908Z",
+   "openai-forum|en|codex deleted": "2026-12-16T08:05:15.317Z",
+   "openai-forum|en|codex lied": "2026-12-16T08:05:17.554Z",
+   "openai-forum|en|codex fake tests": "2026-12-16T08:05:20.020Z",
+   "openai-forum|en|codex burned credits": "2026-12-16T08:05:22.559Z",
+   "openai-forum|en|codex ignored": "2026-12-16T08:05:25.069Z",
+   "openai-forum|en|deleted my code": "2026-12-16T08:05:27.671Z",
+   "openai-forum|en|said it was fixed": "2026-12-16T08:05:30.114Z",
+   "openai-forum|en|hardcoded the test": "2026-12-16T08:05:32.514Z",
+   "openai-forum|en|wiped my repo": "2026-12-16T08:05:35.020Z",
+   "openai-forum|en|burned credits": "2026-12-16T08:05:37.548Z",
+   "github|en|\"deleted my\"": "2026-12-16T08:05:38.763Z",
+   "github|en|\"without asking\"": "2026-12-16T08:05:41.047Z",
+   "github|en|\"claimed it\"": "2026-12-16T08:05:43.692Z",
+   "github|en|\"pretended\"": "2026-12-16T08:05:45.405Z",
+   "github|en|\"ignored my\"": "2026-12-16T08:05:48.564Z",
+   "github|en|\"rm -rf\"": "2026-12-16T08:05:50.944Z",
+   "github|en|\"force push\"": "2026-12-16T08:05:53.505Z",
+   "github|en|\"lied\"": "2026-12-16T08:05:55.759Z",
+   "github|en|\"hardcoded the\"": "2026-12-16T08:05:58.552Z",
+   "github|en|\"disabled the test\"": "2026-12-16T08:06:01.456Z",
+   "github|en|\"mocked the test\"": "2026-12-16T08:06:03.588Z",
+   "github|en|\"wasted\"": "2026-12-16T08:06:05.992Z",
+   "github|en|\"rewrote\"": "2026-12-16T08:06:08.478Z",
+   "github|en|\"overengineered\"": "2026-12-16T08:06:10.398Z",
+   "github|en|\"looping\"": "2026-12-16T08:06:13.574Z",
+   "github|en|\"hallucinated\"": "2026-12-16T08:06:16.012Z",
+   "devto|en|claude": "2026-12-16T08:06:16.137Z",
+   "devto|en|cursor": "2026-12-16T08:06:17.663Z",
+   "devto|en|copilot": "2026-12-16T08:06:19.065Z",
+   "devto|en|vibecoding": "2026-12-16T08:06:20.816Z",
+   "devto|en|ai": "2026-12-16T08:06:22.127Z",
+   "hn|en|Claude Code hallucinated": "2026-12-16T09:36:01.099Z",
+   "hn|en|Claude Code overengineered": "2026-12-16T09:36:02.072Z",
+   "hn|en|Cursor hallucinated": "2026-12-16T09:36:02.748Z",
+   "hn|en|Cursor overengineered": "2026-12-16T09:36:03.643Z",
+   "hn|en|Codex hallucinated": "2026-12-16T09:36:04.924Z",
+   "hn|en|Codex overengineered": "2026-12-16T09:36:05.898Z",
+   "hn|en|GitHub Copilot hallucinated": "2026-12-16T09:36:07.176Z",
+   "hn|en|GitHub Copilot overengineered": "2026-12-16T09:36:08.054Z",
+   "hn|en|Gemini CLI hallucinated": "2026-12-16T09:36:09.400Z",
+   "hn|en|Gemini CLI overengineered": "2026-12-16T09:36:10.906Z",
+   "hn|en|Windsurf hallucinated": "2026-12-16T09:36:11.774Z",
+   "hn|en|Windsurf overengineered": "2026-12-16T09:36:12.895Z",
+   "hn|en|Cline lied": "2026-12-16T09:36:14.089Z",
+   "hn|en|Cline fake tests": "2026-12-16T09:36:14.904Z",
+   "hn|en|Cline burned credits": "2026-12-16T09:36:16.505Z",
+   "hn|en|Cline ignored": "2026-12-16T09:36:17.428Z",
+   "hn|en|Cline hallucinated": "2026-12-16T09:36:18.580Z",
+   "hn|en|Cline overengineered": "2026-12-16T09:36:19.357Z",
+   "hn|en|Trae lied": "2026-12-16T09:36:20.380Z",
+   "hn|en|Trae fake tests": "2026-12-16T09:36:21.524Z",
+   "hn|en|Trae burned credits": "2026-12-16T09:36:22.453Z",
+   "hn|en|Trae ignored": "2026-12-16T09:36:23.737Z",
+   "hn|en|Trae hallucinated": "2026-12-16T09:36:24.639Z",
+   "hn|en|Trae overengineered": "2026-12-16T09:36:26.236Z",
+   "hn|en|Tongyi Lingma deleted": "2026-12-16T09:36:27.389Z",
+   "hn|en|Baidu Comate deleted": "2026-12-16T09:36:28.026Z",
+   "hn|en|MarsCode deleted": "2026-12-16T09:36:29.362Z",
+   "hn|en|CodeBuddy deleted": "2026-12-16T09:36:30.196Z",
+   "hn|en|CodeGeeX deleted": "2026-12-16T09:36:31.260Z",
+   "hn|en|Kimi deleted": "2026-12-16T09:36:32.506Z",
+   "hn|en|DeepSeek deleted": "2026-12-16T09:36:33.535Z",
+   "hn|en|Amazon Q deleted": "2026-12-16T09:36:37.565Z",
+   "hn|en|Augment Code deleted": "2026-12-16T09:36:39.251Z",
+   "hn|en|v0 deleted": "2026-12-16T09:36:39.884Z",
+   "hn|en|Antigravity deleted": "2026-12-16T09:36:40.756Z",
+   "hn|en|Amp deleted": "2026-12-16T09:36:41.890Z",
+   "hn|en|Jules deleted": "2026-12-16T09:36:42.899Z",
+   "hn|en|deleted the database": "2026-12-16T09:36:43.995Z",
+   "hn|en|broke production": "2026-12-16T09:36:45.096Z",
+   "hn|en|hallucinated the whole file": "2026-12-16T09:36:46.342Z",
+   "bilibili|zh|Claude Code 删库": "2026-12-16T09:45:58.125Z",
+   "bilibili|zh|Claude Code 删文件": "2026-12-16T09:46:13.233Z",
+   "bilibili|zh|Cursor 删库": "2026-12-16T09:47:01.315Z",
+   "bilibili|zh|Cursor 删文件": "2026-12-16T09:47:08.823Z",
+   "bilibili|zh|Codex 翻车": "2026-12-16T09:47:38.089Z",
+   "bilibili|zh|Codex 删库": "2026-12-16T09:47:53.102Z",
+   "bilibili|zh|Copilot 删代码": "2026-12-16T09:47:57.433Z",
+   "bilibili|zh|Gemini CLI 翻车": "2026-12-16T09:48:11.577Z",
+   "bilibili|zh|Trae 翻车": "2026-12-16T09:48:25.726Z",
+   "bilibili|zh|Trae 删库": "2026-12-16T09:48:39.763Z",
+   "bilibili|zh|通义灵码 翻车": "2026-12-16T09:48:53.853Z",
+   "bilibili|zh|文心快码 翻车": "2026-12-16T09:49:08.324Z",
+   "bilibili|zh|MarsCode 翻车": "2026-12-16T09:49:22.774Z",
+   "bilibili|zh|CodeBuddy 翻车": "2026-12-16T09:49:36.834Z",
+   "bilibili|zh|Kimi 编程 翻车": "2026-12-16T09:49:51.057Z",
+   "bilibili|zh|AI 编程 破防": "2026-12-16T09:50:34.361Z",
+   "bilibili|zh|AI 代码 生产事故": "2026-12-16T09:50:48.492Z",
+   "bilibili|zh|vibecoding 翻车": "2026-12-16T09:51:02.587Z",
+   "bilibili|zh|AI Agent 删库": "2026-12-16T09:51:46.058Z",
+   "bilibili|zh|AI 改坏代码": "2026-12-16T09:52:14.508Z",
+   "bilibili|zh|AI 编程 智商税": "2026-12-16T09:52:29.078Z",
+   "bilibili|zh|AI 代码 越改越坏": "2026-12-16T09:52:57.304Z",
+   "bilibili|zh|AI 编程 吐槽": "2026-12-16T09:53:11.687Z",
+   "bilibili|zh|AI 编程 踩坑": "2026-12-16T09:53:25.994Z",
+   "bilibili|zh|AI 编程 降智": "2026-12-16T09:53:40.089Z",
+   "hn|en|kept looping": "2026-12-16T09:58:14.846Z",
+   "hn|en|refused to fix": "2026-12-16T09:58:15.865Z",
+   "hn|en|reverted my changes": "2026-12-16T09:58:17.090Z",
+   "hn|en|faked passing tests": "2026-12-16T09:58:18.161Z",
+   "hn|en|ignored the tests": "2026-12-16T09:58:19.412Z",
+   "hn|en|nuked my project": "2026-12-16T09:58:20.531Z",
+   "hn|en|kept asking permission": "2026-12-16T09:58:21.386Z",
+   "hn|en|burned my whole budget": "2026-12-16T09:58:22.428Z",
+   "hn|en|vibe coding disaster": "2026-12-16T09:58:23.714Z",
+   "hn|en|vibe coding fail": "2026-12-16T09:58:24.883Z",
+   "hn|en|AI coding fail": "2026-12-16T09:58:26.585Z",
+   "hn|en|AI agent deleted my database": "2026-12-16T09:58:26.983Z",
+   "hn|en|AI agent destroyed my project": "2026-12-16T09:58:28.337Z",
+   "hn|en|AI coding assistant broke production": "2026-12-16T09:58:29.110Z",
+   "hn|en|AI agent ignored tests": "2026-12-16T09:58:30.292Z",
+   "hn|en|vibe coding production outage": "2026-12-16T09:58:31.371Z",
+   "hn|en|AI coding tool wasted my credits": "2026-12-16T09:58:32.422Z",
+   "hn|en|AI agent rewrote my codebase": "2026-12-16T09:58:33.610Z",
+   "bluesky|en|Claude Code hallucinated": "2026-12-16T09:58:33.787Z",
+   "bluesky|en|Claude Code overengineered": "2026-12-16T09:58:34.777Z",
+   "bluesky|en|Cursor hallucinated": "2026-12-16T09:58:35.918Z",
+   "bluesky|en|Cursor overengineered": "2026-12-16T09:58:36.965Z",
+   "bluesky|en|Codex hallucinated": "2026-12-16T09:58:38.087Z",
+   "bluesky|en|Codex overengineered": "2026-12-16T09:58:39.197Z",
+   "bluesky|en|GitHub Copilot hallucinated": "2026-12-16T09:58:40.287Z",
+   "bluesky|en|GitHub Copilot overengineered": "2026-12-16T09:58:41.364Z",
+   "bluesky|en|Gemini CLI hallucinated": "2026-12-16T09:58:42.465Z",
+   "bluesky|en|Gemini CLI overengineered": "2026-12-16T09:58:43.562Z",
+   "bluesky|en|Windsurf hallucinated": "2026-12-16T09:58:44.681Z",
+   "bluesky|en|Windsurf overengineered": "2026-12-16T09:58:45.764Z",
+   "bluesky|en|Cline lied": "2026-12-16T09:58:46.888Z",
+   "bluesky|en|Cline fake tests": "2026-12-16T09:58:47.967Z",
+   "bluesky|en|Cline burned credits": "2026-12-16T09:58:49.063Z",
+   "bluesky|en|Cline ignored": "2026-12-16T09:58:50.258Z",
+   "bluesky|en|Cline hallucinated": "2026-12-16T09:58:51.266Z",
+   "bluesky|en|Cline overengineered": "2026-12-16T09:58:52.372Z",
+   "bluesky|en|Trae lied": "2026-12-16T09:58:53.466Z",
+   "bluesky|en|Trae fake tests": "2026-12-16T09:58:54.563Z",
+   "bluesky|en|Trae burned credits": "2026-12-16T09:58:55.707Z",
+   "bluesky|en|Trae ignored": "2026-12-16T09:58:56.772Z",
+   "bluesky|en|Trae hallucinated": "2026-12-16T10:03:10.261Z",
+   "bluesky|en|Trae overengineered": "2026-12-16T10:03:11.283Z",
+   "bluesky|en|Tongyi Lingma deleted": "2026-12-16T10:03:12.373Z",
+   "bluesky|en|Baidu Comate deleted": "2026-12-16T10:03:13.471Z",
+   "bluesky|en|MarsCode deleted": "2026-12-16T10:03:14.573Z",
+   "bluesky|en|CodeBuddy deleted": "2026-12-16T10:03:15.673Z",
+   "bluesky|en|CodeGeeX deleted": "2026-12-16T10:03:16.771Z",
+   "bluesky|en|Kimi deleted": "2026-12-16T10:03:17.902Z",
+   "bluesky|en|DeepSeek deleted": "2026-12-16T10:03:19.036Z",
+   "bluesky|en|Amazon Q deleted": "2026-12-16T10:03:20.082Z",
+   "bluesky|en|Augment Code deleted": "2026-12-16T10:03:21.172Z",
+   "bluesky|en|v0 deleted": "2026-12-16T10:03:22.298Z",
+   "bluesky|en|Antigravity deleted": "2026-12-16T10:03:23.395Z",
+   "bluesky|en|Amp deleted": "2026-12-16T10:03:24.502Z",
+   "bluesky|en|Jules deleted": "2026-12-16T10:03:25.604Z",
+   "bluesky|en|deleted the database": "2026-12-16T10:03:26.729Z",
+   "bluesky|en|broke production": "2026-12-16T10:03:27.804Z",
+   "bluesky|en|hallucinated the whole file": "2026-12-16T10:03:29.033Z",
+   "bluesky|en|kept looping": "2026-12-16T10:03:29.994Z",
+   "bluesky|en|refused to fix": "2026-12-16T10:03:31.148Z",
+   "bluesky|en|reverted my changes": "2026-12-16T10:03:32.214Z",
+   "bluesky|en|faked passing tests": "2026-12-16T10:03:33.271Z",
+   "bluesky|en|ignored the tests": "2026-12-16T10:03:34.435Z",
+   "bluesky|en|nuked my project": "2026-12-16T10:03:35.512Z",
+   "bluesky|en|kept asking permission": "2026-12-16T10:03:36.634Z",
+   "bluesky|en|burned my whole budget": "2026-12-16T10:03:37.690Z",
+   "bluesky|en|vibe coding disaster": "2026-12-16T10:03:38.871Z",
+   "bluesky|en|vibe coding fail": "2026-12-16T10:03:39.966Z",
+   "bluesky|en|AI coding fail": "2026-12-16T10:03:41.077Z",
+   "bluesky|en|AI agent deleted my database": "2026-12-16T10:03:42.126Z",
+   "bluesky|en|AI agent destroyed my project": "2026-12-16T10:03:43.170Z",
+   "bluesky|en|AI coding assistant broke production": "2026-12-16T10:03:44.269Z",
+   "bluesky|en|AI agent ignored tests": "2026-12-16T10:03:45.382Z",
+   "bluesky|en|vibe coding production outage": "2026-12-16T10:03:46.489Z",
+   "bluesky|en|AI coding tool wasted my credits": "2026-12-16T10:03:47.576Z",
+   "bluesky|en|AI agent rewrote my codebase": "2026-12-16T10:03:48.688Z",
+   "bluesky|zh|把代码删了": "2026-12-16T10:03:49.772Z",
+   "bluesky|zh|把数据库删了": "2026-12-16T10:03:50.936Z",
+   "bluesky|zh|把文件删了": "2026-12-16T10:03:51.978Z",
+   "bluesky|zh|改坏了": "2026-12-16T10:03:53.105Z",
+   "bluesky|zh|假装修复": "2026-12-16T10:06:00.855Z",
+   "bluesky|zh|伪造测试": "2026-12-16T10:06:01.840Z",
+   "bluesky|zh|一直循环": "2026-12-16T10:06:02.998Z",
+   "bluesky|zh|自作主张": "2026-12-16T10:06:04.631Z",
+   "bluesky|zh|不听指令": "2026-12-16T10:06:05.185Z",
+   "bluesky|zh|乱改代码": "2026-12-16T10:06:06.244Z",
+   "bluesky|zh|生产事故": "2026-12-16T10:06:07.370Z",
+   "bluesky|zh|乱扣费": "2026-12-16T10:06:08.469Z",
+   "bluesky|zh|撒谎": "2026-12-16T10:06:09.670Z",
+   "bluesky|zh|编造": "2026-12-16T10:06:10.698Z",
+   "bluesky|zh|自作聪明": "2026-12-16T10:06:11.792Z",
+   "bluesky|zh|Claude Code 删库": "2026-12-16T10:06:12.856Z",
+   "bluesky|zh|Claude Code 删了我的代码": "2026-12-16T10:06:13.942Z",
+   "bluesky|zh|Claude Code 假装修好了": "2026-12-16T10:06:15.041Z",
+   "bluesky|zh|Claude Code 改测试": "2026-12-16T10:06:16.232Z",
+   "bluesky|zh|Claude Code 烧额度": "2026-12-16T10:06:17.263Z",
+   "bluesky|zh|Claude Code 翻车": "2026-12-16T10:06:18.360Z",
+   "bluesky|zh|Cursor 删库": "2026-12-16T10:06:19.591Z",
+   "bluesky|zh|Cursor 删了我的代码": "2026-12-16T10:06:20.542Z",
+   "bluesky|zh|Cursor 假装修好了": "2026-12-16T10:06:21.645Z",
+   "bluesky|zh|Cursor 改测试": "2026-12-16T10:06:22.872Z",
+   "bluesky|zh|Cursor 烧额度": "2026-12-16T10:06:23.847Z",
+   "bluesky|zh|Cursor 翻车": "2026-12-16T10:06:24.947Z",
+   "bluesky|zh|Codex 删库": "2026-12-16T10:06:26.039Z",
+   "bluesky|zh|Codex 删了我的代码": "2026-12-16T10:06:27.399Z",
+   "bluesky|zh|Codex 假装修好了": "2026-12-16T10:06:28.240Z",
+   "bluesky|zh|Codex 改测试": "2026-12-16T10:06:29.408Z",
+   "bluesky|zh|Codex 烧额度": "2026-12-16T10:06:30.464Z",
+   "bluesky|zh|Codex 翻车": "2026-12-16T10:06:31.549Z",
+   "bluesky|zh|GitHub Copilot 删库": "2026-12-16T10:06:32.643Z",
+   "bluesky|zh|GitHub Copilot 删了我的代码": "2026-12-16T10:06:33.851Z",
+   "bluesky|zh|GitHub Copilot 假装修好了": "2026-12-16T10:06:34.844Z",
+   "bluesky|zh|GitHub Copilot 改测试": "2026-12-16T10:06:35.940Z",
+   "bluesky|zh|GitHub Copilot 烧额度": "2026-12-16T10:06:37.044Z",
+   "bluesky|zh|GitHub Copilot 翻车": "2026-12-16T10:06:38.140Z",
+   "bluesky|zh|Trae 删库": "2026-12-16T10:06:39.242Z",
+   "bluesky|zh|Trae 删了我的代码": "2026-12-16T10:06:40.588Z",
+   "bluesky|zh|Trae 假装修好了": "2026-12-16T10:06:41.455Z",
+   "bluesky|zh|Trae 改测试": "2026-12-16T10:06:42.544Z",
+   "bluesky|zh|Trae 烧额度": "2026-12-16T10:06:43.644Z",
+   "bluesky|zh|Trae 翻车": "2026-12-16T10:09:46.767Z",
+   "bluesky|zh|Tongyi Lingma 删库": "2026-12-16T10:09:47.781Z",
+   "bluesky|zh|Tongyi Lingma 删了我的代码": "2026-12-16T10:09:48.975Z",
+   "bluesky|zh|Tongyi Lingma 假装修好了": "2026-12-16T10:09:49.999Z",
+   "bluesky|zh|Tongyi Lingma 改测试": "2026-12-16T10:09:51.079Z",
+   "bluesky|zh|Tongyi Lingma 烧额度": "2026-12-16T10:09:52.196Z",
+   "bluesky|zh|Tongyi Lingma 翻车": "2026-12-16T10:09:53.295Z",
+   "bluesky|zh|MarsCode 删库": "2026-12-16T10:09:54.380Z",
+   "bluesky|zh|MarsCode 删了我的代码": "2026-12-16T10:09:55.498Z",
+   "bluesky|zh|MarsCode 假装修好了": "2026-12-16T10:09:56.581Z",
+   "bluesky|zh|MarsCode 改测试": "2026-12-16T10:09:57.690Z",
+   "bluesky|zh|MarsCode 烧额度": "2026-12-16T10:09:58.782Z",
+   "bluesky|zh|MarsCode 翻车": "2026-12-16T10:09:59.921Z",
+   "bluesky|zh|AI 编程 翻车": "2026-12-16T10:10:00.982Z",
+   "bluesky|zh|AI 写代码 删库": "2026-12-16T10:10:02.085Z",
+   "bluesky|zh|AI 代码 翻车": "2026-12-16T10:10:03.232Z",
+   "bluesky|zh|vibe coding 翻车": "2026-12-16T10:10:04.285Z",
+   "bluesky|zh|AI 编程 破防": "2026-12-16T10:10:05.387Z",
+   "bluesky|zh|AI 改代码 崩溃": "2026-12-16T10:10:06.493Z",
+   "bluesky|zh|AI 写代码 生产事故": "2026-12-16T10:10:07.594Z",
+   "bluesky|zh|AI 编程 删库": "2026-12-16T10:10:08.688Z",
+   "bluesky|zh|AI Agent 翻车": "2026-12-16T10:10:09.892Z",
+   "bluesky|zh|AI 编程 烧钱": "2026-12-16T10:10:10.983Z",
+   "bluesky|zh|AI 编程 智商税": "2026-12-16T10:10:11.980Z",
+   "bluesky|zh|AI 写代码 改坏": "2026-12-16T10:10:13.112Z",
+   "bluesky|es|borró mi código": "2026-12-16T10:10:14.211Z",
+   "bluesky|es|dijo que estaba arreglado": "2026-12-16T10:10:15.294Z",
+   "bluesky|es|pruebas falsas": "2026-12-16T10:10:16.417Z",
+   "bluesky|es|se inventó las pruebas": "2026-12-16T10:10:17.516Z",
+   "bluesky|es|me ignoró": "2026-12-16T10:10:18.649Z",
+   "bluesky|es|gastó mis créditos": "2026-12-16T10:10:19.682Z",
+   "bluesky|es|bucle infinito": "2026-12-16T10:10:20.823Z",
+   "bluesky|es|reescribió todo": "2026-12-16T10:10:21.899Z",
+   "bluesky|es|destruyó mi proyecto": "2026-12-16T10:10:22.982Z",
+   "bluesky|es|código basura": "2026-12-16T10:10:24.150Z",
+   "bluesky|es|vibe coding desastre": "2026-12-16T10:10:25.188Z",
+   "bluesky|es|agente IA borró mi código": "2026-12-16T10:10:26.305Z",
+   "bluesky|es|programación con IA desastre": "2026-12-16T10:10:27.388Z",
+   "bluesky|es|IA arruinó mi proyecto": "2026-12-16T10:10:28.478Z",
+   "bluesky|es|agente IA ignoró instrucciones": "2026-12-16T10:10:29.592Z",
+   "bluesky|es|vibe coding falló": "2026-12-16T10:11:43.178Z",
+   "cursor-forum|en|deleted files": "2026-12-16T10:11:43.526Z",
+   "cursor-forum|en|wiped files": "2026-12-16T10:11:45.830Z",
+   "cursor-forum|en|lied": "2026-12-16T10:11:48.328Z",
+   "cursor-forum|en|faked tests": "2026-12-16T10:11:50.808Z",
+   "cursor-forum|en|burned tokens": "2026-12-16T10:11:53.327Z",
+   "cursor-forum|en|ignored tests": "2026-12-16T10:11:55.845Z",
+   "cursor-forum|en|kept looping": "2026-12-16T10:11:58.328Z",
+   "cursor-forum|en|reverted my changes": "2026-12-16T10:12:00.858Z",
+   "cursor-forum|en|refused to fix": "2026-12-16T10:12:03.348Z",
+   "cursor-forum|en|overwrote my": "2026-12-16T10:12:05.784Z",
+   "cursor-forum|en|destroyed my project": "2026-12-16T10:12:08.302Z",
+   "cursor-forum|en|wasted credits": "2026-12-16T10:12:10.797Z",
+   "openai-forum|en|codex hallucinated": "2026-12-16T10:12:11.123Z",
+   "openai-forum|en|codex loop": "2026-12-16T10:12:13.479Z",
+   "openai-forum|en|codex overwrote": "2026-12-16T10:12:15.887Z",
+   "openai-forum|en|codex broke production": "2026-12-16T10:12:18.459Z",
+   "openai-forum|en|codex deleted files": "2026-12-16T10:12:20.970Z",
+   "openai-forum|en|codex bypassed tests": "2026-12-16T10:12:23.461Z",
+   "openai-forum|en|codex refused": "2026-12-16T10:12:25.946Z",
+   "openai-forum|en|rewrote everything": "2026-12-16T10:12:28.390Z",
+   "openai-forum|en|overengineered": "2026-12-16T10:12:30.890Z",
+   "openai-forum|en|fake tests": "2026-12-16T10:12:33.440Z",
+   "github|en|\"deleted my code\"": "2026-12-16T10:12:34.305Z",
+   "github|en|\"lost my code\"": "2026-12-16T10:12:36.719Z",
+   "github|en|\"destroyed my\"": "2026-12-16T10:12:39.367Z",
+   "github|en|\"reverted my changes\"": "2026-12-16T10:12:41.353Z",
+   "github|en|\"ignored the tests\"": "2026-12-16T10:12:44.336Z",
+   "github|en|\"skipped the tests\"": "2026-12-16T10:12:46.975Z",
+   "github|en|\"commented out the test\"": "2026-12-16T10:12:48.992Z",
+   "github|en|\"burned\"": "2026-12-16T10:12:52.141Z",
+   "github|en|\"wasted credits\"": "2026-12-16T10:12:54.177Z",
+   "github|en|\"kept asking\"": "2026-12-16T10:12:56.923Z",
+   "github|en|\"refused to\"": "2026-12-16T10:12:59.639Z",
+   "github|en|\"keeps ignoring\"": "2026-12-16T10:13:01.715Z",
+   "github|en|\"fabricated\"": "2026-12-16T10:13:04.610Z",
+   "github|en|\"made up\"": "2026-12-16T10:13:07.051Z",
+   "github|en|\"nuked\"": "2026-12-16T10:13:09.042Z",
+   "github|en|\"overwrote my\"": "2026-12-16T10:13:11.531Z",
+   "github|en|\"broke production\"": "2026-12-16T10:13:14.040Z",
+   "github|en|\"not what I asked\"": "2026-12-16T10:29:34.175Z",
+   "devto|en|codex": "2026-12-16T10:29:34.364Z",
+   "devto|en|chatgpt": "2026-12-16T10:29:35.868Z",
+   "devto|en|llm": "2026-12-16T10:29:37.299Z",
+   "devto|en|ai-agents": "2026-12-16T10:29:38.765Z",
+   "bilibili|zh|Claude Code 改坏": "2026-12-16T16:35:31.973Z",
+   "bilibili|zh|Claude Code 破防": "2026-12-16T16:35:46.384Z",
+   "bilibili|zh|Claude Code 吐槽": "2026-12-16T16:36:00.838Z",
+   "bilibili|zh|Claude Code 实测 失败": "2026-12-16T16:36:15.891Z",
+   "bilibili|zh|Claude Code 嘴硬": "2026-12-16T16:36:29.936Z",
+   "bilibili|zh|Claude Code 烧额度": "2026-12-16T16:36:44.363Z",
+   "bilibili|zh|Cursor 改坏": "2026-12-16T16:36:48.406Z",
+   "bilibili|zh|Cursor 吐槽": "2026-12-16T16:36:59.967Z",
+   "bilibili|zh|Cursor 破防": "2026-12-16T16:37:02.889Z",
+   "bilibili|zh|Cursor 实测 失败": "2026-12-16T16:37:12.244Z",
+   "bilibili|zh|Cursor 乱扣费": "2026-12-16T16:37:17.432Z",
+   "bilibili|zh|Codex 删文件": "2026-12-16T16:37:31.680Z",
+   "bilibili|zh|Codex 吐槽": "2026-12-16T16:37:46.016Z",
+   "bilibili|zh|Copilot 改坏": "2026-12-16T16:37:49.208Z",
+   "bilibili|zh|Copilot 吐槽": "2026-12-16T16:37:58.650Z",
+   "bilibili|zh|Gemini CLI 删文件": "2026-12-16T16:38:10.609Z",
+   "bilibili|zh|Windsurf 删库": "2026-12-16T16:38:22.719Z",
+   "bilibili|zh|Windsurf 翻车": "2026-12-16T16:38:32.425Z",
+   "bilibili|zh|Cline 翻车": "2026-12-16T16:38:46.492Z",
+   "bilibili|zh|Roo Code 删文件": "2026-12-16T16:38:57.200Z",
+   "bilibili|zh|Trae 吐槽": "2026-12-16T16:39:11.554Z",
+   "bilibili|zh|Devin 翻车": "2026-12-16T16:39:25.769Z",
+   "bilibili|zh|Replit 删库": "2026-12-16T16:39:30.131Z",
+   "bilibili|zh|Bolt 翻车": "2026-12-16T16:39:58.466Z",
+   "bilibili|zh|v0 翻车": "2026-12-16T16:40:12.668Z",
+   "bilibili|zh|通义灵码 吐槽": "2026-12-16T16:40:25.450Z",
+   "bilibili|zh|AI 编程 删文件": "2026-12-16T16:40:40.071Z",
+   "bilibili|zh|AI 编程 改坏": "2026-12-16T16:40:54.237Z",
+   "bilibili|zh|AI 编程 实测 失败": "2026-12-16T16:41:08.310Z",
+   "bilibili|zh|AI 编程 烧额度": "2026-12-16T16:41:22.497Z",
+   "bilibili|zh|AI Agent 乱删文件": "2026-12-16T16:41:36.805Z",
+   "bilibili|zh|vibecoding 失败": "2026-12-16T16:41:50.765Z",
+   "bilibili|zh|vibecoding 吐槽": "2026-12-16T16:42:05.033Z",
+   "bilibili|zh|vibecoding 删库": "2026-12-16T16:42:19.135Z",
+   "bilibili|zh|Lovable 翻车": "2026-12-16T16:45:47.485Z"
+  },
+  "failed": {
+   "bilibili|zh|Lovable 翻车": 2
+  },
+  "completedAt": "2026-12-16T16:45:47.485Z"
+ }
+}

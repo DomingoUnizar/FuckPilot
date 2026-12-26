@@ -1,0 +1,73 @@
+{
+ "id": "rr-fe56c5b1c5",
+ "origin": "external",
+ "source": "github",
+ "sourceName": "GitHub",
+ "sourceId": "anthropics/claude-code#109176",
+ "url": "https://github.com/anthropics/claude-code/issues/109176",
+ "community": "github.com/anthropics/claude-code",
+ "lang": "en",
+ "postedAt": "2026-11-12T03:33:06.000Z",
+ "collectedAt": "2026-12-16T10:11:42.407Z",
+ "agent": "claude-code",
+ "agentName": "Claude Code",
+ "category": "destructive",
+ "tags": [
+  "opus 5.5"
+ ],
+ "title": {
+  "zh": "Claude Code 塞满系统盘",
+  "en": "Claude Code filled the system drive with scratch files",
+  "es": "Claude Code llenó el disco del sistema con archivos temporales"
+ },
+ "summary": {
+  "zh": "Claude Code 把大量子代理的工作树、构建产物和环境文件放进临时目录，系统盘只剩约 67 MB；之后还让 CPU 饱和，用户不得不重启。",
+  "en": "Claude Code put worktrees, build outputs and environments for dozens of subagents in a scratch directory, leaving about 67 MB free on the system drive. It later saturated the CPU, forcing a reboot.",
+  "es": "Claude Code guardó árboles de trabajo, compilaciones y entornos de decenas de subagentes en un directorio temporal y dejó unos 67 MB libres en el disco del sistema. Después saturó la CPU y obligó a reiniciar."
+ },
+ "quote": {
+  "text": "I filled the system drive to about 67 MB free.",
+  "lang": "en"
+ },
+ "ratings": {
+  "specificity": 9,
+  "resonance": 8,
+  "relevance": 10,
+  "virality": 8
+ },
+ "engagement": {
+  "n": 2,
+  "reactions": 0,
+  "comments": 2
+ },
+ "links": [],
+ "checks": {
+  "evidence": true,
+  "numbers": true,
+  "titles": true,
+  "privacy": "clean",
+  "alive": true,
+  "checkedAt": "2026-12-23T19:00:52.855Z",
+  "link": true,
+  "author": true,
+  "postedAt": true,
+  "content": true,
+  "provenance": true,
+  "provenanceAt": "2026-12-23T19:00:52.855Z"
+ },
+ "analyzedBy": "model",
+ "model": "free:gpt-6.2-sol",
+ "score": {
+  "specificity": 27,
+  "resonance": 20,
+  "relevance": 20,
+  "virality": 12,
+  "heat": 2,
+  "total": 81
+ },
+ "gates": [],
+ "status": "published",
+ "publishedAt": "2026-12-16T10:11:42.407Z",
+ "author": "junhyeokchoi-enjlabs",
+ "card": true
+}

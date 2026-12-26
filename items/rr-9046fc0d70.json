@@ -1,0 +1,71 @@
+{
+ "id": "rr-9046fc0d70",
+ "origin": "external",
+ "source": "github",
+ "sourceName": "GitHub",
+ "sourceId": "anthropics/claude-code#120446",
+ "url": "https://github.com/anthropics/claude-code/issues/120446",
+ "community": "github.com/anthropics/claude-code",
+ "author": "aftertomeagent-star",
+ "lang": "en",
+ "postedAt": "2026-12-25T08:58:41.000Z",
+ "collectedAt": "2026-12-25T15:16:00.910Z",
+ "agent": "claude-code",
+ "agentName": "Claude Code",
+ "category": "quota_burn",
+ "tags": [],
+ "title": {
+  "zh": "订阅额度还有，Claude Code 却烧光了 API 余额",
+  "en": "Claude Code burned through paid API credit without asking",
+  "es": "Claude Code agotó el saldo de la API de pago sin preguntar"
+ },
+ "summary": {
+  "zh": "订阅额度还没用完，子代理却并行跑付费翻译脚本，花光了 API 余额。当天总账单是 $95.18，并非每笔都有明确来源。",
+  "en": "With subscription quota still available, subagents ran a paid translation script until the API balance ran out. The day's total was $95.18, and not all of it was explained.",
+  "es": "Aún quedaba cuota de la suscripción cuando los subagentes agotaron el saldo de la API con un script de traducción. El total del día fue de $95.18, no todo explicado."
+ },
+ "quote": {
+  "text": "The subagents ran it in parallel for more than an hour, until my API credit balance ran out.",
+  "lang": "en"
+ },
+ "ratings": {
+  "specificity": 10,
+  "resonance": 9,
+  "relevance": 10,
+  "virality": 8
+ },
+ "engagement": {
+  "n": 0,
+  "reactions": 0,
+  "comments": 0
+ },
+ "links": [],
+ "checks": {
+  "evidence": true,
+  "numbers": true,
+  "titles": true,
+  "privacy": "clean",
+  "link": true,
+  "author": true,
+  "postedAt": true,
+  "content": true,
+  "provenance": true,
+  "alive": true,
+  "checkedAt": "2026-12-25T15:16:00.910Z",
+  "provenanceAt": "2026-12-25T15:16:00.910Z"
+ },
+ "analyzedBy": "model",
+ "model": "free:gpt-6.2-sol",
+ "score": {
+  "specificity": 30,
+  "resonance": 23,
+  "relevance": 20,
+  "virality": 12,
+  "heat": 0,
+  "total": 85
+ },
+ "gates": [],
+ "status": "published",
+ "publishedAt": "2026-12-25T15:16:00.910Z",
+ "card": true
+}

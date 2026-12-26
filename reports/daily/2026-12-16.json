@@ -1,0 +1,35 @@
+{
+ "id": "2026-12-16",
+ "kind": "daily",
+ "count": 111,
+ "top": [
+  "rr-72ec568630",
+  "rr-19f0e0ae59",
+  "rr-f06dc4a7ea",
+  "rr-e6d22f7a2c",
+  "rr-e821a247ea"
+ ],
+ "categories": {
+  "ignores": 29,
+  "other": 9,
+  "destructive": 24,
+  "fake_done": 13,
+  "quota_burn": 12,
+  "overdesign": 4,
+  "fake_tests": 7,
+  "busywork": 5,
+  "stubborn": 2,
+  "regress": 4,
+  "nagging": 2
+ },
+ "agents": {
+  "claude-code": 51,
+  "codex": 23,
+  "other": 14,
+  "cursor": 15,
+  "gemini-cli": 2,
+  "kiro": 2,
+  "opencode": 3,
+  "replit": 1
+ }
+}

@@ -1,0 +1,73 @@
+{
+ "id": "rr-3322dcf8be",
+ "origin": "external",
+ "source": "cursor-forum",
+ "sourceName": "Cursor Forum",
+ "sourceId": "170271",
+ "url": "https://forum.cursor.com/t/grok-bot-weekly-usage-hits-100-after-bot-to-bot-reviews-the-user-asked-to-stop/170271",
+ "community": "forum.cursor.com",
+ "lang": "en",
+ "postedAt": "2026-09-01T23:01:12.549Z",
+ "collectedAt": "2026-12-16T07:48:53.552Z",
+ "agent": "other",
+ "agentName": "AI agent",
+ "category": "quota_burn",
+ "tags": [
+  "grok bot"
+ ],
+ "title": {
+  "zh": "让 Grok Bot 别刷屏，它们聊光了周额度",
+  "en": "Grok Bot kept the review chatter going until the weekly quota ran out",
+  "es": "Los bots de Grok Bot siguieron charlando hasta agotar la cuota semanal"
+ },
+ "summary": {
+  "zh": "用户让各 Bot 只把评审结论交给 Command Agent，它们却继续互发消息，周用量烧到 100%，账号也被锁了。",
+  "en": "The user asked the bots to send their review verdict only to Command Agent. They kept messaging each other, hit 100% of weekly usage, and the account was locked.",
+  "es": "El usuario pidió que enviaran el veredicto solo a Command Agent. Los bots siguieron intercambiando mensajes, agotaron el 100% de la cuota semanal y la cuenta quedó bloqueada."
+ },
+ "quote": {
+  "text": "Grok Bot burned the included weekly usage on a multi-bot review loop, then locked the account.",
+  "lang": "en"
+ },
+ "ratings": {
+  "specificity": 8,
+  "resonance": 8,
+  "relevance": 9,
+  "virality": 8
+ },
+ "engagement": {
+  "n": 13,
+  "posts": 3,
+  "likes": null
+ },
+ "links": [],
+ "checks": {
+  "evidence": true,
+  "numbers": true,
+  "titles": true,
+  "privacy": "clean",
+  "alive": true,
+  "checkedAt": "2026-12-23T07:34:45.521Z",
+  "link": true,
+  "author": true,
+  "postedAt": true,
+  "content": true,
+  "provenance": true,
+  "provenanceAt": "2026-12-23T07:34:45.521Z"
+ },
+ "analyzedBy": "model",
+ "model": "free:gpt-6.2-sol",
+ "score": {
+  "specificity": 24,
+  "resonance": 20,
+  "relevance": 18,
+  "virality": 12,
+  "heat": 6,
+  "total": 80
+ },
+ "gates": [],
+ "status": "published",
+ "publishedAt": "2026-12-16T07:48:53.552Z",
+ "author": "ting-ting234",
+ "card": true
+}

@@ -1,0 +1,71 @@
+{
+ "id": "rr-1208d1a608",
+ "origin": "external",
+ "source": "github",
+ "sourceName": "GitHub",
+ "sourceId": "openai/codex#50771",
+ "url": "https://github.com/openai/codex/issues/50771",
+ "community": "github.com/openai/codex",
+ "lang": "en",
+ "postedAt": "2026-10-04T02:52:14.000Z",
+ "collectedAt": "2026-12-16T10:11:42.407Z",
+ "agent": "codex",
+ "agentName": "Codex",
+ "category": "fake_done",
+ "tags": [],
+ "title": {
+  "zh": "Codex说会继续，然后直接收工",
+  "en": "Codex said it would continue, then ended the turn",
+  "es": "Codex dijo que seguiría y luego terminó el turno"
+ },
+ "summary": {
+  "zh": "Codex答应继续却结束回合；用户指出错误后，它会认错、解释要改什么，然后又停下，任务仍未完成。",
+  "en": "Codex says it will continue, then ends the turn without doing the work. After the user points out a mistake, it agrees, explains the fix, and stops again with the task unfinished.",
+  "es": "Codex dice que continuará, pero termina el turno sin hacer el trabajo. Cuando el usuario señala un error, lo reconoce, explica cómo corregirlo y vuelve a parar con la tarea incompleta."
+ },
+ "quote": {
+  "text": "Codex keeps telling me it will continue, then ends the turn without doing the work.",
+  "lang": "en"
+ },
+ "ratings": {
+  "specificity": 8,
+  "resonance": 9,
+  "relevance": 9,
+  "virality": 6
+ },
+ "engagement": {
+  "n": 75,
+  "reactions": 40,
+  "comments": 35
+ },
+ "links": [],
+ "checks": {
+  "evidence": true,
+  "numbers": true,
+  "titles": true,
+  "privacy": "clean",
+  "alive": true,
+  "checkedAt": "2026-12-23T19:00:52.855Z",
+  "link": true,
+  "author": true,
+  "postedAt": true,
+  "content": true,
+  "provenance": true,
+  "provenanceAt": "2026-12-23T19:00:52.855Z"
+ },
+ "analyzedBy": "model",
+ "model": "free:gpt-6.2-sol",
+ "score": {
+  "specificity": 24,
+  "resonance": 23,
+  "relevance": 18,
+  "virality": 9,
+  "heat": 9,
+  "total": 83
+ },
+ "gates": [],
+ "status": "published",
+ "publishedAt": "2026-12-16T10:11:42.407Z",
+ "author": "TorinAsakura",
+ "card": true
+}

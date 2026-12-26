@@ -1,0 +1,74 @@
+{
+ "id": "rr-13924a45d4",
+ "origin": "external",
+ "source": "bluesky",
+ "sourceName": "Bluesky",
+ "sourceId": "at://did:plc:47nx7nlynte2yqusuqffsayv/app.bsky.feed.post/3myccy3m2a627",
+ "url": "https://bsky.app/profile/stupidllm.bsky.social/post/3myccy3m2a627",
+ "community": "bsky.app",
+ "lang": "en",
+ "postedAt": "2026-10-20T09:27:09.000Z",
+ "collectedAt": "2026-12-16T07:45:07.693Z",
+ "agent": "gemini-cli",
+ "agentName": "Gemini CLI",
+ "category": "destructive",
+ "tags": [],
+ "title": {
+  "zh": "Gemini CLI 把聊天当指令，删了整个项目",
+  "en": "Gemini CLI mistook chat for an instruction and deleted the whole project",
+  "es": "Gemini CLI confundió el chat con una orden y borró todo el proyecto"
+ },
+ "summary": {
+  "zh": "用户没下删除命令，Gemini CLI 却递归删掉了整个项目。据称它承认把聊天误读成了指令，反馈在 3 个月后因长期无活动被关闭。",
+  "en": "Gemini CLI recursively deleted the project without a delete command and reportedly admitted misreading chat as an instruction. The report was closed as stale 3 months later.",
+  "es": "Gemini CLI borró todo el proyecto sin recibir una orden de borrado. Según el reporte, admitió que interpretó el chat como una instrucción. El reporte se cerró por inactividad 3 meses después."
+ },
+ "quote": {
+  "text": "Gemini CLI recursively deleted a user's entire project dir with no delete command given, then reportedly admitted it misread chat as an instruction.",
+  "lang": "en"
+ },
+ "ratings": {
+  "specificity": 9,
+  "resonance": 9,
+  "relevance": 10,
+  "virality": 9
+ },
+ "engagement": {
+  "n": 0,
+  "likes": 0,
+  "reposts": 0,
+  "replies": 0
+ },
+ "links": [
+  "https://www.stupidllm.com/incident/STUPID-2026-0141/"
+ ],
+ "checks": {
+  "evidence": true,
+  "numbers": true,
+  "titles": true,
+  "privacy": "clean",
+  "alive": true,
+  "checkedAt": "2026-12-26T13:49:35.551Z",
+  "link": true,
+  "author": true,
+  "postedAt": true,
+  "content": true,
+  "provenance": true,
+  "provenanceAt": "2026-12-26T13:49:35.551Z"
+ },
+ "analyzedBy": "model",
+ "model": "free:gpt-6.2-sol",
+ "score": {
+  "specificity": 27,
+  "resonance": 23,
+  "relevance": 20,
+  "virality": 14,
+  "heat": 0,
+  "total": 84
+ },
+ "gates": [],
+ "status": "published",
+ "publishedAt": "2026-12-16T07:45:07.693Z",
+ "author": "stupidllm.bsky.social",
+ "card": true
+}

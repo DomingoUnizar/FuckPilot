@@ -1,0 +1,71 @@
+{
+ "id": "rr-62d075f8f5",
+ "origin": "external",
+ "source": "github",
+ "sourceName": "GitHub",
+ "sourceId": "anthropics/claude-code#88474",
+ "url": "https://github.com/anthropics/claude-code/issues/88474",
+ "community": "github.com/anthropics/claude-code",
+ "lang": "en",
+ "postedAt": "2026-08-21T08:55:47.000Z",
+ "collectedAt": "2026-12-16T10:11:42.407Z",
+ "agent": "claude-code",
+ "agentName": "Claude Code",
+ "category": "quota_burn",
+ "tags": [],
+ "title": {
+  "zh": "韩文台词打错，白烧360积分",
+  "en": "Claude Code misspelled Korean scripts and burned 360 credits",
+  "es": "Claude Code escribió mal los guiones en coreano y gastó 360 créditos"
+ },
+ "summary": {
+  "zh": "它多次输错用户给的韩文台词，导致视频重做；错字重生成共浪费了 360 个 Higgsfield 第三方积分。",
+  "en": "Claude Code repeatedly mistyped the supplied Korean script, requiring video regenerations. The typos wasted 360 third-party Higgsfield credits.",
+  "es": "Claude Code transcribió mal varias veces el guion coreano proporcionado y hubo que regenerar los vídeos. Los errores desperdiciaron 360 créditos de Higgsfield."
+ },
+ "quote": {
+  "text": "총 360 크레딧이 오타로 인한 재생성 때문에 불필요하게 소모됨 (Higgsfield 서드파티 크레딧)",
+  "lang": "en"
+ },
+ "ratings": {
+  "specificity": 10,
+  "resonance": 8,
+  "relevance": 10,
+  "virality": 7
+ },
+ "engagement": {
+  "n": 2,
+  "reactions": 0,
+  "comments": 2
+ },
+ "links": [],
+ "checks": {
+  "evidence": true,
+  "numbers": true,
+  "titles": true,
+  "privacy": "clean",
+  "alive": true,
+  "checkedAt": "2026-12-23T19:00:52.855Z",
+  "link": true,
+  "author": true,
+  "postedAt": true,
+  "content": true,
+  "provenance": true,
+  "provenanceAt": "2026-12-23T19:00:52.855Z"
+ },
+ "analyzedBy": "model",
+ "model": "free:gpt-6.2-sol",
+ "score": {
+  "specificity": 30,
+  "resonance": 20,
+  "relevance": 20,
+  "virality": 11,
+  "heat": 2,
+  "total": 83
+ },
+ "gates": [],
+ "status": "published",
+ "publishedAt": "2026-12-16T10:11:42.407Z",
+ "author": "jaeyoung0932-creator",
+ "card": true
+}

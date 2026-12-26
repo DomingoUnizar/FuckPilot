@@ -1,0 +1,74 @@
+{
+ "id": "rr-a99c7f2ab2",
+ "origin": "external",
+ "source": "github",
+ "sourceName": "GitHub",
+ "sourceId": "anthropics/claude-code#119184",
+ "url": "https://github.com/anthropics/claude-code/issues/119184",
+ "community": "github.com/anthropics/claude-code",
+ "author": "juanicare",
+ "lang": "en",
+ "postedAt": "2026-12-21T08:31:17.000Z",
+ "collectedAt": "2026-12-21T10:39:04.992Z",
+ "agent": "claude-code",
+ "agentName": "Claude Code",
+ "category": "ignores",
+ "tags": [
+  "ignored instructions",
+  "visible side effect"
+ ],
+ "title": {
+  "zh": "Claude Code 调查时又打开浏览器",
+  "en": "Claude Code Investigated by Opening the Browser Again",
+  "es": "Claude Code investigó abriendo el navegador otra vez"
+ },
+ "summary": {
+  "zh": "调查弹窗原因时，Claude Code 再次导入 antigravity，又在屏幕上打开了漫画。",
+  "en": "While investigating a browser pop-up, Claude Code imported antigravity again and opened the comic on the user's screen.",
+  "es": "Al investigar una ventana emergente, Claude Code volvió a importar antigravity y abrió el cómic en la pantalla del usuario."
+ },
+ "quote": {
+  "text": "That imported it again and opened the comic a second time on my screen, at about 06:49 UTC.",
+  "lang": "en"
+ },
+ "ratings": {
+  "specificity": 9,
+  "resonance": 8,
+  "relevance": 10,
+  "virality": 9
+ },
+ "engagement": {
+  "n": 0,
+  "reactions": 0,
+  "comments": 0
+ },
+ "links": [],
+ "checks": {
+  "evidence": true,
+  "numbers": true,
+  "titles": true,
+  "privacy": "clean",
+  "link": true,
+  "author": true,
+  "postedAt": true,
+  "content": true,
+  "provenance": true,
+  "alive": true,
+  "checkedAt": "2026-12-24T15:09:50.732Z",
+  "provenanceAt": "2026-12-24T15:09:50.732Z"
+ },
+ "analyzedBy": "model",
+ "model": "free:gpt-6.2-sol",
+ "score": {
+  "specificity": 27,
+  "resonance": 20,
+  "relevance": 20,
+  "virality": 14,
+  "heat": 0,
+  "total": 81
+ },
+ "gates": [],
+ "status": "published",
+ "publishedAt": "2026-12-21T10:39:04.992Z",
+ "card": true
+}

@@ -1,0 +1,71 @@
+{
+ "id": "rr-ac1cc1560d",
+ "origin": "external",
+ "source": "github",
+ "sourceName": "GitHub",
+ "sourceId": "anthropics/claude-code#119548",
+ "url": "https://github.com/anthropics/claude-code/issues/119548",
+ "community": "github.com/anthropics/claude-code",
+ "author": "DVRRK",
+ "lang": "en",
+ "postedAt": "2026-12-22T12:17:06.000Z",
+ "collectedAt": "2026-12-22T14:56:40.287Z",
+ "agent": "claude-code",
+ "agentName": "Claude Code",
+ "category": "overdesign",
+ "tags": [],
+ "title": {
+  "zh": "Claude Code 改个小错，顺手手搓二维码编码器",
+  "en": "Claude Code turned a small fix into a full audit and wrote a QR encoder",
+  "es": "Claude Code convirtió un arreglo menor en una auditoría y creó un codificador QR"
+ },
+ "summary": {
+  "zh": "Windows 上已经能签名了，Claude Code 还在审查整套技能、手搓二维码编码器。一轮跑了 5 小时 17 分钟，没来确认，最后是用户叫停的。",
+  "en": "Signing from Windows already worked, but Claude Code kept auditing the skill and wrote a QR encoder from scratch. The turn lasted 5 hours 17 minutes, with no check-in before the user stopped it.",
+  "es": "La firma desde Windows ya funcionaba, pero Claude Code siguió con la auditoría y escribió un codificador QR desde cero. Pasaron 5 horas y 17 minutos sin consultar al usuario, que acabó parándolo."
+ },
+ "quote": {
+  "text": "It never checked in, and it ended only when I stopped it.",
+  "lang": "en"
+ },
+ "ratings": {
+  "specificity": 10,
+  "resonance": 9,
+  "relevance": 10,
+  "virality": 9
+ },
+ "engagement": {
+  "n": 4,
+  "reactions": 0,
+  "comments": 4
+ },
+ "links": [],
+ "checks": {
+  "evidence": true,
+  "numbers": true,
+  "titles": true,
+  "privacy": "clean",
+  "link": true,
+  "author": true,
+  "postedAt": true,
+  "content": true,
+  "provenance": true,
+  "alive": true,
+  "checkedAt": "2026-12-25T16:41:50.837Z",
+  "provenanceAt": "2026-12-25T16:41:50.837Z"
+ },
+ "analyzedBy": "model",
+ "model": "free:gpt-6.2-sol",
+ "score": {
+  "specificity": 30,
+  "resonance": 23,
+  "relevance": 20,
+  "virality": 14,
+  "heat": 3,
+  "total": 90
+ },
+ "gates": [],
+ "status": "published",
+ "publishedAt": "2026-12-22T14:56:40.287Z",
+ "card": true
+}

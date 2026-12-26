@@ -1,0 +1,74 @@
+{
+ "id": "rr-c472ad1ee3",
+ "origin": "external",
+ "source": "github",
+ "sourceName": "GitHub",
+ "sourceId": "openai/codex#38495",
+ "url": "https://github.com/openai/codex/issues/38495",
+ "community": "github.com/openai/codex",
+ "lang": "en",
+ "postedAt": "2026-08-14T05:03:53.000Z",
+ "collectedAt": "2026-12-16T08:05:14.028Z",
+ "agent": "codex",
+ "agentName": "Codex",
+ "category": "quota_burn",
+ "tags": [
+  "polling",
+  "context-replay"
+ ],
+ "title": {
+  "zh": "结果都交了，还在烧额度问命令结束没",
+  "en": "Delivered the result, then burned tokens asking whether cleanup was done",
+  "es": "Entregó el resultado y siguió gastando tokens preguntando si acabó la limpieza"
+ },
+ "summary": {
+  "zh": "代理已交付结果并写好报告，却为了等清理命令结束反复轮询，每轮重发完整上下文。",
+  "en": "After delivering its result and saving its report, the agent repeatedly polled a cleanup command, resending the full conversation each turn.",
+  "es": "Tras entregar el resultado y guardar el informe, el agente siguió consultando un comando de limpieza y reenviando toda la conversación en cada turno."
+ },
+ "quote": {
+  "text": "Each such turn resubmits the entire conversation context.",
+  "lang": "en"
+ },
+ "ratings": {
+  "specificity": 9,
+  "resonance": 8,
+  "relevance": 9,
+  "virality": 8
+ },
+ "engagement": {
+  "n": 26,
+  "reactions": 13,
+  "comments": 13
+ },
+ "links": [],
+ "checks": {
+  "evidence": true,
+  "numbers": true,
+  "titles": true,
+  "privacy": "clean",
+  "alive": true,
+  "checkedAt": "2026-12-23T10:04:05.739Z",
+  "link": true,
+  "author": true,
+  "postedAt": true,
+  "content": true,
+  "provenance": true,
+  "provenanceAt": "2026-12-23T10:04:05.739Z"
+ },
+ "analyzedBy": "model",
+ "model": "free:gpt-6.2-sol",
+ "score": {
+  "specificity": 27,
+  "resonance": 20,
+  "relevance": 18,
+  "virality": 12,
+  "heat": 7,
+  "total": 84
+ },
+ "gates": [],
+ "status": "published",
+ "publishedAt": "2026-12-16T08:05:14.028Z",
+ "author": "blue199288",
+ "card": true
+}

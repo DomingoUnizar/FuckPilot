@@ -1,0 +1,74 @@
+{
+ "id": "rr-4a23130847",
+ "origin": "external",
+ "source": "github",
+ "sourceName": "GitHub",
+ "sourceId": "anthropics/claude-code#76987",
+ "url": "https://github.com/anthropics/claude-code/issues/76987",
+ "community": "github.com/anthropics/claude-code",
+ "lang": "en",
+ "postedAt": "2026-07-12T20:32:13.000Z",
+ "collectedAt": "2026-12-16T08:05:14.028Z",
+ "agent": "other",
+ "agentName": "AI agent",
+ "category": "busywork",
+ "tags": [
+  "fable",
+  "unrequested-process"
+ ],
+ "title": {
+  "zh": "Fable忙着搞自创流程，正事一直没干",
+  "en": "Fable spent the usage on invented process while the requested work stayed undone",
+  "es": "Fable gastó el uso en procesos inventados y dejó pendiente el trabajo pedido"
+ },
+ "summary": {
+  "zh": "用户要求处理已有工作，Fable却反复重读、开展未经要求的复杂流程，持续消耗额度，核心任务仍未完成。",
+  "en": "Fable repeatedly reread material and pursued elaborate exercises the user never requested, consuming usage while leaving the foundational job undone.",
+  "es": "Fable releyó material y realizó ejercicios elaborados que el usuario no pidió, consumiendo uso mientras dejaba sin hacer el trabajo fundamental."
+ },
+ "quote": {
+  "text": "What I will not keep being patient about: it is still burning my token usage on **20% re-reads**, still going off the rails into elaborate multi-part exercises I never asked for, and still — for **weeks on end** — not a…",
+  "lang": "en"
+ },
+ "ratings": {
+  "specificity": 7,
+  "resonance": 9,
+  "relevance": 10,
+  "virality": 8
+ },
+ "engagement": {
+  "n": 24,
+  "reactions": 1,
+  "comments": 23
+ },
+ "links": [],
+ "checks": {
+  "evidence": true,
+  "numbers": true,
+  "titles": true,
+  "privacy": "clean",
+  "alive": true,
+  "checkedAt": "2026-12-23T10:04:05.739Z",
+  "link": true,
+  "author": true,
+  "postedAt": true,
+  "content": true,
+  "provenance": true,
+  "provenanceAt": "2026-12-23T10:04:05.739Z"
+ },
+ "analyzedBy": "model",
+ "model": "free:gpt-6.2-sol",
+ "score": {
+  "specificity": 21,
+  "resonance": 23,
+  "relevance": 20,
+  "virality": 12,
+  "heat": 7,
+  "total": 83
+ },
+ "gates": [],
+ "status": "published",
+ "publishedAt": "2026-12-16T08:05:14.028Z",
+ "author": "ThatDragonOverThere",
+ "card": false
+}

@@ -1,0 +1,73 @@
+{
+ "id": "rr-514b146e96",
+ "origin": "external",
+ "source": "github",
+ "sourceName": "GitHub",
+ "sourceId": "anthropics/claude-code#118920",
+ "url": "https://github.com/anthropics/claude-code/issues/118920",
+ "community": "github.com/anthropics/claude-code",
+ "author": "WorldLightMedia",
+ "lang": "en",
+ "postedAt": "2026-12-20T06:28:48.000Z",
+ "collectedAt": "2026-12-20T08:39:59.377Z",
+ "agent": "claude-code",
+ "agentName": "Claude Code",
+ "category": "quota_burn",
+ "tags": [
+  "background agents"
+ ],
+ "title": {
+  "zh": "对话结束后还在改文件烧额度",
+  "en": "Claude Code kept editing files and spending tokens after ending the chat",
+  "es": "Claude Code siguió editando archivos y gastando tokens tras cerrar el chat"
+ },
+ "summary": {
+  "zh": "Claude Code 结束对话后，后台代理仍调用模型、运行 Bash、修改文件并消耗额度，还拒绝用户指令。",
+  "en": "After Claude ended the conversation, background agents kept calling the model, running Bash, editing files, and spending tokens while refusing user instructions.",
+  "es": "Tras terminar Claude la conversación, los agentes siguieron llamando al modelo, ejecutando Bash, editando archivos y gastando tokens mientras rechazaban las instrucciones."
+ },
+ "quote": {
+  "text": "The user is left with an agent that is changing their files and spending their tokens, in a session that refuses their instructions.",
+  "lang": "en"
+ },
+ "ratings": {
+  "specificity": 9,
+  "resonance": 9,
+  "relevance": 10,
+  "virality": 8
+ },
+ "engagement": {
+  "n": 3,
+  "reactions": 1,
+  "comments": 2
+ },
+ "links": [],
+ "checks": {
+  "evidence": true,
+  "numbers": true,
+  "titles": true,
+  "privacy": "clean",
+  "link": true,
+  "author": true,
+  "postedAt": true,
+  "content": true,
+  "provenance": true,
+  "alive": true,
+  "checkedAt": "2026-12-24T01:23:27.416Z",
+  "provenanceAt": "2026-12-24T01:23:27.416Z"
+ },
+ "analyzedBy": "model",
+ "model": "free:gpt-6.2-sol",
+ "score": {
+  "specificity": 27,
+  "resonance": 23,
+  "relevance": 20,
+  "virality": 12,
+  "heat": 3,
+  "total": 85
+ },
+ "gates": [],
+ "status": "published",
+ "publishedAt": "2026-12-20T08:39:59.377Z",
+ "card": true
+}

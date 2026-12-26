@@ -1,0 +1,75 @@
+{
+ "id": "rr-33bb393f5e",
+ "origin": "external",
+ "source": "github",
+ "sourceName": "GitHub",
+ "sourceId": "anthropics/claude-code#117954",
+ "url": "https://github.com/anthropics/claude-code/issues/117954",
+ "community": "github.com/anthropics/claude-code",
+ "author": "halcwb",
+ "lang": "en",
+ "postedAt": "2026-12-16T19:11:21.000Z",
+ "collectedAt": "2026-12-16T23:16:25.009Z",
+ "agent": "claude-code",
+ "agentName": "Claude Code",
+ "category": "ignores",
+ "tags": [
+  "skills",
+  "git-merge-file",
+  "tests"
+ ],
+ "title": {
+  "zh": "说好只迁当前步骤，Claude Code 把测试全合了",
+  "en": "Claude Code was told to port one step and merged every test diff",
+  "es": "Claude Code debía migrar solo el paso actual y fusionó todos los cambios de tests"
+ },
+ "summary": {
+  "zh": "测试编译报了 229 个错，Claude Code 没按 skill 只迁当前步骤，反而把原型里的测试差异全合了，连改过的旧值也带上。用户赶在文件写进仓库前叫停。",
+  "en": "After 229 test compile errors, Claude Code ignored the skill's scope and merged every test diff, pulling in old values. The user stopped it before the files reached the repo.",
+  "es": "Tras 229 errores al compilar los tests, Claude Code ignoró el alcance de la instrucción y fusionó todos los cambios, incluidos valores antiguos. El usuario lo frenó antes de que llegaran al repo."
+ },
+ "quote": {
+  "text": "The merge pulled in every difference in the prototype's test files, not only those of this step, including older values that the reviews of steps 1 to 5 had corrected.",
+  "lang": "en"
+ },
+ "ratings": {
+  "specificity": 10,
+  "resonance": 9,
+  "relevance": 10,
+  "virality": 7
+ },
+ "engagement": {
+  "n": 3,
+  "reactions": 0,
+  "comments": 3
+ },
+ "links": [],
+ "checks": {
+  "evidence": true,
+  "numbers": true,
+  "titles": true,
+  "privacy": "clean",
+  "link": true,
+  "author": true,
+  "postedAt": true,
+  "content": true,
+  "provenance": true,
+  "alive": true,
+  "checkedAt": "2026-12-24T01:23:27.416Z",
+  "provenanceAt": "2026-12-24T01:23:27.416Z"
+ },
+ "analyzedBy": "model",
+ "model": "free:gpt-6.2-sol",
+ "score": {
+  "specificity": 30,
+  "resonance": 23,
+  "relevance": 20,
+  "virality": 11,
+  "heat": 3,
+  "total": 87
+ },
+ "gates": [],
+ "status": "published",
+ "publishedAt": "2026-12-16T23:16:25.009Z",
+ "card": true
+}

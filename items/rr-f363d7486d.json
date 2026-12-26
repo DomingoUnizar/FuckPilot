@@ -1,0 +1,75 @@
+{
+ "id": "rr-f363d7486d",
+ "origin": "external",
+ "source": "github",
+ "sourceName": "GitHub",
+ "sourceId": "openai/codex#60249",
+ "url": "https://github.com/openai/codex/issues/60249",
+ "community": "github.com/openai/codex",
+ "lang": "en",
+ "postedAt": "2026-11-08T14:10:58.000Z",
+ "collectedAt": "2026-12-16T08:05:14.028Z",
+ "agent": "other",
+ "agentName": "AI agent",
+ "category": "regress",
+ "tags": [
+  "chatgpt work",
+  "handoff",
+  "verification"
+ ],
+ "title": {
+  "zh": "ChatGPT Work换错文件名，卡住已验证视频",
+  "en": "ChatGPT Work checked the wrong filename and blocked a verified video",
+  "es": "ChatGPT Work buscó otro archivo y bloqueó un vídeo ya verificado"
+ },
+ "summary": {
+  "zh": "ChatGPT Work读过旧版验证文件的结构，新写的上传检查却只查另一个文件名。已验证的视频被拦，修好代码才放行。",
+  "en": "ChatGPT Work read the working verification schema, then wrote an upload gate that looked only for a different filename. A verified video was blocked until the code was fixed.",
+  "es": "ChatGPT Work leyó el esquema de verificación existente y luego programó un control de subida que solo buscaba otro nombre de archivo. El vídeo verificado quedó bloqueado hasta corregir el código."
+ },
+ "quote": {
+  "text": "As a result, a genuinely protected and verified video was incorrectly blocked from upload until the code-level evidence-chain link was repaired.",
+  "lang": "en"
+ },
+ "ratings": {
+  "specificity": 10,
+  "resonance": 8,
+  "relevance": 10,
+  "virality": 6
+ },
+ "engagement": {
+  "n": 2,
+  "reactions": 0,
+  "comments": 2
+ },
+ "links": [],
+ "checks": {
+  "evidence": true,
+  "numbers": true,
+  "titles": true,
+  "privacy": "clean",
+  "alive": true,
+  "checkedAt": "2026-12-23T13:29:44.031Z",
+  "link": true,
+  "author": true,
+  "postedAt": true,
+  "content": true,
+  "provenance": true,
+  "provenanceAt": "2026-12-23T13:29:44.031Z"
+ },
+ "analyzedBy": "model",
+ "model": "free:gpt-6.2-sol",
+ "score": {
+  "specificity": 30,
+  "resonance": 20,
+  "relevance": 20,
+  "virality": 9,
+  "heat": 2,
+  "total": 81
+ },
+ "gates": [],
+ "status": "published",
+ "publishedAt": "2026-12-16T08:05:14.028Z",
+ "author": "jeonghakhui-art",
+ "card": true
+}

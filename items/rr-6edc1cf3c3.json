@@ -1,0 +1,75 @@
+{
+ "id": "rr-6edc1cf3c3",
+ "origin": "external",
+ "source": "bluesky",
+ "sourceName": "Bluesky",
+ "sourceId": "at://did:plc:hdpw4dc47olxql7pyhpshvxb/app.bsky.feed.post/3mtyfbvndsv2u",
+ "url": "https://bsky.app/profile/jesstemporal.com/post/3mtyfbvndsv2u",
+ "community": "bsky.app",
+ "lang": "en",
+ "postedAt": "2026-08-26T13:01:02.219Z",
+ "collectedAt": "2026-12-16T10:03:09.597Z",
+ "agent": "other",
+ "agentName": "AI agent",
+ "category": "destructive",
+ "tags": [],
+ "title": {
+  "zh": "AI 一条命令删了我的库，我还放行了",
+  "en": "The agent wiped my database with one command, and I let it",
+  "es": "El agente borró toda mi base de datos con un comando y lo dejé"
+ },
+ "summary": {
+  "zh": "AI 代理用一条命令删掉了整个数据库，发帖人自己还放行了。",
+  "en": "The author let an AI agent run a command that deleted their entire database.",
+  "es": "El autor dejó que un agente de IA ejecutara un comando que borró toda su base de datos."
+ },
+ "quote": {
+  "text": "an AI agent deleted my whole database with one command and I let it💀",
+  "lang": "en"
+ },
+ "ratings": {
+  "specificity": 8,
+  "resonance": 9,
+  "relevance": 10,
+  "virality": 9
+ },
+ "engagement": {
+  "n": 17,
+  "likes": 7,
+  "reposts": 2,
+  "replies": 5
+ },
+ "links": [
+  "https://www.youtube.com/watch?v=5MX3sMo8H-Q",
+  "https://youtu.be/5MX3sMo8H-Q"
+ ],
+ "checks": {
+  "evidence": true,
+  "numbers": true,
+  "titles": true,
+  "privacy": "clean",
+  "alive": true,
+  "checkedAt": "2026-12-23T19:00:52.855Z",
+  "link": true,
+  "author": true,
+  "postedAt": true,
+  "content": true,
+  "provenance": true,
+  "provenanceAt": "2026-12-23T19:00:52.855Z"
+ },
+ "analyzedBy": "model",
+ "model": "free:gpt-6.2-sol",
+ "score": {
+  "specificity": 24,
+  "resonance": 23,
+  "relevance": 20,
+  "virality": 14,
+  "heat": 5,
+  "total": 86
+ },
+ "gates": [],
+ "status": "published",
+ "publishedAt": "2026-12-16T10:03:09.597Z",
+ "author": "jesstemporal.com",
+ "card": true
+}

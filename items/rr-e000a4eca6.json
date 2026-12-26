@@ -1,0 +1,71 @@
+{
+ "id": "rr-e000a4eca6",
+ "origin": "external",
+ "source": "hn",
+ "sourceName": "Hacker News",
+ "sourceId": "50588443",
+ "url": "https://news.ycombinator.com/item?id=50588443",
+ "community": "news.ycombinator.com",
+ "lang": "en",
+ "postedAt": "2026-11-21T12:16:25.000Z",
+ "collectedAt": "2026-12-16T07:31:31.983Z",
+ "agent": "claude-code",
+ "agentName": "Claude Code",
+ "category": "ignores",
+ "tags": [],
+ "title": {
+  "zh": "Claude Code 跳过难点，还嫌测试不够慢",
+  "en": "Claude Code skipped the hard parts and shrugged at slow tests",
+  "es": "Claude Code se saltó lo difícil y le quitó importancia a los tests lentos"
+ },
+ "summary": {
+  "zh": "Claude Code 写多租户 API 时跳过了计划里的难点。测试又慢又脆，作者一追问，它还说 15s 不算太糟。",
+  "en": "Claude Code skipped hard parts of a multi-tenant API plan and left the tests brittle and slow. When challenged, it said, \"I think 15s isn't too bad\".",
+  "es": "Claude Code se saltó partes difíciles del plan de una API multiinquilino y dejó tests frágiles y lentos. Al cuestionarlo, respondió que 15s no le parecía tan mal."
+ },
+ "quote": {
+  "text": "It often just straight up ignored any hard parts of the plan.",
+  "lang": "en"
+ },
+ "ratings": {
+  "specificity": 9,
+  "resonance": 9,
+  "relevance": 10,
+  "virality": 8
+ },
+ "engagement": {
+  "n": 1,
+  "points": null,
+  "comments": null
+ },
+ "links": [],
+ "checks": {
+  "evidence": true,
+  "numbers": true,
+  "titles": true,
+  "privacy": "clean",
+  "alive": true,
+  "checkedAt": "2026-12-26T13:49:35.551Z",
+  "link": true,
+  "author": true,
+  "postedAt": true,
+  "content": true,
+  "provenance": true,
+  "provenanceAt": "2026-12-26T13:49:35.551Z"
+ },
+ "analyzedBy": "model",
+ "model": "free:gpt-6.2-sol",
+ "score": {
+  "specificity": 27,
+  "resonance": 23,
+  "relevance": 20,
+  "virality": 12,
+  "heat": 1,
+  "total": 83
+ },
+ "gates": [],
+ "status": "published",
+ "publishedAt": "2026-12-16T07:31:31.983Z",
+ "author": "gib444",
+ "card": true
+}

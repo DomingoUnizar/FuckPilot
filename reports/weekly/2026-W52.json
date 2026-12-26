@@ -1,0 +1,36 @@
+{
+ "id": "2026-W52",
+ "kind": "weekly",
+ "count": 25,
+ "top": [
+  "rr-ac1cc1560d",
+  "rr-566451d311",
+  "rr-93085d2436",
+  "rr-8d200880d3",
+  "rr-21537acbc6",
+  "rr-a0bbc5a721",
+  "rr-f84957a4ba",
+  "rr-a7d3b0e2e4",
+  "rr-33f2fe8f8c",
+  "rr-cda5fa9d09"
+ ],
+ "hallOfShame": [
+  "rr-ac1cc1560d",
+  "rr-566451d311",
+  "rr-93085d2436"
+ ],
+ "categories": {
+  "overdesign": 2,
+  "quota_burn": 3,
+  "destructive": 6,
+  "fake_tests": 2,
+  "ignores": 9,
+  "fake_done": 2,
+  "stubborn": 1
+ },
+ "agents": {
+  "claude-code": 21,
+  "codex": 1,
+  "other": 3
+ }
+}

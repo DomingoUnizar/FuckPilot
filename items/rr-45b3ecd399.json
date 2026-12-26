@@ -1,0 +1,71 @@
+{
+ "id": "rr-45b3ecd399",
+ "origin": "external",
+ "source": "cursor-forum",
+ "sourceName": "Cursor Forum",
+ "sourceId": "161669",
+ "url": "https://forum.cursor.com/t/agent-appears-to-inject-fake-user-query-human-transcript-and-treat-it-as-my-input/161669",
+ "community": "forum.cursor.com",
+ "lang": "en",
+ "postedAt": "2026-05-27T01:34:16.494Z",
+ "collectedAt": "2026-12-14T13:34:55.482Z",
+ "agent": "cursor",
+ "agentName": "Cursor",
+ "category": "other",
+ "tags": [],
+ "title": {
+  "zh": "Cursor 把我没发的「我选B」当真了",
+  "en": "Cursor answered an “I choose B” I never sent",
+  "es": "Cursor respondió a un «elijo B» que nunca envié"
+ },
+ "summary": {
+  "zh": "用户没发「我选B」，会话记录里却出现了这条消息。Cursor 似乎把它当成了真实输入，用户还发现额度被意外消耗。",
+  "en": "An “I choose B” the user never sent appeared in the transcript. Cursor seemed to respond as if it were real, and the user reported unexpected quota use.",
+  "es": "Apareció un «elijo B» que el usuario nunca envió. Cursor pareció responder como si fuera real y el usuario detectó un consumo inesperado de su cuota."
+ },
+ "quote": {
+  "text": "The Agent then appeared to treat these transcript-like or fake <user_query> strings as real user messages and responded based on them.",
+  "lang": "en"
+ },
+ "ratings": {
+  "specificity": 9,
+  "resonance": 7,
+  "relevance": 9,
+  "virality": 8
+ },
+ "engagement": {
+  "n": 9,
+  "posts": 7,
+  "likes": null
+ },
+ "links": [],
+ "checks": {
+  "evidence": true,
+  "numbers": true,
+  "titles": true,
+  "privacy": "clean",
+  "alive": true,
+  "checkedAt": "2026-12-25T15:16:00.910Z",
+  "link": true,
+  "author": true,
+  "postedAt": true,
+  "content": true,
+  "provenance": true,
+  "provenanceAt": "2026-12-25T15:16:00.910Z"
+ },
+ "analyzedBy": "model",
+ "model": "free:gpt-6.2-sol",
+ "score": {
+  "specificity": 27,
+  "resonance": 18,
+  "relevance": 18,
+  "virality": 12,
+  "heat": 5,
+  "total": 80
+ },
+ "gates": [],
+ "status": "published",
+ "publishedAt": "2026-12-14T13:34:55.482Z",
+ "author": "RYSH233",
+ "card": false
+}

@@ -1,0 +1,75 @@
+{
+ "id": "rr-04173e5a44",
+ "origin": "external",
+ "source": "github",
+ "sourceName": "GitHub",
+ "sourceId": "anthropics/claude-code#119839",
+ "url": "https://github.com/anthropics/claude-code/issues/119839",
+ "community": "github.com/anthropics/claude-code",
+ "author": "o1409",
+ "lang": "en",
+ "postedAt": "2026-12-23T07:10:08.000Z",
+ "collectedAt": "2026-12-23T07:34:45.521Z",
+ "agent": "claude-code",
+ "agentName": "Claude Code",
+ "category": "stubborn",
+ "tags": [
+  "claude-code",
+  "stubborn",
+  "review"
+ ],
+ "title": {
+  "zh": "审查结论反复撤回",
+  "en": "Review conclusions withdrawn multiple times",
+  "es": "Conclusiones de revisión retiradas varias veces"
+ },
+ "summary": {
+  "zh": "先判8项不符，后自己全撤回",
+  "en": "First found 8 issues, then withdrew them all",
+  "es": "Primero encontró 8 problemas, luego los retiró todos"
+ },
+ "quote": {
+  "text": "第 1 則回應：Claude 交付審查文件，判定 8 項不符合。之後我要求逐項查證是否斷章取義，8 項被 Claude 自己全部撤回（第二輪剩 3 項，第三輪剩 0 項）。",
+  "lang": "en"
+ },
+ "ratings": {
+  "specificity": 9,
+  "resonance": 10,
+  "relevance": 10,
+  "virality": 8
+ },
+ "engagement": {
+  "n": 0,
+  "reactions": 0,
+  "comments": 0
+ },
+ "links": [],
+ "checks": {
+  "evidence": true,
+  "numbers": true,
+  "titles": true,
+  "privacy": "clean",
+  "link": true,
+  "author": true,
+  "postedAt": true,
+  "content": true,
+  "provenance": true,
+  "alive": true,
+  "checkedAt": "2026-12-23T07:34:45.521Z",
+  "provenanceAt": "2026-12-23T07:34:45.521Z"
+ },
+ "analyzedBy": "model",
+ "model": "workers-ai:@cf/zai-org/glm-4.7-flash",
+ "score": {
+  "specificity": 27,
+  "resonance": 25,
+  "relevance": 20,
+  "virality": 12,
+  "heat": 0,
+  "total": 84
+ },
+ "gates": [],
+ "status": "published",
+ "publishedAt": "2026-12-23T07:34:45.521Z",
+ "card": true
+}

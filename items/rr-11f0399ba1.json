@@ -1,0 +1,74 @@
+{
+ "id": "rr-11f0399ba1",
+ "origin": "external",
+ "source": "github",
+ "sourceName": "GitHub",
+ "sourceId": "anthropics/claude-code#113900",
+ "url": "https://github.com/anthropics/claude-code/issues/113900",
+ "community": "github.com/anthropics/claude-code",
+ "lang": "en",
+ "postedAt": "2026-12-04T00:39:14.000Z",
+ "collectedAt": "2026-12-16T08:05:14.028Z",
+ "agent": "claude-code",
+ "agentName": "Claude Code",
+ "category": "other",
+ "tags": [
+  "code-review",
+  "fabricated-premise"
+ ],
+ "title": {
+  "zh": "没看旧改动就指行号，结论刚好说反了",
+  "en": "Invented a review premise without opening the earlier change",
+  "es": "Inventó la premisa de una revisión sin abrir el cambio anterior"
+ },
+ "summary": {
+  "zh": "Claude Code建议评论的行号时，把恢复行为说成删除行为，仅凭作者文档注释就下结论，根本没打开此前的改动。",
+  "en": "Asked where to leave a review comment, Claude Code described restored behavior as removed, relying on an author's docstring without opening the earlier change.",
+  "es": "Al indicar dónde comentar una revisión, Claude Code describió una restauración como eliminación, basándose en un docstring sin abrir el cambio anterior."
+ },
+ "quote": {
+  "text": "The model had never opened the earlier change.",
+  "lang": "en"
+ },
+ "ratings": {
+  "specificity": 9,
+  "resonance": 9,
+  "relevance": 10,
+  "virality": 8
+ },
+ "engagement": {
+  "n": 1,
+  "reactions": 0,
+  "comments": 1
+ },
+ "links": [],
+ "checks": {
+  "evidence": true,
+  "numbers": true,
+  "titles": true,
+  "privacy": "clean",
+  "alive": true,
+  "checkedAt": "2026-12-23T13:29:44.031Z",
+  "link": true,
+  "author": true,
+  "postedAt": true,
+  "content": true,
+  "provenance": true,
+  "provenanceAt": "2026-12-23T13:29:44.031Z"
+ },
+ "analyzedBy": "model",
+ "model": "free:gpt-6.2-sol",
+ "score": {
+  "specificity": 27,
+  "resonance": 23,
+  "relevance": 20,
+  "virality": 12,
+  "heat": 1,
+  "total": 83
+ },
+ "gates": [],
+ "status": "published",
+ "publishedAt": "2026-12-16T08:05:14.028Z",
+ "author": "Nahuel990",
+ "card": true
+}

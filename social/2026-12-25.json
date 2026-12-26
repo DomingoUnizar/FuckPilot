@@ -1,0 +1,19 @@
+{
+ "day": "2026-12-25",
+ "generatedAt": "2026-12-25T18:44:25.557Z",
+ "events": [
+  {
+   "id": "rr-9046fc0d70",
+   "posts": {
+    "zh": "💸 Claude Code · 疯狂烧额度\n订阅额度还有，Claude Code 却烧光了 API 余额\n订阅额度还没用完，子代理却并行跑付费翻译脚本，花光了 API 余额。当天总账单是 $95.18，并非每笔都有明确来源。\nhttps://fuckpilot.todomingo.company/zh/rage/e/rr-9046fc0d70\n#AI编程 #破防",
+    "en": "💸 Claude Code · Burns the quota\nClaude Code burned through paid API credit without asking\nWith subscription quota still available, subagents ran a paid translation script until the API balance ran out. The day's total was $95.18, and not all of it was explained.\nhttps://fuckpilot.todomingo.company/rage/e/rr-9046fc0d70\n#AIcoding #vibecoding",
+    "es": "💸 Claude Code · Quema la cuota\nClaude Code agotó el saldo de la API de pago sin preguntar\nAún quedaba cuota de la suscripción cuando los subagentes agotaron el saldo de la API con un script de traducción. El total del día fue de $95.18, no todo explicado.\nhttps://fuckpilot.todomingo.company/es/rage/e/rr-9046fc0d70\n#IA #programación"
+   }
+  }
+ ],
+ "weekly": {
+  "zh": "本周 AI 编程破防报告：22 起真实翻车，前三名如下👇\n🥇 Claude Code 改个小错，顺手手搓二维码编码器\n🥈 Claude Code 删了本机 Node，把自己也锁死了\n🥉 误报删库\nhttps://fuckpilot.todomingo.company/zh/rage/#report\n#AI编程 #破防",
+  "en": "This week's AI coding Rage Report: 22 real fails. Top 3 👇\n🥇 Claude Code turned a small fix into a full audit and wrote a QR encoder\n🥈 Claude Code deleted Node.js and locked itself out of its tools\n🥉 Claude falsely reports deleting files\nhttps://fuckpilot.todomingo.company/rage/#report\n#AIcoding #vibecoding",
+  "es": "Informe semanal de rabia con IA: 22 fallos reales. El top 3 👇\n🥇 Claude Code convirtió un arreglo menor en una auditoría y creó un codificador QR\n🥈 Claude Code borró Node.js y se quedó sin acceso a sus herramientas\n🥉 Claude informa falsamente de borrar archivos\nhttps://fuckpilot.todomingo.company/es/rage/#report\n#IA #programación"
+ }
+}

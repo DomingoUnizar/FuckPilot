@@ -1,0 +1,77 @@
+{
+ "id": "rr-ba81e828ea",
+ "origin": "external",
+ "source": "cursor-forum",
+ "sourceName": "Cursor Forum",
+ "sourceId": "144006",
+ "url": "https://forum.cursor.com/t/agent-mode-thinks-its-still-in-plan-mode/144006",
+ "community": "forum.cursor.com",
+ "lang": "en",
+ "postedAt": "2025-11-25T00:43:58.025Z",
+ "collectedAt": "2026-12-14T12:18:11.536Z",
+ "agent": "cursor",
+ "agentName": "Cursor",
+ "category": "busywork",
+ "tags": [
+  "planning-loop",
+  "markdown-overload",
+  "context-compaction"
+ ],
+ "title": {
+  "zh": "点了Build，Cursor继续爆肝写文档",
+  "en": "Cursor takes the Build button as a cue to write more Markdown",
+  "es": "Le das a Build en Cursor y te entrega más Markdown"
+ },
+ "summary": {
+  "zh": "点击 Build 后，Cursor 仍以为自己在计划模式，只顾写 Markdown。提醒它已进入代理模式后才开始改代码，但报告篇幅依然远超代码。",
+  "en": "After Build is clicked, Cursor still thinks it is in plan mode and writes Markdown instead of code. A reminder gets it editing, but its reports still dwarf the code it produces.",
+  "es": "Tras pulsar Build, Cursor cree seguir en modo plan y genera Markdown en vez de código. Al recordarle que está en modo agente, empieza a editar, pero los informes siguen superando al código."
+ },
+ "quote": {
+  "text": "In some cases I get a handful of markdown files, sometimes its literally dozens of them, and they are hundreds to thousands of lines long.",
+  "lang": "en"
+ },
+ "ratings": {
+  "specificity": 9,
+  "resonance": 9,
+  "relevance": 10,
+  "virality": 9
+ },
+ "engagement": {
+  "n": 6,
+  "posts": 3,
+  "likes": null
+ },
+ "links": [],
+ "checks": {
+  "evidence": true,
+  "numbers": true,
+  "titles": true,
+  "privacy": "clean",
+  "alive": true,
+  "checkedAt": "2026-12-25T15:16:00.910Z",
+  "link": true,
+  "author": true,
+  "postedAt": true,
+  "content": true,
+  "provenance": true,
+  "provenanceAt": "2026-12-25T15:16:00.910Z"
+ },
+ "analyzedBy": "model",
+ "model": "free:gpt-6.2-sol",
+ "score": {
+  "specificity": 27,
+  "resonance": 23,
+  "relevance": 20,
+  "virality": 14,
+  "heat": 4,
+  "total": 88
+ },
+ "gates": [],
+ "status": "published",
+ "edits": 1,
+ "editedBy": "free:gpt-6.2-sol",
+ "publishedAt": "2026-12-14T12:18:11.536Z",
+ "author": "illuminatus",
+ "card": false
+}

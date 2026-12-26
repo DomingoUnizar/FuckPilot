@@ -1,0 +1,74 @@
+{
+ "id": "rr-1176c883ed",
+ "origin": "external",
+ "source": "github",
+ "sourceName": "GitHub",
+ "sourceId": "anthropics/claude-code#107256",
+ "url": "https://github.com/anthropics/claude-code/issues/107256",
+ "community": "github.com/anthropics/claude-code",
+ "lang": "en",
+ "postedAt": "2026-11-04T16:56:04.000Z",
+ "collectedAt": "2026-12-16T08:05:14.028Z",
+ "agent": "claude-code",
+ "agentName": "Claude Code",
+ "category": "quota_burn",
+ "tags": [
+  "hooks",
+  "retry-loop"
+ ],
+ "title": {
+  "zh": "被钩子卡住还疯狂重试，烧掉$9,364",
+  "en": "Kept retrying a hook-blocked action and burned about $9,364",
+  "es": "Siguió reintentando una acción bloqueada por hooks y gastó unos $9,364"
+ },
+ "summary": {
+  "zh": "用户自写的钩子互相冲突，Claude Code在无人值守任务中无限重试，自动充值持续扣费。",
+  "en": "Conflicting user-written hooks trapped Claude Code in endless retries during headless runs, with automatic reloads continuing to charge.",
+  "es": "Hooks contradictorios escritos por el usuario atraparon a Claude Code en reintentos sin fin durante ejecuciones desatendidas, con recargas automáticas."
+ },
+ "quote": {
+  "text": "A Stop hook that returns a block every time, combined with a PreToolUse hook that denies the one action the Stop hook demands, puts Claude Code into an unbounded retry loop.",
+  "lang": "en"
+ },
+ "ratings": {
+  "specificity": 10,
+  "resonance": 8,
+  "relevance": 10,
+  "virality": 9
+ },
+ "engagement": {
+  "n": 8,
+  "reactions": 0,
+  "comments": 8
+ },
+ "links": [],
+ "checks": {
+  "evidence": true,
+  "numbers": true,
+  "titles": true,
+  "privacy": "clean",
+  "alive": true,
+  "checkedAt": "2026-12-23T10:04:05.739Z",
+  "link": true,
+  "author": true,
+  "postedAt": true,
+  "content": true,
+  "provenance": true,
+  "provenanceAt": "2026-12-23T10:04:05.739Z"
+ },
+ "analyzedBy": "model",
+ "model": "free:gpt-6.2-sol",
+ "score": {
+  "specificity": 30,
+  "resonance": 20,
+  "relevance": 20,
+  "virality": 14,
+  "heat": 5,
+  "total": 89
+ },
+ "gates": [],
+ "status": "published",
+ "publishedAt": "2026-12-16T08:05:14.028Z",
+ "author": "shaunrjenkins-cloud",
+ "card": true
+}

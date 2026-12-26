@@ -1,0 +1,71 @@
+{
+ "id": "rr-eb9298b4de",
+ "origin": "external",
+ "source": "cursor-forum",
+ "sourceName": "Cursor Forum",
+ "sourceId": "169219",
+ "url": "https://forum.cursor.com/t/very-ineffcient-constant-crashing-taking-forever/169219",
+ "community": "forum.cursor.com",
+ "lang": "en",
+ "postedAt": "2026-08-23T11:57:09.015Z",
+ "collectedAt": "2026-12-16T07:48:53.552Z",
+ "agent": "cursor",
+ "agentName": "Cursor",
+ "category": "destructive",
+ "tags": [],
+ "title": {
+  "zh": "Cursor 重构到第四次，又把代码删了",
+  "en": "On its fourth refactor attempt, Cursor deleted code again",
+  "es": "En su cuarto intento de refactorizar, Cursor volvió a borrar código"
+ },
+ "summary": {
+  "zh": "Cursor 无视小步修改、验收后提交的计划，重构时反复删代码，Git 里也找不回来。用户说已经折腾了 15 小时。",
+  "en": "Cursor ignored the plan to make small changes and commit after review. After 15 hours of refactoring attempts, it had deleted code it couldn't find in Git.",
+  "es": "Cursor ignoró el plan de avanzar en pasos pequeños y hacer commits tras la revisión. Tras 15 horas de intentos, había borrado código que no encontraba en Git."
+ },
+ "quote": {
+  "text": "Its now in the fourth attempt and again code got deleted.",
+  "lang": "en"
+ },
+ "ratings": {
+  "specificity": 9,
+  "resonance": 9,
+  "relevance": 10,
+  "virality": 8
+ },
+ "engagement": {
+  "n": 29,
+  "posts": 24,
+  "likes": null
+ },
+ "links": [],
+ "checks": {
+  "evidence": true,
+  "numbers": true,
+  "titles": true,
+  "privacy": "clean",
+  "alive": true,
+  "checkedAt": "2026-12-23T07:34:45.521Z",
+  "link": true,
+  "author": true,
+  "postedAt": true,
+  "content": true,
+  "provenance": true,
+  "provenanceAt": "2026-12-23T07:34:45.521Z"
+ },
+ "analyzedBy": "model",
+ "model": "free:gpt-6.2-sol",
+ "score": {
+  "specificity": 27,
+  "resonance": 23,
+  "relevance": 20,
+  "virality": 12,
+  "heat": 7,
+  "total": 89
+ },
+ "gates": [],
+ "status": "published",
+ "publishedAt": "2026-12-16T07:48:53.552Z",
+ "author": "WoutTengrootenhuysen",
+ "card": true
+}

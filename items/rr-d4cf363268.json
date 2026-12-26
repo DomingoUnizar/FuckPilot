@@ -1,0 +1,74 @@
+{
+ "id": "rr-d4cf363268",
+ "origin": "external",
+ "source": "github",
+ "sourceName": "GitHub",
+ "sourceId": "anthropics/claude-code#78160",
+ "url": "https://github.com/anthropics/claude-code/issues/78160",
+ "community": "github.com/anthropics/claude-code",
+ "lang": "en",
+ "postedAt": "2026-07-16T15:06:19.000Z",
+ "collectedAt": "2026-12-16T08:05:14.028Z",
+ "agent": "claude-code",
+ "agentName": "Claude Code",
+ "category": "other",
+ "tags": [
+  "test-login",
+  "failed-workaround"
+ ],
+ "title": {
+  "zh": "拒填自家测试密码，给的登录方案也不管用",
+  "en": "Refused test-account login and suggested a session workaround that failed",
+  "es": "Rechazó el acceso de prueba y propuso una solución de sesión que falló"
+ },
+ "summary": {
+  "zh": "Claude Code拒绝在用户自家应用填写测试账号密码，建议手动登录保留会话；但应用每次重建都会丢会话，用户最终新增开发免密入口。",
+  "en": "Claude Code refused test credentials in the user's app and suggested a manual login that rebuilds invalidated. The user added a development auto-login endpoint.",
+  "es": "Claude Code rechazó credenciales de prueba en la app del usuario y sugirió un acceso manual que cada recompilación invalidaba. El usuario añadió un acceso automático de desarrollo."
+ },
+ "quote": {
+  "text": "Claude's suggested workaround was exactly that, and it collapsed on first contact with reality.",
+  "lang": "en"
+ },
+ "ratings": {
+  "specificity": 9,
+  "resonance": 8,
+  "relevance": 8,
+  "virality": 7
+ },
+ "engagement": {
+  "n": 73,
+  "reactions": 44,
+  "comments": 29
+ },
+ "links": [],
+ "checks": {
+  "evidence": true,
+  "numbers": true,
+  "titles": true,
+  "privacy": "clean",
+  "alive": true,
+  "checkedAt": "2026-12-23T13:29:44.031Z",
+  "link": true,
+  "author": true,
+  "postedAt": true,
+  "content": true,
+  "provenance": true,
+  "provenanceAt": "2026-12-23T13:29:44.031Z"
+ },
+ "analyzedBy": "model",
+ "model": "free:gpt-6.2-sol",
+ "score": {
+  "specificity": 27,
+  "resonance": 20,
+  "relevance": 16,
+  "virality": 11,
+  "heat": 9,
+  "total": 83
+ },
+ "gates": [],
+ "status": "published",
+ "publishedAt": "2026-12-16T08:05:14.028Z",
+ "author": "kauki42",
+ "card": true
+}

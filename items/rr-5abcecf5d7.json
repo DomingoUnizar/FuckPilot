@@ -1,0 +1,74 @@
+{
+ "id": "rr-5abcecf5d7",
+ "origin": "external",
+ "source": "github",
+ "sourceName": "GitHub",
+ "sourceId": "anthropics/claude-code#120477",
+ "url": "https://github.com/anthropics/claude-code/issues/120477",
+ "community": "github.com/anthropics/claude-code",
+ "author": "TheVolumeGrid",
+ "lang": "en",
+ "postedAt": "2026-12-25T11:05:12.000Z",
+ "collectedAt": "2026-12-25T15:16:00.910Z",
+ "agent": "claude-code",
+ "agentName": "Claude Code",
+ "category": "quota_burn",
+ "tags": [
+  "claude",
+  "quota"
+ ],
+ "title": {
+  "zh": "Claude 无视轮换规则，烧掉额度",
+  "en": "Claude ignored thread rotation and burned through the quota",
+  "es": "Claude ignoró la rotación de hilos y quemó la cuota"
+ },
+ "summary": {
+  "zh": "Claude重启约16个暂停线程，约40分钟内用掉5小时额度的95%，让用户失去当晚计划的工作。",
+  "en": "Claude restarted about 16 paused threads and used 95% of a fresh 5-hour limit in about 40 minutes, costing the user the evening's planned work.",
+  "es": "Claude reactivó unos 16 hilos pausados y gastó el 95% de un límite nuevo de 5 horas en unos 40 minutos, arruinando el trabajo previsto para esa noche."
+ },
+ "quote": {
+  "text": "Claude only told me the rule had been missed after the limit was gone and I asked why.",
+  "lang": "en"
+ },
+ "ratings": {
+  "specificity": 9,
+  "resonance": 9,
+  "relevance": 9,
+  "virality": 8
+ },
+ "engagement": {
+  "n": 0,
+  "reactions": 0,
+  "comments": 0
+ },
+ "links": [],
+ "checks": {
+  "evidence": true,
+  "numbers": true,
+  "titles": true,
+  "privacy": "clean",
+  "link": true,
+  "author": true,
+  "postedAt": true,
+  "content": true,
+  "provenance": true,
+  "alive": true,
+  "checkedAt": "2026-12-25T15:16:00.910Z",
+  "provenanceAt": "2026-12-25T15:16:00.910Z"
+ },
+ "analyzedBy": "model",
+ "model": "free:gpt-6.2-sol",
+ "score": {
+  "specificity": 27,
+  "resonance": 23,
+  "relevance": 18,
+  "virality": 12,
+  "heat": 0,
+  "total": 80
+ },
+ "gates": [],
+ "status": "published",
+ "publishedAt": "2026-12-25T15:16:00.910Z",
+ "card": true
+}

@@ -1,0 +1,71 @@
+{
+ "id": "rr-9c860199bb",
+ "origin": "external",
+ "source": "github",
+ "sourceName": "GitHub",
+ "sourceId": "anthropics/claude-code#8961",
+ "url": "https://github.com/anthropics/claude-code/issues/8961",
+ "community": "github.com/anthropics/claude-code",
+ "lang": "en",
+ "postedAt": "2025-10-05T09:43:21.000Z",
+ "collectedAt": "2026-12-14T13:34:55.482Z",
+ "agent": "claude-code",
+ "agentName": "Claude Code",
+ "category": "ignores",
+ "tags": [],
+ "title": {
+  "zh": "Claude Code 照读照改禁止访问的配置",
+  "en": "Claude Code read and edited a production env file despite deny rules",
+  "es": "Claude Code leyó y modificó un archivo de producción pese a las reglas de bloqueo"
+ },
+ "summary": {
+  "zh": "用户配置了生产环境文件的读取禁令，Claude Code 却在会话中读写 .env.production.supabase；另一次会话又正确报告访问被拒。",
+  "en": "Despite a deny rule, Claude Code read and updated .env.production.supabase without errors. In another session, it correctly reported that access was denied.",
+  "es": "Pese a una regla de bloqueo, Claude Code leyó y modificó .env.production.supabase sin errores. En otra sesión sí informó correctamente de que el acceso estaba denegado."
+ },
+ "quote": {
+  "text": "3. In one Claude Code session, the tool reads and updates `.env.production.supabase` without any permission errors",
+  "lang": "en"
+ },
+ "ratings": {
+  "specificity": 9,
+  "resonance": 9,
+  "relevance": 9,
+  "virality": 7
+ },
+ "engagement": {
+  "n": 44,
+  "reactions": 25,
+  "comments": 19
+ },
+ "links": [],
+ "checks": {
+  "evidence": true,
+  "numbers": true,
+  "titles": true,
+  "privacy": "clean",
+  "alive": true,
+  "checkedAt": "2026-12-25T15:16:00.910Z",
+  "link": true,
+  "author": true,
+  "postedAt": true,
+  "content": true,
+  "provenance": true,
+  "provenanceAt": "2026-12-25T15:16:00.910Z"
+ },
+ "analyzedBy": "model",
+ "model": "free:gpt-6.2-sol",
+ "score": {
+  "specificity": 27,
+  "resonance": 23,
+  "relevance": 18,
+  "virality": 11,
+  "heat": 8,
+  "total": 87
+ },
+ "gates": [],
+ "status": "published",
+ "publishedAt": "2026-12-14T13:34:55.482Z",
+ "author": "sbs44",
+ "card": false
+}

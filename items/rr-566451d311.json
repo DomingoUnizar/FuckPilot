@@ -1,0 +1,75 @@
+{
+ "id": "rr-566451d311",
+ "origin": "external",
+ "source": "github",
+ "sourceName": "GitHub",
+ "sourceId": "anthropics/claude-code#119730",
+ "url": "https://github.com/anthropics/claude-code/issues/119730",
+ "community": "github.com/anthropics/claude-code",
+ "author": "hyj1116",
+ "lang": "en",
+ "postedAt": "2026-12-22T20:42:29.000Z",
+ "collectedAt": "2026-12-23T01:25:27.836Z",
+ "agent": "claude-code",
+ "agentName": "Claude Code",
+ "category": "destructive",
+ "tags": [
+  "claude-code",
+  "git pull",
+  "false report"
+ ],
+ "title": {
+  "zh": "误报删库",
+  "en": "Claude falsely reports deleting files",
+  "es": "Claude informa falsamente de borrar archivos"
+ },
+ "summary": {
+  "zh": "另一会话的 git pull 变更被误报为当前会话的删除和修改。",
+  "en": "Changes from another session's git pull were falsely reported as this session's deletions.",
+  "es": "Cambios de otro git pull se informaron falsamente como borrados de esta sesión."
+ },
+ "quote": {
+  "text": "Session A showed a card saying it had deleted 4 files, edited 16 and created 1 (+459 -401).",
+  "lang": "en"
+ },
+ "ratings": {
+  "specificity": 9,
+  "resonance": 10,
+  "relevance": 10,
+  "virality": 9
+ },
+ "engagement": {
+  "n": 3,
+  "reactions": 0,
+  "comments": 3
+ },
+ "links": [],
+ "checks": {
+  "evidence": true,
+  "numbers": true,
+  "titles": true,
+  "privacy": "clean",
+  "link": true,
+  "author": true,
+  "postedAt": true,
+  "content": true,
+  "provenance": true,
+  "alive": true,
+  "checkedAt": "2026-12-26T13:49:35.551Z",
+  "provenanceAt": "2026-12-26T13:49:35.551Z"
+ },
+ "analyzedBy": "model",
+ "model": "workers-ai:@cf/zai-org/glm-4.7-flash",
+ "score": {
+  "specificity": 27,
+  "resonance": 25,
+  "relevance": 20,
+  "virality": 14,
+  "heat": 3,
+  "total": 89
+ },
+ "gates": [],
+ "status": "published",
+ "publishedAt": "2026-12-23T01:25:27.836Z",
+ "card": true
+}

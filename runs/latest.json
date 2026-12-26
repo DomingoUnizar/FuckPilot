@@ -1,0 +1,142 @@
+{
+ "startedAt": "2026-12-26T13:49:35.551Z",
+ "trigger": "watchdog",
+ "sources": {
+  "hn": {
+   "ok": true,
+   "fetched": 30,
+   "ms": 30579
+  },
+  "bluesky": {
+   "ok": true,
+   "fetched": 9,
+   "ms": 18777
+  },
+  "cursor-forum": {
+   "ok": true,
+   "fetched": 10,
+   "ms": 27588
+  },
+  "openai-forum": {
+   "ok": true,
+   "fetched": 14,
+   "ms": 27627
+  },
+  "v2ex": {
+   "ok": true,
+   "fetched": 84,
+   "ms": 16095
+  },
+  "mastodon": {
+   "ok": true,
+   "fetched": 24,
+   "ms": 7852
+  },
+  "devto": {
+   "ok": true,
+   "fetched": 36,
+   "ms": 6034
+  },
+  "github": {
+   "ok": true,
+   "fetched": 2,
+   "ms": 10201
+  },
+  "bilibili": {
+   "ok": true,
+   "fetched": 0,
+   "ms": 21001,
+   "scanned": 252,
+   "filtered": 0
+  }
+ },
+ "counts": {
+  "fetched": 209,
+  "fresh": 107,
+  "prefiltered": 17,
+  "duplicates": 3,
+  "analyzed": 14,
+  "incidents": 1,
+  "published": 0,
+  "pooled": 1,
+  "rejected": 13,
+  "promoted": 0,
+  "gone": 5,
+  "untraceable": 15,
+  "dupKinds": {
+   "cross-post": 3
+  },
+  "fromCache": 0,
+  "requests": 2,
+  "postsPerRequest": 7,
+  "backlog": 0
+ },
+ "model": {
+  "order": [
+   "free",
+   "workers-ai"
+  ],
+  "used": [
+   "free:gpt-6.2-sol"
+  ],
+  "stats": {
+   "free": {
+    "ok": 2,
+    "failed": 0
+   }
+  },
+  "budget": {
+   "free": {
+    "ok": 13,
+    "attempts": 13,
+    "premium": 0
+   }
+  },
+  "exhausted": false
+ },
+ "errors": [],
+ "mode": "incremental",
+ "batches": [
+  {
+   "provider": "free",
+   "size": 9,
+   "complete": 9,
+   "finish": "stop",
+   "outTokens": 316,
+   "failed": false
+  },
+  {
+   "provider": "free",
+   "size": 5,
+   "complete": 5,
+   "finish": "stop",
+   "outTokens": 782,
+   "failed": false
+  }
+ ],
+ "maintain": {
+  "reviewed": [],
+  "pending": 0
+ },
+ "finishedAt": "2026-12-26T13:54:45.671Z",
+ "http": {
+  "requests": 149,
+  "retries": 0,
+  "failures": 0
+ },
+ "budget": {
+  "day": "2026-12-26",
+  "providers": {
+   "free": {
+    "ok": 13,
+    "attempts": 13,
+    "premium": 0
+   }
+  }
+ },
+ "feed": {
+  "published": 189,
+  "pool": 330,
+  "cards": 150
+ }
+}

@@ -1,0 +1,74 @@
+{
+ "id": "rr-dbbdbc0186",
+ "origin": "external",
+ "source": "cursor-forum",
+ "sourceName": "Cursor Forum",
+ "sourceId": "165072",
+ "url": "https://forum.cursor.com/t/agent-hallucinated-unrelated-trading-bot-project-created-files-outside-requested-scope/165072",
+ "community": "forum.cursor.com",
+ "lang": "en",
+ "postedAt": "2026-07-07T23:20:55.158Z",
+ "collectedAt": "2026-12-16T08:05:14.028Z",
+ "agent": "cursor",
+ "agentName": "Cursor",
+ "category": "ignores",
+ "tags": [
+  "flutter",
+  "out-of-scope files"
+ ],
+ "title": {
+  "zh": "要动画引擎，Cursor往项目里塞了炒股机器人",
+  "en": "Cursor got a Flutter animation brief and built a stock bot",
+  "es": "Cursor recibió un encargo de animación en Flutter y creó un bot bursátil"
+ },
+ "summary": {
+  "zh": "用户要在干净的Flutter项目里做补间动画引擎，Cursor却直接在项目目录里建了一堆股票交易机器人的Python文件。",
+  "en": "The user asked for a tween engine in a clean Flutter project. Cursor produced a stock trading bot proposal and created its Python files inside the project.",
+  "es": "El usuario pidió un motor de interpolación en un proyecto Flutter limpio. Cursor propuso un bot de compraventa de acciones y creó sus archivos Python dentro del proyecto."
+ },
+ "quote": {
+  "text": "In my case, instead of working on the tween engine, the agent generated and created files for a completely unrelated stock trading bot.",
+  "lang": "en"
+ },
+ "ratings": {
+  "specificity": 10,
+  "resonance": 8,
+  "relevance": 10,
+  "virality": 10
+ },
+ "engagement": {
+  "n": 15,
+  "posts": 12,
+  "likes": null
+ },
+ "links": [],
+ "checks": {
+  "evidence": true,
+  "numbers": true,
+  "titles": true,
+  "privacy": "clean",
+  "alive": true,
+  "checkedAt": "2026-12-23T13:29:44.031Z",
+  "link": true,
+  "author": true,
+  "postedAt": true,
+  "content": true,
+  "provenance": true,
+  "provenanceAt": "2026-12-23T13:29:44.031Z"
+ },
+ "analyzedBy": "model",
+ "model": "free:gpt-6.2-sol",
+ "score": {
+  "specificity": 30,
+  "resonance": 20,
+  "relevance": 20,
+  "virality": 15,
+  "heat": 6,
+  "total": 91
+ },
+ "gates": [],
+ "status": "published",
+ "publishedAt": "2026-12-16T08:05:14.028Z",
+ "author": "roipeker",
+ "card": false
+}

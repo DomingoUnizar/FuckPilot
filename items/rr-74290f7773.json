@@ -1,0 +1,83 @@
+{
+ "id": "rr-74290f7773",
+ "origin": "external",
+ "source": "hn",
+ "sourceName": "Hacker News",
+ "sourceId": "49554387",
+ "url": "https://news.ycombinator.com/item?id=49554387",
+ "community": "news.ycombinator.com",
+ "lang": "en",
+ "postedAt": "2026-09-03T18:25:06.000Z",
+ "collectedAt": "2026-12-16T09:35:59.455Z",
+ "agent": "other",
+ "agentName": "AI agent",
+ "category": "overdesign",
+ "tags": [
+  "5.6-sol-ultra"
+ ],
+ "title": {
+  "zh": "AI把小改动写成180个脚本",
+  "en": "The AI turned a script update into 180 Python scripts",
+  "es": "La IA convirtió una actualización en 180 scripts de Python"
+ },
+ "summary": {
+  "zh": "用户让 5.6-sol-ultra 更新一个 1000 LOC 的 Python 脚本；醒来后发现它生成了 180 PYTHON SCRIPTS，约 100,000 行代码。",
+  "en": "Asked to update a 1000 LOC Python script, 5.6-sol-ultra produced 180 PYTHON SCRIPTS with maybe 100,000 lines of code.",
+  "es": "Al pedirle actualizar un script de Python de 1000 LOC, 5.6-sol-ultra creó 180 PYTHON SCRIPTS con quizá 100,000 líneas de código."
+ },
+ "quote": {
+  "text": "In the morning I realized it had created a monstruosity of 180 PYTHON SCRIPTS, with maybe 100,000 lines of code, each more crazy than the other.",
+  "lang": "en"
+ },
+ "ratings": {
+  "specificity": 9,
+  "resonance": 9,
+  "relevance": 10,
+  "virality": 9
+ },
+ "engagement": {
+  "n": 1,
+  "points": null,
+  "comments": null
+ },
+ "links": [
+  "https://www.axios.com/2026/09/03/openai-astra-gpt-6-agi-brockman"
+ ],
+ "checks": {
+  "evidence": true,
+  "numbers": true,
+  "titles": true,
+  "privacy": "clean",
+  "alive": true,
+  "checkedAt": "2026-12-23T19:00:52.855Z",
+  "link": true,
+  "author": true,
+  "postedAt": true,
+  "content": true,
+  "provenance": true,
+  "provenanceAt": "2026-12-23T19:00:52.855Z"
+ },
+ "analyzedBy": "model",
+ "model": "free:gpt-6.2-sol",
+ "score": {
+  "specificity": 27,
+  "resonance": 23,
+  "relevance": 20,
+  "virality": 14,
+  "heat": 1,
+  "total": 85
+ },
+ "gates": [],
+ "status": "published",
+ "publishedAt": "2026-12-16T09:35:59.455Z",
+ "alsoOn": [
+  {
+   "url": "https://news.ycombinator.com/item?id=49554354",
+   "source": "hn",
+   "lang": "en",
+   "kind": "same-event"
+  }
+ ],
+ "author": "zzleeper",
+ "card": true
+}

@@ -1,0 +1,73 @@
+{
+ "id": "rr-e27856beab",
+ "origin": "external",
+ "source": "github",
+ "sourceName": "GitHub",
+ "sourceId": "openai/codex#34322",
+ "url": "https://github.com/openai/codex/issues/34322",
+ "community": "github.com/openai/codex",
+ "lang": "en",
+ "postedAt": "2026-07-20T11:06:15.000Z",
+ "collectedAt": "2026-12-16T08:05:14.028Z",
+ "agent": "codex",
+ "agentName": "Codex",
+ "category": "busywork",
+ "tags": [
+  "auto-compaction"
+ ],
+ "title": {
+  "zh": "Codex 边循环重读文件，边说没在循环",
+  "en": "Codex kept rereading the same files while denying it was looping",
+  "es": "Codex releía los mismos archivos mientras negaba estar en bucle"
+ },
+ "summary": {
+  "zh": "自动压缩后，Codex 重发差不多的进度消息、重读同一批文件，再压缩一遍。任务没推进，它还说自己没在循环。",
+  "en": "After auto-compaction, Codex repeated its status update, reopened the same files, and compacted again. It denied the loop while making no progress.",
+  "es": "Tras compactar el contexto, Codex repetía el mensaje de estado, releía los mismos archivos y volvía a compactar. Negaba estar en bucle sin avanzar en la tarea."
+ },
+ "quote": {
+  "text": "After auto-compact / “Optimized the conversation,” the agent resumes with near-identical status messages, re-reads the same files, then compacts again.",
+  "lang": "en"
+ },
+ "ratings": {
+  "specificity": 9,
+  "resonance": 9,
+  "relevance": 10,
+  "virality": 8
+ },
+ "engagement": {
+  "n": 7,
+  "reactions": 3,
+  "comments": 4
+ },
+ "links": [],
+ "checks": {
+  "evidence": true,
+  "numbers": true,
+  "titles": true,
+  "privacy": "clean",
+  "alive": true,
+  "checkedAt": "2026-12-23T13:29:44.031Z",
+  "link": true,
+  "author": true,
+  "postedAt": true,
+  "content": true,
+  "provenance": true,
+  "provenanceAt": "2026-12-23T13:29:44.031Z"
+ },
+ "analyzedBy": "model",
+ "model": "free:gpt-6.2-sol",
+ "score": {
+  "specificity": 27,
+  "resonance": 23,
+  "relevance": 20,
+  "virality": 12,
+  "heat": 4,
+  "total": 86
+ },
+ "gates": [],
+ "status": "published",
+ "publishedAt": "2026-12-16T08:05:14.028Z",
+ "author": "villagestonehouse",
+ "card": false
+}

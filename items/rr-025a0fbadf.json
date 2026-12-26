@@ -1,0 +1,71 @@
+{
+ "id": "rr-025a0fbadf",
+ "origin": "external",
+ "source": "openai-forum",
+ "sourceName": "OpenAI Community",
+ "sourceId": "1408367",
+ "url": "https://community.openai.com/t/bug-codex-exhausts-entire-usage-quota-busy-waiting-on-a-long-running-test-instead-of-sleeping/1408367",
+ "community": "community.openai.com",
+ "lang": "en",
+ "postedAt": "2026-10-21T07:45:08.975Z",
+ "collectedAt": "2026-12-16T10:11:42.407Z",
+ "agent": "codex",
+ "agentName": "Codex",
+ "category": "quota_burn",
+ "tags": [],
+ "title": {
+  "zh": "Codex 轮询测试烧光额度",
+  "en": "Codex burned the quota polling a test",
+  "es": "Codex agotó la cuota consultando un test"
+ },
+ "summary": {
+  "zh": "测试长时间运行时，Codex 不等待或休眠，而是反复查询状态，耗尽了 Pro 额度（500）和约 5,000 额外积分。",
+  "en": "While a test ran for a long time, Codex repeatedly polled its status instead of waiting, exhausting the Pro allowance (500) and approximately 5,000 additional credits.",
+  "es": "Mientras un test tardaba mucho, Codex consultó su estado repetidamente en vez de esperar y agotó la cuota Pro (500) y aproximadamente 5,000 créditos adicionales."
+ },
+ "quote": {
+  "text": "Rather than sleeping, backing off, or otherwise suspending execution until the test completed, Codex repeatedly polled the test’s status.",
+  "lang": "en"
+ },
+ "ratings": {
+  "specificity": 9,
+  "resonance": 9,
+  "relevance": 10,
+  "virality": 7
+ },
+ "engagement": {
+  "n": 15,
+  "posts": 10,
+  "likes": null
+ },
+ "links": [],
+ "checks": {
+  "evidence": true,
+  "numbers": true,
+  "titles": true,
+  "privacy": "clean",
+  "alive": true,
+  "checkedAt": "2026-12-24T01:23:27.416Z",
+  "link": true,
+  "author": true,
+  "postedAt": true,
+  "content": true,
+  "provenance": true,
+  "provenanceAt": "2026-12-24T01:23:27.416Z"
+ },
+ "analyzedBy": "model",
+ "model": "free:gpt-6.2-sol",
+ "score": {
+  "specificity": 27,
+  "resonance": 23,
+  "relevance": 20,
+  "virality": 11,
+  "heat": 6,
+  "total": 87
+ },
+ "gates": [],
+ "status": "published",
+ "publishedAt": "2026-12-16T10:11:42.407Z",
+ "author": "john.christian1122",
+ "card": true
+}

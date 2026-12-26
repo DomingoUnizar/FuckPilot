@@ -1,0 +1,74 @@
+{
+ "id": "rr-d7d1cc719f",
+ "origin": "external",
+ "source": "github",
+ "sourceName": "GitHub",
+ "sourceId": "openai/codex#29235",
+ "url": "https://github.com/openai/codex/issues/29235",
+ "community": "github.com/openai/codex",
+ "lang": "en",
+ "postedAt": "2026-06-20T15:46:16.000Z",
+ "collectedAt": "2026-12-16T08:05:14.028Z",
+ "agent": "codex",
+ "agentName": "Codex",
+ "category": "nagging",
+ "tags": [
+  "permissions",
+  "interruptions"
+ ],
+ "title": {
+  "zh": "权限都开满了，Codex还反复问能不能干",
+  "en": "Codex kept asking for permission with full access already enabled",
+  "es": "Codex siguió pidiendo permiso con acceso total ya habilitado"
+ },
+ "summary": {
+  "zh": "文件系统全权限已开启，审批提示也关了，Codex还是在多个会话里为普通本地操作反复打断用户。",
+  "en": "Across several threads, Codex interrupted routine local work to ask for permission even though filesystem access was unrestricted and approval prompts were disabled.",
+  "es": "En varios hilos, Codex interrumpió operaciones locales rutinarias para pedir permiso pese a tener acceso total al sistema de archivos y las confirmaciones desactivadas."
+ },
+ "quote": {
+  "text": "Codex repeatedly asks the user for permission before ordinary actions even when the thread is configured with full filesystem access and approval prompts disabled.",
+  "lang": "en"
+ },
+ "ratings": {
+  "specificity": 7,
+  "resonance": 9,
+  "relevance": 10,
+  "virality": 6
+ },
+ "engagement": {
+  "n": 27,
+  "reactions": 21,
+  "comments": 6
+ },
+ "links": [],
+ "checks": {
+  "evidence": true,
+  "numbers": true,
+  "titles": true,
+  "privacy": "clean",
+  "alive": true,
+  "checkedAt": "2026-12-23T13:29:44.031Z",
+  "link": true,
+  "author": true,
+  "postedAt": true,
+  "content": true,
+  "provenance": true,
+  "provenanceAt": "2026-12-23T13:29:44.031Z"
+ },
+ "analyzedBy": "model",
+ "model": "free:gpt-6.2-sol",
+ "score": {
+  "specificity": 21,
+  "resonance": 23,
+  "relevance": 20,
+  "virality": 9,
+  "heat": 7,
+  "total": 80
+ },
+ "gates": [],
+ "status": "published",
+ "publishedAt": "2026-12-16T08:05:14.028Z",
+ "author": "mrlightsource-create",
+ "card": false
+}

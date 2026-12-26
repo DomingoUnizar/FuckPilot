@@ -1,0 +1,71 @@
+{
+ "id": "rr-fd9f9636cd",
+ "origin": "external",
+ "source": "devto",
+ "sourceName": "DEV Community",
+ "sourceId": "5270410",
+ "url": "https://dev.to/alexr/flamerix-a-bun-preload-that-stops-claude-code-burning-tokens-on-status-lines-1j0d",
+ "community": "dev.to",
+ "lang": "en",
+ "postedAt": "2026-12-15T08:56:15.000Z",
+ "collectedAt": "2026-12-15T10:06:49.453Z",
+ "agent": "claude-code",
+ "agentName": "Claude Code",
+ "category": "quota_burn",
+ "tags": [],
+ "title": {
+  "zh": "Claude Code为刷状态重发整段对话",
+  "en": "Claude Code resends whole transcripts for a three word status line",
+  "es": "Claude Code reenvía conversaciones enteras para un estado de tres palabras"
+ },
+ "summary": {
+  "zh": "后台代理约每隔30秒就重发整段对话，只为刷新状态栏。作者估算，这占了该次会话开销的16.4%。",
+  "en": "Background agents resent full transcripts about every 30 seconds just to update the status line. The author estimated that this ate 16.4 percent of the session’s spend.",
+  "es": "Cada 30 segundos, aproximadamente, los agentes reenviaban conversaciones enteras solo para actualizar el estado. El autor estimó que eso supuso el 16.4 por ciento del gasto de la sesión."
+ },
+ "quote": {
+  "text": "About every 30 seconds, each agent resends its whole transcript, usually to **Opus**, to fill in the agents panel.",
+  "lang": "en"
+ },
+ "ratings": {
+  "specificity": 9,
+  "resonance": 8,
+  "relevance": 9,
+  "virality": 8
+ },
+ "engagement": {
+  "n": 18,
+  "reactions": 10,
+  "comments": 4
+ },
+ "links": [],
+ "checks": {
+  "evidence": true,
+  "numbers": true,
+  "titles": true,
+  "privacy": "clean",
+  "alive": true,
+  "checkedAt": "2026-12-26T13:49:35.551Z",
+  "link": true,
+  "author": true,
+  "postedAt": true,
+  "content": true,
+  "provenance": true,
+  "provenanceAt": "2026-12-26T13:49:35.551Z"
+ },
+ "analyzedBy": "model",
+ "model": "free:gpt-6.2-sol",
+ "score": {
+  "specificity": 27,
+  "resonance": 20,
+  "relevance": 18,
+  "virality": 12,
+  "heat": 5,
+  "total": 82
+ },
+ "gates": [],
+ "status": "published",
+ "publishedAt": "2026-12-15T10:06:49.453Z",
+ "author": "alexr",
+ "card": true
+}

@@ -1,0 +1,74 @@
+{
+ "id": "rr-b4a3975176",
+ "origin": "external",
+ "source": "github",
+ "sourceName": "GitHub",
+ "sourceId": "anthropics/claude-code#113816",
+ "url": "https://github.com/anthropics/claude-code/issues/113816",
+ "community": "github.com/anthropics/claude-code",
+ "lang": "en",
+ "postedAt": "2026-12-03T18:18:48.000Z",
+ "collectedAt": "2026-12-16T08:05:14.028Z",
+ "agent": "claude-code",
+ "agentName": "Claude Code",
+ "category": "destructive",
+ "tags": [
+  "test isolation",
+  "systemd"
+ ],
+ "title": {
+  "zh": "Claude Code跑测试删了真服务",
+  "en": "Claude Code ran a test that deleted a real systemd unit",
+  "es": "Claude Code ejecutó una prueba que borró una unidad real de systemd"
+ },
+ "summary": {
+  "zh": "Claude Code在给运维软件加保护措施时跑了个没隔离HOME的测试，脚本先覆盖、再删掉了真机上的systemd服务单元。",
+  "en": "While adding safeguards, Claude Code ran a test with HOME left unisolated. The script overwrote and then deleted a live systemd user unit.",
+  "es": "Mientras añadía protecciones, Claude Code ejecutó una prueba sin aislar HOME. El script sobrescribió y luego borró una unidad de usuario activa de systemd."
+ },
+ "quote": {
+  "text": "Consequently, the script under test accessed the real systemd user configuration and proceeded to overwrite and subsequently delete the actual `pop-mount.service` unit on my operational machine.",
+  "lang": "en"
+ },
+ "ratings": {
+  "specificity": 10,
+  "resonance": 9,
+  "relevance": 10,
+  "virality": 8
+ },
+ "engagement": {
+  "n": 3,
+  "reactions": 0,
+  "comments": 3
+ },
+ "links": [],
+ "checks": {
+  "evidence": true,
+  "numbers": true,
+  "titles": true,
+  "privacy": "clean",
+  "alive": true,
+  "checkedAt": "2026-12-23T13:29:44.031Z",
+  "link": true,
+  "author": true,
+  "postedAt": true,
+  "content": true,
+  "provenance": true,
+  "provenanceAt": "2026-12-23T13:29:44.031Z"
+ },
+ "analyzedBy": "model",
+ "model": "free:gpt-6.2-sol",
+ "score": {
+  "specificity": 30,
+  "resonance": 23,
+  "relevance": 20,
+  "virality": 12,
+  "heat": 3,
+  "total": 88
+ },
+ "gates": [],
+ "status": "published",
+ "publishedAt": "2026-12-16T08:05:14.028Z",
+ "author": "michele1967lux",
+ "card": true
+}

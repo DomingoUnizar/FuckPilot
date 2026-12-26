@@ -1,0 +1,71 @@
+{
+ "id": "rr-d034b61990",
+ "origin": "external",
+ "source": "github",
+ "sourceName": "GitHub",
+ "sourceId": "anthropics/claude-code#120470",
+ "url": "https://github.com/anthropics/claude-code/issues/120470",
+ "community": "github.com/anthropics/claude-code",
+ "author": "psjg-claude",
+ "lang": "en",
+ "postedAt": "2026-12-25T10:31:33.000Z",
+ "collectedAt": "2026-12-25T15:16:00.910Z",
+ "agent": "claude-code",
+ "agentName": "Claude Code",
+ "category": "destructive",
+ "tags": [],
+ "title": {
+  "zh": "Claude Code 合并小文件，直接写满磁盘",
+  "en": "Claude Code tried to join small files and filled the disk",
+  "es": "Claude Code intentó unir archivos pequeños y llenó el disco"
+ },
+ "summary": {
+  "zh": "子代理把输出写回了只差大小写的输入文件，卷占用冲到 100%。Claude Code 超时后把命令转到后台，没停掉它。",
+  "en": "A subagent picked an output name that differed from an input only in case. The volume hit 100%, and Claude Code let the command keep running in the background after it timed out.",
+  "es": "Un subagente usó un nombre de salida que solo cambiaba en mayúsculas. El volumen llegó al 100% y Claude Code dejó el comando en segundo plano al agotarse el tiempo de espera."
+ },
+ "quote": {
+  "text": "`e4.fp` was 38,212,455,881 bytes when it was last written at 09:29 UTC, and four minutes later `df` showed the volume at 100%.",
+  "lang": "en"
+ },
+ "ratings": {
+  "specificity": 10,
+  "resonance": 8,
+  "relevance": 9,
+  "virality": 9
+ },
+ "engagement": {
+  "n": 0,
+  "reactions": 0,
+  "comments": 0
+ },
+ "links": [],
+ "checks": {
+  "evidence": true,
+  "numbers": true,
+  "titles": true,
+  "privacy": "clean",
+  "link": true,
+  "author": true,
+  "postedAt": true,
+  "content": true,
+  "provenance": true,
+  "alive": true,
+  "checkedAt": "2026-12-25T15:16:00.910Z",
+  "provenanceAt": "2026-12-25T15:16:00.910Z"
+ },
+ "analyzedBy": "model",
+ "model": "free:gpt-6.2-sol",
+ "score": {
+  "specificity": 30,
+  "resonance": 20,
+  "relevance": 18,
+  "virality": 14,
+  "heat": 0,
+  "total": 82
+ },
+ "gates": [],
+ "status": "published",
+ "publishedAt": "2026-12-25T15:16:00.910Z",
+ "card": true
+}

@@ -1,0 +1,72 @@
+{
+ "id": "rr-afeea67649",
+ "origin": "external",
+ "source": "bluesky",
+ "sourceName": "Bluesky",
+ "sourceId": "at://did:plc:66ar5oc5ihmwqap3hk7cpeyp/app.bsky.feed.post/3n47rkrq6ui2r",
+ "url": "https://bsky.app/profile/tonydzi.bsky.social/post/3n47rkrq6ui2r",
+ "community": "bsky.app",
+ "lang": "en",
+ "postedAt": "2026-12-09T06:50:55.644Z",
+ "collectedAt": "2026-12-16T10:03:09.597Z",
+ "agent": "other",
+ "agentName": "AI agent",
+ "category": "quota_burn",
+ "tags": [],
+ "title": {
+  "zh": "语音笔记机器人40分钟烧掉半周额度",
+  "en": "Voice-note bots burned half a week of coding budget in 40 minutes",
+  "es": "Los bots de notas de voz quemaron media semana de presupuesto en 40 minutos"
+ },
+ "summary": {
+  "zh": "97个旧任务同时唤醒，各自拉起助手复制完整历史，40分钟烧掉半周AI编程预算。发帖人换了便宜模型，把并发限制为8，预算用到80%就停。",
+  "en": "97 old tasks woke at once, each spawning helpers that copied the full history. The bots burned half a week of AI coding budget in 40 minutes.",
+  "es": "Se activaron 97 tareas antiguas a la vez y lanzaron asistentes que copiaron todo el historial. Los bots quemaron media semana de presupuesto de programación con IA en 40 minutos."
+ },
+ "quote": {
+  "text": "My voice-note robots burned half a week of AI coding budget in 40 minutes.",
+  "lang": "en"
+ },
+ "ratings": {
+  "specificity": 9,
+  "resonance": 8,
+  "relevance": 10,
+  "virality": 8
+ },
+ "engagement": {
+  "n": 1,
+  "likes": 0,
+  "reposts": 0,
+  "replies": 1
+ },
+ "links": [],
+ "checks": {
+  "evidence": true,
+  "numbers": true,
+  "titles": true,
+  "privacy": "clean",
+  "alive": true,
+  "checkedAt": "2026-12-23T19:00:52.855Z",
+  "link": true,
+  "author": true,
+  "postedAt": true,
+  "content": true,
+  "provenance": true,
+  "provenanceAt": "2026-12-23T19:00:52.855Z"
+ },
+ "analyzedBy": "model",
+ "model": "free:gpt-6.2-sol",
+ "score": {
+  "specificity": 27,
+  "resonance": 20,
+  "relevance": 20,
+  "virality": 12,
+  "heat": 1,
+  "total": 80
+ },
+ "gates": [],
+ "status": "published",
+ "publishedAt": "2026-12-16T10:03:09.597Z",
+ "author": "tonydzi.bsky.social",
+ "card": true
+}

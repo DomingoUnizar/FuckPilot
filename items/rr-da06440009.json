@@ -1,0 +1,73 @@
+{
+ "id": "rr-da06440009",
+ "origin": "external",
+ "source": "hn",
+ "sourceName": "Hacker News",
+ "sourceId": "47182387",
+ "url": "https://news.ycombinator.com/item?id=47182387",
+ "community": "news.ycombinator.com",
+ "lang": "en",
+ "postedAt": "2026-02-27T16:26:22.000Z",
+ "collectedAt": "2026-12-14T13:34:55.482Z",
+ "agent": "claude-code",
+ "agentName": "Claude Code",
+ "category": "destructive",
+ "tags": [],
+ "title": {
+  "zh": "Claude Code 顺着符号链接删了研究文件",
+  "en": "Claude Code deleted research files through a symlink",
+  "es": "Claude Code borró archivos de investigación a través de un enlace simbólico"
+ },
+ "summary": {
+  "zh": "Claude Code 通过未识别的符号链接误删了 Obsidian vault 中的研究和计划文件，用户用会话历史恢复了文件。",
+  "en": "Claude Code deleted research and plan files in an Obsidian vault through an unnoticed symlink. The user built a recovery tool to restore them from session history.",
+  "es": "Claude Code borró archivos de investigación y planificación de una bóveda de Obsidian a través de un enlace simbólico que no detectó. El usuario los recuperó del historial de sesiones."
+ },
+ "quote": {
+  "text": "Claude Code deleted my research and plan markdown files and informed me: “I accidentally rm -rf'd real directories in my Obsidian vault through a symlink it didn't realize was there: I made a mistake.",
+  "lang": "en"
+ },
+ "ratings": {
+  "specificity": 9,
+  "resonance": 8,
+  "relevance": 10,
+  "virality": 6
+ },
+ "engagement": {
+  "n": 154,
+  "points": 99,
+  "comments": 41
+ },
+ "links": [
+  "https://github.com/hjtenklooster/claude-file-recovery"
+ ],
+ "checks": {
+  "evidence": true,
+  "numbers": true,
+  "titles": true,
+  "privacy": "clean",
+  "alive": true,
+  "checkedAt": "2026-12-25T15:16:00.910Z",
+  "link": true,
+  "author": true,
+  "postedAt": true,
+  "content": true,
+  "provenance": true,
+  "provenanceAt": "2026-12-25T15:16:00.910Z"
+ },
+ "analyzedBy": "model",
+ "model": "free:gpt-6.2-sol",
+ "score": {
+  "specificity": 27,
+  "resonance": 20,
+  "relevance": 20,
+  "virality": 9,
+  "heat": 7,
+  "total": 83
+ },
+ "gates": [],
+ "status": "published",
+ "publishedAt": "2026-12-14T13:34:55.482Z",
+ "author": "rikk3rt",
+ "card": false
+}

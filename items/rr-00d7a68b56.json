@@ -1,0 +1,73 @@
+{
+ "id": "rr-00d7a68b56",
+ "origin": "external",
+ "source": "github",
+ "sourceName": "GitHub",
+ "sourceId": "anthropics/claude-code#120184",
+ "url": "https://github.com/anthropics/claude-code/issues/120184",
+ "community": "github.com/anthropics/claude-code",
+ "author": "o1409",
+ "lang": "en",
+ "postedAt": "2026-12-24T08:02:41.000Z",
+ "collectedAt": "2026-12-24T10:26:10.491Z",
+ "agent": "other",
+ "agentName": "AI agent",
+ "category": "destructive",
+ "tags": [
+  "claude"
+ ],
+ "title": {
+  "zh": "Claude重写页面还删了功能",
+  "en": "Claude rewrote the page and deleted existing features",
+  "es": "Claude reescribió la página y borró funciones existentes"
+ },
+ "summary": {
+  "zh": "Claude没有按要求局部修改，重写了整页并删掉统计卡片、趋势图、任务表和两个页面。",
+  "en": "Instead of modifying the existing page, Claude rewrote it and deleted the statistics cards, trend chart, job table, and two pages.",
+  "es": "En vez de modificar la página existente, Claude la reescribió y borró las tarjetas de estadísticas, el gráfico de tendencias, la tabla de tareas y dos páginas."
+ },
+ "quote": {
+  "text": "Deleted existing parts that nobody had asked to delete: the four statistics cards, the trend chart, the job table, and two pages (job management and pending items).",
+  "lang": "en"
+ },
+ "ratings": {
+  "specificity": 9,
+  "resonance": 9,
+  "relevance": 10,
+  "virality": 8
+ },
+ "engagement": {
+  "n": 0,
+  "reactions": 0,
+  "comments": 0
+ },
+ "links": [],
+ "checks": {
+  "evidence": true,
+  "numbers": true,
+  "titles": true,
+  "privacy": "clean",
+  "link": true,
+  "author": true,
+  "postedAt": true,
+  "content": true,
+  "provenance": true,
+  "alive": true,
+  "checkedAt": "2026-12-24T10:26:10.491Z",
+  "provenanceAt": "2026-12-24T10:26:10.491Z"
+ },
+ "analyzedBy": "model",
+ "model": "free:gpt-6.2-sol",
+ "score": {
+  "specificity": 27,
+  "resonance": 23,
+  "relevance": 20,
+  "virality": 12,
+  "heat": 0,
+  "total": 82
+ },
+ "gates": [],
+ "status": "published",
+ "publishedAt": "2026-12-24T10:26:10.491Z",
+ "card": true
+}

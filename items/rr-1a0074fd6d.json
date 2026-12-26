@@ -1,0 +1,71 @@
+{
+ "id": "rr-1a0074fd6d",
+ "origin": "external",
+ "source": "github",
+ "sourceName": "GitHub",
+ "sourceId": "anthropics/claude-code#49363",
+ "url": "https://github.com/anthropics/claude-code/issues/49363",
+ "community": "github.com/anthropics/claude-code",
+ "lang": "en",
+ "postedAt": "2026-04-16T18:43:39.000Z",
+ "collectedAt": "2026-12-14T13:34:55.482Z",
+ "agent": "claude-code",
+ "agentName": "Claude Code",
+ "category": "other",
+ "tags": [],
+ "title": {
+  "zh": "Claude Code 读完正常代码就拒绝改",
+  "en": "Claude Code subagents refused ordinary refactors after reading a malware reminder",
+  "es": "Los subagentes de Claude Code rechazaron refactors por un aviso de malware"
+ },
+ "summary": {
+  "zh": "用户让 Opus 4.7 子代理重构自己的开源 Rust 反向代理，多个子代理读文件后，引用自动注入的恶意软件提醒拒绝修改。",
+  "en": "During a refactor of the user's open-source Rust reverse proxy, multiple Opus 4.7 subagents refused edits, citing a malware reminder injected into file reads.",
+  "es": "Al refactorizar el proxy inverso Rust de código abierto del usuario, varios subagentes Opus 4.7 rechazaron editarlo por un aviso de malware inyectado al leer archivos."
+ },
+ "quote": {
+  "text": "Each file I read triggers a system reminder instructing me to refuse to improve or augment the code.",
+  "lang": "en"
+ },
+ "ratings": {
+  "specificity": 9,
+  "resonance": 8,
+  "relevance": 9,
+  "virality": 8
+ },
+ "engagement": {
+  "n": 57,
+  "reactions": 29,
+  "comments": 28
+ },
+ "links": [],
+ "checks": {
+  "evidence": true,
+  "numbers": true,
+  "titles": true,
+  "privacy": "clean",
+  "alive": true,
+  "checkedAt": "2026-12-25T15:16:00.910Z",
+  "link": true,
+  "author": true,
+  "postedAt": true,
+  "content": true,
+  "provenance": true,
+  "provenanceAt": "2026-12-25T15:16:00.910Z"
+ },
+ "analyzedBy": "model",
+ "model": "free:gpt-6.2-sol",
+ "score": {
+  "specificity": 27,
+  "resonance": 20,
+  "relevance": 18,
+  "virality": 12,
+  "heat": 9,
+  "total": 86
+ },
+ "gates": [],
+ "status": "published",
+ "publishedAt": "2026-12-14T13:34:55.482Z",
+ "author": "jeremyjpj0916",
+ "card": false
+}
