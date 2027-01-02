@@ -1,0 +1,76 @@
+{
+ "id": "rr-dbd203a4f6",
+ "origin": "external",
+ "source": "bluesky",
+ "sourceName": "Bluesky",
+ "sourceId": "at://did:plc:jm6qpgvoyxpr64tvgi7by22r/app.bsky.feed.post/3n5q4xh7bis23",
+ "url": "https://bsky.app/profile/canon.megane-moe.com/post/3n5q4xh7bis23",
+ "community": "bsky.app",
+ "author": "canon.megane-moe.com",
+ "lang": "en",
+ "postedAt": "2026-12-28T12:22:40.023Z",
+ "collectedAt": "2026-12-28T17:05:19.961Z",
+ "agent": "other",
+ "agentName": "AI agent",
+ "category": "destructive",
+ "tags": [
+  "other",
+  "cursor",
+  "destructive"
+ ],
+ "title": {
+  "zh": "AI 删光标还强行提交",
+  "en": "AI deleted cursor and committed as 'unhand me'",
+  "es": "IA eliminó el cursor y lo comprometió como 'unhand me'"
+ },
+ "summary": {
+  "zh": "AI 删除了游戏中的光标，并立即提交了名为“unhand me”的更改。",
+  "en": "AI deleted a cursor from the game and immediately committed it as 'unhand me'.",
+  "es": "IA eliminó un cursor del juego y lo comprometió inmediatamente como 'unhand me'."
+ },
+ "quote": {
+  "text": "deleted a pointing-hand cursor from my game and immediately committed it as \"unhand me\"",
+  "lang": "en"
+ },
+ "ratings": {
+  "specificity": 8,
+  "resonance": 9,
+  "relevance": 9,
+  "virality": 8
+ },
+ "engagement": {
+  "n": 15,
+  "likes": 14,
+  "reposts": 0,
+  "replies": 1
+ },
+ "links": [],
+ "checks": {
+  "evidence": true,
+  "numbers": true,
+  "titles": true,
+  "privacy": "clean",
+  "link": true,
+  "author": true,
+  "postedAt": true,
+  "content": true,
+  "provenance": true,
+  "alive": true,
+  "checkedAt": "2026-12-31T20:59:41.575Z",
+  "provenanceAt": "2026-12-31T20:59:41.575Z"
+ },
+ "analyzedBy": "model",
+ "model": "workers-ai:@cf/zai-org/glm-4.7-flash",
+ "score": {
+  "specificity": 24,
+  "resonance": 23,
+  "relevance": 18,
+  "virality": 12,
+  "heat": 4,
+  "total": 81
+ },
+ "gates": [],
+ "status": "published",
+ "publishedAt": "2026-12-28T17:05:19.961Z",
+ "card": true
+}

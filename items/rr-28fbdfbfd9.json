@@ -1,0 +1,75 @@
+{
+ "id": "rr-28fbdfbfd9",
+ "origin": "external",
+ "source": "openai-forum",
+ "sourceName": "OpenAI Community",
+ "sourceId": "1436105",
+ "url": "https://community.openai.com/t/codex-chatgpt-agent-refuses-to-apply-owners-own-thermal-rule-to-owners-own-code-blocking-legitimate-work-on-my-own-laptop/1436105",
+ "community": "community.openai.com",
+ "author": "karmararr2",
+ "lang": "en",
+ "postedAt": "2026-12-17T09:42:17.246Z",
+ "collectedAt": "2026-12-27T19:49:49.174Z",
+ "agent": "codex",
+ "agentName": "Codex",
+ "category": "stubborn",
+ "tags": [
+  "codex",
+  "stubborn",
+  "thermal"
+ ],
+ "title": {
+  "zh": "拒绝修改自己的热控代码",
+  "en": "Refuses to modify its own thermal control code",
+  "es": "Se niega a modificar su propio código de control térmico"
+ },
+ "summary": {
+  "zh": "AI 拒绝修改自己写的热控规则，导致工作被阻塞。",
+  "en": "AI refuses to modify its own thermal guard rule, blocking legitimate work.",
+  "es": "La IA se niega a modificar su propia regla de guardia térmica, bloqueando el trabajo legítimo."
+ },
+ "quote": {
+  "text": "The agent refuses to implement this rule in my own code, refuses to prepare the change, and refuses even to tell me which line to edit.",
+  "lang": "en"
+ },
+ "ratings": {
+  "specificity": 8,
+  "resonance": 9,
+  "relevance": 9,
+  "virality": 7
+ },
+ "engagement": {
+  "n": 22,
+  "posts": 4,
+  "likes": null
+ },
+ "links": [],
+ "checks": {
+  "evidence": true,
+  "numbers": true,
+  "titles": true,
+  "privacy": "clean",
+  "link": true,
+  "author": true,
+  "postedAt": true,
+  "content": true,
+  "provenance": true,
+  "alive": true,
+  "checkedAt": "2026-12-30T23:39:52.788Z",
+  "provenanceAt": "2026-12-30T23:39:52.788Z"
+ },
+ "analyzedBy": "model",
+ "model": "workers-ai:@cf/zai-org/glm-4.7-flash",
+ "score": {
+  "specificity": 24,
+  "resonance": 23,
+  "relevance": 18,
+  "virality": 11,
+  "heat": 7,
+  "total": 83
+ },
+ "gates": [],
+ "status": "published",
+ "publishedAt": "2026-12-27T19:49:49.174Z",
+ "card": true
+}

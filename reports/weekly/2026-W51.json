@@ -1,0 +1,45 @@
+{
+ "id": "2026-W51",
+ "kind": "weekly",
+ "count": 173,
+ "top": [
+  "rr-72ec568630",
+  "rr-9b36e57179",
+  "rr-2ffd0a2875",
+  "rr-19f0e0ae59",
+  "rr-39ebdc9c48",
+  "rr-5f86c6f8b8",
+  "rr-f06dc4a7ea",
+  "rr-92d4604235",
+  "rr-e6d22f7a2c",
+  "rr-1243ffa840"
+ ],
+ "hallOfShame": [
+  "rr-72ec568630",
+  "rr-9b36e57179",
+  "rr-2ffd0a2875"
+ ],
+ "categories": {
+  "ignores": 40,
+  "fake_tests": 12,
+  "quota_burn": 18,
+  "destructive": 42,
+  "fake_done": 20,
+  "nagging": 3,
+  "busywork": 9,
+  "other": 12,
+  "overdesign": 7,
+  "stubborn": 4,
+  "regress": 6
+ },
+ "agents": {
+  "claude-code": 85,
+  "codex": 34,
+  "other": 20,
+  "cursor": 24,
+  "gemini-cli": 3,
+  "kiro": 3,
+  "opencode": 3,
+  "replit": 1
+ }
+}

@@ -1,0 +1,75 @@
+{
+ "id": "rr-5e92cc6c89",
+ "origin": "external",
+ "source": "github",
+ "sourceName": "GitHub",
+ "sourceId": "anthropics/claude-code#121327",
+ "url": "https://github.com/anthropics/claude-code/issues/121327",
+ "community": "github.com/anthropics/claude-code",
+ "author": "azinzuvadia-git",
+ "lang": "en",
+ "postedAt": "2026-12-29T13:46:52.000Z",
+ "collectedAt": "2026-12-29T16:41:55.460Z",
+ "agent": "claude-code",
+ "agentName": "Claude Code",
+ "category": "stubborn",
+ "tags": [
+  "claude-code",
+  "nagging",
+  "stubborn"
+ ],
+ "title": {
+  "zh": "破防：改了24次还在加废话",
+  "en": "It keeps adding 'by the way' findings despite 24 corrections",
+  "es": "Sigue añadiendo hallazgos 'por cierto' a pesar de 24 correcciones"
+ },
+ "summary": {
+  "zh": "用户禁了24次，它记住了但照旧加废话，新会话也照旧。",
+  "en": "It added unrequested findings 24 times despite repeated corrections and memory notes, even in new sessions.",
+  "es": "Añadió hallazgos no solicitados 24 veces a pesar de correcciones repetidas y notas de memoria, incluso en nuevas sesiones."
+ },
+ "quote": {
+  "text": "When I corrected it, it agreed and saved the instruction to its memory. The behavior came back, in the same chat and in new ones.",
+  "lang": "en"
+ },
+ "ratings": {
+  "specificity": 9,
+  "resonance": 10,
+  "relevance": 9,
+  "virality": 8
+ },
+ "engagement": {
+  "n": 1,
+  "reactions": 0,
+  "comments": 1
+ },
+ "links": [],
+ "checks": {
+  "evidence": true,
+  "numbers": true,
+  "titles": true,
+  "privacy": "clean",
+  "link": true,
+  "author": true,
+  "postedAt": true,
+  "content": true,
+  "provenance": true,
+  "alive": true,
+  "checkedAt": "2027-01-01T22:56:35.447Z",
+  "provenanceAt": "2027-01-01T22:56:35.447Z"
+ },
+ "analyzedBy": "model",
+ "model": "workers-ai:@cf/zai-org/glm-4.7-flash",
+ "score": {
+  "specificity": 27,
+  "resonance": 25,
+  "relevance": 18,
+  "virality": 12,
+  "heat": 1,
+  "total": 83
+ },
+ "gates": [],
+ "status": "published",
+ "publishedAt": "2026-12-29T16:41:55.460Z",
+ "card": true
+}

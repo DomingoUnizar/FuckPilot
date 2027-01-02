@@ -1,0 +1,175 @@
+{
+ "startedAt": "2027-01-02T10:41:56.291Z",
+ "trigger": "watchdog",
+ "sources": {
+  "hn": {
+   "ok": true,
+   "fetched": 28,
+   "ms": 29262
+  },
+  "bluesky": {
+   "ok": true,
+   "fetched": 17,
+   "ms": 18744
+  },
+  "cursor-forum": {
+   "ok": true,
+   "fetched": 4,
+   "ms": 27561
+  },
+  "openai-forum": {
+   "ok": true,
+   "fetched": 23,
+   "ms": 27616
+  },
+  "v2ex": {
+   "ok": true,
+   "fetched": 85,
+   "ms": 16054
+  },
+  "mastodon": {
+   "ok": true,
+   "fetched": 9,
+   "ms": 8582
+  },
+  "devto": {
+   "ok": true,
+   "fetched": 37,
+   "ms": 6067
+  },
+  "github": {
+   "ok": true,
+   "fetched": 2,
+   "ms": 10386
+  },
+  "bilibili": {
+   "ok": true,
+   "fetched": 0,
+   "ms": 14495,
+   "scanned": 252,
+   "filtered": 0
+  }
+ },
+ "counts": {
+  "fetched": 205,
+  "fresh": 107,
+  "prefiltered": 16,
+  "duplicates": 1,
+  "analyzed": 15,
+  "incidents": 3,
+  "published": 0,
+  "pooled": 3,
+  "rejected": 12,
+  "promoted": 0,
+  "gone": 0,
+  "untraceable": 4,
+  "dupKinds": {
+   "cross-post": 1
+  },
+  "fromCache": 0,
+  "requests": 4,
+  "postsPerRequest": 3.8,
+  "backlog": 0
+ },
+ "model": {
+  "order": [
+   "free",
+   "workers-ai"
+  ],
+  "used": [
+   "workers-ai:@cf/zai-org/glm-4.7-flash"
+  ],
+  "stats": {
+   "free": {
+    "ok": 0,
+    "failed": 1
+   },
+   "workers-ai": {
+    "ok": 3,
+    "failed": 0
+   }
+  },
+  "budget": {
+   "free": {
+    "ok": 0,
+    "attempts": 2,
+    "premium": 0
+   },
+   "workers-ai": {
+    "ok": 7,
+    "attempts": 7,
+    "premium": 0
+   }
+  },
+  "exhausted": false
+ },
+ "errors": [
+  "model: free switched off for this run (403 {\"error\":{\"message\":\"今天还没有打卡，免费令牌暂不可用。 原因：免费模型需要当天（北京时间）打卡后才能使用；账号和令牌本身没有问题。 解决方案：请到“免费Token”页面完成今日打卡后再试，或改用普通令牌。不打卡)",
+  "model: HTTP 403 for https://a6api666.top/v1/chat/completions"
+ ],
+ "mode": "incremental",
+ "batches": [
+  {
+   "provider": "free",
+   "size": 8,
+   "complete": 0,
+   "finish": null,
+   "outTokens": null,
+   "failed": true
+  },
+  {
+   "provider": "workers-ai",
+   "size": 4,
+   "complete": 4,
+   "finish": null,
+   "outTokens": null,
+   "failed": false
+  },
+  {
+   "provider": "workers-ai",
+   "size": 6,
+   "complete": 6,
+   "finish": null,
+   "outTokens": null,
+   "failed": false
+  },
+  {
+   "provider": "workers-ai",
+   "size": 5,
+   "complete": 5,
+   "finish": null,
+   "outTokens": null,
+   "failed": false
+  }
+ ],
+ "maintain": {
+  "reviewed": [],
+  "pending": 0
+ },
+ "finishedAt": "2027-01-02T10:45:07.775Z",
+ "http": {
+  "requests": 150,
+  "retries": 0,
+  "failures": 1
+ },
+ "budget": {
+  "day": "2027-01-02",
+  "providers": {
+   "free": {
+    "ok": 0,
+    "attempts": 2,
+    "premium": 0
+   },
+   "workers-ai": {
+    "ok": 7,
+    "attempts": 7,
+    "premium": 0
+   }
+  }
+ },
+ "feed": {
+  "published": 194,
+  "pool": 372,
+  "cards": 150
+ }
+}

@@ -1,0 +1,21 @@
+{
+ "id": "2026-12-20",
+ "kind": "daily",
+ "count": 4,
+ "top": [
+  "rr-df6827690e",
+  "rr-514b146e96",
+  "rr-1820be50b2",
+  "rr-4d50050a63"
+ ],
+ "categories": {
+  "ignores": 2,
+  "fake_tests": 1,
+  "quota_burn": 1
+ },
+ "agents": {
+  "claude-code": 2,
+  "codex": 1,
+  "other": 1
+ }
+}

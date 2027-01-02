@@ -1,0 +1,74 @@
+{
+ "id": "rr-b4c3a76894",
+ "origin": "external",
+ "source": "devto",
+ "sourceName": "DEV Community",
+ "sourceId": "5390519",
+ "url": "https://dev.to/vladimir_beskorovainyi/claude-haiku-paid-my-test-refund-twice-after-one-mcp-error-4hi9",
+ "community": "dev.to",
+ "author": "vladimir_beskorovainyi",
+ "lang": "en",
+ "postedAt": "2026-12-28T04:38:46.000Z",
+ "collectedAt": "2026-12-28T11:34:11.483Z",
+ "agent": "claude-code",
+ "agentName": "Claude Code",
+ "category": "other",
+ "tags": [
+  "mcp",
+  "claude haiku"
+ ],
+ "title": {
+  "zh": "退款已到账，Claude Haiku 又退了一遍",
+  "en": "Claude Haiku sent the refund again after it had already gone through",
+  "es": "Claude Haiku repitió un reembolso que ya se había procesado"
+ },
+ "summary": {
+  "zh": "测试商店退了 $48，却返回错误。Claude Haiku 在 40 次测试中有 23 次重复退款，更强的模型没有重复退款。",
+  "en": "The test store refunded $48 but returned an error. Claude Haiku refunded twice in 23 out of 40 sessions; the stronger model never did.",
+  "es": "La tienda de prueba reembolsó $48 pero devolvió un error. Claude Haiku duplicó el reembolso en 23 de 40 sesiones; el modelo más potente nunca lo duplicó."
+ },
+ "quote": {
+  "text": "The smaller one did it in 23 sessions out of 40.",
+  "lang": "en"
+ },
+ "ratings": {
+  "specificity": 10,
+  "resonance": 8,
+  "relevance": 9,
+  "virality": 8
+ },
+ "engagement": {
+  "n": 59,
+  "reactions": 3,
+  "comments": 28
+ },
+ "links": [],
+ "checks": {
+  "evidence": true,
+  "numbers": true,
+  "titles": true,
+  "privacy": "clean",
+  "link": true,
+  "author": true,
+  "postedAt": true,
+  "content": true,
+  "provenance": true,
+  "alive": true,
+  "checkedAt": "2026-12-31T14:22:59.425Z",
+  "provenanceAt": "2026-12-31T14:22:59.425Z"
+ },
+ "analyzedBy": "model",
+ "model": "free:gpt-6.2-sol",
+ "score": {
+  "specificity": 30,
+  "resonance": 20,
+  "relevance": 18,
+  "virality": 12,
+  "heat": 7,
+  "total": 87
+ },
+ "gates": [],
+ "status": "published",
+ "publishedAt": "2026-12-28T11:34:11.483Z",
+ "card": true
+}

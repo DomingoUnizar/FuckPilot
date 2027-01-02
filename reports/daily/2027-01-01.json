@@ -1,0 +1,17 @@
+{
+ "id": "2027-01-01",
+ "kind": "daily",
+ "count": 2,
+ "top": [
+  "rr-d16252b4e4",
+  "rr-da52b6cb79"
+ ],
+ "categories": {
+  "ignores": 1,
+  "destructive": 1
+ },
+ "agents": {
+  "gemini-cli": 1,
+  "claude-code": 1
+ }
+}

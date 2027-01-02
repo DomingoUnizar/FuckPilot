@@ -1,0 +1,32 @@
+{
+ "id": "2026-12-14",
+ "kind": "daily",
+ "count": 42,
+ "top": [
+  "rr-9b36e57179",
+  "rr-2ffd0a2875",
+  "rr-39ebdc9c48",
+  "rr-5f86c6f8b8",
+  "rr-92d4604235"
+ ],
+ "categories": {
+  "destructive": 15,
+  "overdesign": 2,
+  "fake_done": 6,
+  "quota_burn": 4,
+  "fake_tests": 3,
+  "regress": 2,
+  "ignores": 4,
+  "other": 2,
+  "stubborn": 2,
+  "busywork": 2
+ },
+ "agents": {
+  "codex": 10,
+  "claude-code": 18,
+  "gemini-cli": 1,
+  "other": 3,
+  "cursor": 9,
+  "kiro": 1
+ }
+}

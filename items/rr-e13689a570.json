@@ -1,0 +1,75 @@
+{
+ "id": "rr-e13689a570",
+ "origin": "external",
+ "source": "devto",
+ "sourceName": "DEV Community",
+ "sourceId": "5405118",
+ "url": "https://dev.to/jackhole/i-broke-8-mcp-servers-on-purpose-claude-code-gave-me-the-same-error-8-times-115g",
+ "community": "dev.to",
+ "author": "jackhole",
+ "lang": "en",
+ "postedAt": "2026-12-29T12:51:31.000Z",
+ "collectedAt": "2026-12-29T16:41:55.460Z",
+ "agent": "claude-code",
+ "agentName": "Claude Code",
+ "category": "stubborn",
+ "tags": [
+  "claude-code",
+  "mcp",
+  "stubborn"
+ ],
+ "title": {
+  "zh": "报错一模一样",
+  "en": "Same error for all 8 failures",
+  "es": "Mismo error para las 8 fallas"
+ },
+ "summary": {
+  "zh": "Claude Code 对 8 种不同的 MCP 服务器错误都只报同一个连接关闭。",
+  "en": "Claude Code reported the same connection closed error for 8 different MCP server failures.",
+  "es": "Claude Code reportó el mismo error de conexión cerrada para 8 fallas diferentes de MCP."
+ },
+ "quote": {
+  "text": "Eight out of eight. The only server that connected was the one I hadn't touched.",
+  "lang": "en"
+ },
+ "ratings": {
+  "specificity": 9,
+  "resonance": 9,
+  "relevance": 10,
+  "virality": 8
+ },
+ "engagement": {
+  "n": 57,
+  "reactions": 9,
+  "comments": 24
+ },
+ "links": [],
+ "checks": {
+  "evidence": true,
+  "numbers": true,
+  "titles": true,
+  "privacy": "clean",
+  "link": true,
+  "author": true,
+  "postedAt": true,
+  "content": true,
+  "provenance": true,
+  "alive": true,
+  "checkedAt": "2027-01-01T22:56:35.447Z",
+  "provenanceAt": "2027-01-01T22:56:35.447Z"
+ },
+ "analyzedBy": "model",
+ "model": "workers-ai:@cf/zai-org/glm-4.7-flash",
+ "score": {
+  "specificity": 27,
+  "resonance": 23,
+  "relevance": 20,
+  "virality": 12,
+  "heat": 7,
+  "total": 89
+ },
+ "gates": [],
+ "status": "published",
+ "publishedAt": "2026-12-29T16:41:55.460Z",
+ "card": true
+}
